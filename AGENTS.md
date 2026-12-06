@@ -108,7 +108,8 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `KernelValues`, `KernelCatalog`), the overlay model (`Overlay`), licensing (`Licensing`,
   `LicensingProviders`, `Watermark`, `Digest`), the inference seam (`Inference`,
   `InferenceDiskCache`), the value and math modules ported from FxGrip (`ColorGamut`,
-  `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`), and the framework
+  `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`), the compressed image
+  (`ImageCompression`, `CompressedImage`), and the framework
   extensions (`MetaExtension`, `VisibilityExtension`, `VersioningExtension`,
   `AnalysisExtension`). These are the GripTruck candidates.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
@@ -195,7 +196,8 @@ Rules of the layering:
 - Errors are `Error` values with a code, a user message, a developer message, and context tags.
   Cancellation is a separate outcome, never an error.
 - No process-wide mutable globals on render paths, apart from the GPU backends' pipeline, module,
-  and scratch caches. No environment variables at render time.
+  and scratch caches, and the codec table (`ImageCodecs`), which a provider writes when its binary
+  loads. No environment variables at render time.
 - Document the introducing version on new public types and functions.
 - **Backward compatibility** — point releases stay backward compatible. Minor releases may break
   before 1.0, but minimize the breaks.

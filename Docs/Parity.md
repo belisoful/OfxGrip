@@ -134,7 +134,7 @@ native window that hosts the real view on macOS.
 | Primaries conversion (`FxGripShaderConverter`) | `KernelColorPass`, `KernelColor`, `GripColorConvert.slang` on the CPU, Metal, and CUDA backends | Parity | The CUDA build needs its PTX from the NVIDIA toolchain. |
 | Fragment shader path (`FxGripShaderEffect`, `FxGripShaderPipeline`, 2,151 lines) | None | Missing | Waits for FxGrip (decision 5). |
 | `FxGripColorGamut`, the `ColorGamut` category | `ColorGamut`: five gamuts, nine transfer functions, conversion matrices with Bradford adaptation, and the OpenFX colourspace names. `capabilities.colorManagement` fills `RenderInfo::colourspace` from the host or the Color Space menu, and `RenderSnapshot::colorSpace` resolves it | Partial | No linear or gamma color parameters. |
-| `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `ImageView`, `GpuImage` | Missing | The compressed in-memory pixel container. |
+| `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `CompressedImage`, `ImageCompression`: the immutable compressed image, layout conversion, serialization, the built-in LZ4 codec, the compression envelope, and the `ImageCodecs` seam | Partial | Only LZ4 is built in. LZFSE, zlib, LZMA, JPEG, HEIC, and AVIF need a registered codec; the Mac companion is the place for ImageIO's. The Metal texture bridge and the `NSImage` preview belong to the companion. OfxGrip's layouts are OpenFX's (RGBA, RGB, Alpha; 8-bit, 16-bit, half, float), so FxGrip's gray-alpha and 32-bit integer formats have no counterpart. |
 | `FxGripWatermark` | `Watermark` on CPU, Metal, OpenCL, and CUDA frames | Parity | — |
 | `FxGripTextImage`, `fxg_drawText:` | A 5×7 glyph font inside the watermark | Partial, Companion | Real font text needs CoreText on macOS. |
 | `fxg_compositeCIImage:` (`FxTileImage+FxGrip`) | None | Missing | An image composite with opacity onto a frame. |
@@ -277,7 +277,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 414. FxGrip has about 3,800.
+- Tests: OfxGrip has 430. FxGrip has about 3,800.
 - Documentation: OfxGrip has four documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
@@ -286,7 +286,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
    section 8 lists what is open.
 2. Port the host-neutral C++ parts. Done: color gamut math, timecode, curve data, path data,
    dictionary values with interpolation, the URL whitelist, kernel color conversion, clip timing,
-   temporal access. Open: the image buffer, the missing overlay parts, keyframed capture, the
+   temporal access, the compressed image. Open: the missing overlay parts, keyframed capture, the
    instance channel, the custom-parameter interpolation action, the unposted events, the
    parameter-bound extension, describe-time target presets, and the parameter flags.
 3. Give each omitted parameter type an OpenFX form.

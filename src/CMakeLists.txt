@@ -25,6 +25,8 @@ add_library(ofxgrip_core STATIC
   core/HostProfile.cpp
   core/RenderSnapshot.cpp
   core/Image.cpp
+  core/ImageCompression.cpp
+  core/CompressedImage.cpp
   core/Plist.cpp
   core/Preset.cpp
   core/Presets.cpp

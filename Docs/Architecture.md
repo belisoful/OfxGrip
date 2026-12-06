@@ -66,6 +66,7 @@ Date: 2026-10-15. Phase 3.
    (static, trial, file) · Watermark · Digest (SHA-256, HMAC)
    Inference (request, result, backend, passthrough, frame cache, runner) · InferenceDiskCache
    HostProfile + Quirks (registry table) · RenderSnapshot (+ codec) · Image (CPU, GpuImage)
+   ImageCompression (codec IDs, LZ4 block codec, envelope, the ImageCodecs seam) · CompressedImage
  ────────────────────────────────────────────────────────────────────────────────────────────────
  Hosts: DaVinci Resolve (live, macOS), the mini host (CI on macOS and Linux; CPU, Metal, and
         OpenCL frames; the interact and draw suites), Nuke and Natron (profiles only so far)
@@ -343,6 +344,17 @@ pixel-buffer output becomes an image with the bottom row first.
   Vulkan backend lets go of its device, the CUDA backend unloads its modules, and the OpenCL
   contexts release their programs, buffers, and queues. A later load opens everything again.
   A host that skips the unload action leaves the state to the process's end.
+
+## Compressed images
+
+`CompressedImage` keeps an image's pixels compressed in memory and decompresses them on demand.
+The codec IDs match FxGrip's. OfxGrip builds in LZ4, written from the block format's public
+specification, so a payload decodes the same on every platform. Before LZ4 the built-in codec
+takes a horizontal delta per channel and groups each component's bytes by significance. Every
+other codec comes from an `ImageCodec` a provider registers with `ImageCodecs`. The Mac companion
+is the place for ImageIO's JPEG, HEIC, and AVIF. An image whose codec is unavailable, fails, or
+does not shrink the pixels stores them verbatim. `envelopeCompress` wraps any byte payload with
+the codec and length, for state blobs.
 
 ## Overlays (phase 3)
 
