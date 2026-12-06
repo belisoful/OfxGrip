@@ -174,14 +174,17 @@ struct InferenceRunner::Impl {
 				job->completion(error, result);
 			}
 			{
+				// The count drops before the caller wakes, so a returned run is never pending.
+				std::lock_guard<std::mutex> lock(mutex);
+				--pending;
+			}
+			{
 				std::lock_guard<std::mutex> lock(job->mutex);
 				job->error = std::move(error);
 				job->result = std::move(result);
 				job->done = true;
 			}
 			job->finished.notify_all();
-			std::lock_guard<std::mutex> lock(mutex);
-			--pending;
 		}
 	}
 };
