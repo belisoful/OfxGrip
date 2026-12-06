@@ -782,7 +782,8 @@ private:
 			// Q-RESOLVE-037: the host has no range property for an unconnected clip, and its
 			// clips can report connected when they are not (Q-RESOLVE-002).
 			if (services.profile().has(Quirk::FramesNeededRangeMissingUnconnected) && !out.has(name.c_str())) {
-				services.logOnce("The host states no frame range for clip " + clip + " (Q-RESOLVE-037)");
+				const std::string page = services.resolvePage().empty() ? std::string() : " on the " + services.resolvePage() + " page";
+				services.logOnce("The host states no frame range for clip " + clip + page + " (Q-RESOLVE-037)");
 				continue;
 			}
 			std::vector<double> values;

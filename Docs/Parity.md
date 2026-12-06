@@ -273,7 +273,8 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   Half or Quarter playback resolution shrinks the project on the Edit and Color pages
   (Q-RESOLVE-041). With the adapter's handling the Edit page at Half reads like the
   Fusion page: scale 0.5 over the full project. HostDump 1.7.0 fetched the frame before
-  the render time on both pages, as a Metal buffer at the render's bounds. Open: a node-level effect
+  the render time on both pages, as a Metal buffer at the render's bounds, and HostDump 1.7.1
+  confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
 - Tests: OfxGrip has 414. FxGrip has about 3,800.
