@@ -87,6 +87,7 @@ add_library(ofxgrip_core STATIC
   core/Histogram.cpp
   core/Divider.cpp
   core/Telemetry.cpp
+  core/MacClassNames.cpp
   core/Path.cpp
   core/Timecode.cpp
   core/UrlWhitelist.cpp
@@ -110,6 +111,10 @@ target_link_libraries(ofxgrip_core PUBLIC Threads::Threads)
 if(APPLE)
   target_link_libraries(ofxgrip_core PUBLIC "-framework CoreText" "-framework CoreServices" "-framework CoreFoundation" "-framework CoreGraphics" "-framework ImageIO" compression)
   # ---- ofxgrip_mac: the Mac platform module (Objective-C++, ARC, no class definitions) ---------
+  # A framework Objective-C class compiles into each bundle under the bundle's prefix: add its
+  # source (absolute path) to OFXGRIP_MAC_CLASS_SOURCES and its name to OFXGRIP_MAC_CLASSES.
+  set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASS_SOURCES)
+  set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASSES)
   # Core's Mac seams call into it. It reads core headers and needs no core symbol.
   add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm)
   add_library(OfxGrip::mac ALIAS ofxgrip_mac)

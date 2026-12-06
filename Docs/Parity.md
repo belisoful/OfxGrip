@@ -239,18 +239,28 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 | FxFactory licensing | `LicensingProvider` | FxFactory | none | none |
 
 The Mac module is the `ofxgrip_mac` static library: Objective-C++ under ARC, in `src/mac/`. It
-defines no Objective-C class, so the class-name question below does not reach it. Core's Mac
-seams call into it, and it reads core headers without needing a core symbol. The other static
+defines no Objective-C class. Core's Mac seams call into it, and it reads core headers without
+needing a core symbol. The other static
 libraries (`core`, `ofx`, `gpu`, `inference`) hold no Objective-C.
 
 Open design points:
 
-- **Class names in a shared process.** Resolve loads every OpenFX bundle into one process. The
-  Objective-C runtime holds one class per name for the whole process. Two bundles that each carry
-  the Mac module's classes collide. FxPlug gives each plug-in its own process, so FxGrip never
-  met this. Candidates: a class-name prefix generated per bundle and version, or one shared
-  framework that every bundle loads. The same holds for Swift module names. Windows and Linux
-  have no process-wide class table; their implementations are C++ with hidden visibility.
+- **Class names in a shared process.** Decided 2026-12-06: a prefix per bundle and version.
+  Resolve loads every OpenFX bundle into one process, and the Objective-C runtime holds one
+  class per name for the whole process. FxPlug gives each plug-in its own process, so FxGrip
+  never met this. Done:
+  - `ofxgrip_add_plugin` compiles a bundle's Objective-C classes into the bundle. The plug-in's
+    `MAC_CLASSES` and the framework's `OFXGRIP_MAC_CLASSES` list the class names, and the
+    framework's `OFXGRIP_MAC_CLASS_SOURCES` lists its class sources.
+  - The generated `OfxGripClassNames.h` renames each class to `OG_<identifier>_<version>_<name>`
+    with `#define`. Every class source includes it first.
+  - The bundle records its prefix in its copy of OfxGrip at load (`MacClassNames.hpp`), so the
+    Mac module finds a class with `macClassName`.
+  - `scripts/validate-bundle.py` fails a bundle with a class outside its prefix. An integration
+    test loads two bundles that compile one class and finds it under each prefix.
+  - A Swift part takes a module name made the same way when Swift arrives.
+  Windows and Linux have no process-wide class table; their implementations are C++ with hidden
+  visibility.
 - **The window on the host's main thread.** The plug-in opens a native window inside the host
   process. Resolve and Natron need a live probe on each OS: which actions arrive on the main
   thread, whether a panel stays above the host window, and how it closes when the instance is
@@ -302,7 +312,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 708. FxGrip has about 3,800.
+- Tests: OfxGrip has 711. FxGrip has about 3,800.
 - Documentation: OfxGrip has five documents. FxGrip has 63 DocC articles.
 
 ## 9. Order

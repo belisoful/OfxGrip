@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Validates OpenFX bundles: layout, Info.plist agreement, exported symbols, architectures, and,
-on Linux, that no GPU runtime library is a load-time dependency.
+"""Validates OpenFX bundles: layout, Info.plist agreement, exported symbols, architectures, on
+macOS the Objective-C class prefix, and on Linux that no GPU runtime library is a load-time
+dependency.
 
     scripts/validate-bundle.py <bundle-or-directory>...
 
@@ -29,6 +30,11 @@ def run(cmd):
         return subprocess.run(cmd, check=False, capture_output=True, text=True).stdout
     except FileNotFoundError:
         return ""
+
+
+def class_prefix(identifier: str, version: str) -> str:
+    """The Objective-C class prefix ofxgrip_add_plugin gives a bundle (MacClassNames.hpp)."""
+    return "OG_" + re.sub(r"[^A-Za-z0-9]", "_", f"{identifier}_{version}") + "_"
 
 
 def validate(bundle: Path) -> list:
@@ -81,6 +87,13 @@ def validate(bundle: Path) -> list:
             for key in ("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundlePackageType"):
                 if key not in info:
                     problems.append(f"Info.plist lacks {key}")
+            # Every bundle in a host shares one Objective-C class table, so each class carries
+            # the bundle's prefix.
+            prefix = class_prefix(info.get("CFBundleIdentifier", ""), info.get("CFBundleShortVersionString", ""))
+            for binary in binaries:
+                for name in re.findall(r"\b_OBJC_CLASS_\$_(\S+)", run(["nm", "-U", str(binary)])):
+                    if not name.startswith(prefix):
+                        problems.append(f"{binary.name}: Objective-C class {name} lacks the prefix {prefix}")
             if info.get("CFBundlePackageType") not in (None, "BNDL"):
                 problems.append("Info.plist CFBundlePackageType is not BNDL")
     return problems

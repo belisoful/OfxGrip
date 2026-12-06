@@ -82,6 +82,7 @@ add_executable(ofxgrip_core_tests
   core/HistogramTests.cpp
   core/DividerTests.cpp
   core/TelemetryTests.cpp
+  core/MacClassNamesTests.cpp
   core/PathTests.cpp
   core/TimecodeTests.cpp
   core/UrlWhitelistTests.cpp
@@ -131,6 +132,24 @@ target_compile_definitions(ofxgrip_integration_tests PRIVATE
 add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripChecker ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSpot)
 if(TARGET ofxgrip_gpu_opencl)
   target_link_libraries(ofxgrip_integration_tests PRIVATE OfxGrip::gpu_opencl)
+endif()
+if(APPLE)
+  # Two bundles compile one Objective-C class; each must define it under its own prefix.
+  foreach(_probe IN ITEMS A B)
+    string(TOLOWER "${_probe}" _probe_lower)
+    ofxgrip_add_plugin(NAME OfxGripClassProbe${_probe}
+      IDENTIFIER com.belisoful.ofxgrip.test.classprobe${_probe_lower}
+      SOURCES integration/ClassProbe/ClassProbe.mm
+      MAC_CLASSES OGClassProbe)
+    get_target_property(_probe_prefix ofxgrip_plugin_OfxGripClassProbe${_probe} OFXGRIP_CLASS_PREFIX)
+    target_compile_definitions(ofxgrip_integration_tests PRIVATE
+      OFXGRIP_PROBE_${_probe}_BINARY="$<TARGET_FILE:ofxgrip_plugin_OfxGripClassProbe${_probe}>"
+      OFXGRIP_PROBE_${_probe}_PREFIX="${_probe_prefix}")
+    add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripClassProbe${_probe})
+  endforeach()
+  target_compile_definitions(ofxgrip_integration_tests PRIVATE OFXGRIP_PROBE_VERSION="${PROJECT_VERSION}")
+  target_sources(ofxgrip_integration_tests PRIVATE integration/MacClassPrefixTests.cpp)
+  target_link_libraries(ofxgrip_integration_tests PRIVATE objc)
 endif()
 if(OFXGRIP_BUILD_RUST)
   target_sources(ofxgrip_integration_tests PRIVATE integration/RustGainBundleTests.cpp)

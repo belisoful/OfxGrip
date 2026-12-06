@@ -89,7 +89,9 @@ bundle there (a copy, never a symlink: Q-RESOLVE-025). Resolve caches descriptor
   translation unit (`src/gpu/MetalCppImpl.cpp`) defines its private implementation. The only
   Objective-C is the Mac module (`src/mac/`, the `ofxgrip_mac` library): Objective-C++ under
   ARC that calls Apple frameworks (Vision, SceneKit) for core's Mac seams and defines no Objective-C
-  class, because every OpenFX bundle in a host shares one class table. Windows links the
+  class, because every OpenFX bundle in a host shares one class table. An Objective-C class
+  compiles into each bundle under the bundle's prefix (`ofxgrip_add_plugin` `MAC_CLASSES`,
+  `OfxGripClassNames.h`, `MacClassNames.hpp`). Windows links the
   Imaging Component (`windowscodecs`) for the lossy codecs.
 - Optional: the Vulkan headers on the build machine build the Vulkan backend
   (`OFXGRIP_VULKAN_INCLUDE_DIR`, `VULKAN_SDK`, or a system package), and the OpenCL headers
@@ -109,7 +111,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `Codec`, `Plist`, `Flags`, `Manifest`, `ManifestJson`, `Rules`, `Events`, `Extension`,
   `HostServices`, `HostProfile`, `Quirks`, `RenderSnapshot`, `Image`, `Parameters`,
   `MetaManager`, `Preset`, `Presets`, `FrameData`, `I18n`, `About`, `Debug`, `InstanceTracker`,
-  `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Gradient`, `Histogram`,
+  `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Gradient`, `Histogram`, `MacClassNames`,
   object tracking (`ObjectTracker`, `ObjectTrackerData`, `ObjectTrackerAnalysis`),
   Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`, `SimulationStore`,
   `Fmm`, `InteractionField`, `Scene`, `SceneExtension`, `SceneEngine`, `ParticleEmitter`, `PhysicsBakeExtension`),
