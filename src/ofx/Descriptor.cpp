@@ -576,10 +576,11 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 		// A parameter shown only in debug mode starts hidden; the debug menu reveals it.
 		const bool hidden = spec.hostFlags.has(HostFlag::Hidden) || spec.appFlags.has(AppFlag::InDebugMode);
 		// Display-only controls lower to disabled standard parameters the effect writes into.
-		const bool displayOnly = spec.type == ParameterType::Status || spec.type == ParameterType::Capsule || spec.type == ParameterType::Progress || spec.type == ParameterType::Banner || spec.type == ParameterType::Divider;
+		const bool displayOnly = spec.type == ParameterType::Status || spec.type == ParameterType::Capsule || spec.type == ParameterType::Progress || spec.type == ParameterType::Banner || spec.type == ParameterType::Divider || spec.type == ParameterType::TrackingOpacity;
 		props.trySetInt(kOfxParamPropSecret, hidden ? 1 : 0, &report.rejectedProperties);
 		props.trySetInt(kOfxParamPropEnabled, spec.hostFlags.has(HostFlag::Disabled) || displayOnly ? 0 : 1, &report.rejectedProperties);
-		bool animates = animatesOnHost(spec, profile);
+		// The framework drives Tracking Opacity, so it neither animates nor takes the user's edits.
+		bool animates = spec.type != ParameterType::TrackingOpacity && animatesOnHost(spec, profile);
 		if (animates && std::string_view(ofxType) == kOfxParamTypeCustom) {
 			// OpenFX requires the interpolation callback on an animating custom parameter.
 			animates = lowering.customInterpolation != nullptr && props.setPointer(kOfxParamPropCustomInterpCallbackV1, reinterpret_cast<void*>(lowering.customInterpolation)).ok();

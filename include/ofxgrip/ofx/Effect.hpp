@@ -174,6 +174,9 @@ public:
 	FrameData* analysis();
 	/*! Runs the analysis pass over a clip (phase 2). Call from a parameter action. */
 	AnalysisResult runAnalysis(const AnalysisRequest& request = {});
+	/*! Writes a uniform draw in a Random parameter's range at `time`: the click of a
+	    `ParameterSpec::rerollButton`. Introduced in OfxGrip 0.5.0. */
+	Error rerollRandom(std::string_view key, Time time);
 	/*! The stored analysis record at or before a time, or none. */
 	std::optional<Bytes> analysisRecordAt(Time time) const;
 	/*! The string table the instance localizes with, when the manifest sets `internationalize`

@@ -152,6 +152,13 @@ struct ParameterSpec {
 	    toggle. Applied by the meta extension on a user change (phase 1). */
 	std::map<std::string, TargetPreset> targetPresets;
 	std::string selector;                  /*!< The click action name of a push button. */
+	/*! An RGB parameter's alpha source: a Float or Percent parameter, read at the same time into the
+	    render snapshot's RGBA value. FxGrip's `FxGripRGBParameter.alphaParameter`. Introduced in
+	    OfxGrip 0.5.0. */
+	ParameterId alphaParameter{kParameterIdNone};
+	/*! An RGB parameter's alpha when no source is bound. FxGrip's `FxGripRGBParameter.alpha`.
+	    Introduced in OfxGrip 0.5.0. */
+	double alpha{1.0};
 	std::vector<ParameterSpec> children;   /*!< Declared under a group; flattened at validation. */
 
 	/*! Whether the parameter belongs in the render snapshot: it has a value and lacks `NoState`. */
@@ -176,6 +183,14 @@ struct ParameterSpec {
 	static ParameterSpec stringParam(ParameterId id, std::string key, std::string label, std::string defaultValue);
 	static ParameterSpec menuParam(ParameterId id, std::string key, std::string label, std::vector<ChoiceOption> options, int defaultIndex = 0);
 	static ParameterSpec buttonParam(ParameterId id, std::string key, std::string label, std::string selector = {});
+	/*! A random integer: FxGrip's `FxGripRandomParameter`. `minimum` and `maximum` bound the value
+	    and the draws of a `rerollButton`. Introduced in OfxGrip 0.5.0. */
+	static ParameterSpec randomParam(ParameterId id, std::string key, std::string label, int defaultValue = 0, int minimum = 0,
+	                                 int maximum = 2147483647);
+	/*! The push button that draws a new value for `random`, FxGrip's reload button. A click writes a
+	    uniform draw in the parameter's range at the click's time. The button's `meta` key `reroll`
+	    names the Random parameter. Introduced in OfxGrip 0.5.0. */
+	static ParameterSpec rerollButton(ParameterId id, const ParameterSpec& random, std::string label = "Randomize");
 	static ParameterSpec groupParam(ParameterId id, std::string key, std::string label, std::vector<ParameterSpec> children = {});
 	/*! A font family menu. The value is the family name. Empty `options` list the system's
 	    families at describe (`FontCatalog.hpp`). Introduced in OfxGrip 0.5.0. */

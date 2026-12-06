@@ -22,7 +22,7 @@ using namespace ofxgrip::testing;
 
 namespace {
 
-enum : ParameterId { kSection = 500, kBanner = 501, kDivider = 502, kStatus = 503, kProgress = 504, kSwitch = 505, kPresets = 506, kAnalyze = 507, kAmount = 508, kCapsule = 509, kHidden = 510, kMode = 511 };
+enum : ParameterId { kSection = 500, kBanner = 501, kDivider = 502, kStatus = 503, kProgress = 504, kSwitch = 505, kPresets = 506, kAnalyze = 507, kAmount = 508, kCapsule = 509, kHidden = 510, kMode = 511, kTracking = 512 };
 
 std::filesystem::path testBundle()
 {
@@ -117,6 +117,9 @@ EffectManifest phase2Manifest()
 	analyze.type = ParameterType::Analyzer;
 	analyze.label = "Analyze";
 	m.parameters.push_back(analyze);
+	ParameterSpec tracking = ParameterSpec::percentParam(kTracking, "trackingOpacity", "Tracking Opacity", 1.0);
+	tracking.type = ParameterType::TrackingOpacity;
+	m.parameters.push_back(tracking);
 	ManifestPreset warm;
 	warm.name = "Warm";
 	warm.tag = "look";
@@ -138,9 +141,14 @@ EffectManifest phase2Manifest()
 class Phase2Effect final : public Effect {
 public:
 	static inline int analyzed = 0;
+	static inline double trackingDuringPass = -1;
 	Error onAnalyzeFrame(const ImageView& frame, Time, long frameIndex, Bytes& record, bool& store) override
 	{
 		++analyzed;
+		Value tracking;
+		if (services().parameters().getCurrent(kTracking, tracking).ok()) {
+			trackingDuringPass = tracking.toDouble(-1);
+		}
 		if (frameIndex == 2) {
 			store = false;  // one frame stores nothing
 			return Error::none();
@@ -377,6 +385,15 @@ TEST_F(Phase2, AnalysisPassStoresRecordsPerFrame)
 	instance_->setInput("Source", makeRampImage(8, 4, BitDepth::Float));
 	ASSERT_EQ(instance_->instanceChanged("analyze"), kOfxStatOK);
 	EXPECT_EQ(Phase2Effect::analyzed, 4);
+	EXPECT_DOUBLE_EQ(Phase2Effect::trackingDuringPass, 0.0) << "Tracking Opacity holds 0% during the pass";
+	Value tracking;
+	ASSERT_TRUE(e.services().parameters().getCurrent(kTracking, tracking).ok());
+	EXPECT_DOUBLE_EQ(tracking.toDouble(-1), 1.0) << "and returns to its value after it";
+	const ParamSet* described = host_->contextParams(kOfxImageEffectContextFilter);
+	ASSERT_NE(described, nullptr);
+	ASSERT_NE(described->find("trackingOpacity"), nullptr);
+	EXPECT_EQ(described->find("trackingOpacity")->props().getInt(kOfxParamPropEnabled, -1), 0);
+	EXPECT_EQ(described->find("trackingOpacity")->props().getInt(kOfxParamPropAnimates, -1), 0);
 	EXPECT_EQ(e.analysis()->size(), 3u);
 	ASSERT_TRUE(e.analysisRecordAt(0).has_value());
 	ASSERT_TRUE(e.analysisRecordAt(2).has_value());  // frame 2 stored nothing: frame 1's record serves

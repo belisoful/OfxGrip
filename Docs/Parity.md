@@ -77,9 +77,9 @@ module (section 5).
 | Target presets, declarative visibility | `MetaExtension`, `Rules`, `VisibilityExtension`, `EffectManifest::applyTargetPresetDefaults` | Parity | A target preset applies on a user change, and the default selection's preset applies to the declarations at the first describe. |
 | Info, Bounds, Grouping, Dynamic parameter APIs | `Parameter` accessors, `ParameterService` | Parity | — |
 | Flag cache, the flags DontDisplayInDashboard, Invalid, CurveEditorHidden, and DontRemapColors | `parseFlags` accepts `dontdisplay`, `curveeditorhidden`, and `dontremapcolors` and drops them (`ParsedFlags::ignored`) | Replaced | OpenFX has no dashboard, no per-parameter keyframe-editor visibility, and no colour management of parameter values. The flag cache and the Invalid sentinel are FxGrip bookkeeping: `ParameterService::getFlags` reads the host each time. |
-| RGB with a linked alpha parameter (`FxGripRGBParameter`) | `rgbParam`, `rgbaParam` | Missing | The alpha read and write through a separate Float or Percent parameter, and its check. |
+| RGB with a linked alpha parameter (`FxGripRGBParameter`) | `rgbParam` with `alphaParameter`, a Float or Percent source checked at validation, or a static `alpha`; the render snapshot holds the RGBA | Parity | — |
 | Click selectors (`FxGripParameterUtility`) | `ParameterSpec::selector` is parsed and stored | Partial | Nothing reads the selector. `Effect::onParameterClicked` receives every click. |
-| `FxParameterType` Array (-1) and Dictionary (-2) | `ParameterType` without them | Missing | — |
+| `FxParameterType` Array (-1) and Dictionary (-2) | `Value` arrays and maps, `ValueDictionary` | Replaced | FxGrip declares no parameter of either type. The two numbers name container values in the type enum, which `NSNumber parameterType` reads back. |
 | Float, Int, Percent, Angle, Toggle, Menu, String, Point, RGB, RGBA, Group, PushButton, Help, Custom | Lowered to the OpenFX parameter types | Parity | — |
 | FontMenu | `fontParam`: a string-valued choice where the host has one, otherwise a choice, over the `FontCatalog` families | Partial | A plain choice stores an index into this machine's list, so a project opened where the list differs can name another family. |
 | Gradient | `GradientData` (stops, sampling, blending, codec); `gradientParam` lowers to Custom; a kernel binds a 256-texel ramp on the CPU, Vulkan, Metal, and CUDA | Partial | The CUDA upload is tested on the fake driver only. No host shows an editor; the window view is the likely carrier. |
@@ -99,8 +99,8 @@ native window that hosts the real view on macOS.
 | Switch | Boolean | Parity | — |
 | Presets | Choice with Default, user, plug-in, Reveal, Save | Parity | — |
 | Analyzer | Push button that starts the analysis pass | Parity | — |
-| TrackingOpacity | Double | Partial | Nothing drives it to zero during analysis. |
-| Random | Integer | Partial | No reroll control. |
+| TrackingOpacity | A disabled Double that does not animate; `runAnalysis` holds it at 0 for the pass and restores it | Parity | — |
+| Random | Integer from `randomParam`; `rerollButton` declares the reload button, whose click writes a uniform draw in the range | Parity | — |
 | Curve, CurveSet (`FxGripCurveData`, `FxGripCurveLUT`, `FxGripCurveSetData`, editor views) | `Curve`: the curve value, the monotone cubic tables, and the keyed set with its keyframe blend | Partial, Companion | Needs an OpenFX form and a kernel binding for the table. The editor view belongs in the window. |
 | LiveImage | Accepted, omitted | Companion | Render publishes frames in memory. OpenFX renders in the host process, so the same route works. |
 | WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. The parameter types are accepted and omitted | Partial, Companion | The views belong in the window. |
@@ -143,8 +143,8 @@ native window that hosts the real view on macOS.
 | `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `CompressedImage`, `ImageCompression`: the immutable compressed image, layout conversion, serialization, the built-in LZ4 codec, on the Mac the Compression library's LZFSE, zlib, and LZMA and ImageIO's JPEG, HEIC, and AVIF in FxGrip's lossy envelope, on Linux zlib and liblzma opened at run time, the compression envelope, and the `ImageCodecs` seam | Partial | Windows has no lossy codec yet (WIC, section 5) and no LZFSE, zlib, or LZMA. Linux has no LZFSE and no lossy codec. The Metal texture bridge and the `NSImage` preview belong to the Mac module. OfxGrip's layouts are OpenFX's (RGBA, RGB, Alpha; 8-bit, 16-bit, half, float), so FxGrip's gray-alpha and 32-bit integer formats have no counterpart. |
 | `FxGripWatermark` | `Watermark` on CPU, Metal, OpenCL, and CUDA frames | Parity | — |
 | `FxGripTextImage`, `fxg_drawText:` | `TextImage`: text in a family, size, color, and weight into a premultiplied RGBA8 image, over CoreText on the Mac and GDI on Windows; the watermark keeps its 5×7 glyph font | Partial, Companion | Linux (FreeType) has no renderer yet. The Windows renderer is tested only by CI. The Metal upload belongs to the GPU backends. |
-| `fxg_compositeCIImage:` (`FxTileImage+FxGrip`) | None | Missing | An image composite with opacity onto a frame. |
-| `FxMatrix44` helpers, matrix pixel and image conversions, matrix coding | `toPixels` and `toCanonical` cover scale and pixel aspect | Missing | Arrives with Space. |
+| `fxg_compositeCIImage:` (`FxTileImage+FxGrip`) | `compositeOver`: a premultiplied overlay source-over onto a CPU frame with opacity, placed by its bounds | Partial | GPU frames: the composite belongs to the GPU backends. |
+| `FxMatrix44` helpers, matrix pixel and image conversions, matrix coding | `Float4x4` in `SpaceMath`; `toPixels` and `toCanonical` for the pixel and image rectangles; the scene snapshot codes its matrices | Replaced | OpenFX hands no tile transform matrix. Render scale and pixel aspect are the whole pixel transform. |
 
 ### 3.7 Extensions and state
 
@@ -302,7 +302,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 681. FxGrip has about 3,800.
+- Tests: OfxGrip has 689. FxGrip has about 3,800.
 - Documentation: OfxGrip has five documents. FxGrip has 63 DocC articles.
 
 ## 9. Order

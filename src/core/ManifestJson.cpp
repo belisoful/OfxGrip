@@ -295,6 +295,12 @@ Error readParameter(const Json& j, const std::string& path, ParameterSpec& out)
 	if (j.contains("selector")) {
 		out.selector = j["selector"].get<std::string>();
 	}
+	if (j.contains("alphaParameter")) {
+		out.alphaParameter = j["alphaParameter"].get<ParameterId>();
+	}
+	if (j.contains("alpha")) {
+		out.alpha = j["alpha"].get<double>();
+	}
 	// The kernel binding keys of a metadata record (KernelMetadata.hpp) ride on the meta map.
 	for (const auto& [json, meta] : {std::pair<const char*, const char*>{"constant", "kernelConstant"}, {"pixelUnits", "kernelPixelUnits"}, {"allowContinuousConstant", "kernelContinuousConstant"}}) {
 		if (j.contains(json)) {
@@ -461,6 +467,12 @@ Json writeParameter(const ParameterSpec& spec)
 	}
 	if (!spec.selector.empty()) {
 		j["selector"] = spec.selector;
+	}
+	if (spec.alphaParameter != kParameterIdNone) {
+		j["alphaParameter"] = spec.alphaParameter;
+	}
+	if (spec.alpha != 1.0) {
+		j["alpha"] = spec.alpha;
 	}
 	if (!spec.targetPresets.empty()) {
 		Json presets = Json::object();

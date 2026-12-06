@@ -111,6 +111,18 @@ float readComponent(const std::uint8_t* pixel, BitDepth depth, std::size_t compo
 /*! Writes one component from a float, clamping and rounding for integer depths. */
 void writeComponent(std::uint8_t* pixel, BitDepth depth, std::size_t component, float value) noexcept;
 
+/*! Composites `overlay` over `destination` with source-over: FxGrip's
+    `fxg_compositeCIImage:opacity:`. Introduced in OfxGrip 0.5.0.
+    @discussion Both images hold premultiplied color, as OpenFX frames do. The overlay's bounds
+    place it in the destination's pixel space, so a copy of its view with shifted bounds moves it.
+    `opacity`, clamped to [0, 1], scales the overlay's color and alpha.
+
+    - An RGB overlay counts as opaque, and an Alpha overlay as black.
+    - An RGB destination keeps no alpha, and an Alpha destination takes only the overlay's alpha.
+    - Only pixels inside both images and `window` change. An empty window means the destination's
+      bounds. */
+void compositeOver(const ImageView& overlay, float opacity, const ImageView& destination, const RectI& window = {});
+
 /*! Splits a window into horizontal bands and runs `work` on each through the threading
     callback, polling `abort` between bands. Returns `Cancelled` when aborted. */
 Error processBands(const RectI& window,

@@ -712,6 +712,11 @@ private:
 					logger_.warning("Analysis stopped: " + result.error.describe());
 				}
 			}
+			if (const auto link = spec->meta.find("reroll"); link != spec->meta.end() && link->second.is<std::string>()) {
+				if (Error rolled = effect.rerollRandom(link->second.as<std::string>(), args.time)) {
+					logger_.warning("Reroll failed: " + rolled.describe());
+				}
+			}
 			ChangeEvent clicked(EventId::ParameterClicked, id, args.name, args.time, args.reason);
 			e = effect.bus().post(clicked);
 			if (!e) {

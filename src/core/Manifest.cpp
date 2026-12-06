@@ -4,6 +4,7 @@
 
 #include <ofxgrip/core/Rules.hpp>
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <map>
@@ -338,6 +339,23 @@ ParameterSpec ParameterSpec::buttonParam(ParameterId id, std::string key, std::s
 	return spec;
 }
 
+ParameterSpec ParameterSpec::randomParam(ParameterId id, std::string key, std::string label, int defaultValue, int minimum, int maximum)
+{
+	ParameterSpec spec = base(id, std::move(key), ParameterType::Random, std::move(label));
+	spec.defaultValue = defaultValue;
+	spec.minimum = {static_cast<double>(minimum)};
+	spec.maximum = {static_cast<double>(maximum)};
+	return spec;
+}
+
+ParameterSpec ParameterSpec::rerollButton(ParameterId id, const ParameterSpec& random, std::string label)
+{
+	ParameterSpec spec = base(id, random.key + "Reroll", ParameterType::PushButton, std::move(label));
+	spec.parent = random.parent;
+	spec.meta["reroll"] = Value(random.key);
+	return spec;
+}
+
 ParameterSpec ParameterSpec::groupParam(ParameterId id, std::string key, std::string label, std::vector<ParameterSpec> children)
 {
 	ParameterSpec spec = base(id, std::move(key), ParameterType::Group, std::move(label));
@@ -504,6 +522,27 @@ Error EffectManifest::validate() const
 			}
 			if (!found) {
 				return fail("A parameter names a parent that is not a declared group", &spec);
+			}
+		}
+		if (const auto link = spec.meta.find("reroll"); link != spec.meta.end()) {
+			const std::string target = link->second.is<std::string>() ? link->second.as<std::string>() : std::string();
+			const auto random = std::find_if(flat.begin(), flat.end(), [&target](const ParameterSpec& other) { return other.key == target; });
+			if (spec.type != ParameterType::PushButton || random == flat.end() || random->type != ParameterType::Random) {
+				return fail("A reroll button names no Random parameter", &spec);
+			}
+		}
+		if (spec.alphaParameter != kParameterIdNone || spec.alpha != 1.0) {
+			if (spec.type != ParameterType::RGB) {
+				return fail("Only an RGB parameter takes an alpha or an alpha parameter", &spec);
+			}
+			if (spec.alpha < 0.0 || spec.alpha > 1.0) {
+				return fail("An RGB parameter's alpha lies outside 0 to 1", &spec);
+			}
+		}
+		if (spec.alphaParameter != kParameterIdNone) {
+			const auto source = std::find_if(flat.begin(), flat.end(), [&spec](const ParameterSpec& other) { return other.id == spec.alphaParameter; });
+			if (source == flat.end() || (source->type != ParameterType::Float && source->type != ParameterType::Percent)) {
+				return fail("An RGB parameter's alpha parameter is not a declared Float or Percent", &spec);
 			}
 		}
 		if (spec.type == ParameterType::Menu || spec.type == ParameterType::Presets) {

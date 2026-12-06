@@ -220,6 +220,52 @@ void writeComponent(std::uint8_t* pixel, BitDepth depth, std::size_t component, 
 	}
 }
 
+void compositeOver(const ImageView& overlay, float opacity, const ImageView& destination, const RectI& window)
+{
+	if (!overlay.valid() || !destination.valid() || overlay.desc.components == Components::None || destination.desc.components == Components::None) {
+		return;
+	}
+	const float scale = std::clamp(opacity, 0.0f, 1.0f);
+	if (scale <= 0.0f) {
+		return;
+	}
+	const RectI limit = window.empty() ? destination.desc.bounds : window.intersect(destination.desc.bounds);
+	const RectI area = limit.intersect(overlay.desc.bounds);
+	const Components from = overlay.desc.components;
+	const Components to = destination.desc.components;
+	const std::size_t toColor = to == Components::Alpha ? 0 : 3;
+	const std::size_t toAlpha = to == Components::RGBA ? 3 : (to == Components::Alpha ? 0 : 4);
+	for (int y = area.y1; y < area.y2; ++y) {
+		for (int x = area.x1; x < area.x2; ++x) {
+			const std::uint8_t* source = overlay.pixel(x, y);
+			std::uint8_t* target = destination.pixel(x, y);
+			if (source == nullptr || target == nullptr) {
+				continue;
+			}
+			float color[3] = {0, 0, 0};
+			float alpha = 1.0f;
+			if (from == Components::Alpha) {
+				alpha = readComponent(source, overlay.desc.depth, 0);
+			} else {
+				for (std::size_t c = 0; c < 3; ++c) {
+					color[c] = readComponent(source, overlay.desc.depth, c);
+				}
+				if (from == Components::RGBA) {
+					alpha = readComponent(source, overlay.desc.depth, 3);
+				}
+			}
+			alpha *= scale;
+			const float keep = 1.0f - alpha;
+			for (std::size_t c = 0; c < toColor; ++c) {
+				writeComponent(target, destination.desc.depth, c, color[c] * scale + readComponent(target, destination.desc.depth, c) * keep);
+			}
+			if (toAlpha < 4) {
+				writeComponent(target, destination.desc.depth, toAlpha, alpha + readComponent(target, destination.desc.depth, toAlpha) * keep);
+			}
+		}
+	}
+}
+
 Error processBands(const RectI& window,
                    unsigned bandCount,
                    const std::function<void(unsigned count, const std::function<void(unsigned index)>& fn)>& runParallel,

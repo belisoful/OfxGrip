@@ -7,6 +7,9 @@
 #include <ofxgrip/ofx/Descriptor.hpp>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <random>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -108,6 +111,25 @@ Error Effect::onParameterClicked(ParameterId)
 {
 	return Error::none();
 }
+Error Effect::rerollRandom(std::string_view key, Time time)
+{
+	for (const auto& [id, binding] : services_->bindings()) {
+		const ParameterSpec& spec = binding.spec;
+		if (spec.key != key || spec.type != ParameterType::Random) {
+			continue;
+		}
+		const double low = spec.minimum.empty() ? 0.0 : spec.minimum[0];
+		const double high = spec.maximum.empty() ? 2147483647.0 : spec.maximum[0];
+		const auto lowest = static_cast<std::int64_t>(std::ceil(std::min(low, high)));
+		const auto highest = static_cast<std::int64_t>(std::floor(std::max(low, high)));
+		std::random_device seed;
+		std::mt19937_64 engine(seed());
+		std::uniform_int_distribution<std::int64_t> draw(lowest, std::max(lowest, highest));
+		return services_->parameters().set(id, time, Value(static_cast<int>(draw(engine))));
+	}
+	return Error::make(ErrorCode::BadIndex, "No Random parameter has the key " + std::string(key));
+}
+
 Error Effect::onBuildSnapshot(RenderSnapshotBuilder&, const RenderInfo&)
 {
 	return Error::none();
@@ -269,7 +291,25 @@ FrameData* Effect::analysis()
 
 AnalysisResult Effect::runAnalysis(const AnalysisRequest& request)
 {
-	return ofxgrip::runAnalysis(*this, request);
+	// FxGrip holds every Tracking Opacity parameter at 0% for the pass, so a layer linked to one
+	// adds nothing to an analyzed frame.
+	std::vector<std::pair<ParameterId, Value>> held;
+	if (services_ != nullptr) {
+		ParameterService& params = services_->parameters();
+		for (const auto& [id, binding] : services_->bindings()) {
+			Value previous;
+			if (binding.spec.type == ParameterType::TrackingOpacity && params.getCurrent(id, previous).ok() && params.setCurrent(id, Value(0.0)).ok()) {
+				held.emplace_back(id, std::move(previous));
+			}
+		}
+	}
+	AnalysisResult result = ofxgrip::runAnalysis(*this, request);
+	for (const auto& [id, previous] : held) {
+		if (Error e = services_->parameters().setCurrent(id, previous)) {
+			services_->log().warning("Tracking Opacity was not restored: " + e.describe());
+		}
+	}
+	return result;
 }
 
 std::optional<Bytes> Effect::analysisRecordAt(Time time) const
@@ -336,9 +376,19 @@ RenderSnapshot Effect::buildSnapshot(const RenderInfo& info)
 			continue;
 		}
 		Value value;
-		if (params.get(id, info.time, value).ok()) {
-			builder.set(id, std::move(value));
+		if (!params.get(id, info.time, value).ok()) {
+			continue;
 		}
+		const ParameterSpec& spec = binding.spec;
+		if (const RGB* color = value.tryAs<RGB>(); color != nullptr && (spec.alphaParameter != kParameterIdNone || spec.alpha != 1.0)) {
+			double alpha = spec.alpha;
+			Value source;
+			if (spec.alphaParameter != kParameterIdNone && params.get(spec.alphaParameter, info.time, source).ok()) {
+				alpha = source.toDouble(alpha);
+			}
+			value = RGBA{color->r, color->g, color->b, alpha};
+		}
+		builder.set(id, std::move(value));
 	}
 	builder.setLicense(LicenseState::Unknown);
 	onBuildSnapshot(builder, full);

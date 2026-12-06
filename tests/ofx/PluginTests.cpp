@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <atomic>
 
 using namespace ofxgrip;
@@ -411,6 +412,93 @@ TEST_F(Fixture, PersistenceSurvivesSyncPrivateData)
 	EXPECT_NE(std::find(keys.begin(), keys.end(), "clicks"), keys.end());
 	EXPECT_NE(std::find(keys.begin(), keys.end(), std::string(VersioningExtension::kPersistenceKey)), keys.end());
 	EXPECT_NE(std::find(keys.begin(), keys.end(), std::string(MetaExtension::kPersistenceKey)), keys.end());
+}
+
+TEST(PluginRandom, ARerollButtonDrawsAValueInTheRandomParametersRange)
+{
+	enum : ParameterId { kSeed = 600, kSeedReroll = 601 };
+	EffectManifest m = testManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.reroll";
+	const ParameterSpec seed = ParameterSpec::randomParam(kSeed, "seed", "Seed", 5, 10, 20);
+	m.parameters.push_back(seed);
+	m.parameters.push_back(ParameterSpec::rerollButton(kSeedReroll, seed));
+	ASSERT_TRUE(m.validate().ok()) << m.validate().describe();
+
+	PluginRegistry::instance().clear();
+	trace().reset();
+	const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<TestEffect>>(m));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/reroll.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	Project project;
+	project.width = 16;
+	project.height = 8;
+	std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, project);
+	ASSERT_NE(instance, nullptr);
+	ASSERT_NE(instance->param("seedReroll"), nullptr);
+	std::set<int> seen;
+	for (int click = 0; click < 40; ++click) {
+		ASSERT_EQ(instance->instanceChanged("seedReroll"), kOfxStatOK);
+		const int value = static_cast<int>(instance->param("seed")->numericValueAt(0).at(0));
+		EXPECT_GE(value, 10);
+		EXPECT_LE(value, 20);
+		seen.insert(value);
+	}
+	EXPECT_GT(seen.size(), 3u) << "the draws vary";
+	instance.reset();
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
+TEST(PluginRandom, ARerollButtonMustNameARandomParameter)
+{
+	EffectManifest m = testManifest();
+	ParameterSpec gainReroll = ParameterSpec::rerollButton(602, testManifest().parameters.front());
+	m.parameters.push_back(gainReroll);
+	EXPECT_NE(m.validate().describe().find("reroll"), std::string::npos);
+}
+
+TEST(PluginRgbAlpha, TheSnapshotReadsAnRgbParametersAlphaFromItsSource)
+{
+	enum : ParameterId { kTint = 500, kTintAlpha = 501, kWash = 502 };
+	EffectManifest m = testManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.rgbalpha";
+	ParameterSpec tint = ParameterSpec::rgbParam(kTint, "tint", "Tint", {0.1, 0.2, 0.3});
+	tint.alphaParameter = kTintAlpha;
+	ParameterSpec wash = ParameterSpec::rgbParam(kWash, "wash", "Wash", {0.4, 0.5, 0.6});
+	wash.alpha = 0.3;
+	m.parameters.push_back(tint);
+	m.parameters.push_back(ParameterSpec::percentParam(kTintAlpha, "tintAlpha", "Tint Opacity", 0.4));
+	m.parameters.push_back(wash);
+	ASSERT_TRUE(m.validate().ok()) << m.validate().describe();
+
+	PluginRegistry::instance().clear();
+	const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<TestEffect>>(m));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/rgbalpha.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	Project project;
+	project.width = 16;
+	project.height = 8;
+	std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, project);
+	ASSERT_NE(instance, nullptr);
+	instance->setParam("tintAlpha", {0.0}, 0, true);
+	instance->setParam("tintAlpha", {0.8}, 10, true);
+	Effect* effect = static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData));
+	ASSERT_NE(effect, nullptr);
+	RenderInfo info;
+	info.time = 5.0;
+	const RenderSnapshot snapshot = effect->buildSnapshot(info);
+	EXPECT_DOUBLE_EQ(snapshot.rgba(kTint).a, 0.4) << "the source's value at the render time";
+	EXPECT_DOUBLE_EQ(snapshot.rgba(kTint).g, 0.2);
+	EXPECT_DOUBLE_EQ(snapshot.rgba(kWash).a, 0.3);
+	EXPECT_DOUBLE_EQ(snapshot.rgb(kWash).b, 0.6);
+	EXPECT_DOUBLE_EQ(snapshot.rgba(kColor).a, 1.0);
+	instance.reset();
+	host.unload();
+	PluginRegistry::instance().clear();
 }
 
 TEST_F(Fixture, SnapshotCarriesTimedValuesAndExtras)

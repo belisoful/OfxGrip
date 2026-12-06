@@ -161,3 +161,20 @@ TEST(ManifestJson, TargetPresetsRoundTrip)
 		EXPECT_FALSE(parseManifestJson(bad, out).ok()) << bad;
 	}
 }
+
+TEST(ManifestJson, AnRgbParameterKeepsItsAlphaSource)
+{
+	EffectManifest m;
+	ASSERT_TRUE(parseManifestJson(kSample, m).ok());
+	ParameterSpec tint = ParameterSpec::rgbParam(900, "tint", "Tint", {1, 1, 1});
+	tint.alphaParameter = 901;
+	tint.alpha = 0.5;
+	m.parameters.push_back(tint);
+	EffectManifest again;
+	ASSERT_TRUE(parseManifestJson(writeManifestJson(m), again).ok());
+	EXPECT_EQ(again.parameters.back().alphaParameter, 901u);
+	EXPECT_DOUBLE_EQ(again.parameters.back().alpha, 0.5);
+	EXPECT_EQ(again.parameters.front().alphaParameter, kParameterIdNone);
+	EXPECT_DOUBLE_EQ(again.parameters.front().alpha, 1.0);
+}
+

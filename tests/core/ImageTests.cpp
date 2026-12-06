@@ -134,3 +134,74 @@ TEST(Image, GpuApiNames)
 	EXPECT_EQ(g.api, GpuApi::None);
 	EXPECT_FALSE(g.needsIntermediateCopy);
 }
+
+namespace {
+
+void fill(const ImageView& view, std::initializer_list<float> values)
+{
+	for (int y = view.desc.bounds.y1; y < view.desc.bounds.y2; ++y) {
+		for (int x = view.desc.bounds.x1; x < view.desc.bounds.x2; ++x) {
+			std::size_t c = 0;
+			for (float v : values) {
+				writeComponent(view.pixel(x, y), view.desc.depth, c++, v);
+			}
+		}
+	}
+}
+
+float at(const ImageView& view, int x, int y, std::size_t c)
+{
+	return readComponent(view.pixel(x, y), view.desc.depth, c);
+}
+
+}  // namespace
+
+TEST(ImageComposite, SourceOverScalesTheOverlayByTheOpacity)
+{
+	ImageBuffer frame(desc(4, 4, BitDepth::Float));
+	fill(frame.view(), {0.2f, 0.4f, 0.6f, 1.0f});
+	ImageBuffer overlay(desc(2, 2, BitDepth::Float));
+	fill(overlay.view(), {0.5f, 0.0f, 0.25f, 0.5f});
+	ImageView placed = overlay.view();
+	placed.desc.bounds = {1, 1, 3, 3};
+	compositeOver(placed, 0.5f, frame.view());
+	// a = 0.25; out = overlay × 0.5 + frame × 0.75.
+	EXPECT_FLOAT_EQ(at(frame.view(), 1, 1, 0), 0.25f + 0.15f);
+	EXPECT_FLOAT_EQ(at(frame.view(), 2, 2, 1), 0.0f + 0.3f);
+	EXPECT_FLOAT_EQ(at(frame.view(), 2, 1, 2), 0.125f + 0.45f);
+	EXPECT_FLOAT_EQ(at(frame.view(), 1, 2, 3), 0.25f + 0.75f);
+	EXPECT_FLOAT_EQ(at(frame.view(), 0, 0, 0), 0.2f) << "outside the overlay";
+	EXPECT_FLOAT_EQ(at(frame.view(), 3, 3, 1), 0.4f) << "outside the overlay";
+}
+
+TEST(ImageComposite, TheWindowAndAZeroOpacityLimitTheChange)
+{
+	ImageBuffer frame(desc(4, 1, BitDepth::UInt8));
+	fill(frame.view(), {0, 0, 0, 0});
+	ImageBuffer overlay(desc(4, 1, BitDepth::Float));
+	fill(overlay.view(), {1, 1, 1, 1});
+	compositeOver(overlay.view(), 0.0f, frame.view());
+	EXPECT_EQ(frame.view().pixel(0, 0)[0], 0);
+	compositeOver(overlay.view(), 1.0f, frame.view(), RectI{2, 0, 3, 1});
+	EXPECT_EQ(frame.view().pixel(1, 0)[0], 0);
+	EXPECT_EQ(frame.view().pixel(2, 0)[0], 255);
+	EXPECT_EQ(frame.view().pixel(2, 0)[3], 255);
+	EXPECT_EQ(frame.view().pixel(3, 0)[0], 0);
+}
+
+TEST(ImageComposite, ComponentLayoutsMix)
+{
+	ImageBuffer rgbFrame(desc(1, 1, BitDepth::Float, Components::RGB));
+	fill(rgbFrame.view(), {1, 1, 1});
+	ImageBuffer mask(desc(1, 1, BitDepth::Float, Components::Alpha));
+	fill(mask.view(), {0.5f});
+	compositeOver(mask.view(), 1.0f, rgbFrame.view());
+	EXPECT_FLOAT_EQ(at(rgbFrame.view(), 0, 0, 0), 0.5f) << "an alpha overlay is black";
+
+	ImageBuffer alphaFrame(desc(1, 1, BitDepth::Float, Components::Alpha));
+	fill(alphaFrame.view(), {0.5f});
+	ImageBuffer opaque(desc(1, 1, BitDepth::Float, Components::RGB));
+	fill(opaque.view(), {0.3f, 0.3f, 0.3f});
+	compositeOver(opaque.view(), 0.5f, alphaFrame.view());
+	EXPECT_FLOAT_EQ(at(alphaFrame.view(), 0, 0, 0), 0.75f) << "an RGB overlay is opaque";
+}

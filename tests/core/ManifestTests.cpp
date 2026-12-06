@@ -299,3 +299,27 @@ TEST(Manifest, TheDefaultSelectionsTargetPresetsApplyToTheDeclarations)
 	EXPECT_EQ(detail->defaultValue, Value(9.0));
 	EXPECT_EQ(m.find("absent"), nullptr);
 }
+
+TEST(Manifest, AnRgbAlphaSourceIsAFloatOrPercent)
+{
+	EffectManifest m = validManifest();
+	ParameterSpec tint = ParameterSpec::rgbParam(300, "tint", "Tint", {1, 1, 1});
+	tint.alphaParameter = 100;
+	m.parameters.push_back(tint);
+	EXPECT_TRUE(m.validate().ok()) << m.validate().describe();
+
+	m.parameters.back().alphaParameter = 101;
+	EXPECT_NE(m.validate().describe().find("Float or Percent"), std::string::npos) << "a menu is no alpha source";
+	m.parameters.back().alphaParameter = 999;
+	EXPECT_FALSE(m.validate().ok()) << "an undeclared source";
+	m.parameters.back().alphaParameter = kParameterIdNone;
+	m.parameters.back().alpha = 1.5;
+	EXPECT_FALSE(m.validate().ok());
+
+	m = validManifest();
+	ParameterSpec gain = ParameterSpec::floatParam(301, "level", "Level", 1, 0, 1);
+	gain.alpha = 0.5;
+	m.parameters.push_back(gain);
+	EXPECT_NE(m.validate().describe().find("Only an RGB"), std::string::npos);
+}
+
