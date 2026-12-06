@@ -625,6 +625,7 @@ private:
 			logger_.error("Create instance failed: " + e.describe());
 			return errorToStatus(e);
 		}
+		services->repairFontMenus();
 		OfxPropertySetHandle props = nullptr;
 		if (suites_.imageEffect->getPropertySet(handle, &props) != kOfxStatOK) {
 			return kOfxStatErrBadHandle;
@@ -697,6 +698,9 @@ private:
 				return kOfxStatOK;
 			}
 			spec = services.parameters().spec(id);
+			if (spec != nullptr && spec->type == ParameterType::FontMenu) {
+				services.recordFontFamily(id);
+			}
 		}
 		ChangeEvent event(EventId::InstanceChanged, id, args.name, args.time, args.reason);
 		event.renderScale = toEffectScale(args.renderScale, services.canonicalScale());

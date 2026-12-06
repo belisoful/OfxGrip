@@ -2095,7 +2095,7 @@ std::vector<std::string> testFamilies()
 }
 
 struct FontAndPathRun {
-	explicit FontAndPathRun(HostOptions options)
+	explicit FontAndPathRun(HostOptions options, const std::function<void(minihost::ParamSet&)>& restore = {})
 	: host(std::move(options))
 	{
 		setFontCatalogProvider(testFamilies);
@@ -2108,7 +2108,7 @@ struct FontAndPathRun {
 		EXPECT_GE(index, 0);
 		EXPECT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
 		EXPECT_EQ(host.describe(), kOfxStatOK);
-		instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+		instance = host.createInstance(kOfxImageEffectContextFilter, Project{}, {}, restore);
 	}
 	~FontAndPathRun()
 	{
@@ -2150,6 +2150,64 @@ TEST(FontMenu, AChoiceListsTheFamiliesAndReadsAsTheFamilyName)
 	EXPECT_EQ(read.as<std::string>(), "Gamma");
 }
 
+TEST(FontMenu, AChoiceKeepsTheFamilyNameInAHiddenString)
+{
+	FontAndPathRun run(HostOptions::spec());
+	ASSERT_NE(run.instance, nullptr);
+	minihost::Param* family = run.instance->param(fontFamilyParameterName("font"));
+	ASSERT_NE(family, nullptr);
+	EXPECT_EQ(family->type(), kOfxParamTypeString);
+	EXPECT_EQ(family->props().getInt(kOfxParamPropSecret), 1);
+	EXPECT_EQ(family->props().getInt(kOfxParamPropAnimates), 0);
+	EXPECT_EQ(family->stringValueAt(0), "Beta");
+
+	ParameterService& params = run.effect()->services().parameters();
+	{
+		EditScope scope(run.effect()->services(), "test edit");
+		EXPECT_TRUE(params.setCurrent(kFontParameter, Value(std::string("Alpha"))).ok());
+	}
+	EXPECT_EQ(family->stringValueAt(0), "Alpha") << "a write through the services records the family";
+
+	run.instance->setParam("font", {2});
+	EXPECT_EQ(run.instance->instanceChanged("font"), kOfxStatOK);
+	EXPECT_EQ(family->stringValueAt(0), "Gamma") << "a user edit records the family";
+}
+
+TEST(FontMenu, ANewInstanceSelectsTheStoredFamilyByName)
+{
+	// The project was saved where the list put Gamma at index 0, so the index it kept is 0.
+	FontAndPathRun run(HostOptions::spec(), [](minihost::ParamSet& set) {
+		set.find("font")->setNumericValue({0});
+		set.find(fontFamilyParameterName("font"))->setStringValue("Gamma");
+	});
+	ASSERT_NE(run.instance, nullptr);
+	EXPECT_EQ(run.instance->param("font")->numericValueAt(0), (std::vector<double>{2}));
+	Value read;
+	ASSERT_TRUE(run.effect()->services().parameters().getCurrent(kFontParameter, read).ok());
+	EXPECT_EQ(read.as<std::string>(), "Gamma");
+}
+
+TEST(FontMenu, AMissingFamilyKeepsTheMenuAndTheStoredName)
+{
+	FontAndPathRun run(HostOptions::spec(), [](minihost::ParamSet& set) {
+		set.find("font")->setNumericValue({0});
+		set.find(fontFamilyParameterName("font"))->setStringValue("Delta");
+	});
+	ASSERT_NE(run.instance, nullptr);
+	EXPECT_EQ(run.instance->param("font")->numericValueAt(0), (std::vector<double>{0}));
+	EXPECT_EQ(run.instance->param(fontFamilyParameterName("font"))->stringValueAt(0), "Delta");
+}
+
+TEST(FontMenu, AnEmptyStoredFamilyRecordsTheMenusFamily)
+{
+	FontAndPathRun run(HostOptions::spec(), [](minihost::ParamSet& set) {
+		set.find("font")->setNumericValue({2});
+		set.find(fontFamilyParameterName("font"))->setStringValue("");
+	});
+	ASSERT_NE(run.instance, nullptr);
+	EXPECT_EQ(run.instance->param(fontFamilyParameterName("font"))->stringValueAt(0), "Gamma");
+}
+
 TEST(FontMenu, AStringChoiceHostKeepsTheFamilyName)
 {
 	HostOptions options = HostOptions::spec();
@@ -2161,6 +2219,7 @@ TEST(FontMenu, AStringChoiceHostKeepsTheFamilyName)
 	EXPECT_EQ(font->type(), kOfxParamTypeStrChoice);
 	EXPECT_EQ(font->props().getStrings(kOfxParamPropChoiceEnum), (std::vector<std::string>{"Alpha", "Beta", "Gamma"}));
 	EXPECT_EQ(font->stringValueAt(0), "Beta");
+	EXPECT_EQ(run.instance->param(fontFamilyParameterName("font")), nullptr) << "the host keeps the name itself";
 
 	ParameterService& params = run.effect()->services().parameters();
 	{

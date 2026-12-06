@@ -37,6 +37,13 @@ struct LoweringReport {
 /*! The OpenFX parameter type a manifest type lowers to, or null when it has no form. */
 const char* ofxParameterTypeFor(ParameterType type, const HostProfile& profile) noexcept;
 
+/*! The name of the hidden string parameter that keeps a font menu's family name.
+    @discussion A host without string-valued choices stores the menu as an index into this
+    machine's font list. The adapter declares this string beside the menu and keeps the family
+    name in it, so an instance created where the list differs finds its family again. Introduced
+    in OfxGrip 0.5.0. */
+std::string fontFamilyParameterName(std::string_view key);
+
 /*! Sanitizes a label for hosts whose plug-in cache writer escapes only quotes (Q-OFX-ANY-001).
     Strict mode keeps printable ASCII except `<`, `>`, and `&`. */
 std::string sanitizeLabel(const std::string& text, bool strict);

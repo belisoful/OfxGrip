@@ -193,7 +193,9 @@ struct ParameterSpec {
 	static ParameterSpec rerollButton(ParameterId id, const ParameterSpec& random, std::string label = "Randomize");
 	static ParameterSpec groupParam(ParameterId id, std::string key, std::string label, std::vector<ParameterSpec> children = {});
 	/*! A font family menu. The value is the family name. Empty `options` list the system's
-	    families at describe (`FontCatalog.hpp`). Introduced in OfxGrip 0.5.0. */
+	    families at describe (`FontCatalog.hpp`). A host without string-valued choices stores an
+	    index, and the adapter keeps the family name in a hidden string beside the menu.
+	    Introduced in OfxGrip 0.5.0. */
 	static ParameterSpec fontParam(ParameterId id, std::string key, std::string label, std::string defaultFamily = {});
 	/*! A path. The value is base64 of `PathData::encode`, the text a Custom parameter holds.
 	    Introduced in OfxGrip 0.5.0. */

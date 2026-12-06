@@ -62,8 +62,8 @@ It holds:
 | Physics core: FMM, particle variation, motion, interaction, simulation store | core C++ | core C++ | core C++ |
 | Scene description and engine seam (`SceneEngine`) | core | core | core |
 | Particle and layer-plane renderer | Slang kernels on every backend | same | same |
-| Full scene engine | SceneKit, then RealityKit | **Decision S1** | **Decision S1** |
-| Rigid-body physics | SceneKit and RealityKit physics | **Decision S1** | **Decision S1** |
+| Full scene engine | SceneKit, then RealityKit | None (S1) | None (S1) |
+| Rigid-body physics | SceneKit and RealityKit physics | None (S1) | None (S1) |
 
 - The core port replaces `simd` with small `Vec3`, `Quat`, and `Mat4` types in core, and
   libdispatch with `ThreadingService::parallelFor`.
@@ -80,15 +80,14 @@ It holds:
 - SceneKit renders into a Metal texture. Resolve hands OfxGrip Metal buffers, so the engine blits
   the texture into the destination buffer on the host's queue.
 
-**Decision S1: the full scene engine on Windows and Linux.**
+**Decision S1: the full scene engine on Windows and Linux.** Decided 2026-12-06: none.
 
-- a. None. Windows and Linux get the kernel renderer for particles and the layer plane. Rigid
-  bodies and authored scenes stay Mac-only. Recommended: it covers what FxGrip draws itself,
-  and adds no dependency.
-- b. A third-party engine (Filament or bgfx for rendering, Jolt for rigid bodies). Full parity,
-  at the cost of large dependencies opened per platform.
-- c. OfxGrip's own mesh renderer and rigid-body solver. Full control, and the largest amount of
-  new code.
+- Windows and Linux get the kernel renderer for particles and the layer plane.
+- Authored scenes and rigid bodies stay Mac-only.
+- `makeSceneKitEngine` returns null off the Mac. An effect given it draws its particles and
+  layer plane with the kernel renderer there, on CPU frames.
+- The options set aside were a third-party engine (Filament or bgfx, Jolt) and OfxGrip's own
+  mesh renderer and rigid-body solver. Each adds a large dependency or a large body of new code.
 
 ## 5. Determinism
 
@@ -157,4 +156,4 @@ Consequences:
    `FxGripSceneKitEffect` with the SceneKit engine; such an effect renders CPU frames only.
 6. Add the RealityKit engine after decision 7, with its post pass (motion blur and depth of field)
    as Slang kernels so every platform gets it.
-7. Act on decision S1.
+7. Decision S1. Done: Windows and Linux keep the kernel renderer, and full scenes stay Mac-only.

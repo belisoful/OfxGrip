@@ -77,6 +77,9 @@ struct ParameterBinding {
 	ParameterSpec spec;
 	OfxParamHandle handle{nullptr};
 	PropertySet properties;
+	/*! The hidden string that keeps a font menu's family name (`fontFamilyParameterName`), or
+	    null. Introduced in OfxGrip 0.5.0. */
+	OfxParamHandle familyHandle{nullptr};
 };
 
 /*! The services. */
@@ -106,6 +109,15 @@ public:
 
 	/*! Fetches the parameter and clip handles. Called once after the instance exists. */
 	Error bind();
+	/*! Copies a font menu's current family into its hidden family string. The adapter calls it
+	    when the host reports a change to the menu. Introduced in OfxGrip 0.5.0. */
+	void recordFontFamily(ParameterId id);
+	/*! Points each font menu back at the family its hidden string names.
+	    @discussion Called at instance creation. A menu whose stored family is in this machine's
+	    list selects it. A menu with no stored family records its current one. A family missing
+	    from the list leaves the menu and the stored name as they are, so the instance finds the
+	    family again where it is installed. Introduced in OfxGrip 0.5.0. */
+	void repairFontMenus();
 	void setPhase(Phase phase) noexcept { threadPhase_ = phase; }
 	/*! Restores the calling thread's previous phase on scope exit. */
 	class PhaseScope {

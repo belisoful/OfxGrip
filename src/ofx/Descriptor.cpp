@@ -262,6 +262,24 @@ std::vector<std::string> fontMenuFamilies(const ParameterSpec& spec, std::option
 	return names;
 }
 
+// The hidden string beside a font menu that the host stores as an index.
+Error defineFontFamilyParameter(const ParameterSpec& spec, const std::string& family, const Suites& suites, OfxParamSetHandle paramSet, LoweringReport& report)
+{
+	const std::string name = fontFamilyParameterName(spec.key);
+	OfxPropertySetHandle handle = nullptr;
+	if (suites.parameter->paramDefine(paramSet, kOfxParamTypeString, name.c_str(), &handle) != kOfxStatOK || handle == nullptr) {
+		return Error::make(ErrorCode::HostCall, "Parameter definition failed").with("parameter", name).with("type", kOfxParamTypeString);
+	}
+	const PropertySet props(suites.property, handle);
+	props.trySetString(kOfxPropLabel, sanitizeLabel(spec.label.empty() ? spec.key : spec.label, true), &report.rejectedProperties);
+	props.trySetInt(kOfxParamPropSecret, 1, &report.rejectedProperties);
+	props.trySetInt(kOfxParamPropAnimates, 0, &report.rejectedProperties);
+	props.trySetInt(kOfxParamPropPersistant, 1, &report.rejectedProperties);
+	props.trySetInt(kOfxParamPropEvaluateOnChange, 0, &report.rejectedProperties);
+	props.trySetString(kOfxParamPropStringMode, kOfxParamStringIsSingleLine, &report.rejectedProperties);
+	return props.setString(kOfxParamPropDefault, family);
+}
+
 Error lowerFontMenu(const ParameterSpec& spec, const std::vector<std::string>& families, const std::string& ofxType, const PropertySet& props, LoweringReport& report)
 {
 	if (Error e = props.setStrings(kOfxParamPropChoiceOption, families)) {
@@ -280,6 +298,11 @@ Error lowerFontMenu(const ParameterSpec& spec, const std::vector<std::string>& f
 }
 
 }  // namespace
+
+std::string fontFamilyParameterName(std::string_view key)
+{
+	return "ofxgrip_family_" + std::string(key);
+}
 
 const char* ofxParameterTypeFor(ParameterType type, const HostProfile& profile) noexcept
 {
@@ -618,6 +641,13 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 		} else if (spec.type == ParameterType::FontMenu) {
 			if (Error e = lowerFontMenu(spec, families, type, props, report)) {
 				return e;
+			}
+			if (type == kOfxParamTypeChoice) {
+				const int index = props.getInt(kOfxParamPropDefault, 0, 0);
+				const std::string family = index >= 0 && static_cast<std::size_t>(index) < families.size() ? families[static_cast<std::size_t>(index)] : std::string();
+				if (Error e = defineFontFamilyParameter(spec, family, suites, paramSet, report)) {
+					return e;
+				}
 			}
 		} else if (type == kOfxParamTypeChoice) {
 			std::vector<ChoiceOption> options = spec.options;

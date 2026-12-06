@@ -81,7 +81,7 @@ module (section 5).
 | Click selectors (`FxGripParameterUtility`) | `ParameterSpec::selector` names an action from `Effect::setClickAction`. A click posts `ParameterClicked`, calls `onParameterClicked`, then runs the named action in place of the button's default action | Parity | OpenFX clicks arrive as instance changes, so no synthesized selector exists. |
 | `FxParameterType` Array (-1) and Dictionary (-2) | `Value` arrays and maps, `ValueDictionary` | Replaced | FxGrip declares no parameter of either type. The two numbers name container values in the type enum, which `NSNumber parameterType` reads back. |
 | Float, Int, Percent, Angle, Toggle, Menu, String, Point, RGB, RGBA, Group, PushButton, Help, Custom | Lowered to the OpenFX parameter types | Parity | — |
-| FontMenu | `fontParam`: a string-valued choice where the host has one, otherwise a choice, over the `FontCatalog` families | Partial | A plain choice stores an index into this machine's list, so a project opened where the list differs can name another family. |
+| FontMenu | `fontParam`: a string-valued choice where the host has one, otherwise a choice, over the `FontCatalog` families. Beside a plain choice, a hidden string (`fontFamilyParameterName`) keeps the family name, and a new instance selects that family by name in this machine's list | Parity | A family missing from the list leaves the menu where it is and keeps the stored name. |
 | Gradient | `GradientData` (stops, sampling, blending, codec); `gradientParam` lowers to Custom; a kernel binds a 256-texel ramp on the CPU, Vulkan, Metal, and CUDA | Partial | The CUDA upload is tested on the fake driver only. No host shows an editor; the window view is the likely carrier. |
 | Histogram | `HistogramLevels` (per-channel levels, codec, blending); `histogramParam` lowers to Custom | Partial | No host shows an editor; the window view is the likely carrier. |
 | ImageRef | An optional input clip named by the parameter's key (`EffectManifest::effectiveClips`), read with `RenderContext::input(key)` | Partial | A generator takes no input clip, so its image well has no OpenFX form. |
@@ -267,8 +267,8 @@ Open design points:
 - The scene source on an OpenFX host is a camera and light parameter set, replaced by a host
   camera where a probe finds one.
 - A kernel renderer draws the layer plane and particles on every backend. SceneKit and
-  RealityKit are the Mac's full scene engines. The full engine on Windows and Linux is decision
-  S1.
+  RealityKit are the Mac's full scene engines. Full scenes and rigid bodies stay Mac-only
+  (decision S1). Windows and Linux draw particles and the layer plane with the kernel renderer.
 - The bake persists through `FrameData` and checks its input signature.
 
 ## 7. Final Cut Pro integration on an OpenFX host
@@ -302,7 +302,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 704. FxGrip has about 3,800.
+- Tests: OfxGrip has 708. FxGrip has about 3,800.
 - Documentation: OfxGrip has five documents. FxGrip has 63 DocC articles.
 
 ## 9. Order

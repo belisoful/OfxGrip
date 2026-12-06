@@ -671,6 +671,9 @@ struct OfxHostServices::Impl {
 					}
 					const int index = static_cast<int>(found - families.begin());
 					status = timed ? suite->paramSetValueAtTime(b->handle, time, index) : suite->paramSetValue(b->handle, index);
+					if (status == kOfxStatOK && b->familyHandle != nullptr) {
+						suite->paramSetValue(b->familyHandle, s.c_str());
+					}
 					break;
 				}
 				status = timed ? suite->paramSetValueAtTime(b->handle, time, s.c_str()) : suite->paramSetValue(b->handle, s.c_str());
@@ -1262,6 +1265,13 @@ Error OfxHostServices::bind()
 		binding.spec = spec;
 		binding.handle = handle;
 		binding.properties = PropertySet(suites_.property, props);
+		if (spec.type == ParameterType::FontMenu && std::string_view(ofxParameterTypeFor(spec.type, profile_)) == kOfxParamTypeChoice) {
+			OfxParamHandle family = nullptr;
+			const std::string familyName = fontFamilyParameterName(spec.key);
+			if (suites_.parameter->paramGetHandle(paramSet_, familyName.c_str(), &family, nullptr) == kOfxStatOK) {
+				binding.familyHandle = family;
+			}
+		}
 		idsByKey_[spec.key] = spec.id;
 		orderedIds_.push_back(spec.id);
 		bindings_[spec.id] = std::move(binding);
@@ -1348,6 +1358,68 @@ PropertySet OfxHostServices::clipProperties(std::string_view name) const
 		return {};
 	}
 	return PropertySet(suites_.property, props);
+}
+
+namespace {
+
+std::string fontMenuFamily(const Suites& suites, const ParameterBinding& b)
+{
+	int index = 0;
+	if (suites.parameter->paramGetValue(b.handle, &index) != kOfxStatOK) {
+		return std::string();
+	}
+	return b.properties.getString(kOfxParamPropChoiceOption, std::string(), index);
+}
+
+std::string storedFontFamily(const Suites& suites, const ParameterBinding& b)
+{
+	char* text = nullptr;
+	if (suites.parameter->paramGetValue(b.familyHandle, &text) != kOfxStatOK || text == nullptr) {
+		return std::string();
+	}
+	return std::string(text);
+}
+
+}  // namespace
+
+void OfxHostServices::recordFontFamily(ParameterId id)
+{
+	const ParameterBinding* b = binding(id);
+	if (b == nullptr || b->familyHandle == nullptr) {
+		return;
+	}
+	const std::string family = fontMenuFamily(suites_, *b);
+	if (family.empty() || family == storedFontFamily(suites_, *b)) {
+		return;
+	}
+	suites_.parameter->paramSetValue(b->familyHandle, family.c_str());
+}
+
+void OfxHostServices::repairFontMenus()
+{
+	for (const auto& [id, b] : bindings_) {
+		if (b.familyHandle == nullptr) {
+			continue;
+		}
+		const std::string stored = storedFontFamily(suites_, b);
+		if (stored.empty()) {
+			recordFontFamily(id);
+			continue;
+		}
+		const std::vector<std::string> families = b.properties.getStrings(kOfxParamPropChoiceOption);
+		const auto found = std::find(families.begin(), families.end(), stored);
+		if (found == families.end()) {
+			logger_.warning("The font family " + stored + " of " + b.spec.key + " is not installed");
+			continue;
+		}
+		const int index = static_cast<int>(found - families.begin());
+		int current = -1;
+		suites_.parameter->paramGetValue(b.handle, &current);
+		if (current != index) {
+			const WriteScope scope(*this, id);
+			suites_.parameter->paramSetValue(b.handle, index);
+		}
+	}
 }
 
 const ParameterBinding* OfxHostServices::binding(ParameterId id) const noexcept
