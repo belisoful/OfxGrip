@@ -29,6 +29,13 @@ OFXGRIP_NAMESPACE_BEGIN
 
 namespace {
 
+/*! The render scale the effect sees when its canonical coordinates are `k` times the host's
+    (Q-RESOLVE-041). */
+Point2D toEffectScale(Point2D hostScale, double k) noexcept
+{
+	return {hostScale.x / k, hostScale.y / k};
+}
+
 /*! The plug-ins of this binary that are between their load and unload actions. */
 std::atomic<int> loadedPlugins{0};
 
@@ -318,7 +325,8 @@ private:
 		case Action::BeginSequenceRender:
 		case Action::EndSequenceRender: {
 			OfxHostServices::PhaseScope scope(services, Phase::Render);
-			const SequenceRenderArgs args = readSequenceRenderArgs(in);
+			SequenceRenderArgs args = readSequenceRenderArgs(in);
+			args.renderScale = toEffectScale(args.renderScale, services.canonicalScale());
 			const bool begin = action == Action::BeginSequenceRender;
 			Error e = begin ? effect->onBeginSequenceRender(args) : effect->onEndSequenceRender(args);
 			PlainEvent event(begin ? EventId::BeginSequenceRender : EventId::EndSequenceRender);
@@ -591,7 +599,7 @@ private:
 			spec = services.parameters().spec(id);
 		}
 		ChangeEvent event(EventId::InstanceChanged, id, args.name, args.time, args.reason);
-		event.renderScale = args.renderScale;
+		event.renderScale = toEffectScale(args.renderScale, services.canonicalScale());
 		Error e = effect.bus().post(event);
 		if (!e) {
 			e = effect.onInstanceChanged(event);
@@ -672,7 +680,9 @@ private:
 	OfxStatus regionOfDefinition(Effect& effect, const PropertySet& in, const PropertySet& out)
 	{
 		OfxHostServices::PhaseScope scope(effect.ofxServices(), Phase::Geometry);
-		const RegionArgs args = readRegionArgs(in, false);
+		RegionArgs args = readRegionArgs(in, false);
+		const double k = effect.ofxServices().canonicalScale();
+		args.renderScale = toEffectScale(args.renderScale, k);
 		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, args.time, args.renderScale, Field::None, {}, false, false, false));
 		RectD rod;
 		bool handled = false;
@@ -682,7 +692,7 @@ private:
 		if (!handled) {
 			return kOfxStatReplyDefault;
 		}
-		if (Error e = out.setDoubles(kOfxImageEffectPropRegionOfDefinition, {rod.x1, rod.y1, rod.x2, rod.y2})) {
+		if (Error e = out.setDoubles(kOfxImageEffectPropRegionOfDefinition, {rod.x1 / k, rod.y1 / k, rod.x2 / k, rod.y2 / k})) {
 			return statusOf(e);
 		}
 		return kOfxStatOK;
@@ -691,7 +701,10 @@ private:
 	OfxStatus regionsOfInterest(Effect& effect, const PropertySet& in, const PropertySet& out)
 	{
 		OfxHostServices::PhaseScope scope(effect.ofxServices(), Phase::Geometry);
-		const RegionArgs args = readRegionArgs(in, true);
+		RegionArgs args = readRegionArgs(in, true);
+		const double k = effect.ofxServices().canonicalScale();
+		args.renderScale = toEffectScale(args.renderScale, k);
+		args.regionOfInterest = {args.regionOfInterest.x1 * k, args.regionOfInterest.y1 * k, args.regionOfInterest.x2 * k, args.regionOfInterest.y2 * k};
 		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, args.time, args.renderScale, Field::None, {}, false, false, false));
 		std::map<std::string, RectD> regions;
 		bool handled = false;
@@ -703,7 +716,7 @@ private:
 		}
 		for (const auto& [clip, rect] : regions) {
 			const std::string name = "OfxImageClipPropRoI_" + clip;
-			out.setDoubles(name.c_str(), {rect.x1, rect.y1, rect.x2, rect.y2});
+			out.setDoubles(name.c_str(), {rect.x1 / k, rect.y1 / k, rect.x2 / k, rect.y2 / k});
 		}
 		return kOfxStatOK;
 	}
@@ -745,7 +758,8 @@ private:
 	OfxStatus isIdentity(Effect& effect, const PropertySet& in, const PropertySet& out)
 	{
 		OfxHostServices::PhaseScope scope(effect.ofxServices(), Phase::Geometry);
-		const IsIdentityArgs args = readIsIdentityArgs(in);
+		IsIdentityArgs args = readIsIdentityArgs(in);
+		args.renderScale = toEffectScale(args.renderScale, effect.ofxServices().canonicalScale());
 		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, args.time, args.renderScale, args.field, args.renderWindow, false, false, false));
 		std::string clip;
 		Time time = args.time;
@@ -803,7 +817,8 @@ private:
 	{
 		OfxHostServices& services = effect.ofxServices();
 		OfxHostServices::PhaseScope scope(services, Phase::Render);
-		const RenderArgs args = readRenderArgs(in);
+		RenderArgs args = readRenderArgs(in);
+		args.renderScale = toEffectScale(args.renderScale, services.canonicalScale());
 		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, args.time, args.renderScale, args.field, args.renderWindow, args.draft, args.interactive, args.sequentialStatus));
 
 		OfxImageClipHandle outputClip = services.clipHandle(kOfxImageEffectOutputClipName);

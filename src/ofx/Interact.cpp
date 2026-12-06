@@ -25,6 +25,38 @@ Point2D readPoint(const PropertySet& in, const char* name, Point2D fallback)
 	return v.size() == 2 ? Point2D{v[0], v[1]} : fallback;
 }
 
+/*! A kit that scales every point by a factor and forwards the call. The factor maps the
+    effect's canonical units to the host's (Q-RESOLVE-041). */
+class ScaledDrawKit final : public DrawKit {
+public:
+	ScaledDrawKit(DrawKit& inner, double factor) : inner_(inner), factor_(factor) {}
+	OverlayColor standardColor(OverlayColorRole role) override { return inner_.standardColor(role); }
+	void setColor(const OverlayColor& color) override { inner_.setColor(color); }
+	void setLineWidth(float width) override { inner_.setLineWidth(width); }
+	void setStipple(OverlayStipple pattern) override { inner_.setStipple(pattern); }
+	void lines(const std::vector<Point2D>& points) override { inner_.lines(scaled(points)); }
+	void lineStrip(const std::vector<Point2D>& points) override { inner_.lineStrip(scaled(points)); }
+	void lineLoop(const std::vector<Point2D>& points) override { inner_.lineLoop(scaled(points)); }
+	void rectangle(const Point2D& a, const Point2D& b) override { inner_.rectangle(scaled(a), scaled(b)); }
+	void polygon(const std::vector<Point2D>& points) override { inner_.polygon(scaled(points)); }
+	void ellipse(const Point2D& a, const Point2D& b) override { inner_.ellipse(scaled(a), scaled(b)); }
+	void text(const std::string& utf8, const Point2D& position, OverlayTextAlign align) override { inner_.text(utf8, scaled(position), align); }
+
+private:
+	Point2D scaled(const Point2D& p) const noexcept { return {p.x * factor_, p.y * factor_}; }
+	std::vector<Point2D> scaled(const std::vector<Point2D>& points) const
+	{
+		std::vector<Point2D> out;
+		out.reserve(points.size());
+		for (const Point2D& p : points) {
+			out.push_back(scaled(p));
+		}
+		return out;
+	}
+	DrawKit& inner_;
+	double factor_;
+};
+
 }  // namespace
 
 InteractArgs readInteractArgs(const PropertySet& in)
@@ -392,7 +424,8 @@ OverlayGeometry OverlayInteract::geometryFor(const InteractArgs& args)
 	if (OfxImageClipHandle source = services.clipHandle(kOfxImageEffectSimpleSourceClipName)) {
 		OfxRectD rod{};
 		if (services.suites().imageEffect->clipGetRegionOfDefinition != nullptr && services.suites().imageEffect->clipGetRegionOfDefinition(source, args.time, &rod) == kOfxStatOK && rod.x2 > rod.x1 && rod.y2 > rod.y1) {
-			g.imageBounds = {rod.x1, rod.y1, rod.x2, rod.y2};
+			const double k = canonicalScale_;
+			g.imageBounds = {rod.x1 * k, rod.y1 * k, rod.x2 * k, rod.y2 * k};
 		}
 	}
 	geometry_ = g;
@@ -410,7 +443,13 @@ void OverlayInteract::applyModifier(int keySymbol, bool down)
 OfxStatus OverlayInteract::dispatch(Action action, const PropertySet& in, const PropertySet&)
 {
 	OfxHostServices::PhaseScope scope(effect_.ofxServices(), Phase::Interact);
-	const InteractArgs args = readInteractArgs(in);
+	InteractArgs args = readInteractArgs(in);
+	// Q-RESOLVE-041: the control works in the effect's canonical units.
+	const double k = effect_.ofxServices().canonicalScale();
+	canonicalScale_ = k;
+	args.renderScale = {args.renderScale.x / k, args.renderScale.y / k};
+	args.pixelScale = {args.pixelScale.x * k, args.pixelScale.y * k};
+	args.penPosition = {args.penPosition.x * k, args.penPosition.y * k};
 	switch (action) {
 	case Action::InteractDraw:
 		return draw(args);
@@ -443,11 +482,13 @@ OfxStatus OverlayInteract::draw(const InteractArgs& args)
 	const Suites& suites = effect_.ofxServices().suites();
 	if (args.drawContext != nullptr && suites.draw != nullptr) {
 		DrawSuiteKit kit(suites.draw, args.drawContext);
-		control_->draw(kit, geometry);
+		ScaledDrawKit scaled(kit, 1.0 / canonicalScale_);
+		control_->draw(scaled, geometry);
 		return kOfxStatOK;
 	}
 	GlDrawKit kit;
-	control_->draw(kit, geometry);
+	ScaledDrawKit scaled(kit, 1.0 / canonicalScale_);
+	control_->draw(scaled, geometry);
 	kit.finish();
 	return kOfxStatOK;
 }

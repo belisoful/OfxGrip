@@ -4,6 +4,8 @@
 
 #include <ofxgrip/ofx/Actions.hpp>
 #include <ofxgrip/ofx/Descriptor.hpp>
+#include <ofxgrip/ofx/ResolveExtensions.hpp>
+#include <ofxgrip/core/Codec.hpp>
 #include <ofxgrip/core/Plist.hpp>
 
 #include "ofxImageEffect.h"
@@ -23,6 +25,7 @@ extern char** environ;  // NOLINT(bugprone-reserved-identifier)
 #endif
 
 #include <atomic>
+#include <cmath>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -183,6 +186,8 @@ void FileLogger::log(LogLevel level, std::string_view message)
 namespace {
 
 constexpr const char* kStatePrefix = "OGST1:";
+// The reference project size of Q-RESOLVE-041: two f64, width and height.
+constexpr std::string_view kProjectReferenceKey = "ofxgrip.projectReference";
 
 // The state blob: for each entry, u16 key length, key, u32 data length, data.
 std::string encodeState(const std::map<std::string, Bytes>& blobs)
@@ -919,13 +924,15 @@ struct OfxHostServices::Impl {
 		double frameRate() override { return outer_.instanceProperties().getDouble(kOfxImageEffectPropFrameRate, 24.0, 0); }
 		Point2D projectSize() override
 		{
-			const std::vector<double> v = outer_.instanceProperties().getDoubles(kOfxImageEffectPropProjectSize);
-			return v.size() == 2 ? Point2D{v[0], v[1]} : Point2D{};
+			const double k = outer_.canonicalScale();
+			const Point2D size = outer_.hostProjectSize();
+			return {size.x * k, size.y * k};
 		}
 		Point2D projectOffset() override
 		{
-			const std::vector<double> v = outer_.instanceProperties().getDoubles(kOfxImageEffectPropProjectOffset);
-			return v.size() == 2 ? Point2D{v[0], v[1]} : Point2D{};
+			const double k = outer_.canonicalScale();
+			const Point2D offset = outer_.hostProjectOffset();
+			return {offset.x * k, offset.y * k};
 		}
 		double projectPixelAspect() override
 		{
@@ -1211,7 +1218,58 @@ Error OfxHostServices::bind()
 		}
 	}
 	impl_->persist.loadFromHost();
+	Bytes reference;
+	if (impl_->persist.load(kProjectReferenceKey, reference).ok()) {
+		ByteReader r(reference);
+		Point2D size;
+		if (r.f64(size.x) && r.f64(size.y) && size.x > 0.0 && size.y > 0.0) {
+			std::lock_guard<std::mutex> lock(referenceMutex_);
+			referenceSize_ = size;
+		}
+	}
 	return Error::none();
+}
+
+Point2D OfxHostServices::hostProjectSize() const
+{
+	const std::vector<double> v = instanceProperties().getDoubles(kOfxImageEffectPropProjectSize);
+	return v.size() == 2 ? Point2D{v[0], v[1]} : Point2D{};
+}
+
+Point2D OfxHostServices::hostProjectOffset() const
+{
+	const std::vector<double> v = instanceProperties().getDoubles(kOfxImageEffectPropProjectOffset);
+	return v.size() == 2 ? Point2D{v[0], v[1]} : Point2D{};
+}
+
+double OfxHostServices::canonicalScale()
+{
+	if (!profile_.has(Quirk::ReducedPlaybackShrinksProject) || resolvePage_ == resolve::kPageFusion) {
+		return 1.0;
+	}
+	const Point2D size = hostProjectSize();
+	if (size.x <= 0.0 || size.y <= 0.0) {
+		return 1.0;
+	}
+	bool changed = false;
+	Point2D reference;
+	{
+		std::lock_guard<std::mutex> lock(referenceMutex_);
+		const bool sameShape = referenceSize_.x > 0.0 && std::abs(referenceSize_.x / referenceSize_.y - size.x / size.y) < 1e-3 * (size.x / size.y);
+		if (!sameShape || size.x > referenceSize_.x) {
+			changed = referenceSize_.x != size.x || referenceSize_.y != size.y;
+			referenceSize_ = size;
+		}
+		reference = referenceSize_;
+	}
+	if (changed) {
+		Bytes data;
+		ByteWriter w(data);
+		w.f64(reference.x);
+		w.f64(reference.y);
+		impl_->persist.store(kProjectReferenceKey, data);
+	}
+	return reference.x / size.x;
 }
 
 OfxImageClipHandle OfxHostServices::clipHandle(std::string_view name) const noexcept

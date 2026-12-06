@@ -153,6 +153,19 @@ public:
 	    manifest. Set before `attach`. Introduced in OfxGrip 0.4.0. */
 	void setLicensingProvider(std::shared_ptr<LicensingProvider> provider) { licensingProvider_ = std::move(provider); }
 	const std::shared_ptr<LicensingProvider>& licensingProvider() const noexcept { return licensingProvider_; }
+	/*! The factor from the host's canonical coordinates to the effect's, 1 or more.
+	    @discussion Q-RESOLVE-041: on Resolve's Edit and Color pages a reduced playback
+	    resolution shrinks the project and keeps the render scale at 1. The instance keeps the
+	    largest project size of the current shape it has seen, in its state, as the reference.
+	    The factor is the reference width over the current width. The adapter multiplies the
+	    host's canonical values by it and divides the render scale by it, so the effect sees the
+	    reference project at a reduced render scale. Each call reads the project size and
+	    updates the reference. Introduced in OfxGrip 0.5.0. */
+	double canonicalScale();
+	/*! The project size and offset the host states, before `canonicalScale`. */
+	Point2D hostProjectSize() const;
+	Point2D hostProjectOffset() const;
+
 	/*! Records a render on an API. True for the instance's first render on that API. Safe on
 	    concurrent render threads. Introduced in OfxGrip 0.5.0. */
 	bool firstRenderOn(GpuApi api) noexcept
@@ -180,6 +193,8 @@ private:
 	bool debugAllowed_{true};
 	std::shared_ptr<LicensingProvider> licensingProvider_;
 	std::atomic<std::uint32_t> renderApis_{0};
+	mutable std::mutex referenceMutex_;
+	Point2D referenceSize_{};
 	std::unique_ptr<Impl> impl_;
 };
 

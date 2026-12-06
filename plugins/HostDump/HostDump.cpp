@@ -54,7 +54,7 @@ EffectManifest makeManifest()
 	m.identity.description = "Records the host's capabilities and behavior to the OfxGrip log. Passes the image through.";
 	m.identity.kind = EffectKind::Filter;
 	m.identity.extraContexts = {EffectKind::General, EffectKind::Generator};
-	m.version = Version{1, 5, 0};
+	m.version = Version{1, 6, 0};
 	m.capabilities.depths = {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float};
 	// The probe declares colour management, so a host that offers it names each clip's
 	// colourspace and the render line records the name (Q-RESOLVE-028).
@@ -190,19 +190,25 @@ public:
 				    << " depth=" << toString(input.view.desc.depth) << " rowBytes=" << input.view.rowBytes;
 			}
 		}
-		out << " | effectDuration=" << context.snapshot.info().effectDuration;
+		const RenderInfo& info = context.snapshot.info();
+		out << " | projectSize=" << info.projectSize.x << "x" << info.projectSize.y << " projectOffset=" << info.projectOffset.x << "," << info.projectOffset.y;
+		const std::vector<double> extent = ofxServices().instanceProperties().getDoubles(kOfxImageEffectPropProjectExtent);
+		out << " projectExtent=" << (extent.size() == 2 ? std::to_string(extent[0]) + "x" + std::to_string(extent[1]) : std::string("<missing>"));
+		out << " | effectDuration=" << info.effectDuration;
 		for (const ClipTiming& timing : context.snapshot.info().clips) {
 			out << " | timing " << timing.name << " connected=" << timing.connected << " range=" << timing.first << ".." << timing.last << " rate=" << timing.frameRate
 			    << " unmapped=" << timing.unmappedFirst << ".." << timing.unmappedLast << " unmappedRate=" << timing.unmappedFrameRate << " fieldOrder=" << toString(timing.fieldOrder);
 		}
-		// The first render, and each render whose colourspace name differs from the last one.
-		const std::string& colourspace = context.snapshot.info().colourspace;
+		// The first render, and each render whose colourspace, project size, or render scale
+		// differs from the last one (Q-RESOLVE-028, Q-RESOLVE-041).
+		std::ostringstream signature;
+		signature << info.colourspace << '|' << info.projectSize.x << 'x' << info.projectSize.y << '|' << info.renderScale.x << ',' << info.renderScale.y;
 		bool report = false;
 		{
 			std::lock_guard<std::mutex> lock(renderLogMutex_);
-			report = !renderLogged_ || colourspace != lastColourspace_;
+			report = !renderLogged_ || signature.str() != lastSignature_;
 			renderLogged_ = true;
-			lastColourspace_ = colourspace;
+			lastSignature_ = signature.str();
 		}
 		if (report) {
 			services().log().info(out.str());
@@ -322,7 +328,7 @@ private:
 
 	std::mutex renderLogMutex_;
 	bool renderLogged_{false};
-	std::string lastColourspace_;
+	std::string lastSignature_;
 	bool gpuLogged_{false};
 };
 

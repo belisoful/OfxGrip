@@ -242,6 +242,32 @@ TEST_F(Interact, ADragWritesAKeyframeOnlyOnAnAnimatedParameter)
 	EXPECT_EQ(radius->numericValueAt(10), std::vector<double>{20});
 }
 
+TEST_F(Interact, AShrunkResolveProjectKeepsTheControlInFullSizeUnits)
+{
+	// Q-RESOLVE-041: a reduced playback resolution halves the project and keeps the scale at 1.
+	start(HostOptions::resolve21());
+	ASSERT_EQ(instance_->overlayDraw(0, {1.0, 1.0}), kOfxStatOK);
+	instance_->props().setDoubles(kOfxImageEffectPropProjectSize, {100, 50});
+	instance_->props().setDoubles(kOfxImageEffectPropProjectExtent, {100, 50});
+	ASSERT_EQ(instance_->overlayDraw(0, {1.0, 1.0}), kOfxStatOK);
+	// The radius handle sits at the effect's (70, 50) with a half side of 4 px; the host draws
+	// it at half the coordinates.
+	bool sawHandle = false;
+	for (const DrawCall& call : instance_->drawCalls()) {
+		if (call.op == "loop" && call.points.size() == 4 && call.points[0].x == 35 - 4 && call.points[0].y == 25 - 4) {
+			sawHandle = true;
+		}
+	}
+	EXPECT_TRUE(sawHandle);
+	// A drag in host units moves the center in the effect's units. The rim's hit band covers
+	// a 10 px circle, so the drag widens it first.
+	instance_->param("radius")->setNumericValue({40});
+	EXPECT_EQ(instance_->overlayPenDown({25.5, 25.5}), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayPenMotion({27, 26.5}), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayPenUp({27, 26.5}), kOfxStatOK);
+	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{53, 52}));
+}
+
 TEST_F(Interact, FallsBackToTheOpenGLInteractWithoutTheDrawSuite)
 {
 	HostOptions options = HostOptions::nuke();

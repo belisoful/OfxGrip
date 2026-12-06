@@ -162,6 +162,7 @@ private:
 	void* handle_;
 	OverlayModifiers modifiers_;
 	OverlayGeometry geometry_;
+	double canonicalScale_{1.0};  /*!< Q-RESOLVE-041: the effect's canonical units per host unit. */
 	std::optional<EditScope> edit_;
 	bool changedInDrag_{false};
 	unsigned draws_{0};

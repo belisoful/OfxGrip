@@ -1483,3 +1483,132 @@ TEST(ClipTiming, OnResolveAnUnmappedRangeOfZeroReadsAsTheMappedRange)
 		PluginRegistry::instance().clear();
 	}
 }
+
+namespace {
+
+class ProjectEffect final : public Effect {
+public:
+	Error onRegionOfDefinition(const RegionArgs&, const RenderSnapshot& snapshot, RectD& rod, bool& handled) override
+	{
+		const RenderInfo& info = snapshot.info();
+		rod = {info.projectOffset.x, info.projectOffset.y, info.projectOffset.x + info.projectSize.x, info.projectOffset.y + info.projectSize.y};
+		handled = true;
+		return Error::none();
+	}
+	Error render(RenderContext& context) override
+	{
+		timingTrace() = context.snapshot.info();
+		context.output.clear();
+		return Error::none();
+	}
+};
+
+struct ProjectRun {
+	EffectManifest manifest = [] {
+		EffectManifest m = testManifest();
+		m.identity.ofxId = "com.belisoful.ofxgrip.test.project";
+		m.identity.uuid = "77777777-7777-4777-8777-777777777777";
+		return m;
+	}();
+	std::unique_ptr<MiniHost> host;
+	explicit ProjectRun(const HostOptions& options)
+	{
+		const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<ProjectEffect>>(manifest));
+		EXPECT_GE(index, 0);
+		host = std::make_unique<MiniHost>(options);
+		EXPECT_EQ(host->load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+		EXPECT_EQ(host->describe(), kOfxStatOK);
+	}
+	~ProjectRun()
+	{
+		host->unload();
+		PluginRegistry::instance().clear();
+	}
+	static void shrink(Instance& instance)
+	{
+		instance.props().setDoubles(kOfxImageEffectPropProjectSize, {100, 50});
+		instance.props().setDoubles(kOfxImageEffectPropProjectExtent, {100, 50});
+	}
+};
+
+Project projectOfSize(int width, int height)
+{
+	Project project;
+	project.width = width;
+	project.height = height;
+	return project;
+}
+
+}  // namespace
+
+TEST(ReducedPlayback, AShrunkResolveProjectReadsAsTheFullProjectAtAReducedScale)
+{
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(200, 100), "Edit");
+	ASSERT_NE(instance, nullptr);
+	instance->setInput("Source", makeRampImage(100, 50, BitDepth::Float));
+	RectD rod;
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	EXPECT_EQ(rod.x2, 200);
+
+	ProjectRun::shrink(*instance);
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	// The effect answers the full project; the host receives its own half-size units.
+	EXPECT_EQ(rod.x2, 100);
+	EXPECT_EQ(rod.y2, 50);
+	RenderRequest request;
+	request.window = RectI{0, 0, 100, 50};
+	ASSERT_TRUE(instance->render(request).ok());
+	EXPECT_EQ(timingTrace().projectSize, (Point2D{200, 100}));
+	EXPECT_EQ(timingTrace().renderScale, (Point2D{0.5, 0.5}));
+
+	// The reference lives in the instance state, so a reopened instance keeps it.
+	ASSERT_EQ(instance->syncPrivateData(), kOfxStatOK);
+	const std::string state = stringValue(*instance, kInstanceStateParameterKey);
+	instance.reset();
+	Project half = projectOfSize(100, 50);
+	instance = run.host->createInstance(kOfxImageEffectContextFilter, half, "Edit", [&state](ParamSet& params) {
+		params.find(kInstanceStateParameterKey)->setStringValue(state);
+	});
+	ASSERT_NE(instance, nullptr);
+	instance->setInput("Source", makeRampImage(100, 50, BitDepth::Float));
+	ASSERT_TRUE(instance->render(request).ok());
+	EXPECT_EQ(timingTrace().projectSize, (Point2D{200, 100}));
+	EXPECT_EQ(timingTrace().renderScale, (Point2D{0.5, 0.5}));
+}
+
+TEST(ReducedPlayback, TheFusionPageAndOtherHostsReadTheProjectAsStated)
+{
+	for (const bool resolve : {true, false}) {
+		ProjectRun run(resolve ? HostOptions::resolve21() : HostOptions::spec());
+		std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(200, 100), resolve ? "Fusion" : "");
+		ASSERT_NE(instance, nullptr);
+		instance->setInput("Source", makeRampImage(100, 50, BitDepth::Float));
+		RectD rod;
+		ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+		ProjectRun::shrink(*instance);
+		ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+		EXPECT_EQ(rod.x2, 100) << "resolve=" << resolve;
+		RenderRequest request;
+		request.window = RectI{0, 0, 100, 50};
+		ASSERT_TRUE(instance->render(request).ok());
+		EXPECT_EQ(timingTrace().projectSize, (Point2D{100, 50})) << "resolve=" << resolve;
+		EXPECT_EQ(timingTrace().renderScale, (Point2D{1, 1})) << "resolve=" << resolve;
+	}
+}
+
+TEST(ReducedPlayback, ANewShapeReplacesTheReference)
+{
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(200, 100), "Edit");
+	ASSERT_NE(instance, nullptr);
+	instance->setInput("Source", makeRampImage(100, 100, BitDepth::Float));
+	RectD rod;
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	// A square timeline is a new shape, not a reduced playback resolution.
+	instance->props().setDoubles(kOfxImageEffectPropProjectSize, {100, 100});
+	instance->props().setDoubles(kOfxImageEffectPropProjectExtent, {100, 100});
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	EXPECT_EQ(rod.x2, 100);
+	EXPECT_EQ(rod.y2, 100);
+}

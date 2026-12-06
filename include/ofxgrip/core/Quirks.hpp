@@ -22,7 +22,7 @@ OFXGRIP_NAMESPACE_BEGIN
 
 /*! The quirk keys. Names match the registry's `Key` field. */
 enum class Quirk : std::uint16_t {
-	// DaVinci Resolve (Q-RESOLVE-001 to 040)
+	// DaVinci Resolve (Q-RESOLVE-001 to 041)
 	ResolveEditionDetection = 0,
 	MaskAlwaysConnected,
 	ThreadSuiteDummy,
@@ -63,6 +63,7 @@ enum class Quirk : std::uint16_t {
 	ScriptingEditionLimits,
 	InstanceChangedInsideParamSet,
 	ClipTimingIncomplete,
+	ReducedPlaybackShrinksProject,
 
 	// Generic OpenFX host variance (Q-OFX-ANY-001 to 017)
 	LegacyCacheXmlEscaping,

@@ -269,10 +269,13 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   instance. The same day the 0.5.0 Spot converted around its kernel on the Fusion page with
   its Color Space menu set to Rec. 709, on Metal through Resolve's queue. Resolve names an
   Edit-page clip `Raw` in both colour science modes (Q-RESOLVE-028). On 2026-12-05 HostDump
-  1.5.0 read the clip timing on both pages (Q-RESOLVE-040). Open: a node-level effect
+  1.5.0 read the clip timing on both pages (Q-RESOLVE-040), and HostDump 1.6.0 found that a
+  Half or Quarter playback resolution shrinks the project on the Edit and Color pages
+  (Q-RESOLVE-041). With the adapter's handling the Edit page at Half reads like the
+  Fusion page: scale 0.5 over the full project. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 406. FxGrip has about 3,800.
+- Tests: OfxGrip has 411. FxGrip has about 3,800.
 - Documentation: OfxGrip has four documents. FxGrip has 63 DocC articles.
 
 ## 9. Order

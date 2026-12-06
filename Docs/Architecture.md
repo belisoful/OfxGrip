@@ -94,6 +94,12 @@ the host libraries plan happens. `ofxgrip` is the OpenFX adapter and contains no
 
 - Render reads only the `RenderSnapshot`, the images handed to it, and read-only services.
 - Render scale and field come from the action arguments, never from an image (Q-OFX-ANY-016).
+- The effect sees canonical coordinates at the project's full size. On Resolve's Edit and Color
+  pages, a reduced playback resolution shrinks the stated project and keeps the render scale at 1
+  (Q-RESOLVE-041). Each instance stores the largest project size of the same shape it has seen in
+  its state. When the stated size is smaller, the adapter multiplies the project values, a region
+  of interest, and a pen position by the ratio, and divides a render scale and the regions it
+  answers by it. An instance that has seen only the reduced size treats it as the full size.
 - Every snapshot carries the effect duration and the timing of each clip (`RenderInfo::clips`):
   the inclusive frame range, the frame rate, the unmapped range and rate, and the field order.
   A clip frame rate of 0 means the host states none (Q-RESOLVE-040).
