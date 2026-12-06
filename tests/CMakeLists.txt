@@ -47,6 +47,8 @@ add_executable(ofxgrip_core_tests
   core/InferenceTests.cpp
   core/InferenceDiskCacheTests.cpp
   core/OverlayTests.cpp
+  core/OverlayPathTests.cpp
+  core/OverlayPointTests.cpp
   core/WatermarkTests.cpp
   core/LicensingTests.cpp
   core/ColorGamutTests.cpp

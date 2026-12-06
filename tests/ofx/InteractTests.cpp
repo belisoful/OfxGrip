@@ -3,6 +3,8 @@
 // The overlay interact through the adapter and the mini host: the descriptor's interact entry,
 // the draw-suite and OpenGL paths, pen events that drag parameters inside one edit, modifier
 // tracking from key events, hover redraws, and the quirks the adapter applies.
+#include <ofxgrip/core/OverlayPath.hpp>
+#include <ofxgrip/core/Plist.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 #include <ofxgrip/ofx/GlFunctions.hpp>
 #include <ofxgrip/ofx/Interact.hpp>
@@ -473,4 +475,85 @@ TEST(InteractArgs, ReadsAndClampsTheProperties)
 	EXPECT_TRUE(interactModifierForKey(kOfxKey_Alt_R, false, modifier));
 	EXPECT_EQ(modifier, OverlayModifier::Alt);
 	EXPECT_FALSE(interactModifierForKey(kOfxKey_a, false, modifier));
+}
+
+namespace {
+
+constexpr ParameterId kShape = 200;
+
+PathData twoVertexPath()
+{
+	const Point2D locations[] = {{20, 20}, {120, 20}};
+	return PathData::fromLocations(locations, false);
+}
+
+class PathEffect final : public Effect {
+public:
+	std::unique_ptr<OverlayControl> createOverlay(OverlayParameters& parameters) override
+	{
+		auto control = std::make_unique<OverlayControl>(parameters);
+		control->addPart(std::make_unique<PathPart>(1, kShape, PathPartOption::VertexHandles | PathPartOption::Editable));
+		return control;
+	}
+	Error render(RenderContext&) override { return Error::none(); }
+};
+
+PathData shapeOf(const Instance& instance)
+{
+	Bytes bytes;
+	PathData path;
+	EXPECT_TRUE(base64Decode(instance.param("shape")->stringValueAt(0), bytes));
+	EXPECT_TRUE(PathData::decode(bytes, path).ok());
+	return path;
+}
+
+}  // namespace
+
+TEST(InteractPath, APathInACustomParameterEditsInsideOneEdit)
+{
+	PluginRegistry::instance().clear();
+	EffectManifest m = overlayManifest(true);
+	m.identity.ofxId = "com.belisoful.ofxgrip.pathtest";
+	m.identity.uuid = "44444444-4444-4444-8444-444444444444";
+	ParameterSpec shape;
+	shape.id = kShape;
+	shape.key = "shape";
+	shape.type = ParameterType::Custom;
+	shape.label = "Shape";
+	shape.defaultValue = Value(base64Encode(twoVertexPath().encode()));
+	m.parameters.push_back(shape);
+	const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<PathEffect>>(m));
+	ASSERT_GE(index, 0);
+	{
+		MiniHost host(HostOptions::spec());
+		ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/path.ofx.bundle"), kOfxStatOK);
+		ASSERT_EQ(host.describe(), kOfxStatOK);
+		Project project;
+		project.width = 200;
+		project.height = 100;
+		std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, project);
+		ASSERT_NE(instance, nullptr);
+		ASSERT_EQ(shapeOf(*instance).vertices().size(), 2u);
+
+		// A segment press inserts a vertex inside the edit the drag then continues.
+		EXPECT_EQ(instance->overlayPenDown({70, 22}), kOfxStatOK);
+		EXPECT_EQ(instance->editDepth(), 1);
+		ASSERT_EQ(shapeOf(*instance).vertices().size(), 3u);
+		EXPECT_EQ(shapeOf(*instance).vertices()[1].location, (Point2D{70, 20}));
+		EXPECT_EQ(instance->overlayPenMotion({70, 40}), kOfxStatOK);
+		EXPECT_EQ(instance->overlayPenUp({70, 40}), kOfxStatOK);
+		EXPECT_EQ(instance->editDepth(), 0);
+		EXPECT_EQ(shapeOf(*instance).vertices()[1].location, (Point2D{70, 40}));
+
+		// The Delete key removes the selected vertex.
+		EXPECT_EQ(instance->overlayKeyDown(kOfxKey_Delete), kOfxStatOK);
+		EXPECT_EQ(shapeOf(*instance).vertices().size(), 2u);
+		EXPECT_EQ(instance->overlayKeyDown(kOfxKey_Delete), kOfxStatReplyDefault);
+
+		// A miss opens no edit.
+		EXPECT_EQ(instance->overlayPenDown({70, 90}), kOfxStatReplyDefault);
+		EXPECT_EQ(instance->editDepth(), 0);
+		EXPECT_EQ(instance->overlayPenUp({70, 90}), kOfxStatReplyDefault);
+	}
+	PluginRegistry::instance().clear();
 }

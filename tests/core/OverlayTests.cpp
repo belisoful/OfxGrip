@@ -503,3 +503,135 @@ TEST(Overlay, HudDrawsTextAtAnAnchorOrAParameter)
 	EXPECT_EQ(every.count("ellipse"), 1u);
 	EXPECT_EQ(every.records[0].stipple, OverlayStipple::Dash);
 }
+
+TEST(Overlay, ModifiersFollowThePlatformConvention)
+{
+	OverlayModifiers command;
+	command.set(OverlayModifier::Command);
+	OverlayModifiers control;
+	control.set(OverlayModifier::Control);
+	OverlayModifiers alt;
+	alt.set(OverlayModifier::Alt);
+	EXPECT_TRUE(alt.isFineDrag());
+	EXPECT_FALSE(alt.isConstrain());
+	EXPECT_TRUE(OverlayModifiers{}.set(OverlayModifier::Shift).isConstrain());
+	// macOS: Command deletes and Control opens the menu.
+	EXPECT_TRUE(command.isDeleteClick(true));
+	EXPECT_FALSE(control.isDeleteClick(true));
+	EXPECT_TRUE(control.isContextMenu(true));
+	// Windows and Linux: Control deletes and no modifier opens the menu.
+	EXPECT_TRUE(control.isDeleteClick(false));
+	EXPECT_FALSE(command.isDeleteClick(false));
+	EXPECT_FALSE(control.isContextMenu(false));
+	EXPECT_EQ(command.isDeleteClick(), command.isDeleteClick(kOverlayMacConvention));
+	EXPECT_TRUE(overlayIsDeleteKey(kOverlayKeyDelete));
+	EXPECT_TRUE(overlayIsDeleteKey(kOverlayKeyBackSpace));
+	EXPECT_TRUE(overlayIsDeleteKey(127));
+	EXPECT_TRUE(overlayIsDeleteKey(8));
+	EXPECT_FALSE(overlayIsDeleteKey('x'));
+}
+
+TEST(Overlay, AContextMenuPressGoesToTheHost)
+{
+	Store store;
+	store.points[kA] = {50, 50};
+	OverlayControl control(store);
+	control.addPart(std::make_unique<PointHandlePart>(1, kA));
+	const OverlayGeometry g = geometryAt();
+	OverlayModifiers menu;
+	menu.set(OverlayModifier::Control);
+	control.macConvention = true;
+	EXPECT_EQ(control.pressTarget({50, 50}, menu, g), 0);
+	EXPECT_FALSE(control.penDown({50, 50}, menu, g));
+	EXPECT_FALSE(control.dragging());
+	control.macConvention = false;
+	EXPECT_EQ(control.pressTarget({50, 50}, menu, g), 1);
+	EXPECT_FALSE(control.penDown({50, 50}, menu, g));
+	EXPECT_TRUE(control.dragging());
+}
+
+namespace {
+
+class CountingPart final : public PointHandlePart {
+public:
+	using PointHandlePart::PointHandlePart;
+	bool doubleClick(const Point2D&, OverlayModifiers, const OverlayGeometry&) override
+	{
+		++doubles;
+		return true;
+	}
+	int doubles{0};
+};
+
+}  // namespace
+
+TEST(Overlay, TwoQuickPressesOnOnePartAreADoubleClick)
+{
+	Store store;
+	store.points[kA] = {50, 50};
+	store.points[kB] = {80, 50};
+	OverlayControl control(store);
+	double now = 0.0;
+	control.clock = [&now] { return now; };
+	auto* a = static_cast<CountingPart*>(control.addPart(std::make_unique<CountingPart>(1, kA)));
+	auto* b = static_cast<CountingPart*>(control.addPart(std::make_unique<CountingPart>(2, kB)));
+	const OverlayGeometry g = geometryAt(2.0);
+	auto press = [&](double at, Point2D where) {
+		now = at;
+		const bool changed = control.penDown(where, {}, g);
+		control.penUp(where, {}, g);
+		return changed;
+	};
+	EXPECT_FALSE(press(0.0, {50, 50}));
+	EXPECT_TRUE(press(0.4, {57, 50}));  // 3.5 screen pixels away
+	EXPECT_EQ(a->doubles, 1);
+	EXPECT_FALSE(press(0.5, {50, 50}));
+	EXPECT_FALSE(press(0.6, {59, 50}));  // 4.5 screen pixels away
+	EXPECT_FALSE(press(0.7, {80, 50}));  // another part
+	EXPECT_FALSE(press(0.8, {50, 50}));
+	EXPECT_FALSE(press(0.9, {10, 10}));  // a miss breaks the pair
+	EXPECT_FALSE(press(1.0, {50, 50}));
+	EXPECT_EQ(a->doubles, 1);
+	EXPECT_EQ(b->doubles, 0);
+	control.doubleClickInterval = 0.0;
+	EXPECT_FALSE(press(1.1, {50, 50}));
+	EXPECT_EQ(a->doubles, 1);
+}
+
+TEST(Overlay, ACurvePassesThroughItsPointsAndAnswersNoHit)
+{
+	const std::vector<Point2D> points{{0, 0}, {10, 10}, {20, 0}};
+	const std::vector<Point2D> open = CurvePart::flatten(points, false, 4);
+	ASSERT_EQ(open.size(), 9u);
+	EXPECT_EQ(open[0], (Point2D{0, 0}));
+	EXPECT_EQ(open[4], (Point2D{10, 10}));
+	EXPECT_EQ(open[8], (Point2D{20, 0}));
+	const std::vector<Point2D> closed = CurvePart::flatten(points, true, 4);
+	ASSERT_EQ(closed.size(), 13u);
+	EXPECT_EQ(closed[12], (Point2D{0, 0}));
+	EXPECT_TRUE(CurvePart::flatten({{0, 0}}, false, 4).empty());
+	EXPECT_TRUE(CurvePart::flatten(points, false, 0).empty());
+
+	Store store;
+	store.points = {{kA, {0, 0}}, {kB, {10, 10}}, {kC, {20, 0}}};
+	OverlayControl control(store);
+	auto owned = std::make_unique<CurvePart>(1, std::vector<ParameterId>{kA, kB, kC}, false);
+	owned->color = {1.0f, 0.0f, 0.0f, 1.0f};
+	control.addPart(std::move(owned));
+	const OverlayGeometry g = geometryAt();
+	EXPECT_EQ(control.hitTest({10, 10}, g), 0);
+	RecordingDrawKit kit;
+	control.draw(kit, g);
+	ASSERT_EQ(kit.count("strip"), 1u);
+	for (const DrawRecord& r : kit.records) {
+		if (r.op == "strip") {
+			EXPECT_EQ(r.points.size(), 33u);
+			EXPECT_EQ(r.color, (OverlayColor{1.0f, 0.0f, 0.0f, 1.0f}));
+		}
+	}
+	// A missing point draws nothing.
+	store.points.erase(kC);
+	RecordingDrawKit none;
+	control.draw(none, g);
+	EXPECT_EQ(none.count("strip"), 0u);
+}

@@ -22,10 +22,13 @@
 	  and `radiansPerUnit` adapts a parameter stored in degrees.
 	- Shift constrains a drag to an axis or snaps an angle to 45°; Alt (Option) makes a drag
 	  fine or anchors a resize at the center. Modifiers are read, never consumed.
+	- The delete modifier (Command on macOS, Control elsewhere) clicks a vertex away. The
+	  contextual-menu modifier (Control on macOS) leaves the press to the host.
 */
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/core/Path.hpp>
 #include <ofxgrip/core/Types.hpp>
 
 #include <cstdint>
@@ -84,10 +87,41 @@ enum class OverlayModifier : std::uint8_t {
 	Command = 1u << 3,
 };
 
-/*! A set of modifiers. */
+/*! Whether the modifier convention is macOS's: Command deletes and Control opens the contextual
+    menu. Elsewhere Control deletes and the right button opens the menu, which a host keeps to
+    itself. Introduced in OfxGrip 0.5.0. */
+#if defined(__APPLE__)
+inline constexpr bool kOverlayMacConvention = true;
+#else
+inline constexpr bool kOverlayMacConvention = false;
+#endif
+
+/*! The Backspace and Delete key symbols of OpenFX (`kOfxKey_BackSpace`, `kOfxKey_Delete`).
+    Introduced in OfxGrip 0.5.0. */
+inline constexpr int kOverlayKeyBackSpace = 0xFF08;
+inline constexpr int kOverlayKeyDelete = 0xFFFF;
+
+/*! Whether a key symbol deletes: Backspace or Delete, as a key symbol or as its ASCII code.
+    Introduced in OfxGrip 0.5.0. */
+constexpr bool overlayIsDeleteKey(int keySymbol) noexcept
+{
+	return keySymbol == kOverlayKeyBackSpace || keySymbol == kOverlayKeyDelete || keySymbol == 8 || keySymbol == 127;
+}
+
+/*! A set of modifiers. The `is` queries name FxGrip's convention (`FxGripEventModifiers`), so
+    every part reads it the same way. */
 struct OverlayModifiers {
 	std::uint8_t bits{0};
 	constexpr bool has(OverlayModifier m) const noexcept { return (bits & static_cast<std::uint8_t>(m)) != 0; }
+	/*! Alt (Option): a fine drag. Introduced in OfxGrip 0.5.0. */
+	constexpr bool isFineDrag() const noexcept { return has(OverlayModifier::Alt); }
+	/*! Shift: an axis constraint or a 45° snap. Introduced in OfxGrip 0.5.0. */
+	constexpr bool isConstrain() const noexcept { return has(OverlayModifier::Shift); }
+	/*! Command on macOS, Control elsewhere: a click that deletes. Introduced in OfxGrip 0.5.0. */
+	constexpr bool isDeleteClick(bool macConvention = kOverlayMacConvention) const noexcept { return has(macConvention ? OverlayModifier::Command : OverlayModifier::Control); }
+	/*! Control on macOS: a click that opens the contextual menu. Never elsewhere. Introduced in
+	    OfxGrip 0.5.0. */
+	constexpr bool isContextMenu(bool macConvention = kOverlayMacConvention) const noexcept { return macConvention && has(OverlayModifier::Control); }
 	constexpr OverlayModifiers& set(OverlayModifier m, bool on = true) noexcept
 	{
 		if (on) {
@@ -173,6 +207,10 @@ public:
 	virtual bool setPoint(ParameterId id, Time time, const Point2D& value) = 0;
 	virtual bool getNumber(ParameterId id, Time time, double& out) = 0;
 	virtual bool setNumber(ParameterId id, Time time, double value) = 0;
+	/*! Reads and writes a path parameter. The defaults fail, for parameters without paths.
+	    Introduced in OfxGrip 0.5.0. */
+	virtual bool getPath(ParameterId id, Time time, PathData& out) { (void)id; (void)time; (void)out; return false; }
+	virtual bool setPath(ParameterId id, Time time, const PathData& value) { (void)id; (void)time; (void)value; return false; }
 	/*! Whether the host draws its own handle for a point parameter (Q-NUKE-005); the part
 	    stands down. */
 	virtual bool hostDrawsHandle(ParameterId id) { (void)id; return false; }
@@ -205,6 +243,9 @@ public:
 	virtual void draw(DrawKit& kit, bool selected, const OverlayGeometry& geometry) { (void)kit; (void)selected; (void)geometry; }
 	/*! Handles a press on this part before any drag. Returns whether a parameter changed. */
 	virtual bool penDown(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry) { (void)canvasPoint; (void)modifiers; (void)geometry; return false; }
+	/*! Handles the second press of a double click on this part, after its `penDown`. Returns
+	    whether a parameter changed. Introduced in OfxGrip 0.5.0. */
+	virtual bool doubleClick(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry) { (void)canvasPoint; (void)modifiers; (void)geometry; return false; }
 	/*! Handles a key on any part. Returns whether a parameter changed. */
 	virtual bool keyDown(int keySymbol, OverlayModifiers modifiers, const OverlayGeometry& geometry) { (void)keySymbol; (void)modifiers; (void)geometry; return false; }
 	/*! Whether the part reads Shift itself, so the control's axis constraint stays off. */
@@ -244,6 +285,9 @@ public:
 
 	/*! The part under a canvas point, or 0. */
 	int hitTest(const Point2D& canvasPoint, const OverlayGeometry& geometry);
+	/*! The part a press at a canvas point goes to, or 0: the part under the point, unless the
+	    modifiers ask for the contextual menu. Introduced in OfxGrip 0.5.0. */
+	int pressTarget(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
 	/*! The events. Each returns whether a parameter changed, which asks the host to redraw. */
 	bool penDown(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
 	bool penMotion(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
@@ -256,6 +300,16 @@ public:
 	bool dragging() const noexcept { return dragging_; }
 	/*! The fraction of pointer travel a fine (Alt) drag applies. */
 	double fineDragScale{0.1};
+	/*! The modifier convention the parts read. Introduced in OfxGrip 0.5.0. */
+	bool macConvention{kOverlayMacConvention};
+	/*! A second press on the same part within this many seconds and `doubleClickPixels` screen
+	    pixels is a double click. OpenFX reports no click count, so the control times the
+	    presses. Introduced in OfxGrip 0.5.0. */
+	double doubleClickInterval{0.5};
+	double doubleClickPixels{4};
+	/*! Seconds on a steady clock, for the double click. Null uses `std::chrono::steady_clock`.
+	    Introduced in OfxGrip 0.5.0. */
+	std::function<double()> clock;
 
 	/*! Hooks a subclass may override to draw before and after the parts. */
 	virtual void drawBackground(DrawKit& kit, const OverlayGeometry& geometry) { (void)kit; (void)geometry; }
@@ -270,6 +324,9 @@ private:
 	Point2D dragStart_;
 	Point2D dragLast_;
 	Point2D dragLastRaw_;
+	int lastPressPart_{0};
+	double lastPressTime_{0};
+	Point2D lastPressPoint_;
 };
 
 /*! The parts. Every size and hit radius is in screen pixels. */
@@ -360,7 +417,8 @@ private:
 class AngleDialPart : public OverlayPart {
 public:
 	AngleDialPart(int partId, ParameterId center, ParameterId angle) : OverlayPart(partId), center_(center), angle_(angle) {}
-	/*! A dial on the midpoint of two corner parameters. */
+	/*! A dial on the midpoint of two corner parameters: the rotation handle of a rotated
+	    `RectPart`, FxGrip's `FxGripOSCRectRotationHandlePart`. */
 	AngleDialPart(int partId, ParameterId lowerLeft, ParameterId upperRight, ParameterId angle) : OverlayPart(partId), center_(lowerLeft), second_(upperRight), angle_(angle) {}
 	double radiansPerUnit{1};
 	double spokeRadius{40};
@@ -442,6 +500,26 @@ public:
 
 private:
 	bool read(const OverlayGeometry& geometry, std::vector<Point2D>& out) const;
+	std::vector<ParameterId> points_;
+	bool closed_;
+};
+
+/*! A display-only Catmull-Rom curve through point parameters. It answers no hit. Pair it with
+    point handles for an editable curve, or use a `PathPart` for one with tangent handles.
+    Introduced in OfxGrip 0.5.0. */
+class CurvePart : public OverlayPart {
+public:
+	CurvePart(int partId, std::vector<ParameterId> points, bool closed) : OverlayPart(partId), points_(std::move(points)), closed_(closed) {}
+	OverlayColor color{outlineColor()};
+	/*! The line segments each curve segment flattens to. */
+	unsigned stepsPerSegment{16};
+	void draw(DrawKit& kit, bool selected, const OverlayGeometry& geometry) override;
+	/*! The flattened curve through control points: the first point, then `stepsPerSegment`
+	    points per segment. Open ends clamp their missing neighbor to the end point, and a
+	    closed curve wraps back to the first point. */
+	static std::vector<Point2D> flatten(const std::vector<Point2D>& points, bool closed, unsigned stepsPerSegment);
+
+private:
 	std::vector<ParameterId> points_;
 	bool closed_;
 };

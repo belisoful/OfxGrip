@@ -3,6 +3,7 @@
 #include <ofxgrip/core/Overlay.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -120,7 +121,7 @@ Point2D boxLocalCorner(RectCorner corner, const BoxGeometry& box) noexcept
 
 double overlayConstrainedAngle(double radians, OverlayModifiers modifiers) noexcept
 {
-	if (!modifiers.has(OverlayModifier::Shift)) {
+	if (!modifiers.isConstrain()) {
 		return radians;
 	}
 	const double step = kPi / 4.0;
@@ -309,17 +310,40 @@ int OverlayControl::hitTest(const Point2D& canvasPoint, const OverlayGeometry& g
 	return 0;
 }
 
+int OverlayControl::pressTarget(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry)
+{
+	if (modifiers.isContextMenu(macConvention)) {
+		return 0;
+	}
+	return hitTest(canvasPoint, geometry);
+}
+
 bool OverlayControl::penDown(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry)
 {
-	active_ = hitTest(canvasPoint, geometry);
+	active_ = pressTarget(canvasPoint, modifiers, geometry);
 	dragging_ = active_ != 0;
 	dragStart_ = canvasPoint;
 	dragLast_ = canvasPoint;
 	dragLastRaw_ = canvasPoint;
 	if (!dragging_) {
+		lastPressPart_ = 0;
 		return false;
 	}
-	return part(active_)->penDown(canvasPoint, modifiers, geometry);
+	const double now = clock ? clock() : std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+	const double reach = doubleClickPixels * geometry.unitsPerPixel();
+	const bool second = lastPressPart_ == active_ && now - lastPressTime_ <= doubleClickInterval && distanceSquared(canvasPoint, lastPressPoint_) <= reach * reach;
+	OverlayPart* pressed = part(active_);
+	bool changed = pressed->penDown(canvasPoint, modifiers, geometry);
+	if (second) {
+		changed = pressed->doubleClick(canvasPoint, modifiers, geometry) || changed;
+		// A third press starts a new pair.
+		lastPressPart_ = 0;
+	} else {
+		lastPressPart_ = active_;
+		lastPressTime_ = now;
+		lastPressPoint_ = canvasPoint;
+	}
+	return changed;
 }
 
 bool OverlayControl::penMotion(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry)
@@ -337,11 +361,11 @@ bool OverlayControl::penMotion(const Point2D& canvasPoint, OverlayModifiers modi
 	// The base applies Alt as a fine drag and Shift as an axis constraint unless the part reads
 	// the modifier itself.
 	Point2D target = canvasPoint;
-	if (modifiers.has(OverlayModifier::Alt) && !active->handlesFineDrag()) {
+	if (modifiers.isFineDrag() && !active->handlesFineDrag()) {
 		const Point2D rawDelta = subtract(canvasPoint, dragLastRaw_);
 		target = add(dragLast_, Point2D{rawDelta.x * fineDragScale, rawDelta.y * fineDragScale});
 	}
-	if (modifiers.has(OverlayModifier::Shift) && !active->handlesConstrainDrag()) {
+	if (modifiers.isConstrain() && !active->handlesConstrainDrag()) {
 		const Point2D travel = subtract(target, dragStart_);
 		if (std::abs(travel.x) >= std::abs(travel.y)) {
 			target.y = dragStart_.y;
@@ -524,12 +548,12 @@ bool RectCornerPart::drag(const Point2D& canvasPoint, const Point2D&, OverlayMod
 	const Point2D center{(ll.x + ur.x) / 2.0, (ll.y + ur.y) / 2.0};
 	// The parameters store pre-rotation coordinates: unrotate the pointer about the midpoint.
 	Point2D p = radians != 0.0 ? add(center, rotate(subtract(canvasPoint, center), -radians)) : canvasPoint;
-	const bool anchorCenter = modifiers.has(OverlayModifier::Alt);
+	const bool anchorCenter = modifiers.isFineDrag();
 	const Point2D opposite = rectCorner(static_cast<RectCorner>((static_cast<int>(corner_) + 2) % 4), ll, ur);
 	const Point2D anchor = anchorCenter ? center : opposite;
 	const double width = std::abs(ur.x - ll.x);
 	const double height = std::abs(ur.y - ll.y);
-	if (modifiers.has(OverlayModifier::Shift) && width > 0.0 && height > 0.0) {
+	if (modifiers.isConstrain() && width > 0.0 && height > 0.0) {
 		// Shift locks the aspect ratio: scale both axes by the dominant one from the anchor.
 		const double signX = p.x >= anchor.x ? 1.0 : -1.0;
 		const double signY = p.y >= anchor.y ? 1.0 : -1.0;
@@ -884,8 +908,8 @@ bool BoxCornerPart::drag(const Point2D& canvasPoint, const Point2D&, OverlayModi
 	// The pointer and the corner signs live in the box's local frame.
 	const Point2D local = boxLocalPoint(canvasPoint, box);
 	const Point2D signs = boxLocalCorner(corner_, BoxGeometry{{}, 1.0, 1.0, 0.0});
-	const bool aspectLock = modifiers.has(OverlayModifier::Shift) && box.halfWidth > 0.0 && box.halfHeight > 0.0;
-	const bool anchorCenter = modifiers.has(OverlayModifier::Alt);
+	const bool aspectLock = modifiers.isConstrain() && box.halfWidth > 0.0 && box.halfHeight > 0.0;
+	const bool anchorCenter = modifiers.isFineDrag();
 	double halfWidth = 0.0;
 	double halfHeight = 0.0;
 	Point2D newCenter = box.center;
@@ -925,6 +949,59 @@ void BoxCornerPart::draw(DrawKit& kit, bool selected, const OverlayGeometry& geo
 		return;
 	}
 	drawHandle(kit, boxCanvasPoint(boxLocalCorner(corner_, box), box), handleRadius, selected, geometry);
+}
+
+// ---- curve --------------------------------------------------------------------------------------
+
+namespace {
+
+/*! Uniform Catmull-Rom: the curve passes through p1 and p2, shaped by p0 and p3. */
+double catmullRom(double p0, double p1, double p2, double p3, double t) noexcept
+{
+	const double t2 = t * t;
+	const double t3 = t2 * t;
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3);
+}
+
+}  // namespace
+
+std::vector<Point2D> CurvePart::flatten(const std::vector<Point2D>& points, bool closed, unsigned stepsPerSegment)
+{
+	const std::size_t count = points.size();
+	if (count < 2 || stepsPerSegment == 0) {
+		return {};
+	}
+	const std::size_t segments = closed ? count : count - 1;
+	std::vector<Point2D> out;
+	out.reserve(segments * stepsPerSegment + 1);
+	out.push_back(points[0]);
+	for (std::size_t s = 0; s < segments; ++s) {
+		const std::size_t i0 = closed ? (s + count - 1) % count : (s == 0 ? 0 : s - 1);
+		const std::size_t i1 = s;
+		const std::size_t i2 = closed ? (s + 1) % count : std::min(count - 1, s + 1);
+		const std::size_t i3 = closed ? (s + 2) % count : std::min(count - 1, s + 2);
+		for (unsigned step = 1; step <= stepsPerSegment; ++step) {
+			const double t = static_cast<double>(step) / static_cast<double>(stepsPerSegment);
+			out.push_back({catmullRom(points[i0].x, points[i1].x, points[i2].x, points[i3].x, t), catmullRom(points[i0].y, points[i1].y, points[i2].y, points[i3].y, t)});
+		}
+	}
+	return out;
+}
+
+void CurvePart::draw(DrawKit& kit, bool, const OverlayGeometry& geometry)
+{
+	std::vector<Point2D> points(points_.size());
+	for (std::size_t i = 0; i < points_.size(); ++i) {
+		if (!control()->parameters().getPoint(points_[i], geometry.time, points[i])) {
+			return;
+		}
+	}
+	const std::vector<Point2D> flat = flatten(points, closed_, stepsPerSegment);
+	if (flat.empty()) {
+		return;
+	}
+	kit.setColor(color);
+	kit.lineStrip(flat);
 }
 
 // ---- HUD ----------------------------------------------------------------------------------------

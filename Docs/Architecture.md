@@ -61,7 +61,7 @@ Date: 2026-10-15. Phase 3.
    InstanceTracker · Regression · the framework extensions (Meta, Visibility, Versioning,
    Analysis, Presets, About, Debug, I18n, InstanceTracker, Regression, Licensing)
    KernelLayout · KernelMetadata · KernelTile · KernelValues · KernelCatalog (the D-009 contract)
-   Overlay (parts, composites, the parameters seam, draw kits)
+   Overlay (parts, composites, the parameters seam, draw kits), OverlayPath, OverlayPoint
    Licensing (statuses, entitlement, provider, registry, extension) · LicensingProviders
    (static, trial, file) · Watermark · Digest (SHA-256, HMAC)
    Inference (request, result, backend, passthrough, frame cache, runner) · InferenceDiskCache
@@ -369,6 +369,20 @@ Linux the table comes from `libGL.so.1` or `libOpenGL.so.0`, and the context che
 EGL. Hosts that draw their own point handles (`Quirk::NativeXYHandles`)
 make the point parts stand down. A drag writes a parameter's value. It writes a keyframe at the
 overlay's time only when the parameter already has keys.
+
+The modifier convention is FxGrip's: Alt is a fine drag, Shift constrains, the delete modifier
+(Command on macOS, Control elsewhere) clicks a vertex away, and on macOS a Control press goes to
+the host for its contextual menu. OpenFX reports no click count, so the control times two
+presses on one part and calls the part's `doubleClick`. The adapter opens the drag's edit before
+the press, so an insert or a delete on the press undoes with the drag that follows.
+
+`PathPart` (`OverlayPath`) draws and edits a `PathData`: vertex and tangent handles, a body drag,
+and, when editable, inserting, deleting, and a double-click corner toggle. It reads a path
+parameter through `OverlayParameters::getPath`, which the adapter serves from a custom or string
+parameter holding base64 text, or from one point parameter per vertex. `OverlayPoint` reads
+FxGrip's point options from a point parameter's `meta` map and builds the pinned, speed-scaled,
+constrained handle, the axis divider, and the hover label. `CurvePart` draws a display-only
+Catmull-Rom curve through point parameters.
 
 ## Licensing (phase 3)
 

@@ -49,6 +49,8 @@ add_library(ofxgrip_core STATIC
   core/KernelValues.cpp
   core/KernelCatalog.cpp
   core/Overlay.cpp
+  core/OverlayPath.cpp
+  core/OverlayPoint.cpp
   core/ColorGamut.cpp
   core/Curve.cpp
   core/Path.cpp

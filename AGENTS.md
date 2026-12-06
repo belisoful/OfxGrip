@@ -105,7 +105,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `HostServices`, `HostProfile`, `Quirks`, `RenderSnapshot`, `Image`, `Parameters`,
   `MetaManager`, `Preset`, `Presets`, `FrameData`, `I18n`, `About`, `Debug`, `InstanceTracker`,
   `Regression`, the kernel contract (`KernelLayout`, `KernelMetadata`, `KernelTile`,
-  `KernelValues`, `KernelCatalog`), the overlay model (`Overlay`), licensing (`Licensing`,
+  `KernelValues`, `KernelCatalog`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`Licensing`,
   `LicensingProviders`, `Watermark`, `Digest`), the inference seam (`Inference`,
   `InferenceDiskCache`), the value and math modules ported from FxGrip (`ColorGamut`,
   `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`), the compressed image

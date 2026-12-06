@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/Interact.hpp>
+#include <ofxgrip/core/Plist.hpp>
 
 #include <ofxgrip/ofx/GlFunctions.hpp>
 
@@ -156,6 +157,41 @@ bool EffectOverlayParameters::setNumber(ParameterId id, Time time, double value)
 		return write(id, time, Value(static_cast<int>(std::lround(value))));
 	}
 	return write(id, time, Value(value));
+}
+
+bool EffectOverlayParameters::getPath(ParameterId id, Time time, PathData& out)
+{
+	Value value;
+	if (!effect_.services().parameters().get(id, time, value).ok()) {
+		return false;
+	}
+	Bytes bytes;
+	if (const Bytes* b = value.tryAs<Bytes>()) {
+		bytes = *b;
+	} else if (const std::string* s = value.tryAs<std::string>()) {
+		if (!base64Decode(*s, bytes)) {
+			return false;
+		}
+	} else {
+		return false;
+	}
+	if (bytes.empty()) {
+		out = PathData();
+		return true;
+	}
+	return PathData::decode(bytes, out).ok();
+}
+
+bool EffectOverlayParameters::setPath(ParameterId id, Time time, const PathData& value)
+{
+	const ParameterSpec* spec = effect_.services().parameters().spec(id);
+	if (spec == nullptr) {
+		return false;
+	}
+	if (spec->type == ParameterType::Blob) {
+		return write(id, time, Value(value.encode()));
+	}
+	return write(id, time, Value(base64Encode(value.encode())));
 }
 
 bool EffectOverlayParameters::write(ParameterId id, Time time, const Value& value)
@@ -500,12 +536,16 @@ OfxStatus OverlayInteract::pen(Action action, const InteractArgs& args)
 	bool handled = false;
 	switch (action) {
 	case Action::InteractPenDown:
-		changed = control_->penDown(args.penPosition, modifiers_, geometry);
-		handled = control_->dragging();
-		if (handled && !edit_) {
-			// One edit per drag, so the host undoes the whole drag as one step.
+		// One edit per press and drag, opened before the press, so the host undoes a vertex
+		// insert or delete together with the drag that follows it.
+		if (!edit_ && control_->pressTarget(args.penPosition, modifiers_, geometry) != 0) {
 			edit_.emplace(effect_.services(), "Overlay", false);
 			changedInDrag_ = false;
+		}
+		changed = control_->penDown(args.penPosition, modifiers_, geometry);
+		handled = control_->dragging();
+		if (!handled) {
+			edit_.reset();
 		}
 		break;
 	case Action::InteractPenMotion:

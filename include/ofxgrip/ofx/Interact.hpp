@@ -50,7 +50,9 @@ struct InteractArgs {
 InteractArgs readInteractArgs(const PropertySet& in);
 
 /*! The parameter seam over an effect's service. A point parameter the host draws its own
-    handle for (Q-NUKE-005) stands the part down. */
+    handle for (Q-NUKE-005) stands the part down. A path lives in a custom or string parameter
+    as the base64 text of `PathData::encode`, or in a bytes parameter as the bytes; an empty
+    value reads as an empty path. */
 class EffectOverlayParameters final : public OverlayParameters {
 public:
 	explicit EffectOverlayParameters(Effect& effect) : effect_(effect) {}
@@ -58,6 +60,8 @@ public:
 	bool setPoint(ParameterId id, Time time, const Point2D& value) override;
 	bool getNumber(ParameterId id, Time time, double& out) override;
 	bool setNumber(ParameterId id, Time time, double value) override;
+	bool getPath(ParameterId id, Time time, PathData& out) override;
+	bool setPath(ParameterId id, Time time, const PathData& value) override;
 	bool hostDrawsHandle(ParameterId id) override;
 
 private:

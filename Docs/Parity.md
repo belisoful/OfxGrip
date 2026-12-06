@@ -79,7 +79,7 @@ module (section 5).
 | Gradient | Accepted, omitted | Missing | Needs a value type, an OpenFX form, and a kernel texture binding. |
 | Histogram | Accepted, omitted | Missing | Needs an OpenFX form. A window view is the likely carrier. |
 | ImageRef | A clip inside `KernelEffect` only | Partial | The manifest clip list covers other effects. No parameter-style access. |
-| PathID, `FxGripPathData`, `FxGripPathGeometry` | `Path`: the vertex list, its edits, cubic segments, and a codec. The parameter type is accepted and omitted | Partial | Needs an OpenFX form and an overlay editor (section 3.5). |
+| PathID, `FxGripPathData`, `FxGripPathGeometry` | `Path`: the vertex list, its edits, cubic segments, and a codec. The parameter type is accepted and omitted | Partial | The `PathID` type needs an OpenFX form. A path in a custom parameter has the `PathPart` editor (section 3.5). |
 
 ### 3.3 Inspector controls
 
@@ -117,11 +117,11 @@ native window that hosts the real view on macOS.
 | `FxGripOnScreenControl`, hit testing, drag routing | `OverlayControl`, `OverlayInteract` | Parity | — |
 | Metal drawing (`FxGripOSC.metal`) | OpenFX draw suite, OpenGL 2.1 fallback | Replaced | — |
 | Point, line, rect, rect corner, box, box corner, circle, radius handle, angle dial, rotation handle, polyline, HUD parts | The same twelve parts | Parity | — |
-| Curve part, rect rotation handle part | None | Missing | — |
-| Editable path part (`FxGripOSCPathPart`, 957 lines) | None | Missing | Follows the path value. |
-| Rich point parts, `FxGripPointOSC` (705 lines), `FxGripPointOptions` | None | Missing | — |
+| Curve part, rect rotation handle part | `CurvePart`; `AngleDialPart` on two corners, which `rectParts` adds | Parity | — |
+| Editable path part (`FxGripOSCPathPart`, 957 lines) | `PathPart` over a path in a custom parameter or one point parameter per vertex | Parity | A segment press drags the vertex it inserts, and a segment drag moves the path only with the body option. |
+| Rich point parts, `FxGripPointOSC` (705 lines), `FxGripPointOptions` | `PointOptions` from a point parameter's `meta`, `RichPointHandlePart`, `PointDividerPart`, `PointLabelPart`, `pointParts` | Partial | The background image is not drawn: the OpenFX draw suite has no image primitive. |
 | `FxGripObjectTrackerOSC` | None | Missing | Follows tracking. |
-| `FxGripEventModifiers` | `OverlayModifiers` with four keys | Partial | The Command-delete and Control-menu conventions are not applied. |
+| `FxGripEventModifiers` | `OverlayModifiers` with the four queries, a double click timed by the control | Parity | Off macOS, Control deletes and the host keeps the right-button menu. |
 
 ### 3.6 Rendering, GPU, color
 
@@ -277,7 +277,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 430. FxGrip has about 3,800.
+- Tests: OfxGrip has 451. FxGrip has about 3,800.
 - Documentation: OfxGrip has four documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
@@ -286,7 +286,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
    section 8 lists what is open.
 2. Port the host-neutral C++ parts. Done: color gamut math, timecode, curve data, path data,
    dictionary values with interpolation, the URL whitelist, kernel color conversion, clip timing,
-   temporal access, the compressed image. Open: the missing overlay parts, keyframed capture, the
+   temporal access, the compressed image, the overlay parts. Open: keyframed capture, the
    instance channel, the custom-parameter interpolation action, the unposted events, the
    parameter-bound extension, describe-time target presets, and the parameter flags.
 3. Give each omitted parameter type an OpenFX form.
