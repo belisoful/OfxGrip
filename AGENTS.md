@@ -85,14 +85,19 @@ bundle there (a copy, never a symlink: Q-RESOLVE-025). Resolve caches descriptor
 - The OpenFX 1.5.1 C headers, vendored under `external/openfx/` (BSD-3-Clause).
 - GoogleTest and nlohmann/json, fetched by CMake at configure time with pinned versions.
 - Apple's metal-cpp, vendored under `external/metal-cpp/` (Apache-2.0), for the Metal backend.
-- No host SDK beyond the headers. No Objective-C: Metal is reached through metal-cpp, and exactly
-  one translation unit (`src/gpu/MetalCppImpl.cpp`) defines its private implementation.
+- No host SDK beyond the headers. Metal is reached through metal-cpp, and exactly one
+  translation unit (`src/gpu/MetalCppImpl.cpp`) defines its private implementation. The only
+  Objective-C is the Mac module (`src/mac/`, the `ofxgrip_mac` library): Objective-C++ under
+  ARC that calls Apple frameworks (Vision) for core's Mac seams and defines no Objective-C
+  class, because every OpenFX bundle in a host shares one class table. Windows links the
+  Imaging Component (`windowscodecs`) for the lossy codecs.
 - Optional: the Vulkan headers on the build machine build the Vulkan backend
   (`OFXGRIP_VULKAN_INCLUDE_DIR`, `VULKAN_SDK`, or a system package), and the OpenCL headers
   build the OpenCL backend on Linux and Windows (`OFXGRIP_OPENCL_INCLUDE_DIR` or a system
   package). The OpenCL library, the Vulkan loader, the CUDA driver, and InferKit are opened at
   run time and are never linked. So is OpenGL on Linux, through `GlFunctions`, with no OpenGL
-  header. The CUDA backend declares the driver's interface itself (`CudaDriver.hpp`) and
+  header, and so are fontconfig, zlib, and liblzma on Linux, with their interfaces declared in
+  the source. The CUDA backend declares the driver's interface itself (`CudaDriver.hpp`) and
   includes no NVIDIA header.
 
 The reference repositories under `local/` are concept-only (D-001). Never copy, port, or closely
@@ -104,7 +109,10 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `Codec`, `Plist`, `Flags`, `Manifest`, `ManifestJson`, `Rules`, `Events`, `Extension`,
   `HostServices`, `HostProfile`, `Quirks`, `RenderSnapshot`, `Image`, `Parameters`,
   `MetaManager`, `Preset`, `Presets`, `FrameData`, `I18n`, `About`, `Debug`, `InstanceTracker`,
-  `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `Gradient`, `Histogram`,
+  `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Gradient`, `Histogram`,
+  object tracking (`ObjectTracker`, `ObjectTrackerData`, `ObjectTrackerAnalysis`),
+  Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`, `SimulationStore`,
+  `Fmm`, `Scene`, `SceneExtension`, `PhysicsBakeExtension`),
   `Regression`, the kernel contract (`KernelLayout`, `KernelMetadata`, `KernelTile`,
   `KernelValues`, `KernelCatalog`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`Licensing`,
   `LicensingProviders`, `Watermark`, `Digest`), the inference seam (`Inference`,
@@ -139,6 +147,8 @@ paraphrase their code. The official OpenFX headers are a separate case.
   against, and the Slang CUDA prelude `nvcc` compiles a kernel's PTX against (Apache-2.0 with
   LLVM exception).
 - `src/core/`, `src/ofx/`, `src/gpu/`, `src/inference/` — implementations, same split.
+- `src/mac/` — the Mac module (`ofxgrip_mac`): Objective-C++ behind core's Mac seams, linked
+  into core on macOS.
 - `minihost/` — the headless OFX host (library and `ofxgrip-minihost` CLI).
 - `plugins/` — `HostDump` (probe), `Gain` (sample), `Checker` (the sample generator), and `Spot`
   (the Slang kernel sample with an overlay and a trial license), each built into an `.ofx.bundle`.
@@ -151,7 +161,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
 - `scripts/` — `install-bundle.sh`, `validate-bundle.py`, `coverage.sh`, `ofxgrip-slang.sh`
   (regenerates a kernel's Metal, C++, SPIR-V, and CUDA outputs and reflection JSON with
   `slangc`, and the PTX with `nvcc`).
-- `Docs/` — `Plan.md`, `Parity.md`, `Architecture.md`, `Testing.md`.
+- `Docs/` — `Plan.md`, `Parity.md`, `SpacePlan.md`, `Architecture.md`, `Testing.md`.
 - `external/openfx/`, `external/metal-cpp/`, `external/slang-prelude/` — vendored headers and
   licenses.
 

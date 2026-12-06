@@ -39,8 +39,26 @@ add_library(ofxgrip_core STATIC
   core/FrameData.cpp
   core/FolderWatcher.cpp
   core/ImageIOCodecs.cpp
+  core/WicCodecs.cpp
+  core/LinuxCompression.cpp
+  core/TextImage.cpp
+  core/ObjectTracker.cpp
+  core/ObjectTrackerData.cpp
+  core/ObjectTrackerAnalysis.cpp
+  core/SpaceMath.cpp
+  core/ParticleInteraction.cpp
+  core/SimulationStore.cpp
+  core/SpaceMotion.cpp
+  core/Scene.cpp
+  core/SceneExtension.cpp
+  core/ParticleSystem.cpp
+  core/Fmm.cpp
+  core/fmm/FmmTree.cpp
+  core/fmm/FmmExpansion.cpp
+  core/fmm/FmmKernels.cpp
   core/FontCatalog.cpp
   core/AnalysisExtension.cpp
+  core/PhysicsBakeExtension.cpp
   core/I18n.cpp
   core/InstanceTracker.cpp
   core/Regression.cpp
@@ -78,12 +96,26 @@ add_library(OfxGrip::core ALIAS ofxgrip_core)
 target_include_directories(ofxgrip_core PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(ofxgrip_core PUBLIC OfxGrip::options PRIVATE nlohmann_json::nlohmann_json)
 target_compile_features(ofxgrip_core PUBLIC cxx_std_20)
+# The physics core's output is bit-identical across platforms only without floating-point
+# contraction (fused multiply-add), which clang and GCC otherwise apply.
+set_source_files_properties(core/SpaceMotion.cpp core/ParticleSystem.cpp core/Fmm.cpp core/fmm/FmmTree.cpp core/fmm/FmmExpansion.cpp core/fmm/FmmKernels.cpp
+  PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/fp:precise,-ffp-contract=off>")
 find_package(Threads REQUIRED)
 target_link_libraries(ofxgrip_core PUBLIC Threads::Threads)
 if(APPLE)
   target_link_libraries(ofxgrip_core PUBLIC "-framework CoreText" "-framework CoreServices" "-framework CoreFoundation" "-framework CoreGraphics" "-framework ImageIO" compression)
+  # ---- ofxgrip_mac: the Mac platform module (Objective-C++, ARC, no class definitions) ---------
+  # Core's Mac seams call into it. It reads core headers and needs no core symbol.
+  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm)
+  add_library(OfxGrip::mac ALIAS ofxgrip_mac)
+  target_include_directories(ofxgrip_mac PRIVATE "${PROJECT_SOURCE_DIR}/include")
+  target_link_libraries(ofxgrip_mac PRIVATE OfxGrip::options)
+  target_compile_features(ofxgrip_mac PRIVATE cxx_std_20)
+  target_compile_options(ofxgrip_mac PRIVATE -fobjc-arc)
+  target_link_libraries(ofxgrip_mac PUBLIC "-framework Vision" "-framework Foundation" "-framework CoreGraphics")
+  target_link_libraries(ofxgrip_core PUBLIC ofxgrip_mac)
 elseif(WIN32)
-  target_link_libraries(ofxgrip_core PUBLIC gdi32 user32)
+  target_link_libraries(ofxgrip_core PUBLIC gdi32 user32 ole32 oleaut32 windowscodecs)
 else()
   # fontconfig is opened at run time (FontCatalog), never linked.
   target_link_libraries(ofxgrip_core PRIVATE ${CMAKE_DL_LIBS})

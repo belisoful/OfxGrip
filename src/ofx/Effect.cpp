@@ -66,6 +66,7 @@ Effect::~Effect()
 	aboutExtension_ = nullptr;
 	debugExtension_ = nullptr;
 	analysisExtension_ = nullptr;
+	physicsBakeExtension_ = nullptr;
 	i18nExtension_ = nullptr;
 	instanceTracker_ = nullptr;
 	regressionExtension_ = nullptr;
@@ -199,10 +200,16 @@ void Effect::loadFrameworkExtensions()
 	bool hasAnalyzer = m.property("analysis", false);
 	for (ParameterId id : services_->parameters().ids()) {
 		const ParameterSpec* spec = services_->parameters().spec(id);
-		hasAnalyzer = hasAnalyzer || (spec != nullptr && spec->type == ParameterType::Analyzer);
+		hasAnalyzer = hasAnalyzer || (spec != nullptr && (spec->type == ParameterType::Analyzer || spec->type == ParameterType::ObjectTracker));
 	}
 	if (hasAnalyzer) {
 		analysisExtension_ = static_cast<AnalysisExtension*>(extensions_->load(std::make_unique<AnalysisExtension>()));
+	}
+	if (m.property("physicsBake", false)) {
+		physicsBakeExtension_ = static_cast<PhysicsBakeExtension*>(extensions_->load(std::make_unique<PhysicsBakeExtension>()));
+	}
+	if (m.property("scene", false)) {
+		extensions_->load(std::make_unique<SceneExtension>());
 	}
 	if (m.property("internationalize", false)) {
 		if (std::optional<StringTable> table = findStringTable(services_->identity().bundlePath, preferredLanguages())) {

@@ -61,6 +61,19 @@ add_executable(ofxgrip_core_tests
   core/CustomInterpolationTests.cpp
   core/FolderWatcherTests.cpp
   core/FontCatalogTests.cpp
+  core/TextImageTests.cpp
+  core/ObjectTrackerTests.cpp
+  core/ObjectTrackerDataTests.cpp
+  core/ObjectTrackerAnalysisTests.cpp
+  core/PhysicsBakeExtensionTests.cpp
+  core/SimulationStoreTests.cpp
+  core/SpaceMotionTests.cpp
+  core/SceneTests.cpp
+  core/ParticleSystemTests.cpp
+  core/FmmTests.cpp
+  core/FmmTreeTests.cpp
+  core/FmmExpansionTests.cpp
+  core/FmmKernelsTests.cpp
   core/GradientTests.cpp
   core/HistogramTests.cpp
   core/PathTests.cpp
@@ -81,7 +94,8 @@ add_executable(ofxgrip_ofx_tests
   ofx/InteractTests.cpp
   ofx/LicensingEffectTests.cpp
   ofx/InferenceEffectTests.cpp
-  ofx/InferenceTemplateTests.cpp)
+  ofx/InferenceTemplateTests.cpp
+  ofx/ObjectTrackerEffectTests.cpp)
 target_link_libraries(ofxgrip_ofx_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost ofxgrip_test_main)
 # These tests share the support, cache, and log folders (user presets, the trial record, a
 # plug-in's log), so `ctest -j` runs them one at a time.

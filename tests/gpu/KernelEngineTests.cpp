@@ -10,6 +10,7 @@
 #include <ofxgrip/gpu/CudaWatermark.hpp>
 #include <ofxgrip/gpu/KernelCpu.hpp>
 #include <ofxgrip/gpu/KernelEngine.hpp>
+#include <ofxgrip/core/Gradient.hpp>
 #include <ofxgrip/core/KernelMetadata.hpp>
 #include <ofxgrip/core/KernelTile.hpp>
 #include <ofxgrip/core/Watermark.hpp>
@@ -994,6 +995,108 @@ TEST(KernelEngine, CudaBackendRendersAWindowAndABlurOnADevice)
 				for (std::size_t ch = 0; ch < 4; ++ch) {
 					ASSERT_NEAR(at(cpuOut, x, y, ch), at(gpuOut, x, y, ch), 0.004f) << "invert " << invert << " at " << x << "," << y << " channel " << ch;
 				}
+			}
+		}
+	}
+	backend.releaseDeviceState();
+}
+
+TEST(KernelEngine, CudaUploadsAGradientRampOnADevice)
+{
+	const cuda::CudaDriver* driver = cuda::CudaDriver::system();
+	if (driver == nullptr) {
+		GTEST_SKIP() << "No CUDA driver is installed";
+	}
+	Prepared gpu(OFXGRIP_KERNEL(GripInspect), GpuApi::Cuda);
+	if (gpu.implementation == nullptr) {
+		GTEST_SKIP() << "GripInspect has no PTX build";
+	}
+	ofxgrip::testing::CudaDeviceContext context;
+	if (!context.current()) {
+		GTEST_SKIP() << context.unavailableReason();
+	}
+	CudaKernelBackend::registerWithEngine();
+	CudaKernelBackend& backend = *static_cast<CudaKernelBackend*>(KernelEngine::shared().backend(GpuApi::Cuda));
+	if (!backend.accepts(*gpu.implementation)) {
+		GTEST_SKIP() << "The driver (CUDA " << driver->version() << ") is older than the toolkit that built the PTX (CUDA " << cudaToolkitVersionOf(gpu.implementation->source) << ")";
+	}
+	const GradientData gradient({GradientStop{0, RGBA{1, 0, 0, 1}, 0.5}, GradientStop{1, RGBA{0, 0, 1, 0.5}, 0.5}});
+	ImageBuffer rampImage = gradientImage(gradient, 16);
+	const RectI rampBounds = rampImage.desc().bounds;
+	ASSERT_EQ(rampBounds, (RectI{0, 0, 16, 1}));
+
+	// The upload copies bottom-up and top-down views byte for byte.
+	const RectI bounds{0, 0, 24, 6};
+	ImageBuffer frame = image(bounds, BitDepth::Float);
+	CudaFrame likeFrame(*driver, frame);
+	ASSERT_NE(likeFrame.pointer, 0u);
+	ImageBuffer block = ramp({0, 0, 16, 5}, BitDepth::Float);
+	const std::size_t rowLength = block.desc().minimumRowBytes();
+	const int rows = block.desc().bounds.height();
+	std::vector<std::uint8_t> flipped(rowLength * static_cast<std::size_t>(rows));
+	for (int y = 0; y < rows; ++y) {
+		std::memcpy(flipped.data() + static_cast<std::size_t>(rows - 1 - y) * rowLength, block.view().pixel(0, y), rowLength);
+	}
+	ImageView topDown;
+	topDown.desc = block.desc();
+	topDown.data = flipped.data() + static_cast<std::size_t>(rows - 1) * rowLength;
+	topDown.rowBytes = -static_cast<std::ptrdiff_t>(rowLength);
+	for (const ImageView& view : {rampImage.view(), block.view(), topDown}) {
+		KernelImage uploaded;
+		const Error e = backend.uploadImage(likeFrame.image(), view, uploaded);
+		ASSERT_TRUE(e.ok()) << e.describe();
+		ASSERT_TRUE(uploaded.isGpu());
+		EXPECT_EQ(uploaded.bounds(), view.desc.bounds);
+		ASSERT_EQ(driver->streamSynchronize(nullptr), cuda::kCudaSuccess);
+		const std::size_t length = view.desc.minimumRowBytes();
+		std::vector<std::uint8_t> back(length * static_cast<std::size_t>(view.desc.bounds.height()));
+		cuda::CudaMemcpy2D copy;
+		copy.sourceType = cuda::kCudaMemoryDevice;
+		copy.sourceDevice = static_cast<cuda::CudaDevicePointer>(reinterpret_cast<std::uintptr_t>(uploaded.gpu.handle));
+		copy.sourcePitch = static_cast<std::size_t>(uploaded.gpu.rowBytes);
+		copy.destinationType = cuda::kCudaMemoryHost;
+		copy.destinationHost = back.data();
+		copy.destinationPitch = length;
+		copy.widthBytes = length;
+		copy.height = static_cast<std::size_t>(view.desc.bounds.height());
+		ASSERT_EQ(driver->memcpy2D(&copy), cuda::kCudaSuccess);
+		for (int y = view.desc.bounds.y1; y < view.desc.bounds.y2; ++y) {
+			EXPECT_EQ(std::memcmp(back.data() + static_cast<std::size_t>(y - view.desc.bounds.y1) * length, view.pixel(view.desc.bounds.x1, y), length), 0) << "row " << y;
+		}
+	}
+
+	// Mode 6 writes the ramp's texel (2, 0) blue into every pixel. The engine uploads the CPU ramp
+	// for the CUDA frame, and the result matches the CPU backend's.
+	ImageBuffer mask = ramp({4, 1, 20, 5}, BitDepth::Float, Components::Alpha);
+	CudaFrame maskFrame(*driver, mask);
+	ASSERT_NE(maskFrame.pointer, 0u);
+	Prepared cpu(OFXGRIP_KERNEL(GripInspect), GpuApi::None);
+	ImageBuffer cpuOut = image(bounds, BitDepth::Float);
+	KernelDispatch onCpu = cpu.dispatch(inspectValues(6));
+	onCpu.destination = cpuImage(cpuOut);
+	onCpu.keyedImages[kRamp] = cpuImage(rampImage);
+	onCpu.keyedImages[kMask] = cpuImage(mask);
+	Error e = KernelEngine::shared().run(onCpu);
+	ASSERT_TRUE(e.ok()) << e.describe();
+
+	ImageBuffer gpuOut = image(bounds, BitDepth::Float);
+	CudaFrame outFrame(*driver, gpuOut);
+	ASSERT_NE(outFrame.pointer, 0u);
+	KernelDispatch onGpu = gpu.dispatch(inspectValues(6));
+	onGpu.destination = outFrame.image();
+	onGpu.keyedImages[kRamp] = cpuImage(rampImage);
+	onGpu.keyedImages[kMask] = maskFrame.image();
+	e = KernelEngine::shared().run(onGpu);
+	ASSERT_TRUE(e.ok()) << e.describe();
+	ASSERT_EQ(driver->streamSynchronize(nullptr), cuda::kCudaSuccess);
+	outFrame.download(gpuOut);
+	const float rampBlue = at(rampImage, 2, 0, 2);
+	EXPECT_GT(rampBlue, 0.0f);
+	for (int y = bounds.y1; y < bounds.y2; ++y) {
+		for (int x = bounds.x1; x < bounds.x2; ++x) {
+			ASSERT_FLOAT_EQ(at(gpuOut, x, y, 2), rampBlue) << "at " << x << "," << y;
+			for (std::size_t ch = 0; ch < 4; ++ch) {
+				ASSERT_NEAR(at(cpuOut, x, y, ch), at(gpuOut, x, y, ch), 0.004f) << "at " << x << "," << y << " channel " << ch;
 			}
 		}
 	}

@@ -130,6 +130,7 @@ bool coercePresetValue(const ParameterSpec& spec, const Value& in, Value& out)
 	case ParameterType::PathID:
 	case ParameterType::Gradient:
 	case ParameterType::Histogram:
+	case ParameterType::ObjectTracker:
 	case ParameterType::Banner:
 	case ParameterType::Status:
 	case ParameterType::Capsule:

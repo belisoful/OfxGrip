@@ -267,6 +267,15 @@ std::map<Compression, std::shared_ptr<const ImageCodec>> builtInCodecs()
 	codecs[Compression::Zlib] = std::make_shared<FilteredImageCodec>(Compression::Zlib, &systemCompress<COMPRESSION_ZLIB>, &systemDecompress<COMPRESSION_ZLIB>);
 	codecs[Compression::LZMA] = std::make_shared<FilteredImageCodec>(Compression::LZMA, &systemCompress<COMPRESSION_LZMA>, &systemDecompress<COMPRESSION_LZMA>);
 	addImageIOCodecs(codecs);
+#elif defined(__linux__)
+	if (linuxZlibAvailable()) {
+		codecs[Compression::Zlib] = std::make_shared<FilteredImageCodec>(Compression::Zlib, &linuxDeflate, &linuxInflate);
+	}
+	if (linuxLzmaAvailable()) {
+		codecs[Compression::LZMA] = std::make_shared<FilteredImageCodec>(Compression::LZMA, &linuxXzCompress, &linuxXzDecompress);
+	}
+#elif defined(_WIN32)
+	addWicCodecs(codecs);
 #endif
 	return codecs;
 }

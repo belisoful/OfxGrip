@@ -19,6 +19,8 @@
 #include <ofxgrip/core/Manifest.hpp>
 #include <ofxgrip/core/About.hpp>
 #include <ofxgrip/core/AnalysisExtension.hpp>
+#include <ofxgrip/core/PhysicsBakeExtension.hpp>
+#include <ofxgrip/core/SceneExtension.hpp>
 #include <ofxgrip/core/ChannelRelay.hpp>
 #include <ofxgrip/core/Debug.hpp>
 #include <ofxgrip/core/I18n.hpp>
@@ -155,6 +157,8 @@ public:
 	AboutExtension* aboutExtension() { return aboutExtension_; }
 	DebugExtension* debugExtension() { return debugExtension_; }
 	AnalysisExtension* analysisExtension() { return analysisExtension_; }
+	/*! The physics bake, loaded when the manifest sets the `physicsBake` property. */
+	PhysicsBakeExtension* physicsBakeExtension() { return physicsBakeExtension_; }
 	I18nExtension* i18nExtension() { return i18nExtension_; }
 	InstanceTrackerExtension* instanceTracker() { return instanceTracker_; }
 	RegressionExtension* regressionExtension() { return regressionExtension_; }
@@ -243,6 +247,7 @@ private:
 	AboutExtension* aboutExtension_{nullptr};
 	DebugExtension* debugExtension_{nullptr};
 	AnalysisExtension* analysisExtension_{nullptr};
+	PhysicsBakeExtension* physicsBakeExtension_{nullptr};
 	I18nExtension* i18nExtension_{nullptr};
 	InstanceTrackerExtension* instanceTracker_{nullptr};
 	RegressionExtension* regressionExtension_{nullptr};

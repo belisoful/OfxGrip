@@ -92,8 +92,15 @@ std::string utf8(const wchar_t* text)
 
 int CALLBACK collectFamily(const LOGFONTW* font, const TEXTMETRICW* metrics, DWORD type, LPARAM context)
 {
-	(void)metrics;
-	(void)type;
+	// Only outline fonts a text renderer can scale: TrueType and OpenType. GDI reports a
+	// PostScript-flavored OpenType font as a device font with NTM_PS_OPENTYPE, and passes a
+	// NEWTEXTMETRICEX for it. Raster fonts (Fixedsys, MS Sans Serif) and vector fonts (Modern,
+	// Roman) are neither, and `metrics` is only a TEXTMETRIC for them.
+	const bool trueType = (type & TRUETYPE_FONTTYPE) != 0;
+	const bool postScriptOpenType = (type & DEVICE_FONTTYPE) != 0 && metrics != nullptr && (reinterpret_cast<const NEWTEXTMETRICW*>(metrics)->ntmFlags & NTM_PS_OPENTYPE) != 0;
+	if (!trueType && !postScriptOpenType) {
+		return 1;
+	}
 	// A leading @ names the vertical-writing face of a family listed on its own.
 	if (font != nullptr && font->lfFaceName[0] != L'\0' && font->lfFaceName[0] != L'@') {
 		reinterpret_cast<std::vector<std::string>*>(context)->push_back(utf8(font->lfFaceName));

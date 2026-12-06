@@ -316,6 +316,13 @@ ParameterSpec ParameterSpec::histogramParam(ParameterId id, std::string key, std
 	return spec;
 }
 
+ParameterSpec ParameterSpec::trackerParam(ParameterId id, std::string key, std::string label, std::string defaultText)
+{
+	ParameterSpec spec = base(id, std::move(key), ParameterType::ObjectTracker, std::move(label));
+	spec.defaultValue = std::move(defaultText);
+	return spec;
+}
+
 ParameterSpec ParameterSpec::menuParam(ParameterId id, std::string key, std::string label, std::vector<ChoiceOption> options, int defaultIndex)
 {
 	ParameterSpec spec = base(id, std::move(key), ParameterType::Menu, std::move(label));

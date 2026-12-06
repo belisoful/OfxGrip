@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/Analysis.hpp>
 
+#include <ofxgrip/core/ObjectTrackerAnalysis.hpp>
+
 #include <ofxgrip/ofx/Actions.hpp>
 #include <ofxgrip/ofx/Effect.hpp>
 
@@ -76,6 +78,8 @@ AnalysisResult runAnalysis(Effect& effect, const AnalysisRequest& request)
 		data.clear();
 	}
 	const long count = static_cast<long>(std::floor((last - first) / step)) + 1;
+	ObjectTrackerAnalysis trackers(services.parameters());
+	trackers.begin(request.backward ? last : first);
 	FeedbackService& feedback = services.feedback();
 	feedback.progressStart("Analyzing");
 	const Suites& suites = services.suites();
@@ -96,6 +100,9 @@ AnalysisResult runAnalysis(Effect& effect, const AnalysisRequest& request)
 			break;
 		}
 		const long frameIndex = static_cast<long>(std::floor(time + 1e-9));
+		if (trackers.active()) {
+			trackers.analyze(view, time, frameIndex, toCanonical(view.desc.regionOfDefinition, {1, 1}, view.desc.pixelAspect));
+		}
 		Bytes record;
 		bool store = false;
 		if (Error e = effect.onAnalyzeFrame(view, time, frameIndex, record, store)) {
@@ -110,6 +117,9 @@ AnalysisResult runAnalysis(Effect& effect, const AnalysisRequest& request)
 		feedback.progressUpdate(static_cast<double>(i + 1) / static_cast<double>(count));
 	}
 	feedback.progressEnd();
+	if (Error e = trackers.end(); e && !result.error) {
+		result.error = std::move(e);
+	}
 	analysis->markDirty();
 	return result;
 }

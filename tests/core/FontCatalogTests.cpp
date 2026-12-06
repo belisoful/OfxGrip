@@ -46,3 +46,14 @@ TEST(FontCatalog, TheSystemListsItsFamilies)
 #endif
 }
 #endif
+
+#if defined(_WIN32)
+TEST(FontCatalog, WindowsLeavesOutRasterAndVectorFonts)
+{
+	const std::vector<std::string> system = systemFontFamilies();
+	EXPECT_NE(std::find(system.begin(), system.end(), "Consolas"), system.end());
+	for (const char* legacy : {"Courier", "Fixedsys", "Modern", "MS Sans Serif", "MS Serif", "Roman", "Script", "Small Fonts", "System", "Terminal"}) {
+		EXPECT_EQ(std::find(system.begin(), system.end(), legacy), system.end()) << legacy;
+	}
+}
+#endif

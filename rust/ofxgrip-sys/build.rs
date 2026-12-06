@@ -61,6 +61,8 @@ fn main() {
     }
     if target.contains("apple") {
         println!("cargo:rustc-link-lib=static=ofxgrip_gpu_metal");
+        println!("cargo:rustc-link-lib=static=ofxgrip_mac");
+        println!("cargo:rustc-link-lib=framework=Vision");
         println!("cargo:rustc-link-lib=framework=Metal");
         println!("cargo:rustc-link-lib=framework=Foundation");
         println!("cargo:rustc-link-lib=framework=CoreFoundation");

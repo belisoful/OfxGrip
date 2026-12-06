@@ -58,6 +58,7 @@ EffectManifest phase2Manifest()
 	m.properties["internationalize"] = Value(true);
 	m.properties["trackInstances"] = Value(true);
 	m.properties["regression"] = Value(true);
+	m.properties["physicsBake"] = Value(true);
 	ParameterSpec section;
 	section.id = kSection;
 	section.key = "section";
@@ -344,6 +345,25 @@ TEST_F(Phase2, DebugMenuIsAbsentWhenTheFactoryForbidsIt)
 	EXPECT_EQ(host_->contextParams(kOfxImageEffectContextFilter)->find(kDebugMenuParameterKey), nullptr);
 	EXPECT_EQ(effect()->debugExtension(), nullptr);
 	EXPECT_NE(effect()->aboutExtension(), nullptr);
+}
+
+TEST_F(Phase2, PhysicsBakeTravelsInTheStateParameter)
+{
+	setTestEnv("LANG", "C");
+	start();
+	Effect& e = *effect();
+	ASSERT_NE(e.physicsBakeExtension(), nullptr);
+	SimulationStore& store = e.physicsBakeExtension()->store();
+	store.invalidateIfSignatureChanged("bodies 1");
+	store.setTransforms(4, {{"box", Float4x4::translation({1, 2, 3})}});
+	ASSERT_EQ(instance_->syncPrivateData(), kOfxStatOK);
+	Bytes blob;
+	ASSERT_TRUE(e.services().persistence().load(PhysicsBakeExtension::kPersistenceKey, blob).ok());
+	FrameData stored;
+	ASSERT_TRUE(FrameData::decode(blob, {}, stored).ok());
+	FrameDataSimulationStore reread(stored);
+	EXPECT_EQ(reread.signature(), "bodies 1");
+	EXPECT_TRUE(reread.transformsAt(4).has_value());
 }
 
 TEST_F(Phase2, AnalysisPassStoresRecordsPerFrame)

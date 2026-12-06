@@ -9,8 +9,12 @@
 	            the LZ4 block format, written from its public specification, so a payload decodes
 	            the same on every platform. On macOS the Compression library also provides LZFSE,
 	            zlib (raw DEFLATE), and LZMA (the xz container), and ImageIO provides JPEG, HEIC,
-	            and AVIF where the system encodes them, all in FxGrip's payload formats. Every
-	            other codec comes from an `ImageCodec` a provider registers.
+	            and AVIF where the system encodes them, all in FxGrip's payload formats. On Linux
+	            zlib and liblzma, opened at run time, provide zlib and LZMA in the same formats, so
+	            those payloads move between the two. On Windows the Imaging Component provides
+	            JPEG and HEIC in FxGrip's payload format, so a payload from either system decodes
+	            on the other where the other has a decoder for its container. Every other codec
+	            comes from an `ImageCodec` a provider registers.
 */
 #pragma once
 
@@ -74,8 +78,10 @@ public:
 };
 
 /*! The codecs a process can use. Introduced in OfxGrip 0.5.0.
-    @discussion LZ4 is always present, and on macOS LZFSE, zlib, LZMA, and ImageIO's lossy
-    codecs. A provider registers the others, normally when its plug-in binary loads. A
+    @discussion LZ4 is always present, on macOS LZFSE, zlib, LZMA, and ImageIO's lossy codecs,
+    on Linux zlib and LZMA when their libraries open, and on Windows the Imaging Component's JPEG
+    and HEIC. A HEIC encode on a Windows machine without a HEIF encoder returns nothing. A
+    provider registers the others, normally when its plug-in binary loads. A
     registered codec replaces an earlier one with the same `compression`, a built-in one
     included, and removing it restores the built-in one. Lookups are safe on render threads. */
 class ImageCodecs {

@@ -104,7 +104,7 @@ native window that hosts the real view on macOS.
 | Curve, CurveSet (`FxGripCurveData`, `FxGripCurveLUT`, `FxGripCurveSetData`, editor views) | `Curve`: the curve value, the monotone cubic tables, and the keyed set with its keyframe blend | Partial, Companion | Needs an OpenFX form and a kernel binding for the table. The editor view belongs in the window. |
 | LiveImage | Accepted, omitted | Companion | Render publishes frames in memory. OpenFX renders in the host process, so the same route works. |
 | WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. The parameter types are accepted and omitted | Partial, Companion | The views belong in the window. |
-| ObjectTracker parameter, data, and view | Accepted, omitted | Missing, Companion | See tracking in section 3.8. |
+| ObjectTracker parameter, data, and view | `ParameterSpec::trackerParam`: a static Custom parameter holding `ObjectTrackerData` | Partial, Companion | The options view belongs in the window. `includeLeadingFilters` has no OpenFX form: the pass reads the effect's own clip. |
 | `FxGripWindow` extension | None | Companion | A window the plug-in opens from a button. Needs a live probe in Resolve. |
 
 ### 3.4 Custom values
@@ -140,9 +140,9 @@ native window that hosts the real view on macOS.
 | Primaries conversion (`FxGripShaderConverter`) | `KernelColorPass`, `KernelColor`, `GripColorConvert.slang` on the CPU, Metal, and CUDA backends | Parity | The CUDA build needs its PTX from the NVIDIA toolchain. |
 | Fragment shader path (`FxGripShaderEffect`, `FxGripShaderPipeline`, 2,151 lines) | None | Missing | Waits for FxGrip (decision 5). |
 | `FxGripColorGamut`, the `ColorGamut` category | `ColorGamut`: five gamuts, nine transfer functions, conversion matrices with Bradford adaptation, and the OpenFX colourspace names. `capabilities.colorManagement` fills `RenderInfo::colourspace` from the host or the Color Space menu, and `RenderSnapshot::colorSpace` resolves it | Partial | No linear or gamma color parameters. |
-| `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `CompressedImage`, `ImageCompression`: the immutable compressed image, layout conversion, serialization, the built-in LZ4 codec, on the Mac the Compression library's LZFSE, zlib, and LZMA and ImageIO's JPEG, HEIC, and AVIF in FxGrip's lossy envelope, the compression envelope, and the `ImageCodecs` seam | Partial | Windows has no lossy codec yet (WIC, section 5). Windows and Linux have no LZFSE, zlib, or LZMA. The Metal texture bridge and the `NSImage` preview belong to the Mac module. OfxGrip's layouts are OpenFX's (RGBA, RGB, Alpha; 8-bit, 16-bit, half, float), so FxGrip's gray-alpha and 32-bit integer formats have no counterpart. |
+| `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `CompressedImage`, `ImageCompression`: the immutable compressed image, layout conversion, serialization, the built-in LZ4 codec, on the Mac the Compression library's LZFSE, zlib, and LZMA and ImageIO's JPEG, HEIC, and AVIF in FxGrip's lossy envelope, on Linux zlib and liblzma opened at run time, the compression envelope, and the `ImageCodecs` seam | Partial | Windows has no lossy codec yet (WIC, section 5) and no LZFSE, zlib, or LZMA. Linux has no LZFSE and no lossy codec. The Metal texture bridge and the `NSImage` preview belong to the Mac module. OfxGrip's layouts are OpenFX's (RGBA, RGB, Alpha; 8-bit, 16-bit, half, float), so FxGrip's gray-alpha and 32-bit integer formats have no counterpart. |
 | `FxGripWatermark` | `Watermark` on CPU, Metal, OpenCL, and CUDA frames | Parity | — |
-| `FxGripTextImage`, `fxg_drawText:` | A 5×7 glyph font inside the watermark | Partial, Companion | Real font text needs CoreText on macOS. |
+| `FxGripTextImage`, `fxg_drawText:` | `TextImage`: text in a family, size, color, and weight into a premultiplied RGBA8 image, over CoreText on the Mac and GDI on Windows; the watermark keeps its 5×7 glyph font | Partial, Companion | Linux (FreeType) has no renderer yet. The Windows renderer is tested only by CI. The Metal upload belongs to the GPU backends. |
 | `fxg_compositeCIImage:` (`FxTileImage+FxGrip`) | None | Missing | An image composite with opacity onto a frame. |
 | `FxMatrix44` helpers, matrix pixel and image conversions, matrix coding | `toPixels` and `toCanonical` cover scale and pixel aspect | Missing | Arrives with Space. |
 
@@ -171,11 +171,11 @@ native window that hosts the real view on macOS.
 | `FxGripMLImageEffect` | `InferenceEffect` | Parity | — |
 | `FxGripMLImageGenerator` | `InferenceGenerator` | Parity | — |
 | `FxGripMLVideoEffect`, `FxGripMLVideoGenerator` | `InferenceVideoEffect`, `InferenceVideoGenerator` | Partial | The lifecycle, the clip path, and the fallbacks exist. No clip decoder: a subclass reads the clip's frame in `renderFromClip`. |
-| `FxGripObjectTracker` (Vision) | None | Companion | Runs inside the analysis pass, which exists. |
-| Space physics: FMM, particle variation, simulation store, `FxGripSpaceMotion` (pure math) | None | Missing | Host-neutral C++. Section 6. |
-| `FxGripPhysicsBake` | None | Missing | Persists through `FrameData` and the state parameter. Section 6. |
-| `FxGripSpaceEffect`, SceneKit engine (6,684 lines with the physics) | None | Companion | Section 6. |
-| `FxGripRealityKit` (3,001 lines, Swift) | None | Companion | Section 6. |
+| `FxGripObjectTracker` (Vision), `FxGripObjectTrackerData`, the tracker half of the analysis pass | `ObjectTracker` with the Vision engine in the Mac module, `ObjectTrackerData`, `ObjectTrackerAnalysis` in `runAnalysis` | Partial | Windows and Linux have no engine until a provider registers one (`setTrackerEngineFactory`). The seed frame of a quadrilateral takes the detected angle, where FxGrip stores zero. |
+| Space physics: FMM, particle variation, simulation store, `FxGripSpaceMotion` (pure math) | `SpaceMath`, `SpaceMotion` (motion and particle variation), `ParticleInteraction`, `SimulationStore`, `Fmm` | Parity | Deterministic across machines and architectures (`SpacePlan.md` section 5). |
+| `FxGripPhysicsBake` | `PhysicsBakeExtension`, loaded by the `physicsBake` property | Parity | Saves at sync and at flush. FxGrip never writes its bake back. |
+| `FxGripSpaceEffect`, SceneKit engine (6,684 lines with the physics) | `Scene` and `SceneExtension`: the camera and light parameters from `addSceneParameters`, captured into the render snapshot with camera samples one frame on each side | Partial | No `SceneEngine`, kernel renderer, or SceneKit engine. No host camera route until the Nuke and Natron probe. Section 6. |
+| `FxGripRealityKit` (3,001 lines, Swift) | `ParticleSystem` and `ParticleField`: its particle simulation, engine-neutral | Companion | The engine, the geometry, and the post pass. Section 6. |
 
 ### 3.9 Final Cut Pro integration
 
@@ -230,16 +230,18 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 | --- | --- | --- | --- | --- |
 | Preset folder watching | Folder watcher (`FolderWatcher`, done) | FSEvents | Change notifications (`FindFirstChangeNotificationW`) | inotify |
 | Font list (FontMenu) | Font catalog (`FontCatalog`, done) | CoreText | GDI (`EnumFontFamiliesExW`) | fontconfig |
-| Text into an image (`FxGripTextImage`) | Text renderer | CoreText | DirectWrite with Direct2D over WIC | FreeType with fontconfig |
-| Image codecs (`FxGripImageCompression`) | `ImageCodecs` | ImageIO (JPEG, HEIC, AVIF) and Compression (LZFSE, zlib, LZMA), done | WIC (JPEG, PNG, HEIF where installed) | none; LZ4 is built in |
+| Text into an image (`FxGripTextImage`) | Text renderer (`TextImage`, Mac and Windows done) | CoreText | GDI, grayscale coverage as alpha | FreeType with fontconfig |
+| Image codecs (`FxGripImageCompression`) | `ImageCodecs` | ImageIO (JPEG, HEIC, AVIF) and Compression (LZFSE, zlib, LZMA), done | WIC (JPEG and HEIC, done; FxGrip's envelope pending) | zlib and liblzma, opened at run time (done) |
 | Inspector window and its views (`FxGripWindow`) | Window host | AppKit | Win32 | none |
-| Object tracking (Vision) | Tracker | Vision | a model through the inference seam | a model through the inference seam |
+| Object tracking (Vision) | Tracker (`ObjectTracker`, `TrackerEngine`; Mac done) | Vision | a model through the inference seam | a model through the inference seam |
 | Space (SceneKit, RealityKit) | Scene engine | SceneKit, RealityKit | section 6 | section 6 |
 | Store licensing (StoreKit) | `LicensingProvider` | StoreKit 2 | Microsoft Store (`Windows.Services.Store`) | none |
 | FxFactory licensing | `LicensingProvider` | FxFactory | none | none |
 
-The Mac module's Objective-C and Swift code stays out of the static libraries (`core`, `ofx`,
-`gpu`, `inference`).
+The Mac module is the `ofxgrip_mac` static library: Objective-C++ under ARC, in `src/mac/`. It
+defines no Objective-C class, so the class-name question below does not reach it. Core's Mac
+seams call into it, and it reads core headers without needing a core symbol. The other static
+libraries (`core`, `ofx`, `gpu`, `inference`) hold no Objective-C.
 
 Open design points:
 
@@ -258,19 +260,16 @@ Open design points:
 
 ## 6. Space
 
-Space needs a plan before work starts. The plan answers:
+`SpacePlan.md` holds the plan. In short:
 
-- **Scene source.** FxPlug supplies the camera and lights (`Fx3DAPI_v5`, `FxLightingAPI_v3`).
-  OpenFX has no standard for either. The source on an OpenFX host is a parameter set (camera
-  position, target, field of view, lights), or a host-specific route where one exists.
-- **Snapshot.** The captured scene joins the render snapshot, with the samples at t−dt, t, and
-  t+dt that `FxGripSpaceMotion` uses.
-- **Platform split.** The physics (FMM, particle variation, simulation store, motion) is pure math
-  and ports to C++ for every platform. The SceneKit and RealityKit engines are Mac only. The
-  renderer on Windows and Linux is undecided.
-- **Determinism.** A bake made on one platform must replay on another, or the plan states that it
-  does not.
-- **Persistence.** The physics bake uses `FrameData` and the state parameter.
+- The physics core (FMM, particle variation, motion, interaction, simulation store) ports to
+  core C++ for every platform, deterministic across machines and architectures.
+- The scene source on an OpenFX host is a camera and light parameter set, replaced by a host
+  camera where a probe finds one.
+- A kernel renderer draws the layer plane and particles on every backend. SceneKit and
+  RealityKit are the Mac's full scene engines. The full engine on Windows and Linux is decision
+  S1.
+- The bake persists through `FrameData` and checks its input signature.
 
 ## 7. Final Cut Pro integration on an OpenFX host
 
@@ -303,8 +302,8 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 531. FxGrip has about 3,800.
-- Documentation: OfxGrip has four documents. FxGrip has 63 DocC articles.
+- Tests: OfxGrip has 645. FxGrip has about 3,800.
+- Documentation: OfxGrip has five documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
 
@@ -321,5 +320,6 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
    the image generator, and the clip effect and generator. A clip decoder is not part of the
    framework.
 5. Settle the platform modules' open design points, then build the window and its views on the Mac and on Windows.
-6. Write the Space plan.
+6. Write the Space plan. Done: `SpacePlan.md`. Its section 7 orders the Space work. Steps 1 and 4
+   are done, and step 2 is done apart from the host camera probe.
 7. Port the fragment shader path when FxGrip's is complete.

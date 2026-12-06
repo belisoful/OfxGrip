@@ -7,6 +7,10 @@ project(OfxGrip
   VERSION ${OFXGRIP_VERSION_TEXT}
   DESCRIPTION "A C++20 framework for OpenFX image-effect plug-ins"
   LANGUAGES C CXX)
+if(APPLE)
+  # The Mac platform module (src/mac) is Objective-C++.
+  enable_language(OBJCXX)
+endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 

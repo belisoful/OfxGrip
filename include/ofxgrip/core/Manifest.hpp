@@ -189,6 +189,10 @@ struct ParameterSpec {
 	/*! Histogram levels. The value is base64 of `HistogramLevels::encode`. Empty text reads as
 	    levels that change nothing. Introduced in OfxGrip 0.5.0. */
 	static ParameterSpec histogramParam(ParameterId id, std::string key, std::string label, std::string defaultText = {});
+	/*! An object tracker. The value is base64 of `ObjectTrackerData::encode`: the configuration,
+	    the region, and the samples the analysis pass writes. Empty text reads as the defaults.
+	    Introduced in OfxGrip 0.5.0. */
+	static ParameterSpec trackerParam(ParameterId id, std::string key, std::string label, std::string defaultText = {});
 
 	/*! Chaining setters. */
 	ParameterSpec& withHint(std::string text);
@@ -334,8 +338,8 @@ struct EffectManifest {
 	AboutMenu about;                       /*!< The About menu; empty means none. */
 	/*! Free-form effect properties for extensions. The framework reads `manageMeta` and
 	    `manageVisibility` (both default true), and `internationalize`, `debugMenu`,
-	    `trackInstances`, `regression`, `analysis`, and `channel` (all default false), to decide which
-	    framework extensions to load on an instance. */
+	    `trackInstances`, `regression`, `analysis`, `channel`, `physicsBake`, and `scene` (all
+	    default false), to decide which framework extensions to load on an instance. */
 	std::map<std::string, Value> properties;
 	LicensingSpec licensing;               /*!< The licensing declaration; empty means none. */
 	/*! A property as a boolean, or `fallback` when absent. */
