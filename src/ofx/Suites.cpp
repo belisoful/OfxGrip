@@ -95,6 +95,7 @@ Error Suites::fetch(const OfxHost* fromHost)
 	draw = static_cast<const OfxDrawSuiteV1*>(get(kOfxDrawSuite, 1));
 	interact = static_cast<const OfxInteractSuiteV1*>(get(kOfxInteractSuite, 1));
 	dialog = static_cast<const OfxDialogSuiteV1*>(get(kOfxDialogSuite, 1));
+	camera = get("NukeOfxCameraSuite", 1);
 	if (!ready()) {
 		Error e = Error::make(ErrorCode::MissingHostFeature, "A required OpenFX suite is missing");
 		e.with("property", property ? "yes" : "no").with("imageEffect", imageEffect ? "yes" : "no").with("parameter", parameter ? "yes" : "no").with("memory", memory ? "yes" : "no");
@@ -128,6 +129,7 @@ SuiteAvailability Suites::availability() const noexcept
 	a.draw = draw != nullptr;
 	a.interact = interact != nullptr;
 	a.dialog = dialog != nullptr;
+	a.camera = camera != nullptr;
 	return a;
 }
 

@@ -54,7 +54,7 @@ EffectManifest makeManifest()
 	m.identity.description = "Records the host's capabilities and behavior to the OfxGrip log. Passes the image through.";
 	m.identity.kind = EffectKind::Filter;
 	m.identity.extraContexts = {EffectKind::General, EffectKind::Generator};
-	m.version = Version{1, 8, 0};
+	m.version = Version{1, 8, 1};
 	m.capabilities.depths = {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float};
 	// The probe declares colour management, so a host that offers it names each clip's
 	// colourspace and the render line records the name (Q-RESOLVE-028).

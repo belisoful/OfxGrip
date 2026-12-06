@@ -72,6 +72,7 @@ struct SuiteAvailability {
 	bool draw{false};
 	bool interact{false};
 	bool dialog{false};
+	bool camera{false};             /*!< Nuke's camera extension. Introduced in OfxGrip 0.5.0. */
 	bool operator==(const SuiteAvailability&) const = default;
 };
 

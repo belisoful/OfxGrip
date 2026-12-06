@@ -174,7 +174,7 @@ native window that hosts the real view on macOS.
 | `FxGripObjectTracker` (Vision), `FxGripObjectTrackerData`, the tracker half of the analysis pass | `ObjectTracker` with the Vision engine in the Mac module, `ObjectTrackerData`, `ObjectTrackerAnalysis` in `runAnalysis` | Partial | Windows and Linux have no engine until a provider registers one (`setTrackerEngineFactory`). The seed frame of a quadrilateral takes the detected angle, where FxGrip stores zero. |
 | Space physics: FMM, particle variation, simulation store, `FxGripSpaceMotion` (pure math) | `SpaceMath`, `SpaceMotion` (motion and particle variation), `ParticleInteraction`, `SimulationStore`, `Fmm` | Parity | Deterministic across machines and architectures (`SpacePlan.md` section 5). |
 | `FxGripPhysicsBake` | `PhysicsBakeExtension`, loaded by the `physicsBake` property | Parity | Saves at sync and at flush. FxGrip never writes its bake back. |
-| `FxGripSpaceEffect`, SceneKit engine (6,684 lines with the physics) | `Scene` and `SceneExtension`: the camera and light parameters from `addSceneParameters`, captured into the render snapshot with camera samples one frame on each side | Partial | `SceneEngine` with `CpuSceneEngine`, the reference renderer for the layer plane and billboard particles, `KernelSceneEngine` over `kernels/GripScene.slang` on the CPU, Metal, Vulkan, and CUDA backends, and the effect base `SpaceEffect` with `ParticleEmitter`. The SceneKit engine `makeSceneKitEngine` with a content hook and rigid-body physics that replays from the simulation store, and the inter-particle force on SceneKit particle systems through a custom physics field or a per-system modifier. No host camera route until the Nuke and Natron probe. Section 6. |
+| `FxGripSpaceEffect`, SceneKit engine (6,684 lines with the physics) | `Scene` and `SceneExtension`: the camera and light parameters from `addSceneParameters`, captured into the render snapshot with camera samples one frame on each side | Partial | `SceneEngine` with `CpuSceneEngine`, the reference renderer for the layer plane and billboard particles, `KernelSceneEngine` over `kernels/GripScene.slang` on the CPU, Metal, Vulkan, and CUDA backends, and the effect base `SpaceEffect` with `ParticleEmitter`. The SceneKit engine `makeSceneKitEngine` with a content hook and rigid-body physics that replays from the simulation store, and the inter-particle force on SceneKit particle systems through a custom physics field or a per-system modifier. No host camera route until HostDump's camera-suite probe runs in Nuke and Natron. Section 6. |
 | `FxGripRealityKit` (3,001 lines, Swift) | `ParticleSystem` and `ParticleField`: its particle simulation, engine-neutral | Companion | The engine, the geometry, and the post pass. Section 6. |
 
 ### 3.9 Final Cut Pro integration
@@ -302,7 +302,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 679. FxGrip has about 3,800.
+- Tests: OfxGrip has 680. FxGrip has about 3,800.
 - Documentation: OfxGrip has five documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
@@ -321,7 +321,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
    framework.
 5. Settle the platform modules' open design points, then build the window and its views on the Mac and on Windows.
 6. Write the Space plan. Done: `SpacePlan.md`. Its section 7 orders the Space work. Steps 1 and 4
-   are done, step 2 is done apart from the host camera probe, step 3 is done with the CPU
-   reference engine, the kernel renderer, and the effect base, and step 5 has the SceneKit engine
-   without its physics backend.
+   are done, step 2 is done with the host camera probe awaiting a Nuke and Natron run, step 3 is done with the CPU
+   reference engine, the kernel renderer, and the effect base, and step 5 is done: the SceneKit
+   engine with its physics and the inter-particle force.
 7. Port the fragment shader path when FxGrip's is complete.

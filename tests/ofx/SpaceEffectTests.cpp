@@ -6,6 +6,7 @@
 #include <ofxgrip/minihost/MiniHost.hpp>
 #include <ofxgrip/ofx/Plugin.hpp>
 #include <ofxgrip/ofx/SpaceEffect.hpp>
+#include <ofxgrip/ofx/Suites.hpp>
 
 #include "ofxImageEffect.h"
 
@@ -161,4 +162,19 @@ TEST_F(SpaceEffectTest, MetalFramesMatchCpuFrames)
 		GTEST_SKIP() << "The frames were not handed in Metal";
 	}
 	EXPECT_LE(differing(cpu.image, metal.image, 1e-3f), 64 * 36 / 100);
+}
+
+TEST(SpaceHostCamera, TheAdapterProbesNukesCameraSuite)
+{
+	MiniHost plain(HostOptions::spec());
+	Suites without;
+	ASSERT_TRUE(without.fetch(plain.ofxHost()).ok());
+	EXPECT_FALSE(without.availability().camera);
+
+	HostOptions options = HostOptions::spec();
+	options.cameraSuite = true;
+	MiniHost withCamera(options);
+	Suites with;
+	ASSERT_TRUE(with.fetch(withCamera.ofxHost()).ok());
+	EXPECT_TRUE(with.availability().camera);
 }

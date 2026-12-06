@@ -807,6 +807,11 @@ struct HostSuites {
 			static const OfxInteractSuiteV1 s = {&interactSwapBuffers, &interactRedraw, &interactGetPropertySet};
 			return &s;
 		}
+		if (name == "NukeOfxCameraSuite" && suiteVersion == 1 && host->options().cameraSuite) {
+			// The adapter only probes the suite, so a block of null function pointers stands in.
+			static const void* const standIn[8] = {};
+			return standIn;
+		}
 		if (name == kOfxDrawSuite && suiteVersion == 1 && host->options().drawSuite) {
 			static const OfxDrawSuiteV1 s = {&drawGetColour, &drawSetColour, &drawSetLineWidth, &drawSetLineStipple, &drawDraw, &drawDrawText};
 			return &s;

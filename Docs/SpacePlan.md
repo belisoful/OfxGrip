@@ -36,8 +36,8 @@ an OpenFX plug-in no access to the Fusion page's 3D scene.
   eight lights (kind, color, intensity, position, a target the light points at, spot angles). Each animates, so the
   motion samples at t−dt and t+dt come from the same parameters.
 - A host route replaces the parameters where one exists. Nuke's camera extension
-  (`ofxCamera.h` in the OpenFX extensions) is the candidate. A live probe in Nuke and Natron
-  decides it. HostDump gains the probe.
+  (`NukeOfxCameraSuite` in the OpenFX extensions) is the candidate. A live probe in Nuke and
+  Natron decides it. HostDump logs whether the host vends the suite.
 - Without either, the scene has the default camera, which frames the layer plane, and no lights.
   FxGrip's default camera is the identity.
 
@@ -130,7 +130,9 @@ Consequences:
 1. Port the physics core to C++ with its tests: FMM, particle variation, motion, interaction,
    simulation store. No host or engine involved. Done.
 2. Add the scene snapshot and the camera and light parameter set. Probe Nuke and Natron for a
-   host camera. Done apart from the probe: `Scene`, `SceneExtension`, and `addSceneParameters`.
+   host camera. Done: `Scene`, `SceneExtension`, and `addSceneParameters`. The adapter fetches
+   `NukeOfxCameraSuite`, and HostDump 1.8.1 logs it as `camera=` on its suites line. A HostDump run
+   in Nuke and Natron decides the host route.
 3. Add `SceneEngine` and the kernel renderer for the layer plane and particles. Port FxGrip's
    particle system as engine-neutral C++ (`FxGripRealityKitParticleSystem`'s simulation is plain
    Swift over the C core and ports directly). Done: `ParticleSystem`, `ParticleField`,

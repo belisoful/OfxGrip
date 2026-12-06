@@ -69,6 +69,7 @@ struct HostOptions {
 	bool messageV2Broken{false};               /*!< Q-RESOLVE-007: V2 is vended with null persistent-message pointers. */
 	bool imageScaleAlwaysOne{false};           /*!< Q-RESOLVE-010 */
 	bool drawSuite{true};                      /*!< Vends the OFX 1.5 draw suite; the overlay interact is then V2. */
+	bool cameraSuite{false};                   /*!< Vends a stand-in for Nuke's camera suite, whose functions all fail. */
 	bool nonConformantInstanceType{false};     /*!< Q-RESOLVE-014 */
 	bool paramCopyNoOp{false};                 /*!< Q-RESOLVE-006 */
 	bool renderDespiteIdentity{false};         /*!< Q-RESOLVE-027 */

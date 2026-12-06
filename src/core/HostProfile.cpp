@@ -155,7 +155,8 @@ std::string HostProfile::describe() const
 	    << " messageV2=" << suites.messageV2 << " messageV2Vended=" << suites.messageV2Vended << " progressV1=" << suites.progressV1 << " progressV2=" << suites.progressV2
 	    << " progressV2Vended=" << suites.progressV2Vended
 	    << " timeLine=" << suites.timeLine << " parametric=" << suites.parametric << " openGLRender=" << suites.openGLRender
-	    << " draw=" << suites.draw << " interact=" << suites.interact << " dialog=" << suites.dialog;
+	    << " draw=" << suites.draw << " interact=" << suites.interact << " dialog=" << suites.dialog
+	    << " camera=" << suites.camera;
 	out << "\ncapabilities: tiles=" << capabilities.supportsTiles << " multiRes=" << capabilities.supportsMultiResolution
 	    << " multiDepth=" << capabilities.supportsMultipleClipDepths << " multiPAR=" << capabilities.supportsMultipleClipPARs
 	    << " overlays=" << capabilities.supportsOverlays << " customInteract=" << capabilities.supportsCustomInteract
