@@ -24,6 +24,10 @@ Date: 2026-10-15. Phase 3.
    KernelEffect  an effect whose render dispatches a resolved kernel through the engine, on the
               frame's backend or on a CPU-frame accelerator
    InferenceEffect  an effect whose render runs the source frame through an InferenceBackend
+   InferenceGenerator  the generator counterpart: generator inputs instead of a source, a
+              placeholder while the backend is not ready or a run fails
+   InferenceVideoEffect  a model that writes a whole clip: Idle → Generating → Ready or Failed
+              on the generation thread, then frames from the clip; InferenceVideoGenerator
    Interact   OverlayInteract over the draw suite or OpenGL; the interact trampolines
    GlFunctions  the OpenGL calls of the overlay fallback as a table, opened at run time on Linux
    RenderWatermark  the licensing watermark after render, on CPU, Metal, OpenCL, and CUDA frames
@@ -153,8 +157,20 @@ A custom parameter holds text. A host that animates custom parameters asks the p
 value between two keyframes through the callback the descriptor declares on each animating
 custom parameter. The plug-in slot finds the instance by its parameter set and calls
 `Effect::interpolateCustom`, whose default (`interpolateCustomText`) blends base64 dictionaries,
-paths, and curve sets and holds any other text. A host without custom animation, or a slot
-without the callback, declares the parameter static.
+paths, curve sets, gradients, and histogram levels and holds any other text. A host without
+custom animation, or a slot without the callback, declares the parameter static.
+
+FxPlug's parameter types without an OpenFX counterpart lower to standard types:
+
+- FontMenu → a string-valued choice where the host offers one, otherwise a choice. The options
+  are the spec's own, or the system's families from `FontCatalog`. The value is the family
+  name; on a plain choice the services map it to and from the index the host stores. A family
+  the strict label sanitizer would change is left out.
+- PathID → a Custom parameter holding base64 `PathData`, which the `PathPart` overlay edits.
+- Gradient → a Custom parameter holding base64 `GradientData`. A kernel that binds a gradient
+  reads a 256-texel ramp (`gradientImage`). The engine uploads it through
+  `KernelBackend::uploadImage` for a GPU frame and leaves it out of the colourspace conversion.
+- Histogram → a Custom parameter holding base64 `HistogramLevels`.
 
 ## The framework extensions (phase 1)
 
@@ -187,6 +203,11 @@ applies inside the tag boundary in the order values, tags, meta with an optional
 presets from the manifest's table, the bundle's `Contents/Resources/Presets/<tag>/`, and the user
 folder `<support>/Presets/<tag>/`. A `Presets` control lowers to a choice whose options are
 computed at describe, so a host that freezes options (Q-RESOLVE-021) still lists what exists.
+
+The presets extension watches each user folder with `FolderWatcher`. A change marks the menus
+stale. OpenFX has no idle action, so the next parameter change rebuilds them, on a host that
+lets choice options change. A selection maps through the menu the host shows, and a rebuild
+moves the index to the recorded preset's new row.
 
 A capture with `PresetCaptureOptions::keyframes` also reads each captured parameter's keys
 through `paramGetNumKeys` and `paramGetKeyTime`. The preset stores each key as frames from the
@@ -369,6 +390,14 @@ the model returns another size. `InferKitBackend` adapts InferKit's C interface,
 library path at run time: an image crosses as a float pixel buffer with the top row first, and a
 pixel-buffer output becomes an image with the bottom row first.
 
+`InferenceGenerator` runs the same pass with no source. Its request carries `generatorInputs`,
+and the inputs join the cache signature. While the backend is not ready, and after a failed
+run, it draws `writePlaceholder`. `InferenceVideoEffect` runs its model once per generation,
+off the render path, and the per-frame cache is off. The result's `video` output names the
+clip as a path or a `file://` URL. A render before the clip is ready draws the source, or the
+placeholder in `InferenceVideoGenerator`. A render after it calls `renderFromClip`, which the
+subclass implements with its own decoder.
+
 ## Platforms (phase 4)
 
 - **macOS.** One universal binary in `Contents/MacOS`, signed with its resources.
@@ -404,9 +433,12 @@ pixel-buffer output becomes an image with the bottom row first.
 `CompressedImage` keeps an image's pixels compressed in memory and decompresses them on demand.
 The codec IDs match FxGrip's. OfxGrip builds in LZ4, written from the block format's public
 specification, so a payload decodes the same on every platform. Before LZ4 the built-in codec
-takes a horizontal delta per channel and groups each component's bytes by significance. Every
-other codec comes from an `ImageCodec` a provider registers with `ImageCodecs`. The Mac platform
-module registers ImageIO's JPEG, HEIC, and AVIF, and the Windows module registers WIC's. An image whose codec is unavailable, fails, or
+takes a horizontal delta per channel and groups each component's bytes by significance. On
+macOS the Compression library's LZFSE, zlib, and LZMA are built in behind the same filter, and
+ImageIO's JPEG, HEIC, and AVIF are built in where the system encodes them. A lossy payload is
+FxGrip's: a binary property list with the color container, the alpha container, and their
+depth. Any other codec comes from an `ImageCodec` a provider registers with `ImageCodecs`; WIC
+is the planned Windows source. An image whose codec is unavailable, fails, or
 does not shrink the pixels stores them verbatim. `envelopeCompress` wraps any byte payload with
 the codec and length, for state blobs.
 

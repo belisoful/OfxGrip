@@ -52,7 +52,7 @@ module (section 5).
 | --- | --- | --- | --- |
 | Registrars (`Static`, `Config`, `Class`, `Dynamic`), `FxGripPluginData` | Plug-in table, `mainEntry` trampolines, `EffectManifest` in C++ or JSON | Parity | — |
 | `FxGripTileableEffect` and its categories | `Effect`, `EffectFactory` | Parity | — |
-| `FxGripTileableGenerator` | `EffectKind::Generator` in the manifest and the descriptor | Partial | No sample generator. No generator bundle test. |
+| `FxGripTileableGenerator` | `EffectKind::Generator` in the manifest and the descriptor; the `Checker` sample and its bundle test | Parity | — |
 | Host seam (`FxGripEffectHost`, `FxGripPluginHost`) | `HostServices`, the C contract, the Rust crate | Parity | — |
 | Extension bus (`FxGripExtension`, `FxGripExtensionSystem`), API-traffic and lifecycle notifications | `EventBus`, `Extension`, `ExtensionSystem`, `EffectFactory::describeBus` | Parity | Every declared event posts. Describe-time events post on the factory's describe bus. Range writes post `ApiSetRangePre` and `ApiSetRange`. FxGrip's group start and end, remove, type query, and menu read events are Replaced: OpenFX defines parameters only at describe, and the manifest answers type and options. |
 | Parameter-bound extension (`FxGripParameterExtension`, `FxGripCustomExtension`, `FxGripToggleExtension`, 274 lines) | `ParameterExtension`, `ToggleExtension`, `CustomExtension` | Parity | The declaration carries the `extension:<name>` tag at describe, because OpenFX declares parameters before any extension loads. |
@@ -81,11 +81,11 @@ module (section 5).
 | Click selectors (`FxGripParameterUtility`) | `ParameterSpec::selector` is parsed and stored | Partial | Nothing reads the selector. `Effect::onParameterClicked` receives every click. |
 | `FxParameterType` Array (-1) and Dictionary (-2) | `ParameterType` without them | Missing | — |
 | Float, Int, Percent, Angle, Toggle, Menu, String, Point, RGB, RGBA, Group, PushButton, Help, Custom | Lowered to the OpenFX parameter types | Parity | — |
-| FontMenu | Accepted by the manifest, omitted at describe | Missing | Needs an OpenFX form (a choice filled from the system fonts) and font access on each OS. |
-| Gradient | Accepted, omitted | Missing | Needs a value type, an OpenFX form, and a kernel texture binding. |
-| Histogram | Accepted, omitted | Missing | Needs an OpenFX form. A window view is the likely carrier. |
+| FontMenu | `fontParam`: a string-valued choice where the host has one, otherwise a choice, over the `FontCatalog` families | Partial | A plain choice stores an index into this machine's list, so a project opened where the list differs can name another family. |
+| Gradient | `GradientData` (stops, sampling, blending, codec); `gradientParam` lowers to Custom; a kernel binds a 256-texel ramp on the CPU, Vulkan, Metal, and CUDA | Partial | The CUDA upload is tested on the fake driver only. No host shows an editor; the window view is the likely carrier. |
+| Histogram | `HistogramLevels` (per-channel levels, codec, blending); `histogramParam` lowers to Custom | Partial | No host shows an editor; the window view is the likely carrier. |
 | ImageRef | A clip inside `KernelEffect` only | Partial | The manifest clip list covers other effects. No parameter-style access. |
-| PathID, `FxGripPathData`, `FxGripPathGeometry` | `Path`: the vertex list, its edits, cubic segments, and a codec. The parameter type is accepted and omitted | Partial | The `PathID` type needs an OpenFX form. A path in a custom parameter has the `PathPart` editor (section 3.5). |
+| PathID, `FxGripPathData`, `FxGripPathGeometry` | `Path`: the vertex list, its edits, cubic segments, and a codec. `pathParam` lowers to Custom, and the `PathPart` overlay edits it (section 3.5) | Parity | — |
 
 ### 3.3 Inspector controls
 
@@ -140,7 +140,7 @@ native window that hosts the real view on macOS.
 | Primaries conversion (`FxGripShaderConverter`) | `KernelColorPass`, `KernelColor`, `GripColorConvert.slang` on the CPU, Metal, and CUDA backends | Parity | The CUDA build needs its PTX from the NVIDIA toolchain. |
 | Fragment shader path (`FxGripShaderEffect`, `FxGripShaderPipeline`, 2,151 lines) | None | Missing | Waits for FxGrip (decision 5). |
 | `FxGripColorGamut`, the `ColorGamut` category | `ColorGamut`: five gamuts, nine transfer functions, conversion matrices with Bradford adaptation, and the OpenFX colourspace names. `capabilities.colorManagement` fills `RenderInfo::colourspace` from the host or the Color Space menu, and `RenderSnapshot::colorSpace` resolves it | Partial | No linear or gamma color parameters. |
-| `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `CompressedImage`, `ImageCompression`: the immutable compressed image, layout conversion, serialization, the built-in LZ4 codec, the compression envelope, and the `ImageCodecs` seam | Partial | Only LZ4 is built in. LZFSE, zlib, LZMA, JPEG, HEIC, and AVIF need a registered codec; the platform modules register ImageIO's on the Mac and WIC's on Windows (section 5). The Metal texture bridge and the `NSImage` preview belong to the Mac module. OfxGrip's layouts are OpenFX's (RGBA, RGB, Alpha; 8-bit, 16-bit, half, float), so FxGrip's gray-alpha and 32-bit integer formats have no counterpart. |
+| `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `CompressedImage`, `ImageCompression`: the immutable compressed image, layout conversion, serialization, the built-in LZ4 codec, on the Mac the Compression library's LZFSE, zlib, and LZMA and ImageIO's JPEG, HEIC, and AVIF in FxGrip's lossy envelope, the compression envelope, and the `ImageCodecs` seam | Partial | Windows has no lossy codec yet (WIC, section 5). Windows and Linux have no LZFSE, zlib, or LZMA. The Metal texture bridge and the `NSImage` preview belong to the Mac module. OfxGrip's layouts are OpenFX's (RGBA, RGB, Alpha; 8-bit, 16-bit, half, float), so FxGrip's gray-alpha and 32-bit integer formats have no counterpart. |
 | `FxGripWatermark` | `Watermark` on CPU, Metal, OpenCL, and CUDA frames | Parity | — |
 | `FxGripTextImage`, `fxg_drawText:` | A 5×7 glyph font inside the watermark | Partial, Companion | Real font text needs CoreText on macOS. |
 | `fxg_compositeCIImage:` (`FxTileImage+FxGrip`) | None | Missing | An image composite with opacity onto a frame. |
@@ -150,7 +150,7 @@ native window that hosts the real view on macOS.
 
 | FxGrip subsystem | OfxGrip counterpart | Status | Remaining |
 | --- | --- | --- | --- |
-| Presets, `.fxpreset`, `FxGripPresetsAPI_v1` | `Preset`, `PresetManager`, `Plist` | Partial | User folders are not watched for changes. A keyframed capture carries no key interpolation, which OpenFX does not expose. |
+| Presets, `.fxpreset`, `FxGripPresetsAPI_v1` | `Preset`, `PresetManager`, `Plist`; `watchUserPresets` over `FolderWatcher` | Partial | A watched change reaches the menu at the next parameter change, on a host that lets choices change (not Resolve or Nuke). A keyframed capture carries no key interpolation, which OpenFX does not expose. |
 | Analysis pass (`FxGripAnalysis`) | `AnalysisExtension`, `runAnalysis`, `Effect::onAnalyzeFrame` | Parity | — |
 | `FxGripI18N` | `I18n` | Parity | — |
 | `FxGripAboutMenu`, `FxGripDebugMenu` | `About`, `Debug` | Parity | — |
@@ -169,7 +169,8 @@ native window that hosts the real view on macOS.
 | `FxGripInferenceBridge` | `InferKitBackend` | Parity | — |
 | `FxGripMLCache` (document tier) | `InferenceCache` (memory), `InferenceDiskCache` (disk) | Replaced | — |
 | `FxGripMLImageEffect` | `InferenceEffect` | Parity | — |
-| `FxGripMLImageGenerator`, `FxGripMLVideoEffect`, `FxGripMLVideoGenerator` | None | Missing | The video templates build on temporal access (section 3.1). |
+| `FxGripMLImageGenerator` | `InferenceGenerator` | Parity | — |
+| `FxGripMLVideoEffect`, `FxGripMLVideoGenerator` | `InferenceVideoEffect`, `InferenceVideoGenerator` | Partial | The lifecycle, the clip path, and the fallbacks exist. No clip decoder: a subclass reads the clip's frame in `renderFromClip`. |
 | `FxGripObjectTracker` (Vision) | None | Companion | Runs inside the analysis pass, which exists. |
 | Space physics: FMM, particle variation, simulation store, `FxGripSpaceMotion` (pure math) | None | Missing | Host-neutral C++. Section 6. |
 | `FxGripPhysicsBake` | None | Missing | Persists through `FrameData` and the state parameter. Section 6. |
@@ -227,10 +228,10 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 
 | Subsystem | Seam | Mac | Windows | Linux |
 | --- | --- | --- | --- | --- |
-| Preset folder watching | Folder watcher | FSEvents | `ReadDirectoryChangesW` | inotify |
-| Font list (FontMenu) | Font catalog | CoreText | DirectWrite | fontconfig |
+| Preset folder watching | Folder watcher (`FolderWatcher`, done) | FSEvents | Change notifications (`FindFirstChangeNotificationW`) | inotify |
+| Font list (FontMenu) | Font catalog (`FontCatalog`, done) | CoreText | GDI (`EnumFontFamiliesExW`) | fontconfig |
 | Text into an image (`FxGripTextImage`) | Text renderer | CoreText | DirectWrite with Direct2D over WIC | FreeType with fontconfig |
-| Image codecs (`FxGripImageCompression`) | `ImageCodecs` | ImageIO (JPEG, HEIC, AVIF), Compression (LZFSE, zlib, LZMA) | WIC (JPEG, PNG, HEIF where installed) | none; LZ4 is built in |
+| Image codecs (`FxGripImageCompression`) | `ImageCodecs` | ImageIO (JPEG, HEIC, AVIF) and Compression (LZFSE, zlib, LZMA), done | WIC (JPEG, PNG, HEIF where installed) | none; LZ4 is built in |
 | Inspector window and its views (`FxGripWindow`) | Window host | AppKit | Win32 | none |
 | Object tracking (Vision) | Tracker | Vision | a model through the inference seam | a model through the inference seam |
 | Space (SceneKit, RealityKit) | Scene engine | SceneKit, RealityKit | section 6 | section 6 |
@@ -302,7 +303,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 494. FxGrip has about 3,800.
+- Tests: OfxGrip has 531. FxGrip has about 3,800.
 - Documentation: OfxGrip has four documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
@@ -314,8 +315,11 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
    temporal access, the compressed image, the overlay parts, keyframed capture, the instance
    channel, the custom-parameter interpolation action, every declared event, the
    parameter-bound extension, describe-time target presets, and the parameter flags.
-3. Give each omitted parameter type an OpenFX form.
-4. Add the generator sample and the remaining inference templates.
+3. Give each omitted parameter type an OpenFX form. Done: font menus, paths, gradients, and
+   histogram levels. Their editors beyond the host's own come with the window (item 5).
+4. Add the generator sample and the remaining inference templates. Done: the `Checker` sample,
+   the image generator, and the clip effect and generator. A clip decoder is not part of the
+   framework.
 5. Settle the platform modules' open design points, then build the window and its views on the Mac and on Windows.
 6. Write the Space plan.
 7. Port the fragment shader path when FxGrip's is complete.

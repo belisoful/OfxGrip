@@ -276,8 +276,9 @@ TEST_F(Phase2, PresetsControlAppliesManifestAndBundlePresets)
 	ASSERT_EQ(user.size(), 1u);
 	EXPECT_EQ(user[0].values.at(kAmount), Value(0.6));
 	EXPECT_EQ(user[0].pluginAuthor, "Belisoful");
-	// Save snaps the menu back to the last real selection.
-	EXPECT_EQ(numericValue(*instance_, "presets")[0], 3.0);
+	// Save lists the new preset, and the selection follows its preset to the preset's new row.
+	EXPECT_EQ(numericValue(*instance_, "presets")[0], 5.0);
+	EXPECT_EQ(e.presetsExtension()->selectedName(kPresets), "Bundled");
 	EXPECT_EQ(instance_->param("presets")->props().getStrings(kOfxParamPropChoiceOption).size(), 9u);
 	std::error_code ec;
 	std::filesystem::remove(user[0].path, ec);

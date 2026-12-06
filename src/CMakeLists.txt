@@ -37,6 +37,9 @@ add_library(ofxgrip_core STATIC
   core/About.cpp
   core/Debug.cpp
   core/FrameData.cpp
+  core/FolderWatcher.cpp
+  core/ImageIOCodecs.cpp
+  core/FontCatalog.cpp
   core/AnalysisExtension.cpp
   core/I18n.cpp
   core/InstanceTracker.cpp
@@ -59,6 +62,8 @@ add_library(ofxgrip_core STATIC
   core/Curve.cpp
   core/CustomInterpolation.cpp
   core/ParameterExtension.cpp
+  core/Gradient.cpp
+  core/Histogram.cpp
   core/Path.cpp
   core/Timecode.cpp
   core/UrlWhitelist.cpp
@@ -75,6 +80,14 @@ target_link_libraries(ofxgrip_core PUBLIC OfxGrip::options PRIVATE nlohmann_json
 target_compile_features(ofxgrip_core PUBLIC cxx_std_20)
 find_package(Threads REQUIRED)
 target_link_libraries(ofxgrip_core PUBLIC Threads::Threads)
+if(APPLE)
+  target_link_libraries(ofxgrip_core PUBLIC "-framework CoreText" "-framework CoreServices" "-framework CoreFoundation" "-framework CoreGraphics" "-framework ImageIO" compression)
+elseif(WIN32)
+  target_link_libraries(ofxgrip_core PUBLIC gdi32 user32)
+else()
+  # fontconfig is opened at run time (FontCatalog), never linked.
+  target_link_libraries(ofxgrip_core PRIVATE ${CMAKE_DL_LIBS})
+endif()
 
 # ---- metal-cpp: Apple's C++ Metal interface, vendored ---------------------------------------------
 
@@ -198,6 +211,8 @@ add_library(ofxgrip STATIC
   ofx/PointerButtons.cpp
   ofx/RenderWatermark.cpp
   ofx/InferenceEffect.cpp
+  ofx/InferenceGenerator.cpp
+  ofx/InferenceVideoEffect.cpp
   ofx/Plugin.cpp)
 add_library(OfxGrip::ofxgrip ALIAS ofxgrip)
 target_link_libraries(ofxgrip PUBLIC OfxGrip::core OfxGrip::openfx_headers OfxGrip::kernels)

@@ -24,6 +24,7 @@
 extern char** environ;  // NOLINT(bugprone-reserved-identifier)
 #endif
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <chrono>
@@ -572,7 +573,12 @@ struct OfxHostServices::Impl {
 			}
 			default: {
 				const char* ofxType = ofxParameterTypeFor(b->spec.type, outer_.profile());
-				if (ofxType != nullptr && (std::string_view(ofxType) == kOfxParamTypeString || std::string_view(ofxType) == kOfxParamTypeCustom)) {
+				if (ofxType != nullptr && std::string_view(ofxType) == kOfxParamTypeChoice && b->spec.type == ParameterType::FontMenu) {
+					// The host keeps an index; the value is the family the index names.
+					int index = 0;
+					status = timed ? suite->paramGetValueAtTime(b->handle, time, &index) : suite->paramGetValue(b->handle, &index);
+					value = Value(b->properties.getString(kOfxParamPropChoiceOption, std::string(), index));
+				} else if (ofxType != nullptr && (std::string_view(ofxType) == kOfxParamTypeString || std::string_view(ofxType) == kOfxParamTypeCustom || std::string_view(ofxType) == kOfxParamTypeStrChoice)) {
 					char* s = nullptr;
 					status = timed ? suite->paramGetValueAtTime(b->handle, time, &s) : suite->paramGetValue(b->handle, &s);
 					value = Value(std::string(s == nullptr ? "" : s));
@@ -656,6 +662,17 @@ struct OfxHostServices::Impl {
 			}
 			default: {
 				const std::string s = v.tryAs<std::string>() ? v.as<std::string>() : v.toString();
+				const char* ofxType = ofxParameterTypeFor(b->spec.type, outer_.profile());
+				if (b->spec.type == ParameterType::FontMenu && ofxType != nullptr && std::string_view(ofxType) == kOfxParamTypeChoice) {
+					const std::vector<std::string> families = b->properties.getStrings(kOfxParamPropChoiceOption);
+					const auto found = std::find(families.begin(), families.end(), s);
+					if (found == families.end()) {
+						return Error::make(ErrorCode::Value, "The font is not in the menu").with("parameter", b->spec.key).with("font", s);
+					}
+					const int index = static_cast<int>(found - families.begin());
+					status = timed ? suite->paramSetValueAtTime(b->handle, time, index) : suite->paramSetValue(b->handle, index);
+					break;
+				}
 				status = timed ? suite->paramSetValueAtTime(b->handle, time, s.c_str()) : suite->paramSetValue(b->handle, s.c_str());
 				break;
 			}

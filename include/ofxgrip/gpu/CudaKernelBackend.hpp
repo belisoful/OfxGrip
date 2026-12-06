@@ -74,6 +74,10 @@ public:
 	    released on the render thread while that context is current.
 	    Introduced in OfxGrip 0.5.0. */
 	Error makeScratch(const KernelImage& like, const RectI& bounds, KernelImage& out) override;
+	/*! A scratch image filled from 32-bit float RGBA pixels, copied on the stream of `like`.
+	    The copy from pageable memory returns once the pixels are staged, so the caller may
+	    release them. Introduced in OfxGrip 0.5.0. */
+	Error uploadImage(const KernelImage& like, const ImageView& pixels, KernelImage& out) override;
 	/*! The number of loaded modules the backend holds. */
 	std::size_t cachedModuleCount() const;
 	/*! Unloads the modules of the current context and forgets every module. A module of

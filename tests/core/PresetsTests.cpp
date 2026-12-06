@@ -11,8 +11,10 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <thread>
 
 using namespace ofxgrip;
 using namespace ofxgrip::testing;
@@ -464,6 +466,46 @@ TEST(Presets, ListsManifestBundleAndUserPresetsAndSavesUserFiles)
 	(void)entries;
 }
 
+TEST(PresetsExtension, AFileAddedToTheUserFolderJoinsTheMenuAtTheNextChange)
+{
+	const std::filesystem::path support = freshDirectory("watch-support");
+	FakeEffectHost host(manifest());
+	host.fakes().pathService.support = support;
+	host.fakes().hostProfile.override(Quirk::NoDynamicChoices, false);
+	PresetManager writer(host, nullptr);
+	std::error_code ec;
+	std::filesystem::create_directories(writer.userPresetDirectory("look"), ec);
+	ExtensionSystem system(host);
+	auto* metaExt = static_cast<MetaExtension*>(system.load(std::make_unique<MetaExtension>()));
+	auto* ext = static_cast<PresetsExtension*>(system.load(std::make_unique<PresetsExtension>(&metaExt->manager())));
+	ASSERT_NE(ext, nullptr);
+	host.post(EventId::CreateInstance);
+	FakeParameterService& params = host.params();
+	params.valueRef(kControl) = Value(3);
+	ASSERT_TRUE(host.change("presets").ok());
+	ASSERT_EQ(ext->selectedName(kControl), "Cold");
+	ASSERT_EQ(ext->shownEntries(kControl).size(), 7u);
+	EXPECT_EQ(params.optionWrites.count(kControl), 0u);
+
+	Preset added = writer.capture("Added", "look");
+	ASSERT_TRUE(writer.saveUserPreset(added).ok());
+	for (int i = 0; i < 500 && !ext->menusStale(); ++i) {
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
+	ASSERT_TRUE(ext->menusStale());
+	EXPECT_EQ(ext->shownEntries(kControl).size(), 7u);
+
+	ASSERT_TRUE(host.change("amount").ok());
+	EXPECT_FALSE(ext->menusStale());
+	EXPECT_EQ(params.optionWrites[kControl].size(), 9u);
+	const std::vector<PresetMenuEntry> shown = ext->shownEntries(kControl);
+	ASSERT_EQ(shown.size(), 9u);  // default, sep, Added, sep, Warm, Cold, sep, reveal, save
+	EXPECT_EQ(shown[2].name, "Added");
+	// The selection follows Cold to its new row.
+	EXPECT_EQ(params.valueRef(kControl), Value(5));
+	EXPECT_EQ(ext->selectedName(kControl), "Cold");
+}
+
 TEST(PresetsExtension, DrivesTheControl)
 {
 	const std::filesystem::path support = freshDirectory("ext-support");
@@ -567,7 +609,7 @@ TEST(PresetsExtension, DrivesTheControl)
 	std::ofstream(blocker) << "not a directory";
 	host.fakes().pathService.support = blocker / "nowhere";
 	host.fakes().feedbackService.messages.clear();
-	entries = ext->entries(kControl);
+	entries = ext->shownEntries(kControl);
 	params.valueRef(kControl) = Value(static_cast<int>(entries.size() - 1));
 	ASSERT_TRUE(host.change("presets").ok());
 	ASSERT_EQ(host.fakes().feedbackService.messages.size(), 1u);

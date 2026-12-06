@@ -74,13 +74,18 @@ std::string InferenceEffect::cacheSignature(const RenderSnapshot& snapshot, cons
 	return signature;
 }
 
+RectI InferenceEffect::renderWindowOf(const RenderContext& context) noexcept
+{
+	return context.args.renderWindow.empty() ? context.output.desc.bounds : context.args.renderWindow.intersect(context.output.desc.bounds);
+}
+
 Error InferenceEffect::render(RenderContext& context)
 {
 	if (context.outputIsGpu() || !context.output.valid()) {
 		return Error::make(ErrorCode::Unsupported, "An inference effect renders CPU frames");
 	}
 	const InputImage* source = context.source();
-	const RectI window = context.args.renderWindow.empty() ? context.output.desc.bounds : context.args.renderWindow.intersect(context.output.desc.bounds);
+	const RectI window = renderWindowOf(context);
 	if (source == nullptr || !source->connected || source->isGpu() || !source->view.valid()) {
 		const ImageView target = context.output.subView(window);
 		if (target.valid()) {
@@ -92,29 +97,41 @@ Error InferenceEffect::render(RenderContext& context)
 	if (!backend->isReady()) {
 		return convertInferenceImage(source->view, context.output, window);
 	}
+	return renderFrame(context, window, backend, cacheSignature(context.snapshot, *backend), [this, source](InferenceRequest& request, ImageView& keySource) {
+		auto input = std::make_shared<ImageBuffer>(source->view.desc);
+		if (Error e = input->view().copyFrom(source->view)) {
+			return e;
+		}
+		keySource = input->view();
+		request.inputs[inputImageName()] = InferenceItem(InferenceImage(std::move(input)));
+		return Error::none();
+	});
+}
+
+Error InferenceEffect::renderFrame(RenderContext& context, const RectI& window, const std::shared_ptr<InferenceBackend>& backend, const std::string& signature, const RequestBuilder& build)
+{
 	// Milliframes: two renders of one frame agree, and a fractional time stays distinct.
 	const std::int64_t frame = static_cast<std::int64_t>(std::llround(context.args.time * 1000.0));
-	const std::string signature = cacheSignature(context.snapshot, *backend);
 	if (cacheEnabled_) {
 		if (InferenceImage stored = cache_.find(frame, signature)) {
 			return convertInferenceImage(stored->view(), context.output, window);
 		}
 	}
-	auto input = std::make_shared<ImageBuffer>(source->view.desc);
-	if (Error e = input->view().copyFrom(source->view)) {
+	InferenceRequest request;
+	ImageView keySource;
+	keySource.desc = context.output.desc;
+	if (Error e = build(request, keySource)) {
 		return e;
 	}
 	const std::shared_ptr<InferenceDiskCache> disk = cacheEnabled_ ? diskTier(context.services) : nullptr;
 	std::string diskKey;
 	if (disk) {
-		diskKey = InferenceDiskCache::key(signature, input->view());
+		diskKey = InferenceDiskCache::key(signature, keySource);
 		if (InferenceImage stored = disk->find(diskKey)) {
 			cache_.store(frame, signature, stored);
 			return convertInferenceImage(stored->view(), context.output, window);
 		}
 	}
-	InferenceRequest request;
-	request.inputs[inputImageName()] = InferenceItem(InferenceImage(std::move(input)));
 	request.parameters = inferenceParameters(context.snapshot);
 	const std::string outputName = outputImageName();
 	InferenceRunner::Completion keep;

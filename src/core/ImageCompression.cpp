@@ -4,12 +4,18 @@
 
 #include <ofxgrip/core/Codec.hpp>
 
+#include "SystemImageCodecs.hpp"
+
 #include <algorithm>
 #include <climits>
 #include <cstring>
 #include <map>
 #include <mutex>
 #include <shared_mutex>
+
+#if defined(__APPLE__)
+#include <compression.h>
+#endif
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -168,9 +174,15 @@ Bytes shuffle(const Bytes& data, std::size_t unit, bool forward)
 	return out;
 }
 
-class Lz4ImageCodec final : public ImageCodec {
+using ByteCompress = std::optional<Bytes> (*)(std::span<const std::uint8_t> data);
+using ByteDecompress = std::optional<Bytes> (*)(std::span<const std::uint8_t> block, std::size_t length);
+
+/*! A lossless codec over a byte compressor: the filter byte, then the filtered pixels
+    compressed. LZ4 and the system's lossless codecs share it. */
+class FilteredImageCodec final : public ImageCodec {
 public:
-	Compression compression() const noexcept override { return Compression::LZ4; }
+	FilteredImageCodec(Compression compression, ByteCompress compress, ByteDecompress decompress) noexcept : compression_(compression), compress_(compress), decompress_(decompress) {}
+	Compression compression() const noexcept override { return compression_; }
 	std::optional<Bytes> encode(const ImageGeometry& geometry, std::span<const std::uint8_t> pixels, float) const override
 	{
 		if (!geometry.valid() || pixels.size() != geometry.byteCount()) {
@@ -179,7 +191,7 @@ public:
 		Bytes filtered(pixels.begin(), pixels.end());
 		delta(filtered, geometry, true);
 		filtered = shuffle(filtered, bytesPerComponent(geometry.depth), true);
-		std::optional<Bytes> block = lz4Compress(filtered);
+		std::optional<Bytes> block = compress_(filtered);
 		if (!block || block->size() + 1 >= pixels.size()) {
 			return std::nullopt;
 		}
@@ -194,7 +206,7 @@ public:
 		if (!geometry.valid() || payload.empty() || payload[0] != kFilterDeltaShuffle) {
 			return std::nullopt;
 		}
-		std::optional<Bytes> filtered = lz4Decompress(payload.subspan(1), geometry.byteCount());
+		std::optional<Bytes> filtered = decompress_(payload.subspan(1), geometry.byteCount());
 		if (!filtered) {
 			return std::nullopt;
 		}
@@ -202,11 +214,66 @@ public:
 		delta(pixels, geometry, false);
 		return pixels;
 	}
+
+private:
+	Compression compression_;
+	ByteCompress compress_;
+	ByteDecompress decompress_;
 };
+
+#if defined(__APPLE__)
+
+// The Compression library's formats: raw DEFLATE for zlib, and the xz container for LZMA. They
+// are the formats FxGrip's payloads use.
+template <compression_algorithm Algorithm>
+std::optional<Bytes> systemCompress(std::span<const std::uint8_t> data)
+{
+	if (data.empty()) {
+		return std::nullopt;
+	}
+	Bytes out(data.size());
+	const std::size_t written = compression_encode_buffer(out.data(), out.size(), data.data(), data.size(), nullptr, Algorithm);
+	if (written == 0 || written >= data.size()) {
+		return std::nullopt;
+	}
+	out.resize(written);
+	return out;
+}
+
+template <compression_algorithm Algorithm>
+std::optional<Bytes> systemDecompress(std::span<const std::uint8_t> block, std::size_t length)
+{
+	if (block.empty() || length == 0) {
+		return std::nullopt;
+	}
+	// One spare byte: a block that holds more than `length` fills it, and the count shows it.
+	Bytes out(length + 1);
+	if (compression_decode_buffer(out.data(), out.size(), block.data(), block.size(), nullptr, Algorithm) != length) {
+		return std::nullopt;
+	}
+	out.resize(length);
+	return out;
+}
+
+#endif
+
+/*! LZ4, and the codecs the operating system provides. */
+std::map<Compression, std::shared_ptr<const ImageCodec>> builtInCodecs()
+{
+	std::map<Compression, std::shared_ptr<const ImageCodec>> codecs;
+	codecs[Compression::LZ4] = std::make_shared<FilteredImageCodec>(Compression::LZ4, &lz4Compress, &lz4Decompress);
+#if defined(__APPLE__)
+	codecs[Compression::LZFSE] = std::make_shared<FilteredImageCodec>(Compression::LZFSE, &systemCompress<COMPRESSION_LZFSE>, &systemDecompress<COMPRESSION_LZFSE>);
+	codecs[Compression::Zlib] = std::make_shared<FilteredImageCodec>(Compression::Zlib, &systemCompress<COMPRESSION_ZLIB>, &systemDecompress<COMPRESSION_ZLIB>);
+	codecs[Compression::LZMA] = std::make_shared<FilteredImageCodec>(Compression::LZMA, &systemCompress<COMPRESSION_LZMA>, &systemDecompress<COMPRESSION_LZMA>);
+	addImageIOCodecs(codecs);
+#endif
+	return codecs;
+}
 
 struct CodecTable {
 	std::shared_mutex mutex;
-	std::map<Compression, std::shared_ptr<const ImageCodec>> codecs{{Compression::LZ4, std::make_shared<Lz4ImageCodec>()}};
+	std::map<Compression, std::shared_ptr<const ImageCodec>> codecs{builtInCodecs()};
 };
 
 // Never destroyed, so a plug-in's codec stays valid while the binary unloads.
@@ -242,8 +309,9 @@ void ImageCodecs::remove(Compression compression)
 {
 	CodecTable& table = codecTable();
 	std::unique_lock lock(table.mutex);
-	if (compression == Compression::LZ4) {
-		table.codecs[Compression::LZ4] = std::make_shared<Lz4ImageCodec>();
+	std::map<Compression, std::shared_ptr<const ImageCodec>> builtIn = builtInCodecs();
+	if (auto it = builtIn.find(compression); it != builtIn.end()) {
+		table.codecs[compression] = it->second;
 		return;
 	}
 	table.codecs.erase(compression);
@@ -409,7 +477,9 @@ Error envelopeDecompress(std::span<const std::uint8_t> data, Bytes& out)
 	if (compression == Compression::LZ4) {
 		restored = lz4Decompress(payload, static_cast<std::size_t>(length));
 	} else if (length <= static_cast<std::uint64_t>(INT_MAX)) {
-		if (std::shared_ptr<const ImageCodec> decoder = ImageCodecs::find(compression)) {
+		// The envelope holds lossless data only, so a lossy codec never decodes one.
+		std::shared_ptr<const ImageCodec> decoder = isLossy(compression) ? nullptr : ImageCodecs::find(compression);
+		if (decoder) {
 			restored = decoder->decode(byteGeometry(static_cast<std::size_t>(length)), payload);
 		} else {
 			return Error::make(ErrorCode::Unsupported, "No codec decodes the compression envelope").with("codec", std::string(toString(compression)));

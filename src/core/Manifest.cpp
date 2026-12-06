@@ -288,6 +288,34 @@ ParameterSpec ParameterSpec::stringParam(ParameterId id, std::string key, std::s
 	return spec;
 }
 
+ParameterSpec ParameterSpec::fontParam(ParameterId id, std::string key, std::string label, std::string defaultFamily)
+{
+	ParameterSpec spec = base(id, std::move(key), ParameterType::FontMenu, std::move(label));
+	spec.defaultValue = std::move(defaultFamily);
+	return spec;
+}
+
+ParameterSpec ParameterSpec::pathParam(ParameterId id, std::string key, std::string label, std::string defaultText)
+{
+	ParameterSpec spec = base(id, std::move(key), ParameterType::PathID, std::move(label));
+	spec.defaultValue = std::move(defaultText);
+	return spec;
+}
+
+ParameterSpec ParameterSpec::gradientParam(ParameterId id, std::string key, std::string label, std::string defaultText)
+{
+	ParameterSpec spec = base(id, std::move(key), ParameterType::Gradient, std::move(label));
+	spec.defaultValue = std::move(defaultText);
+	return spec;
+}
+
+ParameterSpec ParameterSpec::histogramParam(ParameterId id, std::string key, std::string label, std::string defaultText)
+{
+	ParameterSpec spec = base(id, std::move(key), ParameterType::Histogram, std::move(label));
+	spec.defaultValue = std::move(defaultText);
+	return spec;
+}
+
 ParameterSpec ParameterSpec::menuParam(ParameterId id, std::string key, std::string label, std::vector<ChoiceOption> options, int defaultIndex)
 {
 	ParameterSpec spec = base(id, std::move(key), ParameterType::Menu, std::move(label));

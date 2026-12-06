@@ -3,6 +3,8 @@
 #include <ofxgrip/core/CustomInterpolation.hpp>
 
 #include <ofxgrip/core/Curve.hpp>
+#include <ofxgrip/core/Gradient.hpp>
+#include <ofxgrip/core/Histogram.hpp>
 #include <ofxgrip/core/Path.hpp>
 #include <ofxgrip/core/Plist.hpp>
 
@@ -28,6 +30,12 @@ CustomValueKind kindOf(const Bytes& bytes)
 	}
 	if (hasMagic(bytes, "OGCS")) {
 		return CustomValueKind::CurveSet;
+	}
+	if (hasMagic(bytes, "OGGR")) {
+		return CustomValueKind::Gradient;
+	}
+	if (hasMagic(bytes, "OGHL")) {
+		return CustomValueKind::Histogram;
 	}
 	return CustomValueKind::Unknown;
 }
@@ -79,6 +87,12 @@ std::string interpolateCustomText(std::string_view left, std::string_view right,
 		break;
 	case CustomValueKind::CurveSet:
 		blended = blendAs<CurveSet>(a, b, out, [&](const CurveSet& l, const CurveSet& r) { return l.interpolated(r, weight); });
+		break;
+	case CustomValueKind::Gradient:
+		blended = blendAs<GradientData>(a, b, out, [&](const GradientData& l, const GradientData& r) { return l.interpolated(r, weight); });
+		break;
+	case CustomValueKind::Histogram:
+		blended = blendAs<HistogramLevels>(a, b, out, [&](const HistogramLevels& l, const HistogramLevels& r) { return l.interpolated(r, weight); });
 		break;
 	case CustomValueKind::Unknown:
 		break;

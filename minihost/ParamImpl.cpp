@@ -50,7 +50,7 @@ bool Param::isInteger() const noexcept
 
 bool Param::isString() const noexcept
 {
-	return type_ == kOfxParamTypeString || type_ == kOfxParamTypeCustom;
+	return type_ == kOfxParamTypeString || type_ == kOfxParamTypeCustom || type_ == kOfxParamTypeStrChoice;
 }
 
 bool Param::animates() const

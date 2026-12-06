@@ -5,10 +5,10 @@
 	@brief A custom parameter's value between two keyframes.
 
 	Introduced in OfxGrip 0.5.0. A custom parameter holds text. OfxGrip's value types store
-	their `encode` bytes in base64: `ValueDictionary` (`OGVD`), `PathData` (`OGPD`), and
-	`CurveSet` (`OGCS`). A host that animates a custom parameter asks the plug-in for the value
+	their `encode` bytes in base64: `ValueDictionary` (`OGVD`), `PathData` (`OGPD`),
+	`CurveSet` (`OGCS`), `GradientData` (`OGGR`), and `HistogramLevels` (`OGHL`). A host that animates a custom parameter asks the plug-in for the value
 	between two keyframes. This is FxGrip's `FxCustomParameterInterpolation_v2` conformance on
-	`FxGripInterpolatingDictionary`, extended to paths and curve sets.
+	`FxGripInterpolatingDictionary`, extended to the other value types.
 */
 #pragma once
 
@@ -26,10 +26,12 @@ enum class CustomValueKind {
 	Dictionary,
 	Path,
 	CurveSet,
+	Gradient,
+	Histogram,
 };
 
 /*! The kind of value a custom parameter's text holds: base64 of an encoded dictionary, path,
-    or curve set, or `Unknown` for any other text. Introduced in OfxGrip 0.5.0. */
+    curve set, gradient, or histogram levels, or `Unknown` for any other text. Introduced in OfxGrip 0.5.0. */
 CustomValueKind customValueKind(std::string_view text);
 
 /*! The custom parameter text between `left` and `right` at `amount` (0 at the left keyframe,
@@ -39,6 +41,8 @@ CustomValueKind customValueKind(std::string_view text);
       cannot blend.
     - Two paths → `PathData::interpolated`.
     - Two curve sets → `CurveSet::interpolated`.
+    - Two gradients → `GradientData::interpolated`.
+    - Two histogram levels → `HistogramLevels::interpolated`.
     - Any other pair → `left`, or `right` once `amount` reaches 1.
 
     The result is base64 of the blended value's `encode` bytes. `amount` is clamped to 0...1.

@@ -355,6 +355,39 @@ Error CudaKernelBackend::makeScratch(const KernelImage& like, const RectI& bound
 	return Error::none();
 }
 
+Error CudaKernelBackend::uploadImage(const KernelImage& like, const ImageView& pixels, KernelImage& out)
+{
+	if (!pixels.valid() || pixels.desc.depth != BitDepth::Float || pixels.desc.components != Components::RGBA) {
+		return Error::make(ErrorCode::InvalidParameter, "A CUDA upload needs a 32-bit float RGBA image");
+	}
+	if (Error e = makeScratch(like, pixels.desc.bounds, out)) {
+		return e;
+	}
+	const CudaDriver& driver = *impl_->driver;
+	const RectI& bounds = pixels.desc.bounds;
+	const auto devicePointer = static_cast<CudaDevicePointer>(reinterpret_cast<std::uintptr_t>(out.gpu.handle));
+	cuda::CudaMemcpy2D copy;
+	copy.sourceType = cuda::kCudaMemoryHost;
+	copy.destinationType = cuda::kCudaMemoryDevice;
+	copy.destinationDevice = devicePointer;
+	copy.destinationPitch = static_cast<std::size_t>(out.gpu.rowBytes);
+	copy.widthBytes = pixels.desc.minimumRowBytes();
+	// A top-down view has a negative stride, which CUDA_MEMCPY2D cannot state: copy it a row at a time.
+	const bool bottomUp = pixels.rowBytes > 0;
+	copy.height = bottomUp ? static_cast<std::size_t>(bounds.height()) : 1;
+	copy.sourcePitch = bottomUp ? static_cast<std::size_t>(pixels.rowBytes) : copy.widthBytes;
+	for (int y = bounds.y1; y < (bottomUp ? bounds.y1 + 1 : bounds.y2); ++y) {
+		copy.sourceHost = pixels.pixel(bounds.x1, y);
+		copy.destinationY = static_cast<std::size_t>(y - bounds.y1);
+		if (CudaResult r = driver.memcpy2DAsync(&copy, like.gpu.queue); r != kCudaSuccess) {
+			out = KernelImage{};
+			return failed(driver, "CUDA copied no image to the device", r);
+		}
+	}
+	out.gpu.desc.premultiplication = pixels.desc.premultiplication;
+	return Error::none();
+}
+
 Error CudaKernelBackend::dispatch(const KernelDispatch& d)
 {
 	if (impl_->driver == nullptr) {

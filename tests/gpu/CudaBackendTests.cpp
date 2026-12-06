@@ -22,6 +22,7 @@
 #include <memory>
 #include <set>
 #include <sstream>
+#include <vector>
 
 OFXGRIP_DECLARE_KERNEL(GripInspect);
 
@@ -692,6 +693,60 @@ TEST_F(CudaBackend, AScratchImageIsDeviceMemoryItsOwnerFrees)
 	EXPECT_EQ(backend.makeScratch(like.image(stream), {0, 0, 4, 4}, none).code(), ErrorCode::Memory);
 	CudaKernelBackend absent(nullptr);
 	EXPECT_EQ(absent.makeScratch(like.image(stream), {0, 0, 4, 4}, none).code(), ErrorCode::MissingHostFeature);
+}
+
+TEST_F(CudaBackend, AnUploadCopiesBottomUpAndTopDownPixelsOnTheFramesStream)
+{
+	CudaKernelBackend backend(&driver_);
+	DeviceFrame like({0, 0, 8, 8}, BitDepth::Float, Components::RGBA);
+	void* stream = reinterpret_cast<void*>(std::uintptr_t{0x77});
+	const RectI bounds{2, 1, 6, 4};
+	ImageDesc desc;
+	desc.bounds = bounds;
+	desc.regionOfDefinition = bounds;
+	desc.premultiplication = Premultiplication::Unpremultiplied;
+	ImageBuffer pixels(desc);
+	for (int y = bounds.y1; y < bounds.y2; ++y) {
+		for (int x = bounds.x1; x < bounds.x2; ++x) {
+			for (std::size_t c = 0; c < 4; ++c) {
+				writeComponent(pixels.view().pixel(x, y), BitDepth::Float, c, static_cast<float>(y * 100 + x * 10) + static_cast<float>(c));
+			}
+		}
+	}
+	const std::size_t rowLength = desc.minimumRowBytes();
+	std::vector<std::uint8_t> flipped(rowLength * static_cast<std::size_t>(bounds.height()));
+	for (int y = bounds.y1; y < bounds.y2; ++y) {
+		std::memcpy(flipped.data() + static_cast<std::size_t>(bounds.y2 - 1 - y) * rowLength, pixels.view().pixel(bounds.x1, y), rowLength);
+	}
+	ImageView topDown;
+	topDown.desc = desc;
+	topDown.data = flipped.data() + static_cast<std::size_t>(bounds.height() - 1) * rowLength;
+	topDown.rowBytes = -static_cast<std::ptrdiff_t>(rowLength);
+
+	for (const ImageView& view : {pixels.view(), topDown}) {
+		KernelImage uploaded;
+		ASSERT_TRUE(backend.uploadImage(like.image(stream), view, uploaded).ok());
+		EXPECT_EQ(uploaded.gpu.queue, stream);
+		EXPECT_EQ(uploaded.bounds(), bounds);
+		EXPECT_EQ(uploaded.desc().premultiplication, Premultiplication::Unpremultiplied);
+		const std::uint8_t* device = hostOf(static_cast<CudaDevicePointer>(reinterpret_cast<std::uintptr_t>(uploaded.gpu.handle)));
+		for (int y = bounds.y1; y < bounds.y2; ++y) {
+			const auto* row = reinterpret_cast<const float*>(device + static_cast<std::size_t>(y - bounds.y1) * static_cast<std::size_t>(uploaded.gpu.rowBytes));
+			EXPECT_EQ(row[0], static_cast<float>(y * 100 + bounds.x1 * 10));
+			EXPECT_EQ(row[(bounds.width() - 1) * 4 + 3], static_cast<float>(y * 100 + (bounds.x2 - 1) * 10 + 3));
+		}
+	}
+
+	KernelImage none;
+	ImageDesc bytes = desc;
+	bytes.depth = BitDepth::UInt8;
+	ImageBuffer wrongDepth(bytes);
+	EXPECT_EQ(backend.uploadImage(like.image(stream), wrongDepth.view(), none).code(), ErrorCode::InvalidParameter);
+	const std::size_t before = fake_.memory.size();
+	fake_.failOn = "memcpy2DAsync";
+	EXPECT_FALSE(backend.uploadImage(like.image(stream), pixels.view(), none).ok());
+	EXPECT_FALSE(none.connected);
+	EXPECT_EQ(fake_.memory.size(), before);
 }
 
 TEST_F(CudaBackend, RefusesWhatItCannotRun)

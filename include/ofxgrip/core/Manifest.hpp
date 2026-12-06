@@ -177,6 +177,18 @@ struct ParameterSpec {
 	static ParameterSpec menuParam(ParameterId id, std::string key, std::string label, std::vector<ChoiceOption> options, int defaultIndex = 0);
 	static ParameterSpec buttonParam(ParameterId id, std::string key, std::string label, std::string selector = {});
 	static ParameterSpec groupParam(ParameterId id, std::string key, std::string label, std::vector<ParameterSpec> children = {});
+	/*! A font family menu. The value is the family name. Empty `options` list the system's
+	    families at describe (`FontCatalog.hpp`). Introduced in OfxGrip 0.5.0. */
+	static ParameterSpec fontParam(ParameterId id, std::string key, std::string label, std::string defaultFamily = {});
+	/*! A path. The value is base64 of `PathData::encode`, the text a Custom parameter holds.
+	    Introduced in OfxGrip 0.5.0. */
+	static ParameterSpec pathParam(ParameterId id, std::string key, std::string label, std::string defaultText = {});
+	/*! A color gradient. The value is base64 of `GradientData::encode`. Empty text reads as black
+	    to white. Introduced in OfxGrip 0.5.0. */
+	static ParameterSpec gradientParam(ParameterId id, std::string key, std::string label, std::string defaultText = {});
+	/*! Histogram levels. The value is base64 of `HistogramLevels::encode`. Empty text reads as
+	    levels that change nothing. Introduced in OfxGrip 0.5.0. */
+	static ParameterSpec histogramParam(ParameterId id, std::string key, std::string label, std::string defaultText = {});
 
 	/*! Chaining setters. */
 	ParameterSpec& withHint(std::string text);

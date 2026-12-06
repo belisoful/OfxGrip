@@ -17,12 +17,16 @@
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Extension.hpp>
+#include <ofxgrip/core/FolderWatcher.hpp>
 #include <ofxgrip/core/Manifest.hpp>
 #include <ofxgrip/core/MetaManager.hpp>
 #include <ofxgrip/core/Preset.hpp>
 
+#include <atomic>
 #include <filesystem>
 #include <functional>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -121,6 +125,10 @@ public:
 	/*! Writes a preset into the user folder for its tag, named after its display name. Sets
 	    the preset's path and source. */
 	Error saveUserPreset(Preset& preset) const;
+	/*! Watches the user folder for a tag, as FxGrip's `observeTag:observer:` does. The handler
+	    runs off the host's thread when a preset file is added, changed, or removed. Null when
+	    the folder does not exist yet. Introduced in OfxGrip 0.5.0. */
+	std::unique_ptr<FolderWatch> watchUserPresets(std::string_view tag, std::function<void()> handler) const;
 
 private:
 	void captureKeyframes(ParameterId id, Preset& out) const;
@@ -147,8 +155,12 @@ public:
 	PresetManager& manager() noexcept { return *manager_; }
 	/*! The controls the extension drives. */
 	const std::vector<ParameterId>& controls() const noexcept { return controls_; }
-	/*! The menu a control shows now. */
+	/*! The menu the presets on disk give a control now. */
 	std::vector<PresetMenuEntry> entries(ParameterId control) const;
+	/*! The menu the host shows for a control: the one a selection's index refers to. */
+	std::vector<PresetMenuEntry> shownEntries(ParameterId control) const;
+	/*! Whether a user folder changed since the menus were last rebuilt. */
+	bool menusStale() const noexcept { return stale_.load(); }
 	/*! The recorded selection name of a control, or empty. */
 	std::string selectedName(ParameterId control) const;
 	/*! The tag a control lists. */
@@ -156,6 +168,8 @@ public:
 
 private:
 	void restoreSelections();
+	void watchUserFolders();
+	void refreshMenus();
 	void onChange(const ChangeEvent& change);
 	void select(ParameterId control, int index);
 	void record(ParameterId control, std::string_view name);
@@ -165,6 +179,10 @@ private:
 	std::vector<ParameterId> controls_;
 	std::map<ParameterId, std::string> tags_;
 	std::map<ParameterId, int> lastIndex_;
+	std::map<ParameterId, std::vector<PresetMenuEntry>> shown_;
+	std::atomic<bool> stale_{false};
+	// Declared last: a watch's handler writes stale_, so the watches end first.
+	std::map<std::string, std::unique_ptr<FolderWatch>> watches_;
 };
 
 OFXGRIP_NAMESPACE_END

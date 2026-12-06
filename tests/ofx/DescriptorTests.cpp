@@ -30,8 +30,18 @@ TEST(Descriptor, TypeTableCoversTheVocabulary)
 	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::Custom, profile), kOfxParamTypeCustom);
 	EXPECT_EQ(ofxParameterTypeFor(ParameterType::WebView, profile), nullptr);
 	EXPECT_EQ(ofxParameterTypeFor(ParameterType::LiveImage, profile), nullptr);
-	EXPECT_EQ(ofxParameterTypeFor(ParameterType::Gradient, profile), nullptr);
 	EXPECT_EQ(ofxParameterTypeFor(ParameterType::None, profile), nullptr);
+}
+
+TEST(Descriptor, TheValueTypesFxPlugHostsEditHaveOpenFXForms)
+{
+	HostProfile profile;
+	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::FontMenu, profile), kOfxParamTypeChoice);
+	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::PathID, profile), kOfxParamTypeCustom);
+	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::Gradient, profile), kOfxParamTypeCustom);
+	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::Histogram, profile), kOfxParamTypeCustom);
+	profile.capabilities.supportsStrChoice = true;
+	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::FontMenu, profile), kOfxParamTypeStrChoice);
 }
 
 TEST(Descriptor, SanitizesLabels)

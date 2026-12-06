@@ -4,6 +4,9 @@
 // the mini host, so every action, service, and quirk path runs without a bundle on disk.
 #include <ofxgrip/gpu/KernelEngine.hpp>
 #include <ofxgrip/ofx/KernelEffect.hpp>
+#include <ofxgrip/core/CustomInterpolation.hpp>
+#include <ofxgrip/core/FontCatalog.hpp>
+#include <ofxgrip/core/Path.hpp>
 #include <ofxgrip/core/Presets.hpp>
 #include <ofxgrip/core/ParameterExtension.hpp>
 #include <ofxgrip/core/Plist.hpp>
@@ -1931,6 +1934,119 @@ TEST(CustomInterpolation, AHostWithoutCustomAnimationGetsAStaticParameter)
 	ASSERT_NE(shape, nullptr);
 	EXPECT_EQ(shape->props().getInt(kOfxParamPropAnimates), 0);
 	EXPECT_EQ(shape->props().getPointer(kOfxParamPropCustomInterpCallbackV1), nullptr);
+}
+
+namespace {
+
+constexpr ParameterId kFontParameter = 41;
+constexpr ParameterId kPathParameter = 42;
+
+std::vector<std::string> testFamilies()
+{
+	return {"Gamma", "Alpha", "Beta", "Caf\xC3\xA9"};
+}
+
+struct FontAndPathRun {
+	explicit FontAndPathRun(HostOptions options)
+	: host(std::move(options))
+	{
+		setFontCatalogProvider(testFamilies);
+		EffectManifest m = testManifest();
+		m.identity.ofxId = "com.belisoful.ofxgrip.test.fontpath";
+		m.identity.uuid = "88888888-8888-4888-8888-888888888888";
+		m.parameters.push_back(ParameterSpec::fontParam(kFontParameter, "font", "Font", "Beta"));
+		m.parameters.push_back(ParameterSpec::pathParam(kPathParameter, "outline", "Outline"));
+		const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<InterpolatingEffect>>(m));
+		EXPECT_GE(index, 0);
+		EXPECT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+		EXPECT_EQ(host.describe(), kOfxStatOK);
+		instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+	}
+	~FontAndPathRun()
+	{
+		instance.reset();
+		host.unload();
+		PluginRegistry::instance().clear();
+		setFontCatalogProvider(nullptr);
+	}
+	Effect* effect() const { return static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData)); }
+	MiniHost host;
+	std::unique_ptr<Instance> instance;
+};
+
+}  // namespace
+
+TEST(FontMenu, AChoiceListsTheFamiliesAndReadsAsTheFamilyName)
+{
+	FontAndPathRun run(HostOptions::spec());
+	ASSERT_NE(run.instance, nullptr);
+	minihost::Param* font = run.instance->param("font");
+	ASSERT_NE(font, nullptr);
+	EXPECT_EQ(font->type(), kOfxParamTypeChoice);
+	// The accented family is left out: the strict label sanitizer would change it.
+	EXPECT_EQ(font->props().getStrings(kOfxParamPropChoiceOption), (std::vector<std::string>{"Alpha", "Beta", "Gamma"}));
+	EXPECT_EQ(font->props().getInt(kOfxParamPropAnimates), 0);
+	EXPECT_EQ(font->numericValueAt(0), (std::vector<double>{1}));
+
+	ParameterService& params = run.effect()->services().parameters();
+	Value read;
+	ASSERT_TRUE(params.getCurrent(kFontParameter, read).ok());
+	EXPECT_EQ(read.as<std::string>(), "Beta");
+	{
+		EditScope scope(run.effect()->services(), "test edit");
+		EXPECT_TRUE(params.setCurrent(kFontParameter, Value(std::string("Gamma"))).ok());
+		EXPECT_EQ(params.setCurrent(kFontParameter, Value(std::string("Missing"))).code(), ErrorCode::Value);
+	}
+	EXPECT_EQ(font->numericValueAt(0), (std::vector<double>{2}));
+	ASSERT_TRUE(params.getCurrent(kFontParameter, read).ok());
+	EXPECT_EQ(read.as<std::string>(), "Gamma");
+}
+
+TEST(FontMenu, AStringChoiceHostKeepsTheFamilyName)
+{
+	HostOptions options = HostOptions::spec();
+	options.supportsStrChoice = true;
+	FontAndPathRun run(options);
+	ASSERT_NE(run.instance, nullptr);
+	minihost::Param* font = run.instance->param("font");
+	ASSERT_NE(font, nullptr);
+	EXPECT_EQ(font->type(), kOfxParamTypeStrChoice);
+	EXPECT_EQ(font->props().getStrings(kOfxParamPropChoiceEnum), (std::vector<std::string>{"Alpha", "Beta", "Gamma"}));
+	EXPECT_EQ(font->stringValueAt(0), "Beta");
+
+	ParameterService& params = run.effect()->services().parameters();
+	{
+		EditScope scope(run.effect()->services(), "test edit");
+		EXPECT_TRUE(params.setCurrent(kFontParameter, Value(std::string("Alpha"))).ok());
+	}
+	EXPECT_EQ(font->stringValueAt(0), "Alpha");
+	Value read;
+	ASSERT_TRUE(params.getCurrent(kFontParameter, read).ok());
+	EXPECT_EQ(read.as<std::string>(), "Alpha");
+}
+
+TEST(PathParameter, LowersToACustomParameterThatHoldsTheEncodedPath)
+{
+	FontAndPathRun run(animatingHost());
+	ASSERT_NE(run.instance, nullptr);
+	minihost::Param* outline = run.instance->param("outline");
+	ASSERT_NE(outline, nullptr);
+	EXPECT_EQ(outline->type(), kOfxParamTypeCustom);
+	EXPECT_EQ(outline->props().getInt(kOfxParamPropAnimates), 1);
+	EXPECT_NE(outline->props().getPointer(kOfxParamPropCustomInterpCallbackV1), nullptr);
+
+	const std::vector<Point2D> corners{{0, 0}, {10, 0}, {10, 10}};
+	const PathData path = PathData::fromLocations(corners, true);
+	const std::string text = base64Encode(path.encode());
+	EXPECT_EQ(customValueKind(text), CustomValueKind::Path);
+	ParameterService& params = run.effect()->services().parameters();
+	{
+		EditScope scope(run.effect()->services(), "test edit");
+		ASSERT_TRUE(params.setCurrent(kPathParameter, Value(text)).ok());
+	}
+	Value read;
+	ASSERT_TRUE(params.getCurrent(kPathParameter, read).ok());
+	EXPECT_EQ(read.as<std::string>(), text);
 }
 
 namespace {

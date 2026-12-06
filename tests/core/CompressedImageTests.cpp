@@ -60,6 +60,14 @@ bool samePixels(const ImageView& a, const ImageView& b)
 	return true;
 }
 
+/*! A HEIC codec that cannot encode anything. */
+class RefusingCodec final : public ImageCodec {
+public:
+	Compression compression() const noexcept override { return Compression::HEIC; }
+	std::optional<Bytes> encode(const ImageGeometry&, std::span<const std::uint8_t>, float) const override { return std::nullopt; }
+	std::optional<Bytes> decode(const ImageGeometry&, std::span<const std::uint8_t>) const override { return std::nullopt; }
+};
+
 /*! A stand-in for a registered lossy codec: keeps the top four bits of each byte. */
 class FakeLossyCodec final : public ImageCodec {
 public:
@@ -114,13 +122,23 @@ TEST(CompressedImage, StoresVerbatimWhatDoesNotShrinkOrHasNoCodec)
 	EXPECT_EQ(image->compression(), Compression::None);
 	EXPECT_EQ(image->payload().size(), image->uncompressedLength());
 
+	// A codec that cannot encode the pixels, and no codec at all, store them verbatim.
 	const ImageBuffer smooth = gradient(32, 32, BitDepth::Float, Components::RGBA);
-	image = CompressedImage::make(smooth.view(), Compression::HEIC);
-	ASSERT_TRUE(image.has_value());
-	EXPECT_EQ(image->compression(), Compression::None);
-	std::optional<ImageBuffer> back = image->toImage();
-	ASSERT_TRUE(back.has_value());
-	EXPECT_TRUE(samePixels(back->view(), smooth.view()));
+	ImageCodecs::add(std::make_shared<RefusingCodec>());
+	for (bool registered : {true, false}) {
+		if (!registered) {
+			ImageCodecs::remove(Compression::HEIC);
+			if (ImageCodecs::isAvailable(Compression::HEIC)) {
+				continue;
+			}
+		}
+		image = CompressedImage::make(smooth.view(), Compression::HEIC);
+		ASSERT_TRUE(image.has_value());
+		EXPECT_EQ(image->compression(), Compression::None);
+		std::optional<ImageBuffer> back = image->toImage();
+		ASSERT_TRUE(back.has_value());
+		EXPECT_TRUE(samePixels(back->view(), smooth.view()));
+	}
 }
 
 TEST(CompressedImage, ReadsStridedAndBottomUpSources)

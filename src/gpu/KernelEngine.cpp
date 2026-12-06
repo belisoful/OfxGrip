@@ -5,6 +5,8 @@
 #include <ofxgrip/gpu/CpuKernelBackend.hpp>
 #include <ofxgrip/gpu/KernelColor.hpp>
 
+#include <algorithm>
+
 OFXGRIP_NAMESPACE_BEGIN
 
 KernelEngine::KernelEngine()
@@ -64,15 +66,36 @@ Error KernelEngine::run(const KernelDispatch& dispatch)
 	if (dispatch.implementation->api != api) {
 		return Error::make(ErrorCode::InvalidParameter, "The kernel implementation is for another API").with("api", std::string(toString(dispatch.implementation->api)));
 	}
-	if (dispatch.color.active()) {
-		return runConverted(*target, dispatch);
+	// A keyed CPU image in a GPU dispatch is a parameter's data, such as a gradient ramp.
+	const bool uploads = dispatch.destination.isGpu() && std::any_of(dispatch.keyedImages.begin(), dispatch.keyedImages.end(), [](const auto& entry) {
+		return entry.second.connected && !entry.second.isGpu() && entry.second.cpu.valid();
+	});
+	if (!uploads) {
+		return dispatch.color.active() ? runConverted(*target, dispatch) : target->dispatch(dispatch);
 	}
-	return target->dispatch(dispatch);
+	KernelDispatch uploaded = dispatch;
+	for (auto& [id, image] : uploaded.keyedImages) {
+		if (!image.connected || image.isGpu() || !image.cpu.valid()) {
+			continue;
+		}
+		KernelImage device;
+		if (Error e = target->uploadImage(dispatch.destination, image.cpu, device)) {
+			return e.with("parameter", std::to_string(id));
+		}
+		device.colorManaged = image.colorManaged;
+		image = std::move(device);
+	}
+	return uploaded.color.active() ? runConverted(*target, uploaded) : target->dispatch(uploaded);
 }
 
 Error KernelBackend::makeScratch(const KernelImage&, const RectI&, KernelImage&)
 {
 	return Error::make(ErrorCode::Unsupported, "This kernel backend makes no scratch image").with("api", std::string(toString(api())));
+}
+
+Error KernelBackend::uploadImage(const KernelImage&, const ImageView&, KernelImage&)
+{
+	return Error::make(ErrorCode::Unsupported, "This kernel backend uploads no image").with("api", std::string(toString(api())));
 }
 
 bool KernelEngine::convertsColorOn(GpuApi api) const noexcept
@@ -87,7 +110,7 @@ namespace {
 bool isColorImage(const KernelImage& image) noexcept
 {
 	const Components components = image.desc().components;
-	return image.connected && (components == Components::RGBA || components == Components::RGB);
+	return image.connected && image.colorManaged && (components == Components::RGBA || components == Components::RGB);
 }
 
 /*! One conversion pass on the frames' own backend: `source` into `destination` over `window`. */

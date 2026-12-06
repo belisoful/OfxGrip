@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/KernelEffect.hpp>
 
+#include <ofxgrip/core/Gradient.hpp>
+
 #if defined(OFXGRIP_HAS_METAL)
 #include <ofxgrip/gpu/MetalKernelBackend.hpp>
 #endif
@@ -217,6 +219,24 @@ Error KernelEffect::dispatchBuild(RenderContext& context, const CompiledKernel& 
 		} else {
 			dispatch.sources.push_back(image);
 		}
+	}
+	for (const KernelBinding& binding : kernel->metadata.bindings) {
+		if (binding.type != ParameterType::Gradient) {
+			continue;
+		}
+		const auto found = valueMap.find(binding.id);
+		const std::string text = found != valueMap.end() && found->second.is<std::string>() ? found->second.as<std::string>() : std::string();
+		GradientData gradient;
+		// An unreadable value leaves the gradient empty, which samples transparent.
+		const Error decoded = GradientData::fromText(text, gradient);
+		static_cast<void>(decoded);
+		auto ramp = std::make_shared<ImageBuffer>(gradientImage(gradient));
+		KernelImage image;
+		image.connected = true;
+		image.cpu = ramp->view();
+		image.owner = ramp;
+		image.colorManaged = false;
+		dispatch.keyedImages[binding.id] = std::move(image);
 	}
 	dispatch.threading = &services().threading();
 	dispatch.abort = [&context]() { return context.abortRequested(); };

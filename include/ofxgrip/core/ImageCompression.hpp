@@ -7,8 +7,10 @@
 	@discussion Introduced in OfxGrip 0.5.0. This is OfxGrip's form of FxGrip's
 	            `FxGripImageCompression`. The raw codec values match FxGrip's. OfxGrip builds in
 	            the LZ4 block format, written from its public specification, so a payload decodes
-	            the same on every platform. Every other codec comes from an `ImageCodec` a provider
-	            registers: the Mac companion is the place for ImageIO's JPEG, HEIC, and AVIF.
+	            the same on every platform. On macOS the Compression library also provides LZFSE,
+	            zlib (raw DEFLATE), and LZMA (the xz container), and ImageIO provides JPEG, HEIC,
+	            and AVIF where the system encodes them, all in FxGrip's payload formats. Every
+	            other codec comes from an `ImageCodec` a provider registers.
 */
 #pragma once
 
@@ -72,9 +74,10 @@ public:
 };
 
 /*! The codecs a process can use. Introduced in OfxGrip 0.5.0.
-    @discussion LZ4 is always present. A provider registers the others, normally when its
-    plug-in binary loads. A registered codec replaces an earlier one with the same
-    `compression`, LZ4 included. Lookups are safe on render threads. */
+    @discussion LZ4 is always present, and on macOS LZFSE, zlib, LZMA, and ImageIO's lossy
+    codecs. A provider registers the others, normally when its plug-in binary loads. A
+    registered codec replaces an earlier one with the same `compression`, a built-in one
+    included, and removing it restores the built-in one. Lookups are safe on render threads. */
 class ImageCodecs {
 public:
 	static void add(std::shared_ptr<const ImageCodec> codec);

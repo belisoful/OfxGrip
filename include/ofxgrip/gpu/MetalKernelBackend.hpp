@@ -30,6 +30,9 @@ public:
 	    returns to the pool after the last command buffer that binds it completes.
 	    Introduced in OfxGrip 0.5.0. */
 	Error makeScratch(const KernelImage& like, const RectI& bounds, KernelImage& out) override;
+	/*! A scratch buffer filled with the pixels. The buffer is shared memory, so the copy is
+	    done when the call returns. Introduced in OfxGrip 0.5.0. */
+	Error uploadImage(const KernelImage& like, const ImageView& pixels, KernelImage& out) override;
 	/*! Registers the backend with `KernelEngine::shared()`. Idempotent. */
 	static void registerWithEngine();
 };

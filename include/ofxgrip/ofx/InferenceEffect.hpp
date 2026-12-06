@@ -31,6 +31,7 @@
 #include <ofxgrip/ofx/Effect.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -76,6 +77,18 @@ public:
 	/*! What a stored frame depends on beyond its time: by default the backend's identifier,
 	    the render scale, and the frame's parameters. */
 	virtual std::string cacheSignature(const RenderSnapshot& snapshot, const InferenceBackend& backend) const;
+
+protected:
+	/*! Fills a frame's request inputs and names the image the disk key hashes. Introduced in
+	    OfxGrip 0.5.0. */
+	using RequestBuilder = std::function<Error(InferenceRequest& request, ImageView& keySource)>;
+	/*! One frame through the model: the memory cache, the disk tier, then a run on the runner.
+	    `build` runs only on a cache miss. The output lands in `window` of the destination.
+	    `keySource` with no pixels keys the disk tier by the signature and its layout only.
+	    Introduced in OfxGrip 0.5.0. */
+	Error renderFrame(RenderContext& context, const RectI& window, const std::shared_ptr<InferenceBackend>& backend, const std::string& signature, const RequestBuilder& build);
+	/*! The part of the destination a render writes. Introduced in OfxGrip 0.5.0. */
+	static RectI renderWindowOf(const RenderContext& context) noexcept;
 
 private:
 	mutable std::mutex mutex_;

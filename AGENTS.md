@@ -104,7 +104,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `Codec`, `Plist`, `Flags`, `Manifest`, `ManifestJson`, `Rules`, `Events`, `Extension`,
   `HostServices`, `HostProfile`, `Quirks`, `RenderSnapshot`, `Image`, `Parameters`,
   `MetaManager`, `Preset`, `Presets`, `FrameData`, `I18n`, `About`, `Debug`, `InstanceTracker`,
-  `SharedFile`, `ParameterExtension`,
+  `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `Gradient`, `Histogram`,
   `Regression`, the kernel contract (`KernelLayout`, `KernelMetadata`, `KernelTile`,
   `KernelValues`, `KernelCatalog`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`Licensing`,
   `LicensingProviders`, `Watermark`, `Digest`), the inference seam (`Inference`,
@@ -115,7 +115,8 @@ paraphrase their code. The official OpenFX headers are a separate case.
   extensions (`MetaExtension`, `VisibilityExtension`, `VersioningExtension`,
   `AnalysisExtension`). These are the GripTruck candidates.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
-  `Effect`, `KernelEffect`, `InferenceEffect`, `Interact`, `GlFunctions`, `RenderWatermark`,
+  `Effect`, `KernelEffect`, `InferenceEffect`, `InferenceGenerator`,
+  `InferenceVideoEffect`, `Interact`, `GlFunctions`, `RenderWatermark`,
   `Analysis`, `Plugin`, `OfxHostServices`, `ResolveExtensions`, `PointerButtons`.
 - `include/ofxgrip/c/ofxgrip_c.h`, `src/c/` — the C contract. It is additive: a point release adds
   functions and never changes or removes one.
@@ -139,8 +140,8 @@ paraphrase their code. The official OpenFX headers are a separate case.
   LLVM exception).
 - `src/core/`, `src/ofx/`, `src/gpu/`, `src/inference/` — implementations, same split.
 - `minihost/` — the headless OFX host (library and `ofxgrip-minihost` CLI).
-- `plugins/` — `HostDump` (probe), `Gain` (sample), and `Spot` (the Slang kernel sample with an
-  overlay and a trial license), each built into an `.ofx.bundle`.
+- `plugins/` — `HostDump` (probe), `Gain` (sample), `Checker` (the sample generator), and `Spot`
+  (the Slang kernel sample with an overlay and a trial license), each built into an `.ofx.bundle`.
 - `tests/core/`, `tests/ofx/`, `tests/gpu/`, `tests/inference/`, `tests/c/`, `tests/integration/` — GoogleTest. Test files mirror
   the header they cover: `ManifestTests.cpp` covers `Manifest.hpp`. `tests/core/FakeServices.hpp`
   holds the in-memory host services the host-free tests share.

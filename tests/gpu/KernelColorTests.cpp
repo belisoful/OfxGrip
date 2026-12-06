@@ -5,6 +5,8 @@
 // backend where an NVIDIA device and the conversion kernel's PTX exist.
 #include <ofxgrip/gpu/KernelColor.hpp>
 
+#include <ofxgrip/core/Gradient.hpp>
+
 #include <ofxgrip/gpu/CpuKernelBackend.hpp>
 #include <ofxgrip/gpu/CudaDriver.hpp>
 #include <ofxgrip/gpu/CudaKernelBackend.hpp>
@@ -310,6 +312,75 @@ TEST(KernelEngine, AColorPassFailsWhereNoConversionRuns)
 	EXPECT_EQ(scratch.desc().components, Components::RGBA);
 }
 
+namespace {
+
+/*! A GPU backend for an API nothing else serves. It records what reaches it. */
+class RecordingGpuBackend final : public KernelBackend {
+public:
+	explicit RecordingGpuBackend(bool uploads) : uploads_(uploads) {}
+	GpuApi api() const noexcept override { return GpuApi::D3D12; }
+	bool available() const noexcept override { return true; }
+	Error dispatch(const KernelDispatch& d) override
+	{
+		dispatched = d.keyedImages;
+		return Error::none();
+	}
+	Error uploadImage(const KernelImage& like, const ImageView& pixels, KernelImage& out) override
+	{
+		if (!uploads_) {
+			return KernelBackend::uploadImage(like, pixels, out);
+		}
+		++uploadCount;
+		out = KernelImage{};
+		out.connected = true;
+		out.gpu.api = api();
+		out.gpu.handle = pixels.data;
+		out.gpu.desc = pixels.desc;
+		return Error::none();
+	}
+	std::map<ParameterId, KernelImage> dispatched;
+	int uploadCount{0};
+
+private:
+	bool uploads_;
+};
+
+}  // namespace
+
+TEST(KernelEngine, AKeyedCpuImageUploadsForAGpuDispatch)
+{
+	for (bool uploads : {true, false}) {
+		auto owned = std::make_unique<RecordingGpuBackend>(uploads);
+		RecordingGpuBackend* backend = owned.get();
+		KernelEngine::shared().registerBackend(std::move(owned));
+		KernelLayout layout;
+		KernelBindingPlan plan;
+		KernelImplementation implementation;
+		implementation.api = GpuApi::D3D12;
+		ImageBuffer ramp = gradientImage(GradientData::blackToWhite(), 8);
+		KernelDispatch d;
+		d.layout = &layout;
+		d.plan = &plan;
+		d.implementation = &implementation;
+		d.destination.connected = true;
+		d.destination.gpu.api = GpuApi::D3D12;
+		d.keyedImages[7] = cpuImage(ramp);
+		d.keyedImages[7].colorManaged = false;
+		const Error e = KernelEngine::shared().run(d);
+		if (uploads) {
+			ASSERT_TRUE(e.ok()) << e.describe();
+			EXPECT_EQ(backend->uploadCount, 1);
+			ASSERT_EQ(backend->dispatched.count(7), 1u);
+			EXPECT_TRUE(backend->dispatched[7].isGpu());
+			EXPECT_FALSE(backend->dispatched[7].colorManaged);
+			EXPECT_EQ(backend->dispatched[7].bounds(), (RectI{0, 0, 8, 1}));
+		} else {
+			EXPECT_EQ(e.code(), ErrorCode::Unsupported);
+			EXPECT_TRUE(backend->dispatched.empty());
+		}
+	}
+}
+
 #if defined(OFXGRIP_HAS_METAL)
 
 TEST(KernelEngine, AColorPassOnMetalMatchesTheCpu)
@@ -373,6 +444,35 @@ TEST(KernelEngine, AColorPassOnMetalMatchesTheCpu)
 	// The scratch buffers return to the pool once the queue is idle.
 	ASSERT_TRUE(context->waitIdle().ok());
 	EXPECT_GT(context->pooledBytes(), 0u);
+}
+
+TEST(KernelEngine, MetalUploadsAGradientRamp)
+{
+	std::shared_ptr<metal::MetalContext> context = metal::MetalContext::systemDefault();
+	if (!context) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	ImageBuffer frame = image(RectI{0, 0, 4, 4});
+	metal::MetalBuffer frameBuffer = context->newBuffer(frame.bytes().size(), frame.bytes().data());
+	KernelImage like;
+	like.connected = true;
+	like.gpu.api = GpuApi::Metal;
+	like.gpu.queue = context->queue();
+	like.gpu.handle = frameBuffer.handle();
+	like.gpu.desc = frame.desc();
+	like.gpu.rowBytes = static_cast<std::ptrdiff_t>(frame.rowBytes());
+	const GradientData gradient({GradientStop{0, RGBA{1, 0, 0, 1}, 0.5}, GradientStop{1, RGBA{0, 0, 1, 0.5}, 0.5}});
+	ImageBuffer ramp = gradientImage(gradient, 16);
+	MetalKernelBackend backend;
+	KernelImage uploaded;
+	ASSERT_TRUE(backend.uploadImage(like, ramp.view(), uploaded).ok());
+	ASSERT_TRUE(uploaded.isGpu());
+	EXPECT_EQ(uploaded.bounds(), (RectI{0, 0, 16, 1}));
+	const auto* contents = static_cast<const std::uint8_t*>(std::static_pointer_cast<metal::MetalBuffer>(uploaded.owner)->contents());
+	ASSERT_NE(contents, nullptr);
+	EXPECT_EQ(std::memcmp(contents, ramp.bytes().data(), ramp.desc().minimumRowBytes()), 0);
+	ImageBuffer half = image(RectI{0, 0, 4, 4}, BitDepth::Half);
+	EXPECT_EQ(backend.uploadImage(like, half.view(), uploaded).code(), ErrorCode::InvalidParameter);
 }
 
 #endif

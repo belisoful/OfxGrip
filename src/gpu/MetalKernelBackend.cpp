@@ -5,6 +5,7 @@
 #include <ofxgrip/core/KernelTile.hpp>
 #include <ofxgrip/gpu/MetalBackend.hpp>
 
+#include <cstring>
 #include <mutex>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -94,6 +95,27 @@ Error MetalKernelBackend::makeScratch(const KernelImage& like, const RectI& boun
 	out.gpu.desc.components = Components::RGBA;
 	out.gpu.rowBytes = static_cast<std::ptrdiff_t>(rowBytes);
 	out.owner = std::make_shared<metal::MetalBuffer>(std::move(buffer));
+	return Error::none();
+}
+
+Error MetalKernelBackend::uploadImage(const KernelImage& like, const ImageView& pixels, KernelImage& out)
+{
+	if (!pixels.valid() || pixels.desc.depth != BitDepth::Float || pixels.desc.components != Components::RGBA) {
+		return Error::make(ErrorCode::InvalidParameter, "A Metal upload needs a 32-bit float RGBA image");
+	}
+	if (Error e = makeScratch(like, pixels.desc.bounds, out)) {
+		return e;
+	}
+	auto* contents = static_cast<std::uint8_t*>(std::static_pointer_cast<metal::MetalBuffer>(out.owner)->contents());
+	if (contents == nullptr) {
+		return Error::make(ErrorCode::Memory, "The Metal scratch buffer has no CPU address");
+	}
+	const RectI& bounds = pixels.desc.bounds;
+	const std::size_t rowLength = pixels.desc.minimumRowBytes();
+	for (int y = bounds.y1; y < bounds.y2; ++y) {
+		std::memcpy(contents + static_cast<std::size_t>(y - bounds.y1) * static_cast<std::size_t>(out.gpu.rowBytes), pixels.pixel(bounds.x1, y), rowLength);
+	}
+	out.gpu.desc.premultiplication = pixels.desc.premultiplication;
 	return Error::none();
 }
 

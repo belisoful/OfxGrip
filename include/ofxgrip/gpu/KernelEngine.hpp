@@ -46,6 +46,10 @@ struct KernelImage {
 	    the owner of every image it binds until its encoded work completes. Introduced in
 	    OfxGrip 0.5.0. */
 	std::shared_ptr<void> owner;
+	/*! False for a parameter's own data, such as a gradient ramp. The engine's colourspace
+	    conversion leaves it as authored, as it leaves color parameters. Introduced in OfxGrip
+	    0.5.0. */
+	bool colorManaged{true};
 	bool isGpu() const noexcept { return gpu.api != GpuApi::None; }
 	/*! The bounds of whichever form is set. */
 	RectI bounds() const noexcept { return isGpu() ? gpu.desc.bounds : cpu.desc.bounds; }
@@ -112,6 +116,11 @@ public:
 	    conversion. The default makes none and fails with `Unsupported`.
 	    Introduced in OfxGrip 0.5.0. */
 	virtual Error makeScratch(const KernelImage& like, const RectI& bounds, KernelImage& out);
+	/*! Copies a 32-bit float RGBA CPU image into an image this backend reads, on the device and
+	    queue of `like`. The engine uses it for a keyed CPU image, such as a gradient ramp, in a
+	    GPU dispatch. The default fails with `Unsupported`.
+	    Introduced in OfxGrip 0.5.0. */
+	virtual Error uploadImage(const KernelImage& like, const ImageView& pixels, KernelImage& out);
 	/*! Drops what the backend holds on a device or a driver: compiled programs, modules, a
 	    device of its own. A later dispatch builds them again. Called when no dispatch is in
 	    flight. The default holds nothing.

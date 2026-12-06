@@ -59,6 +59,10 @@ add_executable(ofxgrip_core_tests
   core/ColorGamutTests.cpp
   core/CurveTests.cpp
   core/CustomInterpolationTests.cpp
+  core/FolderWatcherTests.cpp
+  core/FontCatalogTests.cpp
+  core/GradientTests.cpp
+  core/HistogramTests.cpp
   core/PathTests.cpp
   core/TimecodeTests.cpp
   core/UrlWhitelistTests.cpp
@@ -76,7 +80,8 @@ add_executable(ofxgrip_ofx_tests
   ofx/GlFunctionsTests.cpp
   ofx/InteractTests.cpp
   ofx/LicensingEffectTests.cpp
-  ofx/InferenceEffectTests.cpp)
+  ofx/InferenceEffectTests.cpp
+  ofx/InferenceTemplateTests.cpp)
 target_link_libraries(ofxgrip_ofx_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost ofxgrip_test_main)
 # These tests share the support, cache, and log folders (user presets, the trial record, a
 # plug-in's log), so `ctest -j` runs them one at a time.
@@ -84,17 +89,20 @@ gtest_discover_tests(ofxgrip_ofx_tests DISCOVERY_MODE PRE_TEST PROPERTIES RESOUR
 
 add_executable(ofxgrip_integration_tests
   integration/MiniHostTests.cpp
-  integration/GainBundleTests.cpp)
+  integration/GainBundleTests.cpp
+  integration/CheckerBundleTests.cpp)
 target_link_libraries(ofxgrip_integration_tests PRIVATE OfxGrip::minihost OfxGrip::ofxgrip ofxgrip_test_main)
 get_target_property(_gain_bundle ofxgrip_plugin_OfxGripGain OFXGRIP_BUNDLE_DIR)
+get_target_property(_checker_bundle ofxgrip_plugin_OfxGripChecker OFXGRIP_BUNDLE_DIR)
 get_target_property(_dump_bundle ofxgrip_plugin_OfxGripHostDump OFXGRIP_BUNDLE_DIR)
 get_target_property(_spot_bundle ofxgrip_plugin_OfxGripSpot OFXGRIP_BUNDLE_DIR)
 target_sources(ofxgrip_integration_tests PRIVATE integration/SpotBundleTests.cpp)
 target_compile_definitions(ofxgrip_integration_tests PRIVATE
   OFXGRIP_GAIN_BUNDLE="${_gain_bundle}"
+  OFXGRIP_CHECKER_BUNDLE="${_checker_bundle}"
   OFXGRIP_HOSTDUMP_BUNDLE="${_dump_bundle}"
   OFXGRIP_SPOT_BUNDLE="${_spot_bundle}")
-add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSpot)
+add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripChecker ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSpot)
 if(TARGET ofxgrip_gpu_opencl)
   target_link_libraries(ofxgrip_integration_tests PRIVATE OfxGrip::gpu_opencl)
 endif()

@@ -5,6 +5,7 @@
 #include <ofxgrip/core/About.hpp>
 #include <ofxgrip/core/ColorGamut.hpp>
 #include <ofxgrip/core/Debug.hpp>
+#include <ofxgrip/core/FontCatalog.hpp>
 #include <ofxgrip/core/Licensing.hpp>
 #include <ofxgrip/core/Presets.hpp>
 
@@ -23,6 +24,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <optional>
 #include <set>
 #include <cmath>
 
@@ -79,7 +81,12 @@ bool animatesOnHost(const ParameterSpec& spec, const HostProfile& profile)
 	case ParameterType::Divider:
 		return false;
 	case ParameterType::Custom:
+	case ParameterType::PathID:
+	case ParameterType::Gradient:
+	case ParameterType::Histogram:
 		return profile.capabilities.supportsCustomAnimation;
+	case ParameterType::FontMenu:
+		return false;
 	case ParameterType::Group:
 	case ParameterType::Section:
 	case ParameterType::PushButton:
@@ -230,11 +237,50 @@ Error lowerDefault(const ParameterSpec& spec, const PropertySet& props, const ch
 	return Error::none();
 }
 
+/*! The families a font menu lists: the spec's own options, or the system's. A name the strict
+    label sanitizer would change is left out, so every label equals the value it stands for. */
+std::vector<std::string> fontMenuFamilies(const ParameterSpec& spec, std::optional<std::vector<std::string>>& system)
+{
+	std::vector<std::string> names;
+	if (!spec.options.empty()) {
+		for (const ChoiceOption& option : spec.options) {
+			names.push_back(option.key);
+		}
+	} else {
+		if (!system) {
+			system = systemFontFamilies();
+		}
+		names = *system;
+	}
+	std::erase_if(names, [](const std::string& name) { return name.empty() || sanitizeLabel(name, true) != name; });
+	const std::string fallback = spec.defaultValue.is<std::string>() ? spec.defaultValue.as<std::string>() : std::string();
+	if (names.empty() && !fallback.empty() && sanitizeLabel(fallback, true) == fallback) {
+		names.push_back(fallback);
+	}
+	return names;
+}
+
+Error lowerFontMenu(const ParameterSpec& spec, const std::vector<std::string>& families, const std::string& ofxType, const PropertySet& props, LoweringReport& report)
+{
+	if (Error e = props.setStrings(kOfxParamPropChoiceOption, families)) {
+		return e;
+	}
+	const std::string wanted = spec.defaultValue.is<std::string>() ? spec.defaultValue.as<std::string>() : std::string();
+	const auto found = std::find(families.begin(), families.end(), wanted);
+	const std::size_t index = found == families.end() ? 0 : static_cast<std::size_t>(found - families.begin());
+	if (ofxType == kOfxParamTypeStrChoice) {
+		if (props.setStrings(kOfxParamPropChoiceEnum, families)) {
+			report.rejectedProperties.emplace_back(kOfxParamPropChoiceEnum);
+		}
+		return props.setString(kOfxParamPropDefault, families[index]);
+	}
+	return props.setInt(kOfxParamPropDefault, static_cast<int>(index));
+}
+
 }  // namespace
 
 const char* ofxParameterTypeFor(ParameterType type, const HostProfile& profile) noexcept
 {
-	(void)profile;
 	switch (type) {
 	case ParameterType::Float:
 	case ParameterType::Angle:
@@ -265,6 +311,10 @@ const char* ofxParameterTypeFor(ParameterType type, const HostProfile& profile) 
 	case ParameterType::Menu:
 	case ParameterType::Presets:
 		return kOfxParamTypeChoice;
+	case ParameterType::FontMenu:
+		// A string-valued choice keeps the family name in the project. A plain choice keeps an
+		// index into this machine's list.
+		return profile.capabilities.supportsStrChoice ? kOfxParamTypeStrChoice : kOfxParamTypeChoice;
 	case ParameterType::PushButton:
 	case ParameterType::Help:
 	case ParameterType::Analyzer:
@@ -273,6 +323,9 @@ const char* ofxParameterTypeFor(ParameterType type, const HostProfile& profile) 
 	case ParameterType::Section:
 		return kOfxParamTypeGroup;
 	case ParameterType::Custom:
+	case ParameterType::PathID:
+	case ParameterType::Gradient:
+	case ParameterType::Histogram:
 		return kOfxParamTypeCustom;
 	default:
 		return nullptr;
@@ -470,6 +523,7 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 	}
 	std::vector<std::string> topLevel;
 	std::set<ParameterId> vetoed;
+	std::optional<std::vector<std::string>> systemFamilies;
 	for (const ParameterSpec& spec : flat) {
 		if (excludedOnHost(spec, profile)) {
 			report.omitted.push_back(spec.key + " (excluded on " + std::string(toString(profile.family)) + ")");
@@ -479,6 +533,14 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 		if (ofxType == nullptr) {
 			report.omitted.push_back(spec.key + " (" + std::string(toString(spec.type)) + " has no OpenFX form)");
 			continue;
+		}
+		std::vector<std::string> families;
+		if (spec.type == ParameterType::FontMenu) {
+			families = fontMenuFamilies(spec, systemFamilies);
+			if (families.empty()) {
+				report.omitted.push_back(spec.key + " (the system lists no fonts)");
+				continue;
+			}
 		}
 		if (lowering.bus != nullptr) {
 			ApiEvent pre(EventId::ApiParameterAddPre, spec.id);
@@ -548,6 +610,10 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 			if (Error e = lowerNumericRanges(spec, props, false)) {
 				return e;
 			}
+		} else if (spec.type == ParameterType::FontMenu) {
+			if (Error e = lowerFontMenu(spec, families, type, props, report)) {
+				return e;
+			}
 		} else if (type == kOfxParamTypeChoice) {
 			std::vector<ChoiceOption> options = spec.options;
 			if (spec.type == ParameterType::Presets) {
@@ -573,8 +639,10 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 			const bool label = (spec.type == ParameterType::Banner || spec.type == ParameterType::Divider) && !profile.has(Quirk::LabelStringNotPersistent);
 			props.trySetString(kOfxParamPropStringMode, label ? kOfxParamStringIsLabel : (multiline ? kOfxParamStringIsMultiLine : kOfxParamStringIsSingleLine), &report.rejectedProperties);
 		}
-		if (Error e = lowerDefault(spec, props, ofxType)) {
-			return e;
+		if (spec.type != ParameterType::FontMenu) {
+			if (Error e = lowerDefault(spec, props, ofxType)) {
+				return e;
+			}
 		}
 		report.declaredNames[spec.id] = spec.key;
 		if (lowering.bus != nullptr) {
