@@ -25,11 +25,13 @@
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Image.hpp>
 #include <ofxgrip/core/ParticleSystem.hpp>
+#include <ofxgrip/core/InteractionField.hpp>
 #include <ofxgrip/core/Scene.hpp>
 #include <ofxgrip/core/SimulationStore.hpp>
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -150,6 +152,36 @@ struct SceneKitPhysics {
     content the hook adds. The particles behind the layer at their centers draw before it and the
     rest after it. It renders on the system's Metal device and writes the destination's pixels. */
 std::unique_ptr<SceneEngine> makeSceneKitEngine(SceneKitContent content = {}, SceneKitPhysics physics = {});
+
+/*! Places an inter-particle force on a SceneKit node: FxGrip's
+    `particleInteractionFieldWithInteraction:` and `bindParticleInteractionToParticleSystemsInNode:`.
+    Introduced in OfxGrip 0.5.0.
+    @discussion `node` is an `SCNNode *`. The call sets the node's `physicsField` to a custom field
+    over an `InteractionField` and binds every particle system on the node and its descendants that
+    has no interaction of its own. A bound system is both a source and a responder: a pre-dynamics
+    modifier records its particles each step, and SceneKit offers the field to its particles. Binding
+    moves a system from any field it was bound to.
+
+    - SceneKit offers the field to rigid bodies in range too, and divides the vector by the body's
+      mass. Restrict the field with `categoryBitMask` when only particles should respond.
+    - The modifier records positions in the system's simulation space and the field receives world
+      positions, so a bound system leaves `local` clear.
+    - The pre-dynamics stage belongs to the binding.
+    @return The number of systems bound. Zero off the Mac. */
+std::size_t installSceneKitInteractionField(void* node, const ParticleInteraction& interaction);
+
+/*! Applies an inter-particle force among one SceneKit particle system's own particles: FxGrip's
+    `SCNParticleSystem.particleInteraction`. Introduced in OfxGrip 0.5.0.
+    @discussion `system` is an `SCNParticleSystem *`. An active interaction installs a pre-dynamics
+    modifier that runs `ParticleInteractionStep` each step, unbinds the system from any interaction
+    field, and keeps later fields from binding it. Nothing, or an inactive interaction, removes the
+    modifier.
+    @return Whether a modifier is installed. False off the Mac. */
+bool setSceneKitParticleInteraction(void* system, const std::optional<ParticleInteraction>& interaction);
+
+/*! The force state behind a field from `installSceneKitInteractionField`, or null for any other
+    `SCNPhysicsField *`. Null off the Mac. Introduced in OfxGrip 0.5.0. */
+std::shared_ptr<InteractionField> sceneKitInteractionFieldState(void* field);
 
 /*! The reference engine. Introduced in OfxGrip 0.5.0. */
 class CpuSceneEngine final : public SceneEngine {

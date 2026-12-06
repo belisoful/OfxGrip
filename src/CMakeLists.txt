@@ -52,6 +52,7 @@ add_library(ofxgrip_core STATIC
   core/Scene.cpp
   core/SceneExtension.cpp
   core/ParticleSystem.cpp
+  core/InteractionField.cpp
   core/ParticleEmitter.cpp
   core/SceneEngine.cpp
   core/Fmm.cpp
@@ -100,7 +101,7 @@ target_link_libraries(ofxgrip_core PUBLIC OfxGrip::options PRIVATE nlohmann_json
 target_compile_features(ofxgrip_core PUBLIC cxx_std_20)
 # The physics core's output is bit-identical across platforms only without floating-point
 # contraction (fused multiply-add), which clang and GCC otherwise apply.
-set_source_files_properties(core/SpaceMotion.cpp core/ParticleSystem.cpp core/Fmm.cpp core/fmm/FmmTree.cpp core/fmm/FmmExpansion.cpp core/fmm/FmmKernels.cpp
+set_source_files_properties(core/SpaceMotion.cpp core/ParticleSystem.cpp core/InteractionField.cpp core/Fmm.cpp core/fmm/FmmTree.cpp core/fmm/FmmExpansion.cpp core/fmm/FmmKernels.cpp
   PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/fp:precise,-ffp-contract=off>")
 find_package(Threads REQUIRED)
 target_link_libraries(ofxgrip_core PUBLIC Threads::Threads)
@@ -108,7 +109,7 @@ if(APPLE)
   target_link_libraries(ofxgrip_core PUBLIC "-framework CoreText" "-framework CoreServices" "-framework CoreFoundation" "-framework CoreGraphics" "-framework ImageIO" compression)
   # ---- ofxgrip_mac: the Mac platform module (Objective-C++, ARC, no class definitions) ---------
   # Core's Mac seams call into it. It reads core headers and needs no core symbol.
-  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm)
+  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm)
   add_library(OfxGrip::mac ALIAS ofxgrip_mac)
   target_include_directories(ofxgrip_mac PRIVATE "${PROJECT_SOURCE_DIR}/include")
   target_link_libraries(ofxgrip_mac PRIVATE OfxGrip::options)

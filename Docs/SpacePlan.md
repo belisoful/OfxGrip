@@ -148,7 +148,9 @@ Consequences:
    the content a `SceneKitContent` hook adds, and renders it on the system's Metal device.
    `SceneKitPhysics` simulates the scene's physics world from a start time in fixed steps, so a
    frame shows the same poses in any order, and stores each step's body poses in the simulation
-   store for replay. The `SCNParticleSystem` interaction fields remain.
+   store for replay. `installSceneKitInteractionField` and `setSceneKitParticleInteraction` put
+   the inter-particle force on SceneKit's own particle systems, over core's `InteractionField`
+   and `ParticleInteractionStep`.
 6. Add the RealityKit engine after decision 7, with its post pass (motion blur and depth of field)
    as Slang kernels so every platform gets it.
 7. Act on decision S1.

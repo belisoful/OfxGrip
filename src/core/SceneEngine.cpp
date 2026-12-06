@@ -295,6 +295,21 @@ std::unique_ptr<SceneEngine> makeSceneKitEngine(SceneKitContent, SceneKitPhysics
 {
 	return nullptr;
 }
+
+std::size_t installSceneKitInteractionField(void*, const ParticleInteraction&)
+{
+	return 0;
+}
+
+bool setSceneKitParticleInteraction(void*, const std::optional<ParticleInteraction>&)
+{
+	return false;
+}
+
+std::shared_ptr<InteractionField> sceneKitInteractionFieldState(void*)
+{
+	return nullptr;
+}
 #endif
 
 OFXGRIP_NAMESPACE_END
