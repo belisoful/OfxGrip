@@ -36,8 +36,8 @@ an OpenFX plug-in no access to the Fusion page's 3D scene.
   eight lights (kind, color, intensity, position, a target the light points at, spot angles). Each animates, so the
   motion samples at t−dt and t+dt come from the same parameters.
 - A host route replaces the parameters where one exists. Nuke's camera extension
-  (`NukeOfxCameraSuite` in the OpenFX extensions) is the candidate. A live probe in Nuke and
-  Natron decides it. HostDump logs whether the host vends the suite.
+  (`NukeOfxCameraSuite` in the OpenFX extensions) is the candidate. HostDump logs whether the host
+  vends the suite. Natron 2.5 does not. A probe in Nuke decides it.
 - Without either, the scene has the default camera, which frames the layer plane, and no lights.
   FxGrip's default camera is the identity.
 
@@ -131,8 +131,8 @@ Consequences:
    simulation store. No host or engine involved. Done.
 2. Add the scene snapshot and the camera and light parameter set. Probe Nuke and Natron for a
    host camera. Done: `Scene`, `SceneExtension`, and `addSceneParameters`. The adapter fetches
-   `NukeOfxCameraSuite`, and HostDump 1.8.1 logs it as `camera=` on its suites line. A HostDump run
-   in Nuke and Natron decides the host route.
+   `NukeOfxCameraSuite`, and HostDump 1.8.1 logs it as `camera=` on its suites line. Natron 2.5
+   answers `camera=0` (2026-12-06, Windows). A HostDump run in Nuke decides the host route.
 3. Add `SceneEngine` and the kernel renderer for the layer plane and particles. Port FxGrip's
    particle system as engine-neutral C++ (`FxGripRealityKitParticleSystem`'s simulation is plain
    Swift over the C core and ports directly). Done: `ParticleSystem`, `ParticleField`,
@@ -152,7 +152,9 @@ Consequences:
    frame shows the same poses in any order, and stores each step's body poses in the simulation
    store for replay. `installSceneKitInteractionField` and `setSceneKitParticleInteraction` put
    the inter-particle force on SceneKit's own particle systems, over core's `InteractionField`
-   and `ParticleInteractionStep`.
+   and `ParticleInteractionStep`. A `SpaceEffectFactory` given a scene engine maker
+   (`setSceneEngineMaker`) gives each instance its own engine, which is FxGrip's
+   `FxGripSceneKitEffect` with the SceneKit engine; such an effect renders CPU frames only.
 6. Add the RealityKit engine after decision 7, with its post pass (motion blur and depth of field)
    as Slang kernels so every platform gets it.
 7. Act on decision S1.

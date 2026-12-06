@@ -12,6 +12,9 @@
 
 	A render reads the scene from the snapshot, asks the subclass for the frame's particles in
 	`buildParticles`, and draws the source layer and the particles with `renderSceneKernel`. A
+	factory with a scene engine maker (`setSceneEngineMaker`) gives each instance its own engine,
+	such as the SceneKit engine with a content hook: FxGrip's `FxGripSceneKitEffect`. The engine
+	then draws every frame on the CPU, and the factory declares CPU frames only. A
 	subclass keeps its simulations in the instance's emitters (`emitter`), whose particles are a
 	function of the setup and the frame alone, so frames render in any order and on any thread.
 */
@@ -24,12 +27,17 @@
 #include <ofxgrip/ofx/Effect.hpp>
 
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
+
+/*! Makes one instance's scene engine. Null keeps the instance on the scene kernel. Introduced in
+    OfxGrip 0.5.0. */
+using SceneEngineMaker = std::function<std::unique_ptr<SceneEngine>()>;
 
 /*! The effect. Introduced in OfxGrip 0.5.0. */
 class SpaceEffect : public Effect {
@@ -54,8 +62,16 @@ public:
 	GpuApi cpuAccelerator() const noexcept { return cpuAccelerator_; }
 	void setCpuAccelerator(GpuApi api) noexcept { cpuAccelerator_ = api; }
 
+	/*! The engine that draws this instance's frames on the CPU in place of the scene kernel, or
+	    null. Set by the factory. */
+	SceneEngine* sceneEngine() const noexcept { return sceneEngine_.get(); }
+	void setSceneEngine(std::unique_ptr<SceneEngine> engine) noexcept { sceneEngine_ = std::move(engine); }
+
 private:
+	Error renderWithEngine(RenderContext& context, const SceneSnapshot& scene);
+
 	bool rendersSourceLayerPlane_{true};
+	std::unique_ptr<SceneEngine> sceneEngine_;
 	GpuApi cpuAccelerator_{GpuApi::None};
 	std::mutex emittersMutex_;
 	std::map<std::size_t, std::unique_ptr<ParticleEmitter>> emitters_;
@@ -74,6 +90,9 @@ public:
 	    describes. The environment variable `OFXGRIP_KERNEL_ACCELERATOR` overrides it at load. */
 	void setCpuAccelerator(GpuApi api) noexcept { cpuAccelerator_ = api; }
 	GpuApi cpuAccelerator() const noexcept { return cpuAccelerator_; }
+	/*! Gives every instance an engine from `maker` and declares CPU frames only. Call it before
+	    the host describes the plug-in. */
+	void setSceneEngineMaker(SceneEngineMaker maker);
 	void onLoad(const HostProfile& profile, LogService& log) override;
 
 protected:
@@ -84,6 +103,7 @@ private:
 	EffectManifest manifest_;
 	Error error_;
 	GpuApi cpuAccelerator_{GpuApi::None};
+	SceneEngineMaker sceneEngineMaker_;
 };
 
 /*! A factory that default-constructs a Space effect class. Introduced in OfxGrip 0.5.0. */

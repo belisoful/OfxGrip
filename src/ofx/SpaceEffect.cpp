@@ -34,9 +34,31 @@ double SpaceEffect::renderSeconds(const RenderContext& context) noexcept
 	return info.frameRate > 0 ? info.time / info.frameRate : info.time;
 }
 
+Error SpaceEffect::renderWithEngine(RenderContext& context, const SceneSnapshot& scene)
+{
+	if (context.outputIsGpu()) {
+		return Error::make(ErrorCode::Unsupported, "A scene engine draws CPU frames only");
+	}
+	SceneRenderRequest request;
+	request.scene = scene;
+	if (Error e = buildParticles(context, scene, request.particles)) {
+		return e;
+	}
+	request.drawsLayer = rendersSourceLayerPlane_;
+	if (const InputImage* source = context.source(); source != nullptr && source->connected && !source->isGpu()) {
+		request.source = source->view;
+	}
+	request.destination = context.output;
+	request.time = renderSeconds(context);
+	return sceneEngine_->render(request);
+}
+
 Error SpaceEffect::render(RenderContext& context)
 {
 	const SceneSnapshot scene = SceneSnapshot::from(context.snapshot).value_or(SceneSnapshot{});
+	if (sceneEngine_) {
+		return renderWithEngine(context, scene);
+	}
 	KernelSceneRequest request;
 	request.scene = scene;
 	if (Error e = buildParticles(context, scene, request.particles)) {
@@ -129,8 +151,19 @@ std::unique_ptr<Effect> SpaceEffectFactory::finish(std::unique_ptr<SpaceEffect> 
 {
 	if (effect) {
 		effect->setCpuAccelerator(cpuAccelerator_);
+		if (sceneEngineMaker_) {
+			effect->setSceneEngine(sceneEngineMaker_());
+		}
 	}
 	return effect;
+}
+
+void SpaceEffectFactory::setSceneEngineMaker(SceneEngineMaker maker)
+{
+	sceneEngineMaker_ = std::move(maker);
+	const bool kernelOnly = !sceneEngineMaker_;
+	manifest_.capabilities.metalRender = kernelOnly && hasSceneKernelBuild(GpuApi::Metal);
+	manifest_.capabilities.cudaRender = kernelOnly && hasSceneKernelBuild(GpuApi::Cuda);
 }
 
 OFXGRIP_NAMESPACE_END

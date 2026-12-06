@@ -86,13 +86,17 @@ protected:
 		host_.reset();
 		PluginRegistry::instance().clear();
 	}
-	void start(HostOptions options)
+	void start(HostOptions options, SceneEngineMaker maker = {})
 	{
 		instance_.reset();
 		host_.reset();
 		PluginRegistry::instance().clear();
 		auto factory = std::make_unique<SpaceEffectFactoryFor<FountainEffect>>(spaceManifest(), kFirstSceneId, 1);
 		ASSERT_TRUE(factory->error().ok()) << factory->error().describe();
+		if (maker) {
+			factory->setSceneEngineMaker(std::move(maker));
+		}
+		metalDeclared_ = factory->manifest().capabilities.metalRender;
 		const int index = PluginRegistry::instance().registerFactory(std::move(factory));
 		ASSERT_GE(index, 0);
 		host_ = std::make_unique<MiniHost>(options);
@@ -117,6 +121,7 @@ protected:
 	std::unique_ptr<MiniHost> host_;
 	std::unique_ptr<Instance> instance_;
 	std::shared_ptr<ImageBuffer> source_;
+	bool metalDeclared_{false};
 };
 
 }  // namespace
@@ -162,6 +167,29 @@ TEST_F(SpaceEffectTest, MetalFramesMatchCpuFrames)
 		GTEST_SKIP() << "The frames were not handed in Metal";
 	}
 	EXPECT_LE(differing(cpu.image, metal.image, 1e-3f), 64 * 36 / 100);
+}
+
+TEST_F(SpaceEffectTest, ASceneKitFactoryDrawsTheKernelsFramesOnTheCpu)
+{
+	const RenderResult kernelStart = renderAt(0);
+	const RenderResult kernelFountain = renderAt(48);
+	ASSERT_TRUE(kernelStart.ok());
+	ASSERT_TRUE(kernelFountain.ok());
+	HostOptions options = HostOptions::spec();
+	options.metalRenderSupported = true;
+	start(options, [] { return makeSceneKitEngine(); });
+	EXPECT_FALSE(metalDeclared_);
+	const RenderResult sceneStart = renderAt(0);
+	const RenderResult sceneFountain = renderAt(48);
+	ASSERT_TRUE(sceneStart.ok());
+	ASSERT_TRUE(sceneFountain.ok());
+	EXPECT_EQ(sceneFountain.gpu, GpuApi::None);
+	EXPECT_EQ(differing(sceneStart.image, kernelStart.image, 2e-3f), 0);
+	// The sprites are about 3 px across, so edge coverage separates SceneKit's rasterizer from
+	// the kernel's four samples per pixel.
+	EXPECT_LE(differing(sceneFountain.image, kernelFountain.image, 0.5f), 64 * 36 / 200);
+	EXPECT_LE(differing(sceneFountain.image, kernelFountain.image, 0.25f), 64 * 36 / 25);
+	EXPECT_GT(differing(sceneFountain.image, *source_, 0.05f), 20) << "the fountain draws over the layer";
 }
 
 TEST(SpaceHostCamera, TheAdapterProbesNukesCameraSuite)
