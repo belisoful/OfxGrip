@@ -144,7 +144,7 @@ native window that hosts the real view on macOS.
 
 | FxGrip subsystem | OfxGrip counterpart | Status | Remaining |
 | --- | --- | --- | --- |
-| Presets, `.fxpreset`, `FxGripPresetsAPI_v1` | `Preset`, `PresetManager`, `Plist` | Partial | A capture holds values at one time. Keyframes are not captured. User folders are not watched for changes. |
+| Presets, `.fxpreset`, `FxGripPresetsAPI_v1` | `Preset`, `PresetManager`, `Plist` | Partial | User folders are not watched for changes. A keyframed capture carries no key interpolation, which OpenFX does not expose. |
 | Analysis pass (`FxGripAnalysis`) | `AnalysisExtension`, `runAnalysis`, `Effect::onAnalyzeFrame` | Parity | — |
 | `FxGripI18N` | `I18n` | Parity | — |
 | `FxGripAboutMenu`, `FxGripDebugMenu` | `About`, `Debug` | Parity | — |
@@ -252,7 +252,7 @@ The FxGrip subsystems do three things.
 
 | Function | FxGrip | OpenFX counterpart |
 | --- | --- | --- |
-| Capture the effect's state as a document and apply one, with keyframes | `FxGripFCPXMLAPI_v1` | Host-neutral. Extend `Preset` with keyframes. |
+| Capture the effect's state as a document and apply one, with keyframes | `FxGripFCPXMLAPI_v1` | Host-neutral. Done: `PresetCaptureOptions::keyframes` and the keyframes section of `Preset`. |
 | A channel between a companion process and the live instances, with a link status | `FxGripWorkflowMailbox`, `FxGripWorkflowRelay` | Host-neutral. OpenFX plug-ins are not sandboxed, so the channel is files in the user support folder keyed by instance. |
 | Reach the host: library, timeline, playhead | `FxGripFinalCutHost`, `FxGripFinalCutPro`, pasteboard | Host-specific. On Resolve this is the scripting bridge (D-007). |
 
@@ -277,7 +277,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 451. FxGrip has about 3,800.
+- Tests: OfxGrip has 456. FxGrip has about 3,800.
 - Documentation: OfxGrip has four documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
@@ -286,7 +286,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
    section 8 lists what is open.
 2. Port the host-neutral C++ parts. Done: color gamut math, timecode, curve data, path data,
    dictionary values with interpolation, the URL whitelist, kernel color conversion, clip timing,
-   temporal access, the compressed image, the overlay parts. Open: keyframed capture, the
+   temporal access, the compressed image, the overlay parts, keyframed capture. Open: the
    instance channel, the custom-parameter interpolation action, the unposted events, the
    parameter-bound extension, describe-time target presets, and the parameter flags.
 3. Give each omitted parameter type an OpenFX form.

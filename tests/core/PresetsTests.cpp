@@ -332,6 +332,90 @@ TEST(Presets, CapturesAndAppliesInsideTheTagBoundary)
 	EXPECT_EQ(plainCapture.meta.at(kAmount).at("unit"), Value("px"));
 }
 
+TEST(Presets, CapturesKeyframesFromTheEffectStart)
+{
+	FakeEffectHost host(manifest());
+	PresetManager presets(host, nullptr);
+	FakeParameterService& params = host.params();
+	host.fakes().timeService.bounds = {10, 110};
+	params.animate = true;
+	ASSERT_TRUE(params.set(kAmount, 34, Value(0.8)).ok());
+	ASSERT_TRUE(params.set(kAmount, 10, Value(0.2)).ok());
+	ASSERT_TRUE(params.set(kCenter, 22, Value(Point2D{3, 4})).ok());
+	ASSERT_TRUE(params.set(kNoValue, 22, Value(0.1)).ok());
+
+	const Preset plain = presets.capture("Plain", "look");
+	EXPECT_TRUE(plain.keyframes.empty());
+	EXPECT_EQ(plain.frameRate, 0.0);
+
+	PresetCaptureOptions options;
+	options.keyframes = true;
+	options.time = Time{34};
+	const Preset animated = presets.capture("Animated", "look", options);
+	EXPECT_EQ(animated.values.at(kAmount), Value(0.8));
+	EXPECT_EQ(animated.keyframes.at(kAmount), (std::vector<PresetKeyframe>{{0, Value(0.2)}, {24, Value(0.8)}}));
+	EXPECT_EQ(animated.keyframes.at(kCenter), (std::vector<PresetKeyframe>{{12, Value(Point2D{3, 4})}}));
+	EXPECT_EQ(animated.keyframes.count(kNoValue), 0u);
+	EXPECT_EQ(animated.keyframes.count(kOther), 0u);
+	EXPECT_EQ(animated.frameRate, 24.0);
+}
+
+TEST(Presets, AppliesKeyframesInPlaceOfTheParameterKeys)
+{
+	FakeEffectHost host(manifest());
+	PresetManager presets(host, nullptr);
+	FakeParameterService& params = host.params();
+	params.animate = true;
+	host.fakes().timeService.bounds = {100, 200};
+	ASSERT_TRUE(params.set(kAmount, 150, Value(0.5)).ok());
+	ASSERT_TRUE(params.set(kMode, 150, Value(1)).ok());
+
+	Preset p;
+	p.tag = "look";
+	p.frameRate = 24;
+	p.values[kAmount] = Value(0.9);
+	p.values[kMode] = Value("soft");
+	p.values[kCenter] = Value(Point2D{7, 8});
+	p.values[kOther] = Value(0.6);
+	p.keyframes[kAmount] = {{0, Value(0.2)}, {24, Value(0.8)}};
+	p.keyframes[kCenter] = {{6, Value("bad")}};
+	p.keyframes[kOther] = {{0, Value(0.1)}};
+	params.specRef(kOn).hostFlags.set(HostFlag::NotAnimatable);
+	p.values[kOn] = Value(true);
+	p.keyframes[kOn] = {{0, Value(false)}};
+
+	ASSERT_TRUE(presets.apply(p, {}, Time{150}).ok());
+	// The preset's keys replace the parameter's own; no key lands at the apply time.
+	EXPECT_EQ(params.keys.at(kAmount), (std::map<Time, Value>{{100, Value(0.2)}, {124, Value(0.8)}}));
+	// A parameter without keys in the preset receives its value at the apply time.
+	EXPECT_EQ(params.keys.at(kMode), (std::map<Time, Value>{{150, Value(0)}}));
+	// Keys that convert to nothing leave the value to apply.
+	EXPECT_EQ(params.keys.at(kCenter), (std::map<Time, Value>{{150, Value(Point2D{7, 8})}}));
+	// Outside the tag boundary nothing applies; a parameter that does not animate takes its value.
+	EXPECT_EQ(params.keys.count(kOther), 0u);
+	EXPECT_EQ(params.valueRef(kOther), Value(0.5));
+	EXPECT_EQ(params.keys.count(kOn), 0u);
+	EXPECT_EQ(params.valueRef(kOn), Value(true));
+	EXPECT_EQ(params.keyDeletes, std::vector<ParameterId>{kAmount});
+
+	// A different frame rate scales the key times and rounds them to whole frames.
+	host.fakes().timeService.rate = 48;
+	p.keyframes[kAmount] = {{0, Value(0.2)}, {12.4, Value(0.8)}};
+	ASSERT_TRUE(presets.apply(p).ok());
+	EXPECT_EQ(params.keys.at(kAmount), (std::map<Time, Value>{{100, Value(0.2)}, {125, Value(0.8)}}));
+
+	// Ignoring keyframes writes the values and keeps the parameter's keys.
+	PresetApplyOptions ignore;
+	ignore.ignoreKeyframes = true;
+	ASSERT_TRUE(presets.apply(p, ignore, Time{160}).ok());
+	EXPECT_EQ(params.keys.at(kAmount), (std::map<Time, Value>{{100, Value(0.2)}, {125, Value(0.8)}, {160, Value(0.9)}}));
+
+	// A refused delete is reported, and the keys stay.
+	params.writable = false;
+	EXPECT_EQ(presets.apply(p).code(), ErrorCode::WrongPhase);
+	EXPECT_EQ(params.keys.at(kAmount).size(), 3u);
+}
+
 TEST(Presets, ListsManifestBundleAndUserPresetsAndSavesUserFiles)
 {
 	const std::filesystem::path bundle = freshDirectory("Plugin.ofx.bundle");

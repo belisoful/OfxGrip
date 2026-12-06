@@ -15,8 +15,9 @@
 
 namespace ofxgrip::testing {
 
-/*! A parameter store over a manifest: values by ID (one value, no keyframes), flags, labels,
-    and the API events a real service posts. */
+/*! A parameter store over a manifest: values by ID, flags, labels, and the API events a real
+    service posts. With `animate` set, a timed write also records a key, and a timed read returns
+    the value of the last key at or before the time (the first key before it). */
 class FakeParameterService final : public ParameterService {
 public:
 	explicit FakeParameterService(EventBus& bus) : bus_(bus) {}
@@ -38,7 +39,16 @@ public:
 		}
 	}
 
-	Error get(ParameterId id, Time, Value& out) override { return getCurrent(id, out); }
+	Error get(ParameterId id, Time time, Value& out) override
+	{
+		auto keyed = keys.find(id);
+		if (keyed == keys.end() || keyed->second.empty()) {
+			return getCurrent(id, out);
+		}
+		auto at = keyed->second.upper_bound(time);
+		out = at == keyed->second.begin() ? at->second : std::prev(at)->second;
+		return Error::none();
+	}
 	Error getCurrent(ParameterId id, Value& out) override
 	{
 		auto it = values_.find(id);
@@ -51,7 +61,16 @@ public:
 		out = event.value;
 		return Error::none();
 	}
-	Error set(ParameterId id, Time, const Value& value) override { return setCurrent(id, value); }
+	Error set(ParameterId id, Time time, const Value& value) override
+	{
+		if (Error e = setCurrent(id, value)) {
+			return e;
+		}
+		if (animate && !specs_[id].hostFlags.has(HostFlag::NotAnimatable)) {
+			keys[id][time] = values_[id];
+		}
+		return Error::none();
+	}
 	Error setCurrent(ParameterId id, const Value& value) override
 	{
 		auto it = values_.find(id);
@@ -131,19 +150,29 @@ public:
 		displayRanges[id] = {minimum, maximum};
 		return Error::none();
 	}
-	Error keyframeCount(ParameterId, int& out) override
+	Error keyframeCount(ParameterId id, int& out) override
 	{
-		out = keyframes;
+		auto keyed = keys.find(id);
+		out = keyed != keys.end() ? static_cast<int>(keyed->second.size()) : keyframes;
 		return Error::none();
 	}
-	Error keyframeTime(ParameterId, int, Time& out) override
+	Error keyframeTime(ParameterId id, int index, Time& out) override
 	{
 		out = 0;
+		auto keyed = keys.find(id);
+		if (keyed != keys.end() && index >= 0 && index < static_cast<int>(keyed->second.size())) {
+			out = std::next(keyed->second.begin(), index)->first;
+		}
 		return Error::none();
 	}
-	Error deleteAllKeyframes(ParameterId) override
+	Error deleteAllKeyframes(ParameterId id) override
 	{
+		if (!writable) {
+			return Error::make(ErrorCode::WrongPhase, "Parameter writes are not allowed in this phase");
+		}
+		keys.erase(id);
 		keyframes = 0;
+		keyDeletes.push_back(id);
 		return Error::none();
 	}
 	bool canWrite() const override { return writable; }
@@ -171,6 +200,9 @@ public:
 
 	bool writable{true};
 	int keyframes{0};
+	bool animate{false};
+	std::map<ParameterId, std::map<Time, Value>> keys;
+	std::vector<ParameterId> keyDeletes;
 	std::vector<std::string> writes;
 	std::vector<std::string> flagWrites;
 	std::vector<std::string> labelWrites;
@@ -279,12 +311,14 @@ public:
 class FakeTime final : public TimeService {
 public:
 	Time currentTime() override { return now; }
-	std::pair<Time, Time> timeBounds() override { return {0, 100}; }
-	double frameRate() override { return 24.0; }
+	std::pair<Time, Time> timeBounds() override { return bounds; }
+	double frameRate() override { return rate; }
 	Point2D projectSize() override { return {1920, 1080}; }
 	Point2D projectOffset() override { return {}; }
 	double projectPixelAspect() override { return 1.0; }
 	Time now{0};
+	std::pair<Time, Time> bounds{0, 100};
+	double rate{24.0};
 };
 
 class FakePaths final : public PathService {

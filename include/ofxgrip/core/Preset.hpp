@@ -12,6 +12,10 @@
 	meta. A reader ignores keys it does not know. Parameter-keyed dictionaries use string
 	parameter-ID keys on disk, so a preset travels between FxGrip and OfxGrip effects that share
 	the same numeric IDs.
+
+	A preset may also carry keyframes (OfxGrip 0.5.0): per parameter, the times and values of its
+	keys. A key time counts frames from the effect's start at the frame rate the preset records,
+	so an animated preset applies to an effect at any position in a timeline.
 */
 #pragma once
 
@@ -53,8 +57,19 @@ inline constexpr const char* kFxGripTag = "FxGripPresetTag";
 inline constexpr const char* kFxGripCreatedTime = "FxGripPresetCreatedTime";
 inline constexpr const char* kFxGripParameterMeta = "FxGripPresetParameterMeta";
 inline constexpr const char* kFxGripParameterTags = "FxGripPresetParameterTags";
+inline constexpr const char* kFxGripParameterKeyframes = "FxGripPresetParameterKeyframes";
+inline constexpr const char* kFxGripFrameRate = "FxGripPresetFrameRate";
+inline constexpr const char* kKeyframeTime = "time";
+inline constexpr const char* kKeyframeValue = "value";
 inline constexpr const char* kExtension = ".fxpreset";
 }  // namespace presetkeys
+
+/*! One key of an animated parameter. Introduced in OfxGrip 0.5.0. */
+struct PresetKeyframe {
+	Time time{0};  /*!< Frames from the effect's start. */
+	Value value;
+	bool operator==(const PresetKeyframe&) const = default;
+};
 
 /*! A preset. */
 struct Preset {
@@ -63,6 +78,12 @@ struct Preset {
 	std::map<ParameterId, Value> values;
 	std::map<ParameterId, std::vector<std::string>> tags;
 	std::map<ParameterId, std::map<std::string, Value>> meta;
+	/*! The keys of each animated parameter, sorted by time. A parameter listed here takes its
+	    keys from the preset and its entry in `values` applies only when no key applies.
+	    Introduced in OfxGrip 0.5.0. */
+	std::map<ParameterId, std::vector<PresetKeyframe>> keyframes;
+	/*! The frame rate the key times count in, or 0 when unknown. Introduced in OfxGrip 0.5.0. */
+	double frameRate{0};
 
 	std::string framework{"OfxGrip"};
 	std::string uuid;            /*!< The preset's own UUID. */
@@ -102,7 +123,7 @@ struct Preset {
 
 	bool operator==(const Preset& other) const
 	{
-		return createdBy == other.createdBy && values == other.values && tags == other.tags && meta == other.meta && framework == other.framework && uuid == other.uuid && name == other.name
+		return createdBy == other.createdBy && values == other.values && tags == other.tags && meta == other.meta && keyframes == other.keyframes && frameRate == other.frameRate && framework == other.framework && uuid == other.uuid && name == other.name
 		       && tag == other.tag && createdTime == other.createdTime && pluginAuthor == other.pluginAuthor && pluginLocalizedName == other.pluginLocalizedName
 		       && pluginLocalizedNames == other.pluginLocalizedNames && pluginUuid == other.pluginUuid && pluginVersion == other.pluginVersion && productId == other.productId;
 	}

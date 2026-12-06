@@ -169,6 +169,14 @@ presets from the manifest's table, the bundle's `Contents/Resources/Presets/<tag
 folder `<support>/Presets/<tag>/`. A `Presets` control lowers to a choice whose options are
 computed at describe, so a host that freezes options (Q-RESOLVE-021) still lists what exists.
 
+A capture with `PresetCaptureOptions::keyframes` also reads each captured parameter's keys
+through `paramGetNumKeys` and `paramGetKeyTime`. The preset stores each key as frames from the
+effect's start (`FxGripPresetParameterKeyframes`) and records the frame rate
+(`FxGripPresetFrameRate`). An apply deletes the keys of each parameter the preset animates, then
+writes the preset's keys from the target effect's start. Key times scale and round to whole
+frames when the rates differ. OpenFX exposes no key interpolation, so a preset carries none. The
+presets control's Save row captures values only, as FxGrip's does.
+
 ## Analysis (phase 2)
 
 `runAnalysis` fetches a clip's frames over a range with `clipGetImage` inside the parameter

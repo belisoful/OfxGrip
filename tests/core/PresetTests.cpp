@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 
@@ -170,6 +171,40 @@ TEST(Preset, RejectsBadInputAndMissingFiles)
 	EXPECT_EQ(p.meta.at(7).size(), 1u);
 	EXPECT_EQ(p.createdTime, "2026-01-01T00:00:00Z");
 	EXPECT_TRUE(p.pluginVersion.empty());
+}
+
+TEST(Preset, CarriesKeyframesAndTheirFrameRate)
+{
+	Preset p = samplePreset();
+	p.keyframes[109] = {{0, Value(100.0)}, {12.5, Value(220.0)}};
+	p.keyframes[112] = {{24, Value(Point2D{0.25, 0.75})}};
+	p.frameRate = 23.976;
+	const std::string xml = p.serialize();
+	EXPECT_NE(xml.find("FxGripPresetParameterKeyframes"), std::string::npos);
+	EXPECT_NE(xml.find("FxGripPresetFrameRate"), std::string::npos);
+	Preset back;
+	ASSERT_TRUE(Preset::parse(xml, back).ok());
+	back.values[111] = Value(false);
+	EXPECT_EQ(back, p);
+	// A preset without keys writes neither key.
+	const std::string plain = samplePreset().serialize();
+	EXPECT_EQ(plain.find("FxGripPresetParameterKeyframes"), std::string::npos);
+	EXPECT_EQ(plain.find("FxGripPresetFrameRate"), std::string::npos);
+}
+
+TEST(Preset, SkipsMalformedKeyframesAndSortsTheRest)
+{
+	auto key = [](PlistValue time, PlistValue value) { return PlistValue(PlistDict{{"time", std::move(time)}, {"value", std::move(value)}}); };
+	PlistArray keys{key(PlistValue(30), PlistValue(3.0)),        key(PlistValue(10.0), PlistValue(1.0)), key(PlistValue("soon"), PlistValue(2.0)),
+	                key(PlistValue(std::nan("")), PlistValue(2.0)), key(PlistValue(20), PlistValue(PlistArray{})), PlistValue(PlistDict{{"time", PlistValue(5)}}),
+	                PlistValue(4)};
+	PlistValue root(PlistDict{{"FxGripPresetParameterKeyframes", PlistValue(PlistDict{{"x", PlistValue(PlistArray{})}, {"3", PlistValue(1)}, {"4", PlistValue(std::move(keys))}, {"5", PlistValue(PlistArray{PlistValue(1)})}})},
+	                          {"FxGripPresetFrameRate", PlistValue(-25.0)}});
+	Preset p;
+	ASSERT_TRUE(Preset::fromPlist(root, p).ok());
+	ASSERT_EQ(p.keyframes.size(), 1u);
+	EXPECT_EQ(p.keyframes.at(4), (std::vector<PresetKeyframe>{{10, Value(1.0)}, {30, Value(3.0)}}));
+	EXPECT_EQ(p.frameRate, 0.0);
 }
 
 TEST(Preset, SavesAndLoadsFiles)

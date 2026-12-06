@@ -4,6 +4,7 @@
 // the mini host, so every action, service, and quirk path runs without a bundle on disk.
 #include <ofxgrip/gpu/KernelEngine.hpp>
 #include <ofxgrip/ofx/KernelEffect.hpp>
+#include <ofxgrip/core/Presets.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 #include <ofxgrip/ofx/Descriptor.hpp>
 #include <ofxgrip/ofx/OfxHostServices.hpp>
@@ -583,6 +584,42 @@ TEST_F(Fixture, ParameterServiceWritesOnlyInWritablePhases)
 	Time t = -1;
 	EXPECT_TRUE(params.keyframeTime(kInner, 0, t).ok());
 	EXPECT_EQ(t, 2.0);
+}
+
+TEST_F(Fixture, AKeyframedPresetRoundTripsThroughTheHostKeys)
+{
+	start();
+	Effect* effect = static_cast<Effect*>(instance_->props().getPointer(kOfxPropInstanceData));
+	ASSERT_NE(effect, nullptr);
+	ParameterService& params = effect->services().parameters();
+	PresetManager presets(*effect, nullptr);
+	PresetCaptureOptions options;
+	options.keyframes = true;
+	Preset captured;
+	{
+		EditScope scope(effect->services(), "keys");
+		ASSERT_TRUE(params.set(kInner, 2.0, Value(9)).ok());
+		ASSERT_TRUE(params.set(kInner, 6.0, Value(3)).ok());
+		captured = presets.capture("Keys", "", options);
+		ASSERT_TRUE(params.deleteAllKeyframes(kInner).ok());
+		ASSERT_TRUE(params.set(kInner, 4.0, Value(1)).ok());
+	}
+	const Time start = effect->services().time().timeBounds().first;
+	ASSERT_EQ(captured.keyframes.at(kInner), (std::vector<PresetKeyframe>{{2.0 - start, Value(9)}, {6.0 - start, Value(3)}}));
+	{
+		EditScope scope(effect->services(), "apply");
+		Error e = presets.apply(captured);
+		ASSERT_TRUE(e.ok()) << e.describe();
+	}
+	int keys = 0;
+	ASSERT_TRUE(params.keyframeCount(kInner, keys).ok());
+	ASSERT_EQ(keys, 2);
+	Time t = -1;
+	EXPECT_TRUE(params.keyframeTime(kInner, 0, t).ok());
+	EXPECT_EQ(t, 2.0);
+	EXPECT_TRUE(params.keyframeTime(kInner, 1, t).ok());
+	EXPECT_EQ(t, 6.0);
+	EXPECT_EQ(numericValue(*instance_, "inner", 6.0)[0], 3.0);
 }
 
 TEST_F(Fixture, FlagsLabelsAndOptionsReachTheHost)

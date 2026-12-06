@@ -5,6 +5,8 @@
 #include <ofxgrip/core/MetaExtension.hpp>
 
 #include <algorithm>
+#include <cmath>
+#include <set>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -255,7 +257,7 @@ std::vector<PresetMenuEntry> presetMenuEntriesForTag(const EffectManifest& manif
 
 PresetManager::PresetManager(EffectHost& host, MetaManager* meta) : host_(host), meta_(meta) {}
 
-Preset PresetManager::capture(std::string_view name, std::string_view tag) const
+Preset PresetManager::capture(std::string_view name, std::string_view tag, const PresetCaptureOptions& options) const
 {
 	const EffectManifest& manifest = host_.manifest();
 	ParameterService& params = host_.services().parameters();
@@ -277,8 +279,11 @@ Preset PresetManager::capture(std::string_view name, std::string_view tag) const
 		}
 		if (!spec->appFlags.has(AppFlag::PresetNoValue)) {
 			Value value;
-			if (params.getCurrent(id, value).ok()) {
+			if ((options.time ? params.get(id, *options.time, value) : params.getCurrent(id, value)).ok()) {
 				out.values[id] = std::move(value);
+				if (options.keyframes) {
+					captureKeyframes(id, out);
+				}
 			}
 		}
 		if (!spec->appFlags.has(AppFlag::PresetNoTags)) {
@@ -296,6 +301,34 @@ Preset PresetManager::capture(std::string_view name, std::string_view tag) const
 		}
 	}
 	return out;
+}
+
+void PresetManager::captureKeyframes(ParameterId id, Preset& out) const
+{
+	ParameterService& params = host_.services().parameters();
+	int count = 0;
+	if (!params.keyframeCount(id, count).ok() || count <= 0) {
+		return;
+	}
+	TimeService& time = host_.services().time();
+	const Time start = time.timeBounds().first;
+	std::vector<PresetKeyframe> keys;
+	for (int index = 0; index < count; ++index) {
+		PresetKeyframe key;
+		Time at = 0;
+		if (!params.keyframeTime(id, index, at).ok() || !params.get(id, at, key.value).ok()) {
+			continue;
+		}
+		key.time = at - start;
+		keys.push_back(std::move(key));
+	}
+	if (keys.empty()) {
+		return;
+	}
+	std::stable_sort(keys.begin(), keys.end(), [](const PresetKeyframe& a, const PresetKeyframe& b) { return a.time < b.time; });
+	out.keyframes[id] = std::move(keys);
+	const double rate = time.frameRate();
+	out.frameRate = rate > 0 ? rate : 0;
 }
 
 bool PresetManager::compatible(const Preset& preset) const
@@ -329,19 +362,61 @@ Error PresetManager::apply(const Preset& preset, const PresetApplyOptions& optio
 		const std::vector<std::string> tags = meta_ != nullptr && meta_->has(id) ? meta_->tags(id) : spec.tags;
 		return std::find(tags.begin(), tags.end(), preset.tag) != tags.end();
 	};
-	for (const auto& [id, value] : preset.values) {
+	auto writable = [&](ParameterId id) -> const ParameterSpec* {
 		const ParameterSpec* spec = params.spec(id);
 		if (spec == nullptr || id == preset.createdBy || spec->type == ParameterType::Presets || !inBoundary(id, *spec)) {
-			continue;
+			return nullptr;
 		}
+		return spec;
+	};
+	auto convert = [&](const ParameterSpec& spec, const Value& value, Value& out) {
 		Value source = value;
 		if (options.remap) {
-			if (std::optional<Value> remapped = options.remap(*spec, value)) {
+			if (std::optional<Value> remapped = options.remap(spec, value)) {
 				source = std::move(*remapped);
 			}
 		}
+		return coercePresetValue(spec, source, out);
+	};
+	std::set<ParameterId> keyed;
+	if (!options.ignoreKeyframes) {
+		TimeService& clock = host_.services().time();
+		const Time start = clock.timeBounds().first;
+		const double rate = clock.frameRate();
+		const bool rescale = preset.frameRate > 0 && rate > 0 && preset.frameRate != rate;
+		for (const auto& [id, keys] : preset.keyframes) {
+			const ParameterSpec* spec = writable(id);
+			if (spec == nullptr || spec->hostFlags.has(HostFlag::NotAnimatable)) {
+				continue;
+			}
+			std::vector<std::pair<Time, Value>> writes;
+			for (const PresetKeyframe& key : keys) {
+				Value coerced;
+				if (convert(*spec, key.value, coerced)) {
+					const Time offset = rescale ? std::round(key.time * rate / preset.frameRate) : key.time;
+					writes.emplace_back(start + offset, std::move(coerced));
+				}
+			}
+			if (writes.empty()) {
+				continue;
+			}
+			keyed.insert(id);
+			if (Error e = params.deleteAllKeyframes(id)) {
+				note(std::move(e));
+				continue;
+			}
+			for (const auto& [at, value] : writes) {
+				note(params.set(id, at, value));
+			}
+		}
+	}
+	for (const auto& [id, value] : preset.values) {
+		const ParameterSpec* spec = writable(id);
+		if (spec == nullptr || keyed.count(id) != 0) {
+			continue;
+		}
 		Value coerced;
-		if (!coercePresetValue(*spec, source, coerced)) {
+		if (!convert(*spec, value, coerced)) {
 			continue;
 		}
 		note(time ? params.set(id, *time, coerced) : params.setCurrent(id, coerced));

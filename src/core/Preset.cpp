@@ -2,7 +2,9 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Preset.hpp>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <fstream>
@@ -100,6 +102,23 @@ PlistValue Preset::toPlist() const
 			byId.emplace_back(std::to_string(id), PlistValue(std::move(inner)));
 		}
 		root.emplace_back(presetkeys::kFxGripParameterMeta, PlistValue(std::move(byId)));
+	}
+	if (!keyframes.empty()) {
+		PlistDict byId;
+		for (const auto& [id, keys] : keyframes) {
+			PlistArray array;
+			for (const PresetKeyframe& key : keys) {
+				PlistDict entry;
+				entry.emplace_back(presetkeys::kKeyframeTime, PlistValue(key.time));
+				entry.emplace_back(presetkeys::kKeyframeValue, plistFromValue(key.value));
+				array.emplace_back(std::move(entry));
+			}
+			byId.emplace_back(std::to_string(id), PlistValue(std::move(array)));
+		}
+		root.emplace_back(presetkeys::kFxGripParameterKeyframes, PlistValue(std::move(byId)));
+	}
+	if (frameRate > 0) {
+		root.emplace_back(presetkeys::kFxGripFrameRate, PlistValue(frameRate));
 	}
 	return PlistValue(std::move(root));
 }
@@ -203,6 +222,36 @@ Error Preset::fromPlist(const PlistValue& plist, Preset& out)
 				}
 			}
 		}
+	}
+	if (const PlistValue* keyframes = plist.get(presetkeys::kFxGripParameterKeyframes)) {
+		if (const PlistDict* dict = keyframes->tryAs<PlistDict>()) {
+			for (const auto& [key, node] : *dict) {
+				ParameterId id = kParameterIdNone;
+				const PlistArray* list = node.tryAs<PlistArray>();
+				if (!parseParameterId(key, id) || list == nullptr) {
+					continue;
+				}
+				std::vector<PresetKeyframe> keys;
+				for (const PlistValue& entry : *list) {
+					const PlistValue* time = entry.get(presetkeys::kKeyframeTime);
+					const PlistValue* value = entry.get(presetkeys::kKeyframeValue);
+					PresetKeyframe k;
+					if (time == nullptr || value == nullptr || (time->kind() != PlistKind::Integer && time->kind() != PlistKind::Real) || !std::isfinite(time->toDouble()) || !valueFromPlist(*value, k.value)) {
+						continue;
+					}
+					k.time = time->toDouble();
+					keys.push_back(std::move(k));
+				}
+				std::stable_sort(keys.begin(), keys.end(), [](const PresetKeyframe& a, const PresetKeyframe& b) { return a.time < b.time; });
+				if (!keys.empty()) {
+					p.keyframes[id] = std::move(keys);
+				}
+			}
+		}
+	}
+	if (const PlistValue* v = plist.get(presetkeys::kFxGripFrameRate)) {
+		const double rate = v->toDouble();
+		p.frameRate = std::isfinite(rate) && rate > 0 ? rate : 0;
 	}
 	out = std::move(p);
 	return Error::none();

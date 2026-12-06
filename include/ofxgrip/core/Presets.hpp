@@ -6,8 +6,9 @@
 	       menu a presets control shows.
 
 	Introduced in OfxGrip 0.3.0. This is FxGrip's `FxGripPresetsAPI_v1` over the host services.
-	Capture reads every state parameter's current value plus its tags and meta; apply writes the
-	sections in FxGrip's order (values, tags, meta) inside the preset's tag boundary. Presets come
+	Capture reads every state parameter's current value plus its tags and meta, and on request
+	each animated parameter's keys; apply writes the sections in FxGrip's order (values, tags,
+	meta) inside the preset's tag boundary. Presets come
 	from three places, listed plug-in then user: the manifest's presets table, `.fxpreset` files
 	under the bundle's `Contents/Resources/Presets/<tag>/`, and `.fxpreset` files under the user
 	support folder's `Presets/<tag>/`.
@@ -29,12 +30,23 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
+/*! What a capture reads. Introduced in OfxGrip 0.5.0. */
+struct PresetCaptureOptions {
+	/*! Reads each parameter's keys. A key time is stored as frames from the effect's start,
+	    and the preset records the host's frame rate. */
+	bool keyframes{false};
+	/*! The time values are read at. None reads the current value. */
+	std::optional<Time> time;
+};
+
 /*! What an apply may relax. */
 struct PresetApplyOptions {
 	bool ignoreCompatibility{false};   /*!< Skip the plug-in UUID check. */
 	bool ignoreTagBoundary{false};     /*!< Write a parameter that does not carry the preset's tag. */
 	bool ignoreTags{false};            /*!< Skip the tags section. */
 	bool ignoreMeta{false};            /*!< Skip the meta section. */
+	/*! Skip the keyframes section and write each parameter's value. Introduced in OfxGrip 0.5.0. */
+	bool ignoreKeyframes{false};
 	/*! Rewrites a value before it is written, for host conventions that differ (color ranges,
 	    point origins). Returning none keeps the value. */
 	std::function<std::optional<Value>(const ParameterSpec&, const Value&)> remap;
@@ -78,14 +90,18 @@ public:
 
 	/*! Captures the instance: every state parameter's current value, and its tags and meta,
 	    unless the record's app flags opt a section out. Presets controls themselves are not
-	    captured. */
-	Preset capture(std::string_view name, std::string_view tag) const;
+	    captured. With `options.keyframes`, a parameter whose value is captured also has its
+	    keys captured. */
+	Preset capture(std::string_view name, std::string_view tag, const PresetCaptureOptions& options = {}) const;
 	/*! Whether the preset's plug-in UUID is this effect's, or one of its prior UUIDs. A preset
 	    without a plug-in UUID is compatible. */
 	bool compatible(const Preset& preset) const;
 	/*! Applies the sections in order inside the tag boundary. Values are written at `time`, or
-	    at the current time when none is given. The first failure is returned after the rest
-	    applied. */
+	    at the current time when none is given. A parameter with keys in the preset loses its
+	    own keys and receives the preset's, placed from the effect's start. When the preset's
+	    frame rate and the host's differ, the key times scale to the host's rate and round to
+	    whole frames. A parameter the host marks not animatable receives its value instead. The
+	    first failure is returned after the rest applied. */
 	Error apply(const Preset& preset, const PresetApplyOptions& options = {}, std::optional<Time> time = std::nullopt);
 
 	std::vector<Preset> manifestPresets(std::string_view tag) const;
@@ -107,6 +123,8 @@ public:
 	Error saveUserPreset(Preset& preset) const;
 
 private:
+	void captureKeyframes(ParameterId id, Preset& out) const;
+
 	EffectHost& host_;
 	MetaManager* meta_;
 };
