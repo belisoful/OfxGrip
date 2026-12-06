@@ -68,6 +68,7 @@ Effect::~Effect()
 	i18nExtension_ = nullptr;
 	instanceTracker_ = nullptr;
 	regressionExtension_ = nullptr;
+	channelRelay_ = nullptr;
 }
 
 HostServices& Effect::services()
@@ -208,6 +209,10 @@ void Effect::loadFrameworkExtensions()
 	}
 	if (m.property("trackInstances", false)) {
 		instanceTracker_ = static_cast<InstanceTrackerExtension*>(extensions_->load(std::make_unique<InstanceTrackerExtension>()));
+	}
+	if (m.property("channel", false)) {
+		channelRelay_ = static_cast<ChannelRelayExtension*>(
+		    extensions_->load(std::make_unique<ChannelRelayExtension>(std::make_shared<ChannelMailbox>(services_->paths().channelDirectory()), ChannelSettings::fromManifest(m), metaManager)));
 	}
 	if (m.property("regression", false)) {
 		regressionExtension_ = static_cast<RegressionExtension*>(extensions_->load(std::make_unique<RegressionExtension>()));

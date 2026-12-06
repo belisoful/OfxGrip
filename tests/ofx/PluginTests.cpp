@@ -1143,6 +1143,42 @@ TEST_F(Rigged, ManifestPropertiesDisableTheFrameworkExtensions)
 	EXPECT_EQ(numericValue(*instance_, "rigSoftness")[0], 0.5);
 }
 
+TEST_F(Rigged, TheChannelPropertyLinksTheInstanceToACompanion)
+{
+	PluginRegistry::instance().clear();
+	EffectManifest m = riggedManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.channel";
+	m.deprecatedMajors.clear();
+	m.properties["channel"] = Value(true);
+	m.properties["channelHeartbeat"] = Value(0.0);
+	index_ = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<RiggedEffect>>(m));
+	ASSERT_GE(index_, 0);
+	start(0);
+	ChannelRelayExtension* relay = effect()->channelRelay();
+	ASSERT_NE(relay, nullptr);
+	ASSERT_NE(relay->mailbox(), nullptr);
+	EXPECT_EQ(relay->mailbox()->root(), effect()->services().paths().userSupportDirectory().parent_path() / "Channel");
+	EXPECT_EQ(relay->status(), ChannelLinkStatus::Idle);
+	const ChannelInstanceRecord self = relay->record();
+	auto registered = [&self](const ChannelMailbox& mailbox) {
+		const std::vector<ChannelInstanceRecord> records = mailbox.instanceRecords(self.pluginUuid);
+		return std::any_of(records.begin(), records.end(), [&self](const ChannelInstanceRecord& r) { return r.instanceId == self.instanceId && r.processId == self.processId; });
+	};
+	EXPECT_TRUE(registered(*relay->mailbox()));
+
+	Preset preset;
+	preset.values[effect()->services().parameters().idForKey("rigSoftness")] = Value(0.125);
+	ASSERT_TRUE(relay->mailbox()->enqueue(preset, self.pluginUuid, self.instanceId, self.processId, "test", "Soft").ok());
+	instance_->setParam("rigMode", {0.0});
+	ASSERT_EQ(instance_->instanceChanged("rigMode"), kOfxStatOK);
+	EXPECT_EQ(numericValue(*instance_, "rigSoftness")[0], 0.125);
+	EXPECT_TRUE(relay->mailbox()->inbox(self.pluginUuid, self.instanceId, self.processId).empty());
+
+	const ChannelMailbox mailbox(relay->mailbox()->root());
+	instance_.reset();
+	EXPECT_FALSE(registered(mailbox));
+}
+
 namespace {
 
 /*! A stand-in CUDA backend: absent runtime, a driver that loads the build, or one that refuses it. */

@@ -322,7 +322,7 @@ struct EffectManifest {
 	AboutMenu about;                       /*!< The About menu; empty means none. */
 	/*! Free-form effect properties for extensions. The framework reads `manageMeta` and
 	    `manageVisibility` (both default true), and `internationalize`, `debugMenu`,
-	    `trackInstances`, `regression`, and `analysis` (all default false), to decide which
+	    `trackInstances`, `regression`, `analysis`, and `channel` (all default false), to decide which
 	    framework extensions to load on an instance. */
 	std::map<std::string, Value> properties;
 	LicensingSpec licensing;               /*!< The licensing declaration; empty means none. */

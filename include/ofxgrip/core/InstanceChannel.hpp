@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: MIT
+// Copyright © 2026 Belisoful
+/*!
+	@file  InstanceChannel.hpp
+	@brief The mailbox between live plug-in instances and a companion process: instance records,
+	       a companion presence record, an inbox per plug-in, and an outbox.
+
+	Introduced in OfxGrip 0.5.0. This is FxGrip's `FxGripWorkflowMailbox` for OpenFX. An OpenFX
+	plug-in runs inside the host process without a sandbox, so the mailbox is a folder that every
+	OfxGrip plug-in of the user shares (`PathService::channelDirectory`). The folder holds:
+
+	- `Instances/`: one record per live instance, which tells a companion what it can address;
+	- `Companion.plist`: the companion's presence, refreshed while it runs;
+	- `Inbox/<plug-in UUID>/`: presets a companion drops for the plug-in's instances to apply;
+	- `Outbox/`: presets an instance published for a companion.
+
+	A message carries a preset in its `.fxpreset` dictionary form where FxGrip's carries an
+	FCPXML document. Every file is an XML property list written to a temporary name and renamed,
+	so a reader never sees a partial write. A reader skips files it cannot parse. The mailbox
+	holds no state beyond its root and clock, so any thread may call it, and several processes
+	may share one folder.
+*/
+#pragma once
+
+#include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/core/Plist.hpp>
+#include <ofxgrip/core/Preset.hpp>
+#include <ofxgrip/core/Types.hpp>
+
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+OFXGRIP_NAMESPACE_BEGIN
+
+/*! The message kind for a preset a companion asks instances to apply. */
+inline constexpr std::string_view kChannelMessageApply = "apply";
+/*! The message kind for a preset an instance published for a companion. */
+inline constexpr std::string_view kChannelMessageExport = "export";
+
+/*! Milliseconds since the Unix epoch. */
+std::int64_t channelNow();
+/*! The running process's identifier. */
+std::int64_t currentProcessId();
+
+/*! One live plug-in instance, as a companion sees it. */
+struct ChannelInstanceRecord {
+	std::string pluginUuid;
+	std::string pluginId;        /*!< The OpenFX identifier. */
+	std::string pluginName;
+	std::string pluginVersion;
+	std::string instanceId;      /*!< Unique per instance within its process. */
+	std::int64_t processId{0};
+	std::string hostName;        /*!< The host's `kOfxPropName`. */
+	std::string hostVersion;
+	Time timelineIn{0};          /*!< The first frame of the effect's time bounds. */
+	Time timelineOut{0};         /*!< The last frame of the effect's time bounds. */
+	double frameRate{0};
+	std::int64_t lastSeen{0};    /*!< Milliseconds since the epoch at the last refresh. */
+
+	PlistValue toPlist() const;
+	/*! Reads a record. Returns false when the dictionary lacks a plug-in UUID or an instance ID. */
+	static bool fromPlist(const PlistValue& plist, ChannelInstanceRecord& out);
+	/*! The file name stem: the process identifier and the instance ID. */
+	std::string recordName() const;
+	/*! Whether the record was last refreshed more than `seconds` before `now`. */
+	bool isStaleAfter(double seconds, std::int64_t now) const;
+	bool operator==(const ChannelInstanceRecord&) const = default;
+};
+
+/*! A companion's presence record. */
+struct ChannelPresence {
+	std::string identifier;      /*!< The companion's identifier, such as its bundle identifier. */
+	std::string version;
+	std::int64_t lastSeen{0};
+};
+
+/*! One queued preset in an inbox or the outbox. */
+struct ChannelMessage {
+	std::string id;              /*!< A UUID. */
+	std::string kind;            /*!< `kChannelMessageApply` or `kChannelMessageExport`. */
+	std::string pluginUuid;      /*!< The plug-in the message is for or from. */
+	std::string instanceId;      /*!< The instance it is for or from; empty addresses every instance. */
+	std::int64_t processId{0};   /*!< With `instanceId`, the process of the addressed instance; 0 for any. */
+	std::string sender;
+	std::string name;
+	std::int64_t date{0};        /*!< Milliseconds since the epoch. */
+	Preset preset;
+	std::filesystem::path path;  /*!< The message file. Not written to the file. */
+
+	/*! Whether the message addresses one instance. */
+	bool addressed() const noexcept { return !instanceId.empty(); }
+	PlistValue toPlist() const;
+	static Error fromPlist(const PlistValue& plist, ChannelMessage& out);
+};
+
+/*! The files a set of instances and a companion share. */
+class ChannelMailbox {
+public:
+	/*! A mailbox over a root folder, created on the first write. */
+	explicit ChannelMailbox(std::filesystem::path root);
+
+	const std::filesystem::path& root() const noexcept { return root_; }
+	/*! The clock the mailbox stamps records and messages with, in milliseconds since the epoch.
+	    `channelNow` by default. */
+	std::function<std::int64_t()> clock;
+
+	/*! Writes a record, stamping `lastSeen` with the clock. */
+	Error writeInstanceRecord(ChannelInstanceRecord& record) const;
+	Error removeInstanceRecord(const ChannelInstanceRecord& record) const;
+	/*! Every record, most recently refreshed first. */
+	std::vector<ChannelInstanceRecord> instanceRecords() const;
+	/*! The records of one plug-in, most recently refreshed first. */
+	std::vector<ChannelInstanceRecord> instanceRecords(std::string_view pluginUuid) const;
+	/*! Removes records not refreshed within `seconds`. Returns the count removed. */
+	std::size_t removeStaleInstanceRecords(double seconds) const;
+
+	/*! Writes the companion's presence, stamped with the clock. */
+	Error writeCompanionPresence(std::string_view identifier, std::string_view version) const;
+	std::optional<ChannelPresence> companionPresence() const;
+	/*! Whether a companion refreshed its presence within `seconds`. */
+	bool isCompanionPresent(double seconds) const;
+
+	/*! Drops a preset in a plug-in's inbox for one instance, or for every instance when
+	    `instanceId` is empty. `processId` narrows an addressed message to one process. */
+	Error enqueue(const Preset& preset, std::string_view pluginUuid, std::string_view instanceId, std::int64_t processId, std::string_view sender, std::string_view name, ChannelMessage* out = nullptr) const;
+	/*! The inbox messages for an instance: those addressed to it and those for every instance,
+	    oldest first. */
+	std::vector<ChannelMessage> inbox(std::string_view pluginUuid, std::string_view instanceId, std::int64_t processId) const;
+	/*! Every inbox message of a plug-in, oldest first. */
+	std::vector<ChannelMessage> inbox(std::string_view pluginUuid) const;
+	/*! Publishes a preset from an instance to the outbox. */
+	Error publish(const Preset& preset, std::string_view pluginUuid, std::string_view instanceId, std::string_view name, ChannelMessage* out = nullptr) const;
+	/*! The outbox messages, oldest first. */
+	std::vector<ChannelMessage> outbox() const;
+	/*! Removes a message file. A file already gone is not an error. */
+	Error remove(const ChannelMessage& message) const;
+	/*! Removes every inbox and outbox message. Returns the count removed. */
+	std::size_t removeAllMessages() const;
+
+	std::filesystem::path instancesDirectory() const;
+	std::filesystem::path inboxDirectory(std::string_view pluginUuid) const;
+	std::filesystem::path outboxDirectory() const;
+	std::filesystem::path presencePath() const;
+
+private:
+	std::int64_t now() const;
+	Error write(const std::filesystem::path& file, const PlistValue& plist) const;
+	std::vector<ChannelMessage> messagesIn(const std::filesystem::path& directory) const;
+	Error post(const std::filesystem::path& directory, ChannelMessage& message, ChannelMessage* out) const;
+
+	std::filesystem::path root_;
+};
+
+OFXGRIP_NAMESPACE_END

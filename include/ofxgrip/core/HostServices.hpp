@@ -207,6 +207,9 @@ public:
 	virtual std::filesystem::path userSupportDirectory() = 0;
 	/*! The directory for log files. */
 	virtual std::filesystem::path logDirectory() = 0;
+	/*! The instance channel's folder, which every OfxGrip plug-in of the user shares. The
+	    default is `Channel` beside the plug-in's support folder. Introduced in OfxGrip 0.5.0. */
+	virtual std::filesystem::path channelDirectory() { return userSupportDirectory().parent_path() / "Channel"; }
 	/*! Opens a URL in the user's browser. The default does nothing and reports false. */
 	virtual bool openUrl(std::string_view url)
 	{

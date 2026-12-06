@@ -109,7 +109,8 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `LicensingProviders`, `Watermark`, `Digest`), the inference seam (`Inference`,
   `InferenceDiskCache`), the value and math modules ported from FxGrip (`ColorGamut`,
   `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`), the compressed image
-  (`ImageCompression`, `CompressedImage`), and the framework
+  (`ImageCompression`, `CompressedImage`), the instance channel (`InstanceChannel`,
+  `ChannelRelay`), and the framework
   extensions (`MetaExtension`, `VisibilityExtension`, `VersioningExtension`,
   `AnalysisExtension`). These are the GripTruck candidates.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,

@@ -177,6 +177,23 @@ writes the preset's keys from the target effect's start. Key times scale and rou
 frames when the rates differ. OpenFX exposes no key interpolation, so a preset carries none. The
 presets control's Save row captures values only, as FxGrip's does.
 
+## The instance channel
+
+`ChannelMailbox` is the folder a companion process and the live instances share:
+`<support>/Channel/` beside every plug-in's support folder (`PathService::channelDirectory`).
+It holds one record per live instance under `Instances/`, the companion's presence in
+`Companion.plist`, an inbox per plug-in UUID under `Inbox/`, and the `Outbox/`. A message carries
+a preset in its `.fxpreset` dictionary form. Every file is an XML property list written to a
+temporary name and renamed into place.
+
+`ChannelRelayExtension` loads when the manifest property `channel` is true. It writes the
+instance's record at load and refreshes it on a heartbeat thread that touches files only. OpenFX
+allows parameter writes only inside certain callbacks, so the relay applies inbox presets on the
+host's thread during `InstanceChanged` and `SyncPrivateData`, each inside an `EditScope`. A
+message addressed to the instance is removed after it applies. A message for every instance
+stays in the inbox, and each instance applies it once. The link status (unavailable, idle,
+connected) goes to the String or Status parameter the `channelStatus` property names.
+
 ## Analysis (phase 2)
 
 `runAnalysis` fetches a clip's frames over a range with `clipGetImage` inside the parameter

@@ -176,7 +176,7 @@ native window that hosts the real view on macOS.
 | --- | --- | --- | --- |
 | FCPXML document model, `FxGripFinalCutPro`, pasteboard | 6,173 | Excluded | Section 7. |
 | `FxGripFCPXMLAPI_v1` capture and apply | — | Missing (function) | The function is host-neutral. Section 7. |
-| `FxGripWorkflowMailbox`, `FxGripWorkflowRelay` | 1,382 | Missing (function) | The channel is host-neutral. Section 7. |
+| `FxGripWorkflowMailbox`, `FxGripWorkflowRelay` | 1,382 | Parity (function) | `ChannelMailbox` and `ChannelRelayExtension`. A message carries a preset where FxGrip's carries an FCPXML document. Presets apply on the next callback that allows parameter writes. Section 7. |
 | `FxGripWorkflow` framework, `FxGripFinalCutHost` | 1,558 | Excluded | The Resolve counterpart is the scripting bridge (D-007). |
 
 ### 3.10 Units checked on 2026-12-05 with no port planned
@@ -253,7 +253,7 @@ The FxGrip subsystems do three things.
 | Function | FxGrip | OpenFX counterpart |
 | --- | --- | --- |
 | Capture the effect's state as a document and apply one, with keyframes | `FxGripFCPXMLAPI_v1` | Host-neutral. Done: `PresetCaptureOptions::keyframes` and the keyframes section of `Preset`. |
-| A channel between a companion process and the live instances, with a link status | `FxGripWorkflowMailbox`, `FxGripWorkflowRelay` | Host-neutral. OpenFX plug-ins are not sandboxed, so the channel is files in the user support folder keyed by instance. |
+| A channel between a companion process and the live instances, with a link status | `FxGripWorkflowMailbox`, `FxGripWorkflowRelay` | Host-neutral. Done: `ChannelMailbox` and `ChannelRelayExtension`, files in a `Channel` folder beside the plug-in support folders, keyed by process and instance. |
 | Reach the host: library, timeline, playhead | `FxGripFinalCutHost`, `FxGripFinalCutPro`, pasteboard | Host-specific. On Resolve this is the scripting bridge (D-007). |
 
 Recommendation: do not port the FCPXML document model. Final Cut Pro is its only reader, and it
@@ -277,7 +277,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 456. FxGrip has about 3,800.
+- Tests: OfxGrip has 468. FxGrip has about 3,800.
 - Documentation: OfxGrip has four documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
@@ -286,8 +286,8 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
    section 8 lists what is open.
 2. Port the host-neutral C++ parts. Done: color gamut math, timecode, curve data, path data,
    dictionary values with interpolation, the URL whitelist, kernel color conversion, clip timing,
-   temporal access, the compressed image, the overlay parts, keyframed capture. Open: the
-   instance channel, the custom-parameter interpolation action, the unposted events, the
+   temporal access, the compressed image, the overlay parts, keyframed capture, the instance
+   channel. Open: the custom-parameter interpolation action, the unposted events, the
    parameter-bound extension, describe-time target presets, and the parameter flags.
 3. Give each omitted parameter type an OpenFX form.
 4. Add the generator sample and the remaining inference templates.

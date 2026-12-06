@@ -30,6 +30,8 @@ add_library(ofxgrip_core STATIC
   core/Plist.cpp
   core/Preset.cpp
   core/Presets.cpp
+  core/InstanceChannel.cpp
+  core/ChannelRelay.cpp
   core/About.cpp
   core/Debug.cpp
   core/FrameData.cpp

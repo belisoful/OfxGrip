@@ -19,6 +19,7 @@
 #include <ofxgrip/core/Manifest.hpp>
 #include <ofxgrip/core/About.hpp>
 #include <ofxgrip/core/AnalysisExtension.hpp>
+#include <ofxgrip/core/ChannelRelay.hpp>
 #include <ofxgrip/core/Debug.hpp>
 #include <ofxgrip/core/I18n.hpp>
 #include <ofxgrip/core/InstanceTracker.hpp>
@@ -149,6 +150,9 @@ public:
 	I18nExtension* i18nExtension() { return i18nExtension_; }
 	InstanceTrackerExtension* instanceTracker() { return instanceTracker_; }
 	RegressionExtension* regressionExtension() { return regressionExtension_; }
+	/*! The instance channel relay, or null unless the manifest property `channel` is true.
+	    Introduced in OfxGrip 0.5.0. */
+	ChannelRelayExtension* channelRelay() { return channelRelay_; }
 	/*! The licensing extension, or null when the manifest declares no provider (phase 3). */
 	LicensingExtension* licensingExtension() { return licensingExtension_; }
 	/*! The preset service (phase 2). Valid once attached. */
@@ -226,6 +230,7 @@ private:
 	I18nExtension* i18nExtension_{nullptr};
 	InstanceTrackerExtension* instanceTracker_{nullptr};
 	RegressionExtension* regressionExtension_{nullptr};
+	ChannelRelayExtension* channelRelay_{nullptr};
 	LicensingExtension* licensingExtension_{nullptr};
 	EffectManifest emptyManifest_;
 };

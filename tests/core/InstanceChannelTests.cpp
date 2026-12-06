@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: MIT
+// Copyright © 2026 Belisoful
+#include <ofxgrip/core/InstanceChannel.hpp>
+
+#include "../TestEnvironment.hpp"
+
+#include <gtest/gtest.h>
+
+#include <filesystem>
+#include <fstream>
+
+using namespace ofxgrip;
+
+namespace {
+
+std::filesystem::path freshRoot()
+{
+	static int counter = 0;
+	const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("ofxgrip-channel-" + ofxgrip::testing::currentTestTag() + "-" + std::to_string(++counter));
+	std::error_code ec;
+	std::filesystem::remove_all(dir, ec);
+	return dir;
+}
+
+ChannelInstanceRecord makeRecord(std::string uuid, std::string instance, std::int64_t pid)
+{
+	ChannelInstanceRecord r;
+	r.pluginUuid = std::move(uuid);
+	r.instanceId = std::move(instance);
+	r.processId = pid;
+	r.pluginId = "com.test.channel";
+	r.pluginName = "Channel";
+	r.pluginVersion = "1.0.0";
+	r.hostName = "Host";
+	r.timelineIn = 10;
+	r.timelineOut = 109;
+	r.frameRate = 24;
+	return r;
+}
+
+Preset makePreset(double amount)
+{
+	Preset p;
+	p.name = "Sent";
+	p.values[1] = Value(amount);
+	p.keyframes[1] = {{0, Value(0.0)}, {12, Value(amount)}};
+	p.frameRate = 24;
+	return p;
+}
+
+}  // namespace
+
+TEST(InstanceChannel, WritesListsAndExpiresInstanceRecords)
+{
+	ChannelMailbox mailbox(freshRoot());
+	std::int64_t now = 1'000'000;
+	mailbox.clock = [&now] { return now; };
+	EXPECT_TRUE(mailbox.instanceRecords().empty());
+
+	ChannelInstanceRecord a = makeRecord("UUID-A", "com.test.channel#1", 41);
+	ASSERT_TRUE(mailbox.writeInstanceRecord(a).ok());
+	EXPECT_EQ(a.lastSeen, now);
+	EXPECT_EQ(a.recordName(), "41-com.test.channel_1");
+	now += 5'000;
+	ChannelInstanceRecord b = makeRecord("UUID-B", "com.test.other#1", 41);
+	ASSERT_TRUE(mailbox.writeInstanceRecord(b).ok());
+
+	const std::vector<ChannelInstanceRecord> all = mailbox.instanceRecords();
+	ASSERT_EQ(all.size(), 2u);
+	EXPECT_EQ(all[0], b);
+	EXPECT_EQ(all[1], a);
+	EXPECT_EQ(mailbox.instanceRecords("UUID-A"), std::vector<ChannelInstanceRecord>{a});
+
+	// Unreadable files, records without an identity, and temporary files are skipped.
+	std::ofstream(mailbox.instancesDirectory() / "junk.plist") << "not a plist";
+	std::ofstream(mailbox.instancesDirectory() / "half.plist.tmp") << "x";
+	PlistValue anonymous(PlistDict{{"pluginUUID", PlistValue("UUID-C")}});
+	std::ofstream(mailbox.instancesDirectory() / "anonymous.plist") << writePlist(anonymous);
+	EXPECT_EQ(mailbox.instanceRecords().size(), 2u);
+
+	ChannelInstanceRecord empty;
+	EXPECT_EQ(mailbox.writeInstanceRecord(empty).code(), ErrorCode::Value);
+
+	EXPECT_FALSE(a.isStaleAfter(10, now));
+	now += 8'000;
+	EXPECT_TRUE(a.isStaleAfter(10, now));
+	EXPECT_EQ(mailbox.removeStaleInstanceRecords(10), 1u);
+	EXPECT_EQ(mailbox.instanceRecords(), std::vector<ChannelInstanceRecord>{b});
+	ASSERT_TRUE(mailbox.removeInstanceRecord(b).ok());
+	EXPECT_TRUE(mailbox.instanceRecords().empty());
+}
+
+TEST(InstanceChannel, ReportsTheCompanionPresence)
+{
+	ChannelMailbox mailbox(freshRoot());
+	std::int64_t now = 50'000;
+	mailbox.clock = [&now] { return now; };
+	EXPECT_FALSE(mailbox.companionPresence().has_value());
+	EXPECT_FALSE(mailbox.isCompanionPresent(45));
+	ASSERT_TRUE(mailbox.writeCompanionPresence("com.test.companion", "2.1").ok());
+	const std::optional<ChannelPresence> presence = mailbox.companionPresence();
+	ASSERT_TRUE(presence.has_value());
+	EXPECT_EQ(presence->identifier, "com.test.companion");
+	EXPECT_EQ(presence->version, "2.1");
+	EXPECT_EQ(presence->lastSeen, 50'000);
+	now += 45'000;
+	EXPECT_TRUE(mailbox.isCompanionPresent(45));
+	now += 1;
+	EXPECT_FALSE(mailbox.isCompanionPresent(45));
+}
+
+TEST(InstanceChannel, QueuesPresetsForInstancesAndTheCompanion)
+{
+	ChannelMailbox mailbox(freshRoot());
+	std::int64_t now = 7'000;
+	mailbox.clock = [&now] { return now; };
+
+	ChannelMessage broadcast;
+	ASSERT_TRUE(mailbox.enqueue(makePreset(0.5), "UUID-A", "", 99, "companion", "Everyone", &broadcast).ok());
+	EXPECT_EQ(broadcast.processId, 0);
+	EXPECT_FALSE(broadcast.addressed());
+	now += 1;
+	ChannelMessage mine;
+	ASSERT_TRUE(mailbox.enqueue(makePreset(0.7), "UUID-A", "inst#1", 41, "companion", "Mine", &mine).ok());
+	EXPECT_TRUE(mine.addressed());
+	now += 1;
+	ASSERT_TRUE(mailbox.enqueue(makePreset(0.9), "UUID-A", "inst#2", 41, "companion", "Other").ok());
+	now += 1;
+	ASSERT_TRUE(mailbox.enqueue(makePreset(0.1), "UUID-A", "inst#1", 77, "companion", "Other process").ok());
+	ASSERT_TRUE(mailbox.enqueue(makePreset(0.3), "UUID-B", "", 0, "companion", "Elsewhere").ok());
+	EXPECT_EQ(mailbox.enqueue(makePreset(0.3), "", "", 0, "companion", "Nobody").code(), ErrorCode::Value);
+
+	const std::vector<ChannelMessage> inbox = mailbox.inbox("UUID-A", "inst#1", 41);
+	ASSERT_EQ(inbox.size(), 2u);
+	EXPECT_EQ(inbox[0].id, broadcast.id);
+	EXPECT_EQ(inbox[1].id, mine.id);
+	EXPECT_EQ(inbox[1].name, "Mine");
+	EXPECT_EQ(inbox[1].sender, "companion");
+	EXPECT_EQ(inbox[1].date, 7'001);
+	EXPECT_EQ(inbox[1].preset, makePreset(0.7));
+	EXPECT_EQ(inbox[1].path, mine.path);
+	EXPECT_EQ(mailbox.inbox("UUID-A").size(), 4u);
+	EXPECT_EQ(mailbox.inbox("UUID-B").size(), 1u);
+
+	// An unreadable message is skipped.
+	std::ofstream(mailbox.inboxDirectory("UUID-A") / "broken.plist") << writePlist(PlistValue(PlistDict{{"id", PlistValue("x")}}));
+	EXPECT_EQ(mailbox.inbox("UUID-A").size(), 4u);
+
+	ChannelMessage published;
+	ASSERT_TRUE(mailbox.publish(makePreset(0.2), "UUID-A", "inst#1", "Captured", &published).ok());
+	EXPECT_EQ(published.kind, kChannelMessageExport);
+	EXPECT_EQ(published.processId, currentProcessId());
+	const std::vector<ChannelMessage> outbox = mailbox.outbox();
+	ASSERT_EQ(outbox.size(), 1u);
+	EXPECT_EQ(outbox[0].preset, makePreset(0.2));
+	EXPECT_EQ(mailbox.publish(makePreset(0.2), "", "", "x").code(), ErrorCode::Value);
+
+	ASSERT_TRUE(mailbox.remove(mine).ok());
+	EXPECT_TRUE(mailbox.remove(mine).ok());
+	EXPECT_EQ(mailbox.remove(ChannelMessage{}).code(), ErrorCode::Value);
+	EXPECT_EQ(mailbox.inbox("UUID-A", "inst#1", 41).size(), 1u);
+	EXPECT_EQ(mailbox.removeAllMessages(), 6u);  // three in A's inbox, the broken file, B's, the outbox
+	EXPECT_TRUE(mailbox.inbox("UUID-A").empty());
+	EXPECT_TRUE(mailbox.outbox().empty());
+}
+
+TEST(InstanceChannel, ReportsAFolderItCannotWrite)
+{
+	const std::filesystem::path root = freshRoot();
+	std::filesystem::create_directories(root.parent_path());
+	std::ofstream(root) << "a file where the folder belongs";
+	ChannelMailbox mailbox(root);
+	ChannelInstanceRecord record = makeRecord("UUID-A", "inst#1", 1);
+	EXPECT_EQ(mailbox.writeInstanceRecord(record).code(), ErrorCode::Failed);
+	EXPECT_EQ(mailbox.writeCompanionPresence("c", "1").code(), ErrorCode::Failed);
+	EXPECT_TRUE(mailbox.instanceRecords().empty());
+	EXPECT_FALSE(mailbox.isCompanionPresent(10));
+	EXPECT_GT(currentProcessId(), 0);
+	EXPECT_GT(channelNow(), 0);
+}

@@ -36,6 +36,8 @@ add_executable(ofxgrip_core_tests
   core/PlistTests.cpp
   core/PresetTests.cpp
   core/PresetsTests.cpp
+  core/InstanceChannelTests.cpp
+  core/ChannelRelayTests.cpp
   core/FrameDataTests.cpp
   core/I18nTests.cpp
   core/MenusTests.cpp
