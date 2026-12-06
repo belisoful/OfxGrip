@@ -6,6 +6,7 @@
 #include <ofxgrip/ofx/GlFunctions.hpp>
 
 #include <ofxgrip/ofx/Plugin.hpp>
+#include <ofxgrip/ofx/PointerButtons.hpp>
 
 #include "ofxDrawSuite.h"
 #include "ofxInteract.h"
@@ -73,7 +74,9 @@ InteractArgs readInteractArgs(const PropertySet& in)
 	a.pixelScale = {pixelScale.x > 0.0 ? pixelScale.x : 1.0, pixelScale.y > 0.0 ? pixelScale.y : 1.0};
 	a.penPosition = readPoint(in, kOfxInteractPropPenPosition, {});
 	a.penViewportPosition = readPoint(in, kOfxInteractPropPenViewportPosition, {});
-	a.penPressure = in.getDouble(kOfxInteractPropPenPressure, 1.0, 0);
+	// Q-NATRON-013: a pen-up can carry a timestamp-like pressure. Anything outside 0...1 reads as 1.
+	const double pressure = in.getDouble(kOfxInteractPropPenPressure, 1.0, 0);
+	a.penPressure = std::isfinite(pressure) && pressure >= 0.0 && pressure <= 1.0 ? pressure : 1.0;
 	const std::vector<double> background = in.getDoubles(kOfxInteractPropBackgroundColour);
 	if (background.size() >= 3) {
 		a.background = {static_cast<float>(background[0]), static_cast<float>(background[1]), static_cast<float>(background[2]), 1.0f};
@@ -480,11 +483,11 @@ OfxStatus OverlayInteract::dispatch(Action action, const PropertySet& in, const 
 {
 	OfxHostServices::PhaseScope scope(effect_.ofxServices(), Phase::Interact);
 	InteractArgs args = readInteractArgs(in);
-	// Q-RESOLVE-041: the control works in the effect's canonical units.
+	// Q-RESOLVE-041: the control works in the effect's canonical units. Resolve states the
+	// pixel scale in full-size units at every playback resolution, so it needs no conversion.
 	const double k = effect_.ofxServices().canonicalScale();
 	canonicalScale_ = k;
 	args.renderScale = {args.renderScale.x / k, args.renderScale.y / k};
-	args.pixelScale = {args.pixelScale.x * k, args.pixelScale.y * k};
 	args.penPosition = {args.penPosition.x * k, args.penPosition.y * k};
 	switch (action) {
 	case Action::InteractDraw:
@@ -536,6 +539,16 @@ OfxStatus OverlayInteract::pen(Action action, const InteractArgs& args)
 	bool handled = false;
 	switch (action) {
 	case Action::InteractPenDown:
+		// Q-NATRON-013: a right-click arrives as a plain pen-down, and the host's menu then takes
+		// the pen-up. The host keeps the right button to itself.
+		if (effect_.services().profile().has(Quirk::PenButtonUnreported) && secondaryPointerButtonDown()) {
+			return kOfxStatReplyDefault;
+		}
+		// A pen-down during a drag means the host lost the pen-up: the drag ends where it is.
+		if (control_->dragging()) {
+			changedInDrag_ = control_->penUp(args.penPosition, modifiers_, geometry) || changedInDrag_;
+			endEdit();
+		}
 		// One edit per press and drag, opened before the press, so the host undoes a vertex
 		// insert or delete together with the drag that follows it.
 		if (!edit_ && control_->pressTarget(args.penPosition, modifiers_, geometry) != 0) {
@@ -562,18 +575,26 @@ OfxStatus OverlayInteract::pen(Action action, const InteractArgs& args)
 	case Action::InteractPenUp:
 		handled = control_->dragging();
 		changed = control_->penUp(args.penPosition, modifiers_, geometry);
-		if (edit_) {
-			edit_.reset();
-			if (changedInDrag_ || changed) {
-				effect_.flush();
-			}
-		}
+		changedInDrag_ = changedInDrag_ || changed;
+		endEdit();
 		break;
 	default:
 		break;
 	}
 	changedInDrag_ = changedInDrag_ || changed;
 	return handled ? kOfxStatOK : kOfxStatReplyDefault;
+}
+
+void OverlayInteract::endEdit()
+{
+	if (!edit_) {
+		return;
+	}
+	edit_.reset();
+	if (changedInDrag_) {
+		effect_.flush();
+	}
+	changedInDrag_ = false;
 }
 
 OfxStatus OverlayInteract::key(Action action, const InteractArgs& args)

@@ -266,3 +266,36 @@ TEST(Manifest, ValidatesRulesAndTargetPresets)
 	m.parameters[0].withTargetPreset("soft", badFlag);
 	expectInvalid(m, "unknown flag");
 }
+
+TEST(Manifest, TheDefaultSelectionsTargetPresetsApplyToTheDeclarations)
+{
+	EffectManifest m;
+	TargetPreset hard;
+	hard.values["gain"] = Value(2.0);
+	hard.flags["detail"] = {"+hidden"};
+	hard.tags["detail"] = {"advanced"};
+	hard.meta["detail"]["unit"] = Value(std::string("px"));
+	hard.labels["gain"] = "Hard Gain";
+	hard.values["absent"] = Value(1.0);
+	TargetPreset soft;
+	soft.values["gain"] = Value(0.5);
+	TargetPreset on;
+	on.values["detail"] = Value(9.0);
+	m.parameters.push_back(ParameterSpec::menuParam(1, "mode", "Mode", {{"soft", "Soft"}, {"hard", "Hard"}}, 1).withTargetPreset("soft", soft).withTargetPreset("hard", hard));
+	m.parameters.push_back(ParameterSpec::groupParam(2, "group", "Group", {ParameterSpec::floatParam(3, "gain", "Gain", 1.0, 0.0, 4.0)}));
+	m.parameters.push_back(ParameterSpec::floatParam(4, "detail", "Detail", 1.0, 0.0, 10.0));
+	m.parameters.push_back(ParameterSpec::boolParam(5, "fine", "Fine", true).withTargetPreset("true", on));
+
+	EXPECT_EQ(m.applyTargetPresetDefaults(), 2u);
+	const ParameterSpec* gain = m.find("gain");
+	ASSERT_NE(gain, nullptr);
+	EXPECT_EQ(gain->defaultValue, Value(2.0));
+	EXPECT_EQ(gain->label, "Hard Gain");
+	const ParameterSpec* detail = m.find("detail");
+	ASSERT_NE(detail, nullptr);
+	EXPECT_TRUE(detail->hostFlags.has(HostFlag::Hidden));
+	EXPECT_EQ(detail->tags, std::vector<std::string>{"advanced"});
+	EXPECT_EQ(detail->meta.at("unit"), Value(std::string("px")));
+	EXPECT_EQ(detail->defaultValue, Value(9.0));
+	EXPECT_EQ(m.find("absent"), nullptr);
+}

@@ -13,7 +13,9 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/core/Events.hpp>
 #include <ofxgrip/core/HostProfile.hpp>
+#include <ofxgrip/core/InstanceChannel.hpp>
 #include <ofxgrip/core/Manifest.hpp>
 #include <ofxgrip/ofx/Suites.hpp>
 
@@ -50,14 +52,22 @@ struct LoweringContext {
 	std::filesystem::path bundlePath;
 	std::filesystem::path userSupportDirectory;
 	bool debugAllowed{true};  /*!< `EffectFactory::allowsDebugFeatures()`. */
+	/*! The slot's custom-parameter interpolation entry. An animating custom parameter declares
+	    it; without one the parameter does not animate, as OpenFX requires. Introduced in
+	    OfxGrip 0.5.0. */
+	OfxCustomParamInterpFuncV1* customInterpolation{nullptr};
+	/*! The factory's describe bus, for `ApiParameterAddPre` and `ApiParameterAdd`, or null.
+	    Introduced in OfxGrip 0.5.0. */
+	EventBus* bus{nullptr};
 };
 
 /*! Lowers the clips and parameters for one context. */
 Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& profile, const Suites& suites, OfxImageEffectHandle descriptor, EffectKind context, LoweringReport& report, const LoweringContext& lowering = {});
 
 /*! The hidden framework parameters appended to a manifest: the instance state string, the
-    About and Debug menus when the manifest asks for them (`about`, `debugMenu`), and the
-    licensing toggle and menu when the manifest declares a licensing provider. */
+    About and Debug menus when the manifest asks for them (`about`, `debugMenu`), the licensing
+    toggle and menu when the manifest declares a licensing provider, and the channel integer when
+    the manifest property `channel` is true. */
 std::vector<ParameterSpec> frameworkParameters(const EffectManifest& manifest = {}, bool debugAllowed = true);
 
 /*! The OpenFX names and IDs of the framework menus. */
@@ -77,6 +87,12 @@ inline constexpr const char* kLicenseStatusParameterKey = "ofxgrip_licensed";
 inline constexpr ParameterId kParameterIdLicenseStatus = 9996;
 inline constexpr const char* kLicensingMenuParameterKey = "ofxgrip_licensing";
 inline constexpr ParameterId kParameterIdLicensingMenu = 9997;
+
+/*! The hidden integer a companion changes to wake an instance, so the instance channel's relay
+    applies the waiting presets (`ChannelRelay.hpp`). Declared when the manifest property
+    `channel` is true. Introduced in OfxGrip 0.5.0. */
+inline constexpr const char* kChannelParameterKey = kChannelNudgeParameterKey;
+inline constexpr ParameterId kParameterIdChannel = 9991;
 
 /*! The OpenFX name of the hidden instance-state parameter. */
 inline constexpr const char* kInstanceStateParameterKey = "ofxgrip_state";

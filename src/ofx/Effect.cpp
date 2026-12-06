@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/Effect.hpp>
 
+#include <ofxgrip/core/CustomInterpolation.hpp>
 #include <ofxgrip/core/LicensingProviders.hpp>
 #include <ofxgrip/ofx/Descriptor.hpp>
 
@@ -146,6 +147,11 @@ Error Effect::onEndSequenceRender(const SequenceRenderArgs&)
 std::unique_ptr<OverlayControl> Effect::createOverlay(OverlayParameters&)
 {
 	return nullptr;
+}
+
+std::string Effect::interpolateCustom(const ParameterSpec&, std::string_view left, std::string_view right, double amount, Time) const
+{
+	return interpolateCustomText(left, right, amount);
 }
 
 void Effect::attach(std::unique_ptr<OfxHostServices> services, const CreateInstanceArgs& args)

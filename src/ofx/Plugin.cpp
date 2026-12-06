@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/Plugin.hpp>
 
+#include <ofxgrip/core/CustomInterpolation.hpp>
+
 #include <ofxgrip/ofx/RenderWatermark.hpp>
 
 #include <ofxgrip/ofx/Descriptor.hpp>
@@ -24,6 +26,8 @@
 #include <atomic>
 #include <cstring>
 #include <deque>
+#include <map>
+#include <shared_mutex>
 #include <sstream>
 #include <utility>
 
@@ -87,6 +91,21 @@ MainEntryFn mainEntryTrampoline(int index) noexcept
 	return table[static_cast<std::size_t>(index)];
 }
 
+template <std::size_t... I>
+constexpr std::array<OfxCustomParamInterpFuncV1*, sizeof...(I)> makeCustomInterpolationTable(std::index_sequence<I...>)
+{
+	return {{&slotCustomInterpolation<static_cast<int>(I)>...}};
+}
+
+OfxCustomParamInterpFuncV1* customInterpolationTrampoline(int index) noexcept
+{
+	static constexpr auto table = makeCustomInterpolationTable(std::make_index_sequence<kMaxPluginsPerBundle>{});
+	if (index < 0 || index >= kMaxPluginsPerBundle) {
+		return nullptr;
+	}
+	return table[static_cast<std::size_t>(index)];
+}
+
 }  // namespace detail
 
 // ---- PluginSlot ---------------------------------------------------------------------------------
@@ -122,6 +141,7 @@ public:
 		plugin_.setHost = detail::setHostTrampoline(index);
 		plugin_.mainEntry = detail::mainEntryTrampoline(index);
 		interactEntry_ = detail::interactEntryTrampoline(index);
+		customInterpolation_ = detail::customInterpolationTrampoline(index);
 	}
 
 	OfxPlugin* plugin() noexcept { return &plugin_; }
@@ -160,6 +180,45 @@ public:
 			return kOfxStatFailed;
 		} catch (...) {
 			logger_.error(std::string("Interact action ") + (action ? action : "?") + " threw an unknown exception");
+			return kOfxStatFailed;
+		}
+	}
+
+	/*! The host's request for a custom parameter's value between two keyframes, with its own
+	    catch boundary. An instance this slot does not know blends with the default. */
+	OfxStatus customInterpolation(OfxParamSetHandle paramSet, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs) noexcept
+	{
+		try {
+			const PropertySet in(suites_.property, inArgs);
+			const PropertySet out(suites_.property, outArgs);
+			if (!in.valid() || !out.valid()) {
+				return kOfxStatErrBadHandle;
+			}
+			const std::string name = in.getString(kOfxPropName, std::string(), 0);
+			const std::string left = in.getString(kOfxParamPropCustomValue, std::string(), 0);
+			const std::string right = in.getString(kOfxParamPropCustomValue, std::string(), 1);
+			const double amount = in.getDouble(kOfxParamPropInterpolationAmount, 0.0, 0);
+			const Time time = in.getDouble(kOfxPropTime, 0.0, 0);
+			std::string value;
+			{
+				std::shared_lock lock(effectsMutex_);
+				auto it = effectsByParamSet_.find(paramSet);
+				const ParameterSpec* spec = manifest_.find(std::string_view(name));
+				if (it != effectsByParamSet_.end() && spec != nullptr) {
+					value = it->second->interpolateCustom(*spec, left, right, amount, time);
+				} else {
+					value = interpolateCustomText(left, right, amount);
+				}
+			}
+			if (Error e = out.setString(kOfxParamPropCustomValue, value)) {
+				return errorToStatus(e);
+			}
+			return kOfxStatOK;
+		} catch (const std::exception& e) {
+			logger_.error(std::string("Custom interpolation threw: ") + e.what());
+			return kOfxStatFailed;
+		} catch (...) {
+			logger_.error("Custom interpolation threw an unknown exception");
 			return kOfxStatFailed;
 		}
 	}
@@ -375,6 +434,11 @@ private:
 		buildProfile();
 		logger_.info("Loaded " + identifier_ + " " + manifest_.version.toString() + " in host\n" + profile_.describe());
 		factory_->onLoad(profile_, logger_);
+		PlainEvent loadEvent(EventId::Load);
+		if (Error e = factory_->describeBus().post(loadEvent)) {
+			logger_.error("Load vetoed: " + e.describe());
+			return errorToStatus(e);
+		}
 		// The slot describes from its own copy of the manifest, taken at registration. A GPU
 		// path the factory withdrew at load is withdrawn here too.
 		const Capabilities& declared = factory_->manifest().capabilities;
@@ -392,6 +456,8 @@ private:
 	OfxStatus unload()
 	{
 		if (loaded_) {
+			PlainEvent unloadEvent(EventId::Unload);
+			factory_->describeBus().post(unloadEvent, true);
 			factory_->onUnload();
 			if (loadedPlugins.fetch_sub(1) == 1) {
 				releaseGpuState();
@@ -460,9 +526,24 @@ private:
 				return kOfxStatErrMissingHostFeature;
 			}
 		}
+		if (!parametersAdded_) {
+			// Once per slot: the instances bind to this copy of the manifest.
+			parametersAdded_ = true;
+			ManifestEvent added(EventId::AddParameters, manifest_.parameters);
+			if (Error e = factory_->describeBus().post(added)) {
+				logger_.error("Adding parameters was vetoed: " + e.describe());
+				return errorToStatus(e);
+			}
+			manifest_.applyTargetPresetDefaults();
+		}
 		if (Error e = manifest_.validate()) {
 			logger_.error("Manifest is invalid: " + e.describe());
 			return kOfxStatFailed;
+		}
+		DescribeEvent described(EventId::Describe, manifest_.identity.kind);
+		if (Error e = factory_->describeBus().post(described)) {
+			logger_.error("Describe was vetoed: " + e.describe());
+			return errorToStatus(e);
 		}
 		OfxPropertySetHandle props = nullptr;
 		if (suites_.imageEffect->getPropertySet(descriptor, &props) == kOfxStatOK) {
@@ -496,11 +577,18 @@ private:
 		if (!parseOfxContext(in.getString(kOfxImageEffectPropContext, std::string(), 0), context)) {
 			logger_.warning("Describe-in-context with an unknown context; using the manifest kind");
 		}
+		DescribeEvent described(EventId::DescribeInContext, context);
+		if (Error e = factory_->describeBus().post(described)) {
+			logger_.error("Describe-in-context was vetoed: " + e.describe());
+			return errorToStatus(e);
+		}
 		LoweringReport report;
 		LoweringContext lowering;
 		lowering.bundlePath = bundlePath_;
 		lowering.userSupportDirectory = defaultUserSupportDirectory(identifier_);
 		lowering.debugAllowed = factory_->allowsDebugFeatures();
+		lowering.customInterpolation = customInterpolation_;
+		lowering.bus = &factory_->describeBus();
 		if (Error e = lowerContextDescriptor(describedManifest(), profile_, suites_, descriptor, context, report, lowering)) {
 			logger_.error("Describe-in-context failed: " + e.describe());
 			return errorToStatus(e);
@@ -548,6 +636,11 @@ private:
 			return errorToStatus(e);
 		}
 		Effect* raw = effect.release();
+		OfxParamSetHandle paramSet = nullptr;
+		if (suites_.imageEffect->getParamSet(handle, &paramSet) == kOfxStatOK && paramSet != nullptr) {
+			std::unique_lock lock(effectsMutex_);
+			effectsByParamSet_[paramSet] = raw;
+		}
 		raw->loadExtensions(raw->extensions());
 		PlainEvent created(EventId::CreateInstance);
 		raw->bus().post(created);
@@ -575,6 +668,10 @@ private:
 		OfxPropertySetHandle props = nullptr;
 		if (suites_.imageEffect->getPropertySet(effect->ofxServices().instanceHandle(), &props) == kOfxStatOK) {
 			PropertySet(suites_.property, props).setPointer(kOfxPropInstanceData, nullptr);
+		}
+		{
+			std::unique_lock lock(effectsMutex_);
+			std::erase_if(effectsByParamSet_, [effect](const auto& entry) { return entry.second == effect; });
 		}
 		delete effect;
 		return kOfxStatOK;
@@ -692,6 +789,14 @@ private:
 		if (Error e = effect.onRegionOfDefinition(args, snapshot, rod, handled)) {
 			return statusOf(e);
 		}
+		RegionEvent event(EventId::RegionOfDefinition, args.time, args.renderScale);
+		event.handled = handled;
+		event.regionOfDefinition = rod;
+		if (Error e = effect.bus().post(event)) {
+			return statusOf(e);
+		}
+		handled = event.handled;
+		rod = event.regionOfDefinition;
 		if (!handled) {
 			return kOfxStatReplyDefault;
 		}
@@ -714,6 +819,15 @@ private:
 		if (Error e = effect.onRegionsOfInterest(args, snapshot, regions, handled)) {
 			return statusOf(e);
 		}
+		RegionEvent event(EventId::RegionsOfInterest, args.time, args.renderScale);
+		event.regionOfInterest = args.regionOfInterest;
+		event.handled = handled;
+		event.regions = std::move(regions);
+		if (Error e = effect.bus().post(event)) {
+			return statusOf(e);
+		}
+		handled = event.handled;
+		regions = std::move(event.regions);
 		if (!handled) {
 			return kOfxStatReplyDefault;
 		}
@@ -732,6 +846,12 @@ private:
 		if (Error e = effect.onClipPreferences(prefs, handled)) {
 			return statusOf(e);
 		}
+		ClipPreferencesEvent event(prefs);
+		event.handled = handled;
+		if (Error e = effect.bus().post(event)) {
+			return statusOf(e);
+		}
+		handled = event.handled;
 		if (!handled) {
 			return kOfxStatReplyDefault;
 		}
@@ -769,8 +889,14 @@ private:
 		if (Error e = effect.onFramesNeeded(time, snapshot, frames, handled)) {
 			return statusOf(e);
 		}
-		PlainEvent event(EventId::FramesNeeded);
-		effect.bus().post(event);
+		FramesEvent event(time);
+		event.handled = handled;
+		event.frames = std::move(frames);
+		if (Error e = effect.bus().post(event)) {
+			return statusOf(e);
+		}
+		handled = event.handled;
+		frames = std::move(event.frames);
 		if (!handled) {
 			return kOfxStatReplyDefault;
 		}
@@ -811,6 +937,16 @@ private:
 		if (Error e = effect.onIsIdentity(args, snapshot, clip, time, identity)) {
 			return statusOf(e);
 		}
+		IdentityEvent event(args.time, args.renderScale);
+		event.identity = identity;
+		event.clip = clip;
+		event.sourceTime = time;
+		if (Error e = effect.bus().post(event)) {
+			return statusOf(e);
+		}
+		identity = event.identity;
+		clip = event.clip;
+		time = event.sourceTime;
 		if (!identity) {
 			return kOfxStatReplyDefault;
 		}
@@ -961,12 +1097,18 @@ private:
 	FileLogger logger_;
 	OfxPlugin plugin_{};
 	OfxPluginEntryPoint* interactEntry_{nullptr};
+	OfxCustomParamInterpFuncV1* customInterpolation_{nullptr};
+	/*! The live instances by parameter set, for the custom interpolation entry, which names
+	    only the set. Shared for a lookup, exclusive to add or remove. */
+	std::shared_mutex effectsMutex_;
+	std::map<OfxParamSetHandle, Effect*> effectsByParamSet_;
 	OfxHost* host_{nullptr};
 	Suites suites_;
 	HostProfile profile_;
 	bool loaded_{false};
 	std::string bundlePath_;
 	std::atomic<unsigned> instanceCounter_{0};
+	bool parametersAdded_{false};
 };
 
 // ---- PluginRegistry -----------------------------------------------------------------------------
@@ -1081,6 +1223,21 @@ OfxStatus PluginRegistry::interactEntry(int index, const char* action, const voi
 		return kOfxStatErrBadHandle;
 	}
 	return slot->interactEntry(action, handle, inArgs, outArgs);
+}
+
+OfxStatus PluginRegistry::customInterpolation(int index, OfxParamSetHandle paramSet, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs)
+{
+	PluginSlot* slot = nullptr;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (index >= 0 && index < static_cast<int>(slots_.size())) {
+			slot = slots_[static_cast<std::size_t>(index)].get();
+		}
+	}
+	if (slot == nullptr) {
+		return kOfxStatErrBadHandle;
+	}
+	return slot->customInterpolation(paramSet, inArgs, outArgs);
 }
 
 OfxStatus PluginRegistry::mainEntry(int index, const char* action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs)

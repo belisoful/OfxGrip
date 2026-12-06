@@ -108,11 +108,18 @@ ParsedFlags parseFlags(const std::vector<std::string>& names, HostFlags initialH
 			result.host.set(hostFlag, on);
 		} else if (parseAppFlag(name, appFlag)) {
 			result.app.set(appFlag, on);
+		} else if (isIgnoredFxPlugFlag(name)) {
+			result.ignored.push_back(name);
 		} else {
 			result.unknown.push_back(name);
 		}
 	}
 	return result;
+}
+
+bool isIgnoredFxPlugFlag(std::string_view name) noexcept
+{
+	return name == "dontdisplay" || name == "dontdisplayindashboard" || name == "curveeditorhidden" || name == "dontremapcolors";
 }
 
 ParsedFlags parseFlags(std::string_view list, HostFlags initialHost, AppFlags initialApp)

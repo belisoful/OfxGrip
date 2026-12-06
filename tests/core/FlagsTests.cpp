@@ -73,3 +73,13 @@ TEST(Flags, CaseInsensitiveAndSeparators)
 	EXPECT_TRUE(parsed.host.has(HostFlag::Disabled));
 	EXPECT_TRUE(parsed.app.has(AppFlag::NoState));
 }
+
+TEST(Flags, FxPlugOnlyNamesAreAcceptedAndDropped)
+{
+	const ParsedFlags parsed = parseFlags("hidden, curveEditorHidden, -dontRemapColors, dontdisplay, bogus");
+	EXPECT_TRUE(parsed.host.has(HostFlag::Hidden));
+	EXPECT_EQ(parsed.ignored, (std::vector<std::string>{"curveeditorhidden", "dontremapcolors", "dontdisplay"}));
+	EXPECT_EQ(parsed.unknown, std::vector<std::string>{"bogus"});
+	EXPECT_TRUE(isIgnoredFxPlugFlag("dontdisplayindashboard"));
+	EXPECT_FALSE(isIgnoredFxPlugFlag("hidden"));
+}

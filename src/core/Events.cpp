@@ -47,6 +47,8 @@ std::string_view toString(EventId id) noexcept
 	case EventId::ApiSetFlags: return "ApiSetFlags";
 	case EventId::ApiSetOptionsPre: return "ApiSetOptionsPre";
 	case EventId::ApiSetOptions: return "ApiSetOptions";
+	case EventId::ApiSetRangePre: return "ApiSetRangePre";
+	case EventId::ApiSetRange: return "ApiSetRange";
 	case EventId::Count: break;
 	}
 	return "Unknown";

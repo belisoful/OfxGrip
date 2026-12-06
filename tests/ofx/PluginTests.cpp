@@ -5,6 +5,9 @@
 #include <ofxgrip/gpu/KernelEngine.hpp>
 #include <ofxgrip/ofx/KernelEffect.hpp>
 #include <ofxgrip/core/Presets.hpp>
+#include <ofxgrip/core/ParameterExtension.hpp>
+#include <ofxgrip/core/Plist.hpp>
+#include <ofxgrip/core/ValueDictionary.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 #include <ofxgrip/ofx/Descriptor.hpp>
 #include <ofxgrip/ofx/OfxHostServices.hpp>
@@ -1808,4 +1811,334 @@ TEST(TemporalAccess, AnUnconnectedClipGetsNoRangeOnResolve)
 		EXPECT_TRUE(run.instance->framesNeededRejectedWrites().empty()) << "resolve=" << resolve;
 		EXPECT_EQ(frames.count("Matte"), resolve ? 0u : 1u);
 	}
+}
+
+namespace {
+
+constexpr ParameterId kShapeParameter = 40;
+
+class InterpolatingEffect final : public Effect {
+public:
+	Error render(RenderContext& context) override
+	{
+		context.output.clear();
+		return Error::none();
+	}
+	std::string interpolateCustom(const ParameterSpec& spec, std::string_view left, std::string_view right, double amount, Time time) const override
+	{
+		if (spec.meta.count("override") == 0) {
+			return Effect::interpolateCustom(spec, left, right, amount, time);
+		}
+		return spec.key + "@" + std::to_string(static_cast<int>(time));
+	}
+};
+
+std::string numberText(double number)
+{
+	ValueDictionary d;
+	d.setNumber(number);
+	return base64Encode(d.encode());
+}
+
+double numberIn(const std::string& text)
+{
+	Bytes bytes;
+	ValueDictionary d;
+	if (!base64Decode(text, bytes) || !ValueDictionary::decode(bytes, d).ok()) {
+		return -1;
+	}
+	return d.numberAt().value_or(-1);
+}
+
+HostOptions animatingHost()
+{
+	HostOptions options = HostOptions::spec();
+	options.supportsCustomAnimation = true;
+	return options;
+}
+
+struct InterpolationRun {
+	InterpolationRun(HostOptions options, bool override)
+	: host(std::move(options))
+	{
+		EffectManifest m = testManifest();
+		m.identity.ofxId = "com.belisoful.ofxgrip.test.interpolation";
+		m.identity.uuid = "77777777-7777-4777-8777-777777777777";
+		ParameterSpec shape;
+		shape.id = kShapeParameter;
+		shape.key = "shape";
+		shape.type = ParameterType::Custom;
+		shape.label = "Shape";
+		shape.defaultValue = Value(numberText(0));
+		if (override) {
+			shape.meta["override"] = Value(true);
+		}
+		m.parameters.push_back(shape);
+		const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<InterpolatingEffect>>(m));
+		EXPECT_GE(index, 0);
+		EXPECT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+		EXPECT_EQ(host.describe(), kOfxStatOK);
+		instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+	}
+	~InterpolationRun()
+	{
+		instance.reset();
+		host.unload();
+		PluginRegistry::instance().clear();
+	}
+	MiniHost host;
+	std::unique_ptr<Instance> instance;
+};
+
+}  // namespace
+
+TEST(CustomInterpolation, TheHostBlendsAnAnimatedDictionaryThroughTheCallback)
+{
+	InterpolationRun run(animatingHost(), false);
+	ASSERT_NE(run.instance, nullptr);
+	minihost::Param* shape = run.instance->param("shape");
+	ASSERT_NE(shape, nullptr);
+	EXPECT_EQ(shape->props().getInt(kOfxParamPropAnimates), 1);
+	EXPECT_NE(shape->props().getPointer(kOfxParamPropCustomInterpCallbackV1), nullptr);
+	shape->setStringValueAt(0, numberText(0));
+	shape->setStringValueAt(10, numberText(10));
+	EXPECT_DOUBLE_EQ(numberIn(shape->stringValueAt(5)), 5.0);
+	EXPECT_DOUBLE_EQ(numberIn(shape->stringValueAt(10)), 10.0);
+
+	Effect* effect = static_cast<Effect*>(run.instance->props().getPointer(kOfxPropInstanceData));
+	ASSERT_NE(effect, nullptr);
+	Value read;
+	ASSERT_TRUE(effect->services().parameters().get(kShapeParameter, 2.5, read).ok());
+	EXPECT_DOUBLE_EQ(numberIn(read.as<std::string>()), 2.5);
+}
+
+TEST(CustomInterpolation, AnEffectOverrideAnswersTheHost)
+{
+	InterpolationRun run(animatingHost(), true);
+	ASSERT_NE(run.instance, nullptr);
+	minihost::Param* shape = run.instance->param("shape");
+	ASSERT_NE(shape, nullptr);
+	shape->setStringValueAt(0, numberText(0));
+	shape->setStringValueAt(10, numberText(10));
+	EXPECT_EQ(shape->stringValueAt(4), "shape@4");
+}
+
+TEST(CustomInterpolation, AHostWithoutCustomAnimationGetsAStaticParameter)
+{
+	InterpolationRun run(HostOptions::resolve21(), false);
+	ASSERT_NE(run.instance, nullptr);
+	minihost::Param* shape = run.instance->param("shape");
+	ASSERT_NE(shape, nullptr);
+	EXPECT_EQ(shape->props().getInt(kOfxParamPropAnimates), 0);
+	EXPECT_EQ(shape->props().getPointer(kOfxParamPropCustomInterpCallbackV1), nullptr);
+}
+
+namespace {
+
+constexpr ParameterId kExtraParameter = 60;
+constexpr ParameterId kSkippedParameter = 61;
+
+class QuietEffect final : public Effect {
+public:
+	Error render(RenderContext& context) override
+	{
+		context.output.clear();
+		return Error::none();
+	}
+};
+
+}  // namespace
+
+TEST(DescribeBus, PostsTheEventsBeforeAnyInstanceExists)
+{
+	PluginRegistry::instance().clear();
+	EffectManifest m = testManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.test.describebus";
+	m.identity.uuid = "88888888-8888-4888-8888-888888888888";
+	auto factory = std::make_unique<EffectFactoryFor<QuietEffect>>(m);
+	std::vector<std::string> log;
+	std::vector<std::string> added;
+	std::vector<Subscription> subscriptions;
+	for (EventId id : {EventId::Load, EventId::Describe, EventId::DescribeInContext, EventId::Unload}) {
+		subscriptions.push_back(factory->describeBus().subscribe(id, kPriorityDefault, [&log](Event& event) { log.push_back(std::string(toString(event.id))); }));
+	}
+	subscriptions.push_back(factory->describeBus().subscribe(EventId::AddParameters, kPriorityDefault, [&log](Event& event) {
+		log.emplace_back("AddParameters");
+		auto& list = static_cast<ManifestEvent&>(event).parameters;
+		list.push_back(ParameterSpec::floatParam(kExtraParameter, "extra", "Extra", 0.5, 0.0, 1.0));
+		list.push_back(ParameterSpec::floatParam(kSkippedParameter, "skipped", "Skipped", 0.5, 0.0, 1.0));
+	}));
+	subscriptions.push_back(factory->describeBus().subscribe(EventId::ApiParameterAddPre, kPriorityDefault, [](Event& event) {
+		if (static_cast<ApiEvent&>(event).spec->key == "skipped") {
+			event.error = Error::make(ErrorCode::Unsupported, "Not on this host");
+		}
+	}));
+	subscriptions.push_back(factory->describeBus().subscribe(EventId::ApiParameterAdd, kPriorityDefault, [&added](Event& event) { added.push_back(static_cast<ApiEvent&>(event).spec->key); }));
+	const int index = PluginRegistry::instance().registerFactory(std::move(factory));
+	ASSERT_GE(index, 0);
+	{
+		MiniHost host(HostOptions::spec());
+		ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+		ASSERT_EQ(host.describe(), kOfxStatOK);
+		std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+		ASSERT_NE(instance, nullptr);
+		EXPECT_NE(instance->param("extra"), nullptr);
+		EXPECT_EQ(instance->param("skipped"), nullptr);
+		EXPECT_NE(std::find(added.begin(), added.end(), "extra"), added.end());
+		EXPECT_NE(std::find(added.begin(), added.end(), "gain"), added.end());
+		EXPECT_EQ(std::find(added.begin(), added.end(), "skipped"), added.end());
+		Effect* effect = static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData));
+		ASSERT_NE(effect, nullptr);
+		EXPECT_NE(effect->services().parameters().spec(kExtraParameter), nullptr);
+		instance.reset();
+		host.unload();
+	}
+	ASSERT_GE(log.size(), 5u);
+	EXPECT_EQ(log[0], "Load");
+	EXPECT_EQ(log[1], "AddParameters");
+	EXPECT_EQ(log[2], "Describe");
+	EXPECT_EQ(log[3], "DescribeInContext");
+	EXPECT_EQ(log.back(), "Unload");
+	EXPECT_EQ(std::count(log.begin(), log.end(), "AddParameters"), 1);
+	subscriptions.clear();
+	PluginRegistry::instance().clear();
+}
+
+TEST(InstanceEvents, ObserversAnswerTheGeometryActionsAndRewriteARange)
+{
+	PluginRegistry::instance().clear();
+	EffectManifest m = testManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.test.geometryevents";
+	m.identity.uuid = "99999999-9999-4999-8999-999999999999";
+	const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<QuietEffect>>(m));
+	ASSERT_GE(index, 0);
+	OfxPlugin* plugin = PluginRegistry::instance().plugin(index);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(plugin, "/tmp/test.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+	ASSERT_NE(instance, nullptr);
+	Effect* effect = static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData));
+	ASSERT_NE(effect, nullptr);
+	std::vector<Subscription> subscriptions;
+	subscriptions.push_back(effect->bus().subscribe(EventId::RegionOfDefinition, kPriorityDefault, [](Event& event) {
+		auto& region = static_cast<RegionEvent&>(event);
+		region.regionOfDefinition = {0, 0, 7, 8};
+		region.handled = true;
+	}));
+	subscriptions.push_back(effect->bus().subscribe(EventId::FramesNeeded, kPriorityDefault, [](Event& event) {
+		auto& frames = static_cast<FramesEvent&>(event);
+		frames.frames["Source"] = {{frames.time - 1, frames.time + 1}};
+		frames.handled = true;
+	}));
+	subscriptions.push_back(effect->bus().subscribe(EventId::IsIdentity, kPriorityDefault, [](Event& event) {
+		auto& identity = static_cast<IdentityEvent&>(event);
+		identity.identity = true;
+		identity.sourceTime = identity.time + 2;
+	}));
+	subscriptions.push_back(effect->bus().subscribe(EventId::ClipPreferences, kPriorityDefault, [](Event& event) {
+		auto& prefs = static_cast<ClipPreferencesEvent&>(event);
+		prefs.preferences.frameRate = 50.0;
+		prefs.handled = true;
+	}));
+	subscriptions.push_back(effect->bus().subscribe(EventId::ApiSetRangePre, kPriorityDefault, [](Event& event) {
+		auto& range = static_cast<ApiEvent&>(event);
+		if (!range.display) {
+			range.maximum = {4.0};
+		}
+	}));
+	int rangePosts = 0;
+	subscriptions.push_back(effect->bus().subscribe(EventId::ApiSetRange, kPriorityDefault, [&rangePosts](Event&) { ++rangePosts; }));
+
+	RectD rod;
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	EXPECT_EQ(rod, (RectD{0, 0, 7, 8}));
+	std::map<std::string, std::vector<FrameRange>> frames;
+	ASSERT_EQ(instance->framesNeeded(5, frames), kOfxStatOK);
+	EXPECT_EQ(frames["Source"], (std::vector<FrameRange>{{4, 6}}));
+	minihost::PropSet in;
+	in.setDouble(kOfxPropTime, 3.0);
+	in.setDoubles(kOfxImageEffectPropRenderScale, {1.0, 1.0});
+	in.setInts(kOfxImageEffectPropRenderWindow, {0, 0, 10, 10});
+	in.setString(kOfxImageEffectPropFieldToRender, kOfxImageFieldNone);
+	minihost::PropSet out;
+	ASSERT_EQ(plugin->mainEntry(kOfxImageEffectActionIsIdentity, instance->effectHandle(), in.handle(), out.handle()), kOfxStatOK);
+	EXPECT_EQ(out.getString(kOfxPropName), kOfxImageEffectSimpleSourceClipName);
+	EXPECT_EQ(out.getDouble(kOfxPropTime), 5.0);
+	minihost::PropSet prefs;
+	ASSERT_EQ(plugin->mainEntry(kOfxImageEffectActionGetClipPreferences, instance->effectHandle(), nullptr, prefs.handle()), kOfxStatOK);
+	EXPECT_EQ(prefs.getDouble(kOfxImageEffectPropFrameRate), 50.0);
+	{
+		EditScope scope(effect->services(), "range");
+		ASSERT_TRUE(effect->services().parameters().setRange(kGain, {0.0}, {9.0}).ok());
+	}
+	EXPECT_EQ(instance->param("gain")->props().getDouble(kOfxParamPropMax), 4.0);
+	EXPECT_EQ(rangePosts, 1);
+
+	subscriptions.clear();
+	instance.reset();
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
+namespace {
+
+constexpr ParameterId kBypassParameter = 70;
+
+std::unique_ptr<ToggleExtension> bypassExtension()
+{
+	return std::make_unique<ToggleExtension>(kBypassParameter, "bypass", "Bypass", false);
+}
+
+class ExtendedEffect final : public Effect {
+public:
+	void loadExtensions(ExtensionSystem& system) override { bypass = static_cast<ToggleExtension*>(system.load(bypassExtension())); }
+	Error render(RenderContext& context) override
+	{
+		context.output.clear();
+		return Error::none();
+	}
+	ToggleExtension* bypass{nullptr};
+};
+
+class ExtendedFactory final : public EffectFactory {
+public:
+	explicit ExtendedFactory(EffectManifest m) : manifest_(std::move(m)) {}
+	const EffectManifest& manifest() const override { return manifest_; }
+	std::unique_ptr<Effect> create() override { return std::make_unique<ExtendedEffect>(); }
+	void augmentManifest(EffectManifest& manifest) override { manifest.parameters.push_back(bypassExtension()->declaration()); }
+
+private:
+	EffectManifest manifest_;
+};
+
+}  // namespace
+
+TEST(ParameterExtension, TheFactoryDeclaresItAndTheInstanceBindsIt)
+{
+	PluginRegistry::instance().clear();
+	EffectManifest m = testManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.test.paramext";
+	m.identity.uuid = "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA";
+	const int index = PluginRegistry::instance().registerFactory(std::make_unique<ExtendedFactory>(m));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+	ASSERT_NE(instance, nullptr);
+	ASSERT_NE(instance->param("bypass"), nullptr);
+	auto* effect = static_cast<ExtendedEffect*>(static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData)));
+	ASSERT_NE(effect, nullptr);
+	ASSERT_NE(effect->bypass, nullptr);
+	EXPECT_TRUE(effect->bypass->bound());
+	EXPECT_FALSE(effect->bypass->isOn());
+	instance->setParam("bypass", {1.0});
+	EXPECT_TRUE(effect->bypass->isOn(0));
+	const ParameterSpec* declared = effect->manifest().find(kBypassParameter);
+	ASSERT_NE(declared, nullptr);
+	EXPECT_NE(std::find(declared->tags.begin(), declared->tags.end(), "extension:ToggleExtension"), declared->tags.end());
+	instance.reset();
+	host.unload();
+	PluginRegistry::instance().clear();
 }

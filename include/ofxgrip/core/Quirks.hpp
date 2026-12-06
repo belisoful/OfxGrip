@@ -94,11 +94,12 @@ enum class Quirk : std::uint16_t {
 	NativeXYHandles,
 	InteractModelviewNotIdentity,
 
-	// Natron (Q-NATRON-001 to 012): the subset the adapter handles in this phase
+	// Natron (Q-NATRON-001 to 013): the subset the adapter handles in this phase
 	NatronFakeHostName,
 	ScreenPixelRatioProvided,
 	FullDynamicUi,
 	MarkdownDescriptionsOK,
+	PenButtonUnreported,  /*!< Q-NATRON-013. Introduced in OfxGrip 0.5.0. */
 
 	Count,
 };

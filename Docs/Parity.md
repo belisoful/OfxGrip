@@ -1,6 +1,6 @@
 # OfxGrip Parity With FxGrip on macOS
 
-Date: 2026-11-22, updated 2026-12-05. FxGrip `main` at `518e6d9`.
+Date: 2026-11-22, updated 2026-12-06. FxGrip `main` at `518e6d9`.
 
 The goal is parity on macOS: every FxGrip subsystem that is not specific to Final Cut Pro has a
 counterpart in OfxGrip on the Mac. This document lists each FxGrip subsystem, its OfxGrip
@@ -23,6 +23,12 @@ The developer set these on 2026-11-22.
 | 4 | Space needs a plan of its own before work starts: the scene source, its parameters, and the split between platforms (section 6). |
 | 5 | `FxGripShaderEffect` is not complete in FxGrip. Its port waits for the FxGrip side to settle. |
 
+The developer added decision 6 on 2026-12-06.
+
+| # | Decision |
+| --- | --- |
+| 6 | FxGrip ports 1:1 on the Mac. Each Apple-framework subsystem gets a seam in `core/`, a Mac implementation over Apple's frameworks, a Windows implementation over Windows libraries, and a Linux implementation over a system library opened at run time where one exists. The common classes change where a Windows or Linux version needs it. |
+
 Decision 2 amends decision 5 of `Docs/Plan.md` ("no Objective-C classes"). The static libraries
 (`core`, `ofx`, `gpu`, `inference`) stay free of Objective-C. The Mac code lives in one companion
 module (section 5).
@@ -34,7 +40,7 @@ module (section 5).
 | Parity | The counterpart exists and is tested through the mini host. |
 | Partial | The counterpart exists and lacks the listed parts. |
 | Missing | No counterpart exists. The work is host-neutral C++. |
-| Companion | No counterpart exists. The work belongs in the Mac companion module. |
+| Companion | No counterpart exists. The work belongs in the platform modules (section 5): a seam in `core/` with Mac, Windows, and Linux implementations. |
 | Replaced | OpenFX answers the need another way. No port is planned. |
 | Excluded | The subsystem is specific to Final Cut Pro. |
 
@@ -48,8 +54,8 @@ module (section 5).
 | `FxGripTileableEffect` and its categories | `Effect`, `EffectFactory` | Parity | — |
 | `FxGripTileableGenerator` | `EffectKind::Generator` in the manifest and the descriptor | Partial | No sample generator. No generator bundle test. |
 | Host seam (`FxGripEffectHost`, `FxGripPluginHost`) | `HostServices`, the C contract, the Rust crate | Parity | — |
-| Extension bus (`FxGripExtension`, `FxGripExtensionSystem`), API-traffic and lifecycle notifications | `EventBus`, `Extension`, `ExtensionSystem` | Partial | `EventId` declares Load, Unload, Describe, DescribeInContext, AddParameters, RegionOfDefinition, RegionsOfInterest, FramesNeeded, ClipPreferences, ApiParameterAddPre, and ApiParameterAdd, and nothing posts them. `setRange` and `setDisplayRange` post no event. No event for FxGrip's group start and end, remove, type query, bounds writes, menu read, or flags read. |
-| Parameter-bound extension (`FxGripParameterExtension`, `FxGripCustomExtension`, `FxGripToggleExtension`, 274 lines) | None | Missing | An extension that owns one parameter and stamps itself on its config. |
+| Extension bus (`FxGripExtension`, `FxGripExtensionSystem`), API-traffic and lifecycle notifications | `EventBus`, `Extension`, `ExtensionSystem`, `EffectFactory::describeBus` | Parity | Every declared event posts. Describe-time events post on the factory's describe bus. Range writes post `ApiSetRangePre` and `ApiSetRange`. FxGrip's group start and end, remove, type query, and menu read events are Replaced: OpenFX defines parameters only at describe, and the manifest answers type and options. |
+| Parameter-bound extension (`FxGripParameterExtension`, `FxGripCustomExtension`, `FxGripToggleExtension`, 274 lines) | `ParameterExtension`, `ToggleExtension`, `CustomExtension` | Parity | The declaration carries the `extension:<name>` tag at describe, because OpenFX declares parameters before any extension loads. |
 | Versioned API wrappers (`*API_v3` to `*API_v7`) | `Suites` with pointer validation and capability probes | Replaced | — |
 | Plugin state coder | `RenderSnapshot` and its codec | Parity | — |
 | Out-of-band access (`FxGripOOBParameterAccess`) | `EditScope`, `Effect::edit` | Parity | — |
@@ -68,9 +74,9 @@ module (section 5).
 | Object model, groups, subscripts | `Parameter`, `ParameterModel` | Parity | — |
 | `FxGripParameterData` mirror (hidden 9998) | The manifest answers type, flags, parent, options, and selector | Replaced | — |
 | Meta and tags (`FxGripMetaManager`, `MetaAPI_v1`, `TagsAPI_v1`) | `MetaManager`, `MetaExtension` | Parity | — |
-| Target presets, declarative visibility | `MetaExtension`, `Rules`, `VisibilityExtension` | Partial | A target preset applies on a user change only. FxGrip also applies the defaults at describe (`applyTargetPresetDefaults:`, 248 lines). |
+| Target presets, declarative visibility | `MetaExtension`, `Rules`, `VisibilityExtension`, `EffectManifest::applyTargetPresetDefaults` | Parity | A target preset applies on a user change, and the default selection's preset applies to the declarations at the first describe. |
 | Info, Bounds, Grouping, Dynamic parameter APIs | `Parameter` accessors, `ParameterService` | Parity | — |
-| Flag cache, the flags DontDisplayInDashboard, Invalid, CurveEditorHidden, and DontRemapColors | `HostFlags`, `AppFlags` without these | Missing | Each flag needs an OpenFX mapping or a Replaced verdict. |
+| Flag cache, the flags DontDisplayInDashboard, Invalid, CurveEditorHidden, and DontRemapColors | `parseFlags` accepts `dontdisplay`, `curveeditorhidden`, and `dontremapcolors` and drops them (`ParsedFlags::ignored`) | Replaced | OpenFX has no dashboard, no per-parameter keyframe-editor visibility, and no colour management of parameter values. The flag cache and the Invalid sentinel are FxGrip bookkeeping: `ParameterService::getFlags` reads the host each time. |
 | RGB with a linked alpha parameter (`FxGripRGBParameter`) | `rgbParam`, `rgbaParam` | Missing | The alpha read and write through a separate Float or Percent parameter, and its check. |
 | Click selectors (`FxGripParameterUtility`) | `ParameterSpec::selector` is parsed and stored | Partial | Nothing reads the selector. `Effect::onParameterClicked` receives every click. |
 | `FxParameterType` Array (-1) and Dictionary (-2) | `ParameterType` without them | Missing | — |
@@ -107,7 +113,7 @@ native window that hosts the real view on macOS.
 | --- | --- | --- | --- |
 | `FxGripFrameData` | `FrameData` with disk spill | Parity | — |
 | `FxGripDictionary`, `FxGripSectionData` | `ValueDictionary`: scalars, arrays, nested maps, typed access on the same well-known keys, a lock, a codec | Partial | No histogram or path-ID accessors (`FxGripSectionData`). |
-| `FxGripInterpolatingDictionary` | `ValueDictionary::interpolated` with exempt paths and a custom hook | Partial | The adapter does not handle the OpenFX custom-parameter interpolation action, so a host does not call the blend yet. |
+| `FxGripInterpolatingDictionary` | `ValueDictionary::interpolated` with exempt paths and a custom hook; `interpolateCustomText`; `Effect::interpolateCustom` | Parity | Each animating custom parameter declares the adapter's interpolation callback. The default blends dictionaries, paths, and curve sets. A host without custom animation gets a static parameter. |
 | `FxGripMutableParameter`, custom view data delegates | None | Missing | The typed parameter reads and writes do not route into a custom value's dictionary. |
 
 ### 3.5 On-screen controls
@@ -134,7 +140,7 @@ native window that hosts the real view on macOS.
 | Primaries conversion (`FxGripShaderConverter`) | `KernelColorPass`, `KernelColor`, `GripColorConvert.slang` on the CPU, Metal, and CUDA backends | Parity | The CUDA build needs its PTX from the NVIDIA toolchain. |
 | Fragment shader path (`FxGripShaderEffect`, `FxGripShaderPipeline`, 2,151 lines) | None | Missing | Waits for FxGrip (decision 5). |
 | `FxGripColorGamut`, the `ColorGamut` category | `ColorGamut`: five gamuts, nine transfer functions, conversion matrices with Bradford adaptation, and the OpenFX colourspace names. `capabilities.colorManagement` fills `RenderInfo::colourspace` from the host or the Color Space menu, and `RenderSnapshot::colorSpace` resolves it | Partial | No linear or gamma color parameters. |
-| `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `CompressedImage`, `ImageCompression`: the immutable compressed image, layout conversion, serialization, the built-in LZ4 codec, the compression envelope, and the `ImageCodecs` seam | Partial | Only LZ4 is built in. LZFSE, zlib, LZMA, JPEG, HEIC, and AVIF need a registered codec; the Mac companion is the place for ImageIO's. The Metal texture bridge and the `NSImage` preview belong to the companion. OfxGrip's layouts are OpenFX's (RGBA, RGB, Alpha; 8-bit, 16-bit, half, float), so FxGrip's gray-alpha and 32-bit integer formats have no counterpart. |
+| `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `CompressedImage`, `ImageCompression`: the immutable compressed image, layout conversion, serialization, the built-in LZ4 codec, the compression envelope, and the `ImageCodecs` seam | Partial | Only LZ4 is built in. LZFSE, zlib, LZMA, JPEG, HEIC, and AVIF need a registered codec; the platform modules register ImageIO's on the Mac and WIC's on Windows (section 5). The Metal texture bridge and the `NSImage` preview belong to the Mac module. OfxGrip's layouts are OpenFX's (RGBA, RGB, Alpha; 8-bit, 16-bit, half, float), so FxGrip's gray-alpha and 32-bit integer formats have no counterpart. |
 | `FxGripWatermark` | `Watermark` on CPU, Metal, OpenCL, and CUDA frames | Parity | — |
 | `FxGripTextImage`, `fxg_drawText:` | A 5×7 glyph font inside the watermark | Partial, Companion | Real font text needs CoreText on macOS. |
 | `fxg_compositeCIImage:` (`FxTileImage+FxGrip`) | None | Missing | An image composite with opacity onto a frame. |
@@ -175,7 +181,7 @@ native window that hosts the real view on macOS.
 | FxGrip subsystem | Lines | Status | Note |
 | --- | --- | --- | --- |
 | FCPXML document model, `FxGripFinalCutPro`, pasteboard | 6,173 | Excluded | Section 7. |
-| `FxGripFCPXMLAPI_v1` capture and apply | — | Missing (function) | The function is host-neutral. Section 7. |
+| `FxGripFCPXMLAPI_v1` capture and apply | `PresetManager::capture` with `PresetCaptureOptions::keyframes`, `PresetManager::apply` | Parity (function) | A `.fxpreset` with a keyframes section in place of an FCPXML document. Section 7. |
 | `FxGripWorkflowMailbox`, `FxGripWorkflowRelay` | 1,382 | Parity (function) | `ChannelMailbox` and `ChannelRelayExtension`. A message carries a preset where FxGrip's carries an FCPXML document. Presets apply on the next callback that allows parameter writes. Section 7. |
 | `FxGripWorkflow` framework, `FxGripFinalCutHost` | 1,558 | Excluded | The Resolve counterpart is the scripting bridge (D-007). |
 
@@ -210,23 +216,42 @@ whitelist, dictionary) moved about 4,000 lines from the second row to the first.
 check found about 2,400 lines that the first row counted and that section 3 now lists as Missing,
 Partial, or no port planned. The rows are not yet summed again.
 
-## 5. The Mac companion module
+## 5. The platform modules
 
-The companion holds every part that needs an Apple framework: the window and its views, Space with
-SceneKit and RealityKit, Vision tracking, CoreText, StoreKit, and the FxFactory provider.
+OfxGrip has a host-neutral core, the OpenFX adapter, and one platform module per OS. A
+subsystem that needs an operating-system library has a seam in `core/` (an interface and a
+registration point) and an implementation in each platform module. The Mac module ports
+FxGrip's code over the same Apple frameworks. The Windows module uses Windows libraries. The
+Linux module opens a system library at run time, as the GPU backends do, or reports the
+subsystem unavailable. An OS without an implementation runs the seam's null implementation.
+
+| Subsystem | Seam | Mac | Windows | Linux |
+| --- | --- | --- | --- | --- |
+| Preset folder watching | Folder watcher | FSEvents | `ReadDirectoryChangesW` | inotify |
+| Font list (FontMenu) | Font catalog | CoreText | DirectWrite | fontconfig |
+| Text into an image (`FxGripTextImage`) | Text renderer | CoreText | DirectWrite with Direct2D over WIC | FreeType with fontconfig |
+| Image codecs (`FxGripImageCompression`) | `ImageCodecs` | ImageIO (JPEG, HEIC, AVIF), Compression (LZFSE, zlib, LZMA) | WIC (JPEG, PNG, HEIF where installed) | none; LZ4 is built in |
+| Inspector window and its views (`FxGripWindow`) | Window host | AppKit | Win32 | none |
+| Object tracking (Vision) | Tracker | Vision | a model through the inference seam | a model through the inference seam |
+| Space (SceneKit, RealityKit) | Scene engine | SceneKit, RealityKit | section 6 | section 6 |
+| Store licensing (StoreKit) | `LicensingProvider` | StoreKit 2 | Microsoft Store (`Windows.Services.Store`) | none |
+| FxFactory licensing | `LicensingProvider` | FxFactory | none | none |
+
+The Mac module's Objective-C and Swift code stays out of the static libraries (`core`, `ofx`,
+`gpu`, `inference`).
 
 Open design points:
 
 - **Class names in a shared process.** Resolve loads every OpenFX bundle into one process. The
   Objective-C runtime holds one class per name for the whole process. Two bundles that each carry
-  the companion's classes collide. FxPlug gives each plug-in its own process, so FxGrip never met
-  this. Candidates: a class-name prefix generated per bundle and version, or one shared framework
-  that every bundle loads. The same holds for Swift module names.
-- **The window on the host's main thread.** The plug-in opens an AppKit window inside the host
-  process. Resolve and Natron need a live probe: which actions arrive on the main thread, whether a
-  panel stays above the host window, and how it closes when the instance is destroyed.
-- **The seam.** The C++ side reaches the companion through an interface in `core/`. Windows and
-  Linux build with a null implementation until they get a native one.
+  the Mac module's classes collide. FxPlug gives each plug-in its own process, so FxGrip never
+  met this. Candidates: a class-name prefix generated per bundle and version, or one shared
+  framework that every bundle loads. The same holds for Swift module names. Windows and Linux
+  have no process-wide class table; their implementations are C++ with hidden visibility.
+- **The window on the host's main thread.** The plug-in opens a native window inside the host
+  process. Resolve and Natron need a live probe on each OS: which actions arrive on the main
+  thread, whether a panel stays above the host window, and how it closes when the instance is
+  destroyed.
 - **Swift.** RealityKit and StoreKit 2 parts are Swift behind an Objective-C access point, as
   FxGrip does with `FxGripStoreKitRegistration.m`.
 
@@ -277,7 +302,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 468. FxGrip has about 3,800.
+- Tests: OfxGrip has 494. FxGrip has about 3,800.
 - Documentation: OfxGrip has four documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
@@ -287,10 +312,10 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
 2. Port the host-neutral C++ parts. Done: color gamut math, timecode, curve data, path data,
    dictionary values with interpolation, the URL whitelist, kernel color conversion, clip timing,
    temporal access, the compressed image, the overlay parts, keyframed capture, the instance
-   channel. Open: the custom-parameter interpolation action, the unposted events, the
+   channel, the custom-parameter interpolation action, every declared event, the
    parameter-bound extension, describe-time target presets, and the parameter flags.
 3. Give each omitted parameter type an OpenFX form.
 4. Add the generator sample and the remaining inference templates.
-5. Settle the companion's open design points, then build the window and its views.
+5. Settle the platform modules' open design points, then build the window and its views on the Mac and on Windows.
 6. Write the Space plan.
 7. Port the fragment shader path when FxGrip's is complete.

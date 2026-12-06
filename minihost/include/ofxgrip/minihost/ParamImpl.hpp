@@ -6,7 +6,8 @@
 	       interpolation, and the `OfxParameterSuiteV1` over them.
 
 	Introduced in OfxGrip 0.1.0. Doubles interpolate linearly between keyframes; integers,
-	booleans, choices, and strings hold until the next keyframe. A parameter whose descriptor
+	booleans, choices, and strings hold until the next keyframe. A custom parameter between two
+	keyframes asks the plug-in's interpolation callback (0.5.0). A parameter whose descriptor
 	says it does not animate keeps a single value.
 */
 #pragma once

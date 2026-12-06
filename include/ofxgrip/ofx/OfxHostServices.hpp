@@ -65,6 +65,12 @@ std::filesystem::path defaultCacheDirectory(std::string_view pluginId);
     (`~/Library/Application Support/OfxGrip/<id>` on macOS). `OFXGRIP_SUPPORT_DIR` overrides
     the root. */
 std::filesystem::path defaultUserSupportDirectory(std::string_view pluginId);
+/*! The instance channel's folder, which every OfxGrip plug-in of the user shares:
+    `~/Library/Application Support/OfxGrip/Channel` on macOS, `%LOCALAPPDATA%\OfxGrip\Channel`
+    on Windows (machine state, kept out of the roaming profile), and `Channel` beside the
+    support folders on Linux. `OFXGRIP_SUPPORT_DIR` overrides the root. Introduced in
+    OfxGrip 0.5.0. */
+std::filesystem::path defaultChannelDirectory();
 
 /*! One bound parameter. */
 struct ParameterBinding {

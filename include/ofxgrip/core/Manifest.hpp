@@ -333,6 +333,19 @@ struct EffectManifest {
 	Error validate() const;
 	/*! Every parameter in declaration order with groups flattened, each child's `parent` set. */
 	std::vector<ParameterSpec> flattenedParameters() const;
+	/*! Applies each choice and toggle's target preset for its default to the declarations, as
+	    FxGrip's `applyTargetPresetDefaults:` does, so a new instance starts in the state the
+	    default selection describes. In declaration order:
+
+	    - values → the target's default;
+	    - flags → the target's host flags, in the `parseFlags` syntax;
+	    - tags → the target's tags, replaced;
+	    - meta → the target's meta entries;
+	    - labels → the target's label.
+
+	    A target key the manifest lacks is skipped. Returns the number of presets applied. The
+	    plug-in slot calls it once, at the first describe. Introduced in OfxGrip 0.5.0. */
+	std::size_t applyTargetPresetDefaults();
 	/*! The parameter with an ID, searching groups, or null. */
 	const ParameterSpec* find(ParameterId id) const noexcept;
 	/*! The parameter with a key, searching groups, or null. */

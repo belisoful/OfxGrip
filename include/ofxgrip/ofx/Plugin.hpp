@@ -14,6 +14,7 @@
 #include <ofxgrip/ofx/Effect.hpp>
 
 #include "ofxCore.h"
+#include "ofxParam.h"
 
 #include <memory>
 #include <mutex>
@@ -57,6 +58,8 @@ public:
 	OfxStatus mainEntry(int index, const char* action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs);
 	/*! The overlay interact's entry for a slot (phase 3). */
 	OfxStatus interactEntry(int index, const char* action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs);
+	/*! The custom-parameter interpolation entry for a slot. Introduced in OfxGrip 0.5.0. */
+	OfxStatus customInterpolation(int index, OfxParamSetHandle paramSet, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs);
 
 private:
 	PluginRegistry();
@@ -78,10 +81,16 @@ OfxStatus slotMainEntry(const char* action, const void* handle, OfxPropertySetHa
 {
 	return PluginRegistry::instance().mainEntry(N, action, handle, inArgs, outArgs);
 }
+template <int N>
+OfxStatus slotCustomInterpolation(OfxParamSetHandle paramSet, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs)
+{
+	return PluginRegistry::instance().customInterpolation(N, paramSet, inArgs, outArgs);
+}
 using SetHostFn = void (*)(OfxHost*);
 using MainEntryFn = OfxStatus (*)(const char*, const void*, OfxPropertySetHandle, OfxPropertySetHandle);
 SetHostFn setHostTrampoline(int index) noexcept;
 MainEntryFn mainEntryTrampoline(int index) noexcept;
+OfxCustomParamInterpFuncV1* customInterpolationTrampoline(int index) noexcept;
 }  // namespace detail
 
 OFXGRIP_NAMESPACE_END

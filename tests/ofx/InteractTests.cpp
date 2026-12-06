@@ -8,6 +8,7 @@
 #include <ofxgrip/minihost/MiniHost.hpp>
 #include <ofxgrip/ofx/GlFunctions.hpp>
 #include <ofxgrip/ofx/Interact.hpp>
+#include <ofxgrip/ofx/PointerButtons.hpp>
 #include <ofxgrip/ofx/Plugin.hpp>
 
 #include "ofxImageEffect.h"
@@ -253,10 +254,11 @@ TEST_F(Interact, AShrunkResolveProjectKeepsTheControlInFullSizeUnits)
 	instance_->props().setDoubles(kOfxImageEffectPropProjectExtent, {100, 50});
 	ASSERT_EQ(instance_->overlayDraw(0, {1.0, 1.0}), kOfxStatOK);
 	// The radius handle sits at the effect's (70, 50) with a half side of 4 px; the host draws
-	// it at half the coordinates.
+	// it at half the coordinates. Resolve's pixel scale is in full-size units, so 4 px are 2
+	// host units (Windows probe, 2026-12-06).
 	bool sawHandle = false;
 	for (const DrawCall& call : instance_->drawCalls()) {
-		if (call.op == "loop" && call.points.size() == 4 && call.points[0].x == 35 - 4 && call.points[0].y == 25 - 4) {
+		if (call.op == "loop" && call.points.size() == 4 && call.points[0].x == 35 - 2 && call.points[0].y == 25 - 2) {
 			sawHandle = true;
 		}
 	}
@@ -268,6 +270,43 @@ TEST_F(Interact, AShrunkResolveProjectKeepsTheControlInFullSizeUnits)
 	EXPECT_EQ(instance_->overlayPenMotion({27, 26.5}), kOfxStatOK);
 	EXPECT_EQ(instance_->overlayPenUp({27, 26.5}), kOfxStatOK);
 	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{53, 52}));
+}
+
+namespace {
+
+bool secondaryButtonHeld() noexcept
+{
+	return true;
+}
+
+}  // namespace
+
+TEST_F(Interact, OnNatronARightClickPassesToTheHost)
+{
+	// Q-NATRON-013: the pen-down states no button, so the overlay reads the system's.
+	start(HostOptions::natron());
+	setSecondaryPointerButtonProbe(&secondaryButtonHeld);
+	EXPECT_EQ(instance_->overlayPenDown({55, 55}), kOfxStatReplyDefault);
+	EXPECT_EQ(instance_->editDepth(), 0);
+	setSecondaryPointerButtonProbe(nullptr);
+	EXPECT_EQ(instance_->overlayPenDown({55, 55}), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayPenUp({55, 55}), kOfxStatOK);
+}
+
+TEST_F(Interact, APenDownDuringADragEndsTheDragTheHostLeftOpen)
+{
+	start();
+	EXPECT_EQ(instance_->overlayPenDown({55, 55}), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayPenMotion({58, 57}), kOfxStatOK);
+	EXPECT_EQ(instance_->editDepth(), 1);
+	// The pen-up never arrives. The next press ends the first drag and starts its own.
+	EXPECT_EQ(instance_->overlayPenDown({58, 57}), kOfxStatOK);
+	EXPECT_EQ(instance_->editDepth(), 1);
+	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{53, 52}));
+	EXPECT_EQ(instance_->overlayPenMotion({60, 60}), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayPenUp({60, 60}), kOfxStatOK);
+	EXPECT_EQ(instance_->editDepth(), 0);
+	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{55, 55}));
 }
 
 TEST_F(Interact, FallsBackToTheOpenGLInteractWithoutTheDrawSuite)
@@ -462,6 +501,9 @@ TEST(InteractArgs, ReadsAndClampsTheProperties)
 	EXPECT_EQ(defaults.pixelScale, (Point2D{1, 1}));
 	EXPECT_EQ(defaults.renderScale, (Point2D{1, 1}));
 	EXPECT_EQ(defaults.penPressure, 1.0);
+	// Q-NATRON-013: a pressure outside 0...1 reads as 1.
+	props.setDouble(kOfxInteractPropPenPressure, 1796547833.65);
+	EXPECT_EQ(readInteractArgs(PropertySet(PropSet::suite(), props.handle())).penPressure, 1.0);
 	// Q-OFX-ANY-005: the macOS mapping swaps Command and Control.
 	OverlayModifier modifier{};
 	EXPECT_TRUE(interactModifierForKey(kOfxKey_Control_L, false, modifier));

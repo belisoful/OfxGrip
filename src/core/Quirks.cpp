@@ -98,6 +98,7 @@ std::vector<QuirkInfo> makeRegistry()
 		{Quirk::ScreenPixelRatioProvided, "Q-NATRON-003", "ScreenPixelRatioProvided", "HiDPI", {{kNatron, kOpen, kOpen}}},
 		{Quirk::FullDynamicUi, "Q-NATRON-005", "FullDynamicUi", "parameters", {{kNatron, kOpen, kOpen}}},
 		{Quirk::MarkdownDescriptionsOK, "Q-NATRON-006", "MarkdownDescriptionsOK", "UI/dialogs", {{kNatron, kOpen, kOpen}}},
+		{Quirk::PenButtonUnreported, "Q-NATRON-013", "PenButtonUnreported", "overlays/interacts", {{kNatron, kOpen, kOpen}}},
 	};
 }
 

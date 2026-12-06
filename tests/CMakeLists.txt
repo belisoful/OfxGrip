@@ -27,8 +27,10 @@ add_executable(ofxgrip_core_tests
   core/ManifestJsonTests.cpp
   core/EventsTests.cpp
   core/ExtensionTests.cpp
+  core/ParameterExtensionTests.cpp
   core/HostProfileTests.cpp
   core/RenderSnapshotTests.cpp
+  core/SharedFileTests.cpp
   core/ImageTests.cpp
   core/ImageCompressionTests.cpp
   core/CompressedImageTests.cpp
@@ -38,6 +40,7 @@ add_executable(ofxgrip_core_tests
   core/PresetsTests.cpp
   core/InstanceChannelTests.cpp
   core/ChannelRelayTests.cpp
+  core/ChannelNudgeTests.cpp
   core/FrameDataTests.cpp
   core/I18nTests.cpp
   core/MenusTests.cpp
@@ -55,6 +58,7 @@ add_executable(ofxgrip_core_tests
   core/LicensingTests.cpp
   core/ColorGamutTests.cpp
   core/CurveTests.cpp
+  core/CustomInterpolationTests.cpp
   core/PathTests.cpp
   core/TimecodeTests.cpp
   core/UrlWhitelistTests.cpp

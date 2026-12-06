@@ -104,18 +104,19 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `Codec`, `Plist`, `Flags`, `Manifest`, `ManifestJson`, `Rules`, `Events`, `Extension`,
   `HostServices`, `HostProfile`, `Quirks`, `RenderSnapshot`, `Image`, `Parameters`,
   `MetaManager`, `Preset`, `Presets`, `FrameData`, `I18n`, `About`, `Debug`, `InstanceTracker`,
+  `SharedFile`, `ParameterExtension`,
   `Regression`, the kernel contract (`KernelLayout`, `KernelMetadata`, `KernelTile`,
   `KernelValues`, `KernelCatalog`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`Licensing`,
   `LicensingProviders`, `Watermark`, `Digest`), the inference seam (`Inference`,
   `InferenceDiskCache`), the value and math modules ported from FxGrip (`ColorGamut`,
-  `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`), the compressed image
+  `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`, `CustomInterpolation`), the compressed image
   (`ImageCompression`, `CompressedImage`), the instance channel (`InstanceChannel`,
-  `ChannelRelay`), and the framework
+  `ChannelRelay`, `ChannelNudge`), and the framework
   extensions (`MetaExtension`, `VisibilityExtension`, `VersioningExtension`,
   `AnalysisExtension`). These are the GripTruck candidates.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
   `Effect`, `KernelEffect`, `InferenceEffect`, `Interact`, `GlFunctions`, `RenderWatermark`,
-  `Analysis`, `Plugin`, `OfxHostServices`, `ResolveExtensions`.
+  `Analysis`, `Plugin`, `OfxHostServices`, `ResolveExtensions`, `PointerButtons`.
 - `include/ofxgrip/c/ofxgrip_c.h`, `src/c/` — the C contract. It is additive: a point release adds
   functions and never changes or removes one.
 - `rust/` — the Cargo workspace: `ofxgrip-sys` (raw bindings; links `OFXGRIP_BUILD_DIR` or builds

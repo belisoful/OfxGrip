@@ -79,18 +79,24 @@ the host libraries plan happens. `ofxgrip` is the OpenFX adapter and contains no
 
 | OpenFX action | What the adapter does | Events |
 | --- | --- | --- |
-| `setHost`, Load | Fetch and validate suites, build the `HostProfile`, log it, `EffectFactory::onLoad` | — |
-| Describe | Validate the manifest, lower the effect-level properties | — |
-| DescribeInContext | Lower clips and parameters for the context, append the hidden state parameter | — |
+| `setHost`, Load | Fetch and validate suites, build the `HostProfile`, log it, `EffectFactory::onLoad` | Load (describe bus) |
+| Describe | Once per slot let observers edit the parameter list and apply the default selections' target presets, validate the manifest, lower the effect-level properties | AddParameters, Describe (describe bus) |
+| DescribeInContext | Lower clips and parameters for the context, append the hidden state parameter; a vetoed parameter is left out | DescribeInContext, ApiParameterAddPre, ApiParameterAdd (describe bus) |
 | CreateInstance | Create the `Effect`, bind parameters and clips, load persistence, build the parameter model, load the framework extensions (versioning, meta, visibility), load the author's extensions, `onCreate`, flush | CreateInstance (versioning checks and migrates at −19, meta loads at −18, rules apply at −17), FinishSetup, AddedToDocument, Flush |
 | InstanceChanged | Map the name to an ID (unknown names ignored), `onInstanceChanged`, button clicks, flush | BeginInstanceChanged, InstanceChanged (target presets at −10, rules at 0), ParameterClicked, Flush (meta saves at −14), EndInstanceChanged |
 | SyncPrivateData | Re-apply the rules, commit the persistence blobs into the hidden state parameter | SyncPrivateData |
-| RoD, RoI, IsIdentity, ClipPreferences | Build a snapshot at the action time, call the hook, answer or reply default | — |
-| GetFramesNeeded | Build a snapshot at the action time, call `onFramesNeeded`, write each clip's ranges, skip a range the host does not state (Q-RESOLVE-037) | FramesNeeded |
+| RoD, RoI, IsIdentity, ClipPreferences | Build a snapshot at the action time, call the hook, post the event with the hook's answer, answer or reply default | RegionOfDefinition, RegionsOfInterest, IsIdentity, ClipPreferences |
+| GetFramesNeeded | Build a snapshot at the action time, call `onFramesNeeded`, post the event with its answer, write each clip's ranges, skip a range the host does not state (Q-RESOLVE-037) | FramesNeeded |
 | Begin/EndSequenceRender | Hooks | BeginSequenceRender, EndSequenceRender |
 | Render | Build the snapshot (timed reads + `onBuildSnapshot` + `BuildSnapshot`), fetch output and inputs (RAII; `MTLBuffer` handles when the host enabled Metal), validate depth, install the other-time fetcher, `render(RenderContext&)` | BuildSnapshot, Render |
 | DestroyInstance | Unload extensions, delete the effect | DestroyInstance (reverse order) |
+| Unload | `EffectFactory::onUnload`, release GPU state after the binary's last plug-in | Unload (describe bus, reverse order) |
 | Anything else | `kOfxStatReplyDefault` | — |
+
+OpenFX describes a plug-in on a descriptor, before any instance exists. The describe-time events
+post on the factory's describe bus (`EffectFactory::describeBus`), once per registry slot. Every
+other event posts on the instance's bus. An observer of a geometry event sees the effect hook's
+answer and may change it.
 
 ## Rules the code enforces
 
@@ -143,6 +149,13 @@ look one up; `parameters().roots()`, `children()`, `descendants()`, and `withTag
 Tags and meta read from the instance's `MetaManager` when the meta extension is loaded and from the
 manifest record otherwise; writes need the manager.
 
+A custom parameter holds text. A host that animates custom parameters asks the plug-in for the
+value between two keyframes through the callback the descriptor declares on each animating
+custom parameter. The plug-in slot finds the instance by its parameter set and calls
+`Effect::interpolateCustom`, whose default (`interpolateCustomText`) blends base64 dictionaries,
+paths, and curve sets and holds any other text. A host without custom animation, or a slot
+without the callback, declares the parameter static.
+
 ## The framework extensions (phase 1)
 
 | Extension | Owns | Events and priorities |
@@ -157,6 +170,12 @@ manifest record otherwise; writes need the manager.
 | `InstanceTrackerExtension`, `RegressionExtension` | The process-wide instance registry (`trackInstances`) and the development-time manifest checks (`regression`). | load, DestroyInstance |
 
 The author's extensions load after these, so they observe a current parameter model.
+
+A `ParameterExtension` is an author's extension that owns one parameter, as FxGrip's
+`FxGripParameterExtension` does. Its `declaration()` is the parameter tagged
+`extension:<name>`, which the factory appends in `augmentManifest`. At load the extension binds
+to the instance's parameter, or declines when the host left it out. `ToggleExtension` and
+`CustomExtension` read and write a toggle and a custom text or dictionary.
 
 ## Presets (phase 2)
 
@@ -180,7 +199,9 @@ presets control's Save row captures values only, as FxGrip's does.
 ## The instance channel
 
 `ChannelMailbox` is the folder a companion process and the live instances share:
-`<support>/Channel/` beside every plug-in's support folder (`PathService::channelDirectory`).
+`OfxGrip/Channel/` beside the plug-ins' support folders, and under `%LOCALAPPDATA%` on Windows
+(`PathService::channelDirectory`, `defaultChannelDirectory`). Windows readers and writers go
+through `SharedFile`, so a reader never blocks a replace.
 It holds one record per live instance under `Instances/`, the companion's presence in
 `Companion.plist`, an inbox per plug-in UUID under `Inbox/`, and the `Outbox/`. A message carries
 a preset in its `.fxpreset` dictionary form. Every file is an XML property list written to a
@@ -193,6 +214,14 @@ host's thread during `InstanceChanged` and `SyncPrivateData`, each inside an `Ed
 message addressed to the instance is removed after it applies. A message for every instance
 stays in the inbox, and each instance applies it once. The link status (unavailable, idle,
 connected) goes to the String or Status parameter the `channelStatus` property names.
+
+A host calls an instance only when something changes, so an inbox message waits for the next
+callback. The `channel` property also declares a hidden integer, `ofxgrip_channel`. On
+Resolve's Fusion page a script changes it through `tool:SetInput`, and the change raises
+`InstanceChanged`. `writeResolveChannelNudgeScript` writes that script into Resolve's
+`Fusion/Scripts/Utility` folder, where Workspace > Scripts lists it. Resolve's scripting API
+reaches no OpenFX parameter on the Edit or Color page, so instances there apply their inbox at
+their next callback.
 
 ## Analysis (phase 2)
 
@@ -376,8 +405,8 @@ pixel-buffer output becomes an image with the bottom row first.
 The codec IDs match FxGrip's. OfxGrip builds in LZ4, written from the block format's public
 specification, so a payload decodes the same on every platform. Before LZ4 the built-in codec
 takes a horizontal delta per channel and groups each component's bytes by significance. Every
-other codec comes from an `ImageCodec` a provider registers with `ImageCodecs`. The Mac companion
-is the place for ImageIO's JPEG, HEIC, and AVIF. An image whose codec is unavailable, fails, or
+other codec comes from an `ImageCodec` a provider registers with `ImageCodecs`. The Mac platform
+module registers ImageIO's JPEG, HEIC, and AVIF, and the Windows module registers WIC's. An image whose codec is unavailable, fails, or
 does not shrink the pixels stores them verbatim. `envelopeCompress` wraps any byte payload with
 the codec and length, for state blobs.
 

@@ -97,15 +97,45 @@ std::vector<double> Param::numericValueAt(Time time) const
 
 std::string Param::stringValueAt(Time time) const
 {
-	std::lock_guard<std::mutex> lock(mutex_);
-	if (textKeys_.empty()) {
-		return text_;
+	Time leftTime = 0;
+	Time rightTime = 0;
+	std::string left;
+	std::string right;
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (textKeys_.empty()) {
+			return text_;
+		}
+		auto upper = textKeys_.upper_bound(time);
+		if (upper == textKeys_.begin()) {
+			return upper->second;
+		}
+		auto lower = std::prev(upper);
+		if (upper == textKeys_.end() || lower->first == time || type_ != kOfxParamTypeCustom) {
+			return lower->second;
+		}
+		leftTime = lower->first;
+		rightTime = upper->first;
+		left = lower->second;
+		right = upper->second;
 	}
-	auto upper = textKeys_.upper_bound(time);
-	if (upper == textKeys_.begin()) {
-		return upper->second;
+	// A custom parameter between two keys asks the plug-in, as OpenFX hosts do.
+	auto* interpolate = reinterpret_cast<OfxCustomParamInterpFuncV1*>(props_.getPointer(kOfxParamPropCustomInterpCallbackV1));
+	if (interpolate == nullptr || owner_ == nullptr) {
+		return left;
 	}
-	return std::prev(upper)->second;
+	PropSet in;
+	PropSet out;
+	in.setString(kOfxPropName, name_);
+	in.setDouble(kOfxPropTime, time);
+	in.setStrings(kOfxParamPropCustomValue, {left, right});
+	in.setDoubles(kOfxParamPropInterpolationTime, {leftTime, rightTime});
+	in.setDouble(kOfxParamPropInterpolationAmount, (time - leftTime) / (rightTime - leftTime));
+	out.setString(kOfxParamPropCustomValue, left);
+	if (interpolate(owner_->handle(), in.handle(), out.handle()) != kOfxStatOK) {
+		return left;
+	}
+	return out.getString(kOfxParamPropCustomValue, left);
 }
 
 void Param::setNumericValue(const std::vector<double>& value)

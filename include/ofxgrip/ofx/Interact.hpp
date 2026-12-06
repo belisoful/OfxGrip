@@ -159,6 +159,8 @@ private:
 	OfxStatus draw(const InteractArgs& args);
 	OfxStatus pen(Action action, const InteractArgs& args);
 	OfxStatus key(Action action, const InteractArgs& args);
+	/*! Closes the drag's edit, flushing when the drag changed anything. */
+	void endEdit();
 
 	Effect& effect_;
 	EffectOverlayParameters parameters_;

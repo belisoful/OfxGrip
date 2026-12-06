@@ -53,3 +53,21 @@ TEST(Descriptor, FrameworkParametersAreHiddenState)
 	EXPECT_TRUE(extras[0].appFlags.has(AppFlag::NoState));
 	EXPECT_FALSE(extras[0].hasState());
 }
+
+TEST(Descriptor, TheChannelPropertyAddsTheHiddenNudgeInteger)
+{
+	EffectManifest m;
+	m.properties["channel"] = Value(true);
+	const std::vector<ParameterSpec> extras = frameworkParameters(m);
+	ASSERT_EQ(extras.size(), 2u);
+	const ParameterSpec& channel = extras[0];
+	EXPECT_EQ(channel.id, kParameterIdChannel);
+	EXPECT_EQ(channel.key, kChannelParameterKey);
+	EXPECT_EQ(channel.type, ParameterType::Int);
+	EXPECT_TRUE(channel.hostFlags.has(HostFlag::Hidden));
+	EXPECT_TRUE(channel.hostFlags.has(HostFlag::NotAnimatable));
+	EXPECT_TRUE(channel.hostFlags.has(HostFlag::NoEvaluateOnChange));
+	EXPECT_TRUE(channel.hostFlags.has(HostFlag::NoUndo));
+	EXPECT_TRUE(channel.appFlags.has(AppFlag::PresetNoValue));
+	EXPECT_TRUE(isReservedParameterId(channel.id));
+}

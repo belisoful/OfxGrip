@@ -113,6 +113,14 @@ struct ClipPreferences {
 	bool frameVarying{false};
 };
 
+/*! `ClipPreferences`, after the effect's hook. An observer may edit `preferences` and set
+    `handled`. Introduced in OfxGrip 0.5.0. */
+struct ClipPreferencesEvent : Event {
+	explicit ClipPreferencesEvent(ClipPreferences& answers) : Event(EventId::ClipPreferences), preferences(answers) {}
+	ClipPreferences& preferences;
+	bool handled{false};
+};
+
 /*! The effect base. */
 class Effect : public EffectHost {
 public:
@@ -203,6 +211,14 @@ public:
 	    adapter creates it with the host's overlay interact and destroys it with the interact
 	    (phase 3). The default returns none, which draws nothing. */
 	virtual std::unique_ptr<OverlayControl> createOverlay(OverlayParameters& parameters);
+	/*! A custom parameter's text between two keyframes, for a host that animates custom
+	    parameters (`HostCapabilities::supportsCustomAnimation`). `amount` runs from 0 at the
+	    `left` keyframe to 1 at the `right` one, and `time` is the frame asked for. The default
+	    returns `interpolateCustomText(left, right, amount)`, which blends OfxGrip's dictionary,
+	    path, and curve-set values and holds any other text. The host calls it on any thread,
+	    including during a render, so an override reads no instance state that changes.
+	    Introduced in OfxGrip 0.5.0. */
+	virtual std::string interpolateCustom(const ParameterSpec& spec, std::string_view left, std::string_view right, double amount, Time time) const;
 
 	/*! Adapter entry points. */
 	void attach(std::unique_ptr<OfxHostServices> services, const CreateInstanceArgs& args);
@@ -249,8 +265,24 @@ public:
 	/*! The licensing provider the plug-in's instances share, created once from the manifest's
 	    declaration through the registry. A store adapter overrides this to hand out its own. */
 	virtual std::shared_ptr<LicensingProvider> licensingProvider();
+	/*! The bus for the events that come before any instance exists. OpenFX describes a plug-in
+	    on a descriptor, so these post here, once per registry slot, and never on an instance
+	    bus. Subscribe in the factory's constructor.
+
+	    - `Load` and `Unload`, around the host's load and unload actions (`Unload` in reverse
+	      priority).
+	    - `AddParameters` (a `ManifestEvent`), once per slot before the first describe.
+	      Observers may append or edit the parameters the instances then bind to.
+	    - `Describe` and `DescribeInContext` (a `DescribeEvent`).
+	    - `ApiParameterAddPre` and `ApiParameterAdd` (an `ApiEvent` with `spec`), around each
+	      parameter's definition in a context. A veto of the first leaves the parameter out.
+
+	    A veto of `Load`, `AddParameters`, `Describe`, or `DescribeInContext` fails the action.
+	    Introduced in OfxGrip 0.5.0. */
+	EventBus& describeBus() noexcept { return describeBus_; }
 
 private:
+	EventBus describeBus_;
 	std::shared_ptr<LicensingProvider> licensingProvider_;
 	bool licensingProviderCreated_{false};
 	std::mutex licensingMutex_;

@@ -73,6 +73,8 @@ enum class EventId : std::uint8_t {
 	ApiSetFlags,
 	ApiSetOptionsPre,
 	ApiSetOptions,
+	ApiSetRangePre,        /*!< Introduced in OfxGrip 0.5.0. */
+	ApiSetRange,           /*!< Introduced in OfxGrip 0.5.0. */
 
 	Count,
 };
@@ -138,7 +140,10 @@ struct ChangeEvent : Event {
 
 /*! The API-traffic events. `parameter` is the affected parameter. For value events `time` is
     the read or write time and `value` the value; for label events `label`; for flag events
-    `hostFlags`; for option events `options`. A `…Pre` observer rewrites the mutable members. */
+    `hostFlags`; for option events `options`; for range events `minimum`, `maximum`, and
+    `display` (true for the slider range). A `…Pre` observer rewrites the mutable members.
+    `ApiParameterAddPre` and `ApiParameterAdd` post at describe on the factory's describe bus,
+    with `spec` naming the parameter; a veto of the first leaves the parameter out. */
 struct ApiEvent : Event {
 	ApiEvent(EventId eventId, ParameterId parameterId) : Event(eventId), parameter(parameterId) {}
 	ParameterId parameter;
@@ -147,7 +152,50 @@ struct ApiEvent : Event {
 	std::string label;
 	HostFlags hostFlags;
 	std::vector<ChoiceOption> options;
+	std::vector<double> minimum;  /*!< Introduced in OfxGrip 0.5.0. */
+	std::vector<double> maximum;  /*!< Introduced in OfxGrip 0.5.0. */
+	bool display{false};          /*!< Introduced in OfxGrip 0.5.0. */
 	const ParameterSpec* spec{nullptr};
+};
+
+/*! `Describe` and `DescribeInContext`, on the factory's describe bus. `context` is the context
+    being described, or the manifest's kind for `Describe`. Introduced in OfxGrip 0.5.0. */
+struct DescribeEvent : Event {
+	DescribeEvent(EventId eventId, EffectKind kind) : Event(eventId), context(kind) {}
+	EffectKind context;
+};
+
+/*! `RegionOfDefinition` and `RegionsOfInterest`, after the effect's hook. `handled` and the
+    answer start as the effect left them; an observer may change the answer and set `handled`.
+    Coordinates are canonical, at the effect's render scale. Introduced in OfxGrip 0.5.0. */
+struct RegionEvent : Event {
+	RegionEvent(EventId eventId, Time when, Point2D scale) : Event(eventId), time(when), renderScale(scale) {}
+	Time time;
+	Point2D renderScale;
+	RectD regionOfInterest;                /*!< `RegionsOfInterest`: the region asked for. */
+	bool handled{false};
+	RectD regionOfDefinition;              /*!< `RegionOfDefinition`: the answer. */
+	std::map<std::string, RectD> regions;  /*!< `RegionsOfInterest`: the answer per clip. */
+};
+
+/*! `FramesNeeded`, after the effect's hook. An observer may change `frames` and set
+    `handled`. Introduced in OfxGrip 0.5.0. */
+struct FramesEvent : Event {
+	FramesEvent(Time when) : Event(EventId::FramesNeeded), time(when) {}  // NOLINT(google-explicit-constructor)
+	Time time;
+	bool handled{false};
+	std::map<std::string, std::vector<FrameRange>> frames;
+};
+
+/*! `IsIdentity`, after the effect's hook. An observer may set `identity` and name the source
+    `clip` and `sourceTime`. Introduced in OfxGrip 0.5.0. */
+struct IdentityEvent : Event {
+	IdentityEvent(Time when, Point2D scale) : Event(EventId::IsIdentity), time(when), renderScale(scale), sourceTime(when) {}
+	Time time;
+	Point2D renderScale;
+	bool identity{false};
+	std::string clip;
+	Time sourceTime;
 };
 
 class RenderSnapshotBuilder;

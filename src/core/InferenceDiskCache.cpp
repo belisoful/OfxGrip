@@ -4,6 +4,7 @@
 
 #include <ofxgrip/core/Codec.hpp>
 #include <ofxgrip/core/Digest.hpp>
+#include <ofxgrip/core/SharedFile.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -305,11 +306,9 @@ Error InferenceDiskCache::store(const std::string& key, const ImageView& image)
 			return Error::make(ErrorCode::Failed, "The inference cache could not write a file").with("path", temporary.string());
 		}
 	}
-	std::filesystem::rename(temporary, target, ec);
-	if (ec) {
-		const std::string why = ec.message();
+	if (Error e = replaceFile(temporary, target)) {
 		std::filesystem::remove(temporary, ec);
-		return Error::make(ErrorCode::Failed, "The inference cache could not place a file", why).with("path", target.string());
+		return Error::make(ErrorCode::Failed, "The inference cache could not place a file", e.describe()).with("path", target.string());
 	}
 	impl_->trim();
 	return Error::none();

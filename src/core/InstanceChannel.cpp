@@ -2,10 +2,11 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/InstanceChannel.hpp>
 
+#include <ofxgrip/core/SharedFile.hpp>
+
 #include <algorithm>
 #include <chrono>
 #include <fstream>
-#include <sstream>
 #include <system_error>
 
 #if defined(_WIN32)
@@ -82,15 +83,23 @@ double realAt(const PlistValue& plist, const char* key)
 	return v == nullptr ? 0.0 : v->toDouble(0.0);
 }
 
+std::string reasonOf(const Error& error)
+{
+	for (const auto& [key, value] : error.context()) {
+		if (key == "reason") {
+			return value;
+		}
+	}
+	return error.describe();
+}
+
 bool readPlistFile(const std::filesystem::path& file, PlistValue& out)
 {
-	std::ifstream in(file, std::ios::binary);
-	if (!in) {
+	std::string text;
+	if (!readSharedFile(file, text)) {
 		return false;
 	}
-	std::stringstream buffer;
-	buffer << in.rdbuf();
-	return parsePlist(buffer.str(), out).ok();
+	return parsePlist(text, out).ok();
 }
 
 /*! The message and record files in a folder, skipping temporary files. */
@@ -277,11 +286,10 @@ Error ChannelMailbox::write(const std::filesystem::path& file, const PlistValue&
 			return Error::make(ErrorCode::Failed, "The channel file cannot be written").with("path", temporary.string());
 		}
 	}
-	std::filesystem::rename(temporary, file, ec);
-	if (ec) {
+	if (Error e = replaceFile(temporary, file)) {
 		std::error_code ignored;
 		std::filesystem::remove(temporary, ignored);
-		return Error::make(ErrorCode::Failed, "The channel file cannot be replaced").with("path", file.string()).with("reason", ec.message());
+		return Error::make(ErrorCode::Failed, "The channel file cannot be replaced").with("path", file.string()).with("reason", reasonOf(e));
 	}
 	return Error::none();
 }

@@ -42,6 +42,11 @@ inline constexpr std::string_view kChannelMessageApply = "apply";
 /*! The message kind for a preset an instance published for a companion. */
 inline constexpr std::string_view kChannelMessageExport = "export";
 
+/*! The OpenFX name of the hidden integer a companion changes to wake an instance. */
+inline constexpr const char* kChannelNudgeParameterKey = "ofxgrip_channel";
+/*! The nudge integer counts up and wraps at this modulus. */
+inline constexpr int kChannelNudgeModulus = 1000000;
+
 /*! Milliseconds since the Unix epoch. */
 std::int64_t channelNow();
 /*! The running process's identifier. */

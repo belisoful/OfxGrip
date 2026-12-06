@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <set>
 #include <cmath>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -320,6 +321,12 @@ std::vector<ParameterSpec> frameworkParameters(const EffectManifest& manifest, b
 		out.push_back(licenseStatusParameter(kParameterIdLicenseStatus, kLicenseStatusParameterKey));
 		out.push_back(licensingMenuParameter(manifest.licensing, provider.get(), kParameterIdLicensingMenu, kLicensingMenuParameterKey));
 	}
+	if (manifest.property("channel", false)) {
+		ParameterSpec channel = ParameterSpec::intParam(kParameterIdChannel, kChannelParameterKey, "OfxGrip Channel", 0, 0, kChannelNudgeModulus - 1);
+		channel.hostFlags = HostFlag::Hidden | HostFlag::NotAnimatable | HostFlag::NoEvaluateOnChange | HostFlag::NoUndo;
+		channel.appFlags = AppFlag::PresetNoValue | AppFlag::PresetNoTags | AppFlag::PresetNoMeta | AppFlag::NoDebug;
+		out.push_back(std::move(channel));
+	}
 	ParameterSpec state = ParameterSpec::stringParam(kParameterIdInstanceState, kInstanceStateParameterKey, "OfxGrip State", "");
 	state.hostFlags = HostFlag::Hidden | HostFlag::NotAnimatable | HostFlag::NoEvaluateOnChange | HostFlag::NoUndo;
 	state.appFlags = AppFlag::NoState | AppFlag::PresetNoValue | AppFlag::PresetNoTags | AppFlag::PresetNoMeta;
@@ -462,6 +469,7 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 		keysById[spec.id] = spec.key;
 	}
 	std::vector<std::string> topLevel;
+	std::set<ParameterId> vetoed;
 	for (const ParameterSpec& spec : flat) {
 		if (excludedOnHost(spec, profile)) {
 			report.omitted.push_back(spec.key + " (excluded on " + std::string(toString(profile.family)) + ")");
@@ -471,6 +479,15 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 		if (ofxType == nullptr) {
 			report.omitted.push_back(spec.key + " (" + std::string(toString(spec.type)) + " has no OpenFX form)");
 			continue;
+		}
+		if (lowering.bus != nullptr) {
+			ApiEvent pre(EventId::ApiParameterAddPre, spec.id);
+			pre.spec = &spec;
+			if (Error e = lowering.bus->post(pre)) {
+				report.omitted.push_back(spec.key + " (vetoed: " + e.message() + ")");
+				vetoed.insert(spec.id);
+				continue;
+			}
 		}
 		OfxPropertySetHandle paramHandle = nullptr;
 		if (suites.parameter->paramDefine(paramSet, ofxType, spec.key.c_str(), &paramHandle) != kOfxStatOK || paramHandle == nullptr) {
@@ -484,7 +501,7 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 		if (!spec.hint.empty()) {
 			props.trySetString(kOfxParamPropHint, sanitizeLabel(spec.hint, false), &report.rejectedProperties);
 		}
-		if (spec.parent != kParameterIdRoot) {
+		if (spec.parent != kParameterIdRoot && vetoed.count(spec.parent) == 0) {
 			auto parentKey = keysById.find(spec.parent);
 			if (parentKey != keysById.end()) {
 				props.trySetString(kOfxParamPropParent, parentKey->second, &report.rejectedProperties);
@@ -498,8 +515,13 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 		const bool displayOnly = spec.type == ParameterType::Status || spec.type == ParameterType::Capsule || spec.type == ParameterType::Progress || spec.type == ParameterType::Banner || spec.type == ParameterType::Divider;
 		props.trySetInt(kOfxParamPropSecret, hidden ? 1 : 0, &report.rejectedProperties);
 		props.trySetInt(kOfxParamPropEnabled, spec.hostFlags.has(HostFlag::Disabled) || displayOnly ? 0 : 1, &report.rejectedProperties);
+		bool animates = animatesOnHost(spec, profile);
+		if (animates && std::string_view(ofxType) == kOfxParamTypeCustom) {
+			// OpenFX requires the interpolation callback on an animating custom parameter.
+			animates = lowering.customInterpolation != nullptr && props.setPointer(kOfxParamPropCustomInterpCallbackV1, reinterpret_cast<void*>(lowering.customInterpolation)).ok();
+		}
 		// Q-RESOLVE-015: `animates` is written for every parameter.
-		props.trySetInt(kOfxParamPropAnimates, animatesOnHost(spec, profile) ? 1 : 0, &report.rejectedProperties);
+		props.trySetInt(kOfxParamPropAnimates, animates ? 1 : 0, &report.rejectedProperties);
 		props.trySetInt(kOfxParamPropPersistant, spec.hostFlags.has(HostFlag::DontSave) ? 0 : 1, &report.rejectedProperties);
 		props.trySetInt(kOfxParamPropEvaluateOnChange, spec.hostFlags.has(HostFlag::NoEvaluateOnChange) ? 0 : 1, &report.rejectedProperties);
 		props.trySetInt(kOfxParamPropCanUndo, spec.hostFlags.has(HostFlag::NoUndo) ? 0 : 1, &report.rejectedProperties);
@@ -555,6 +577,11 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 			return e;
 		}
 		report.declaredNames[spec.id] = spec.key;
+		if (lowering.bus != nullptr) {
+			ApiEvent added(EventId::ApiParameterAdd, spec.id);
+			added.spec = &spec;
+			lowering.bus->post(added);
+		}
 	}
 
 	if (profile.capabilities.maxPages > 0 && !topLevel.empty()) {

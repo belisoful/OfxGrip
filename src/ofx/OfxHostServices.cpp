@@ -133,6 +133,19 @@ std::filesystem::path defaultUserSupportDirectory(std::string_view pluginId)
 #endif
 }
 
+std::filesystem::path defaultChannelDirectory()
+{
+	if (const char* override = std::getenv("OFXGRIP_SUPPORT_DIR"); override != nullptr && *override != '\0') {
+		return std::filesystem::path(override) / "Channel";
+	}
+#if defined(_WIN32)
+	if (const char* local = std::getenv("LOCALAPPDATA")) {
+		return std::filesystem::path(local) / "OfxGrip" / "Channel";
+	}
+#endif
+	return defaultUserSupportDirectory("Channel");
+}
+
 // ---- FileLogger ---------------------------------------------------------------------------------
 
 FileLogger::FileLogger(std::string name) : name_(std::move(name))
@@ -390,12 +403,12 @@ struct OfxHostServices::Impl {
 
 		Error setRange(ParameterId id, const std::vector<double>& minimum, const std::vector<double>& maximum) override
 		{
-			return writeRange(id, kOfxParamPropMin, kOfxParamPropMax, minimum, maximum);
+			return postedRange(id, false, minimum, maximum);
 		}
 
 		Error setDisplayRange(ParameterId id, const std::vector<double>& minimum, const std::vector<double>& maximum) override
 		{
-			return writeRange(id, kOfxParamPropDisplayMin, kOfxParamPropDisplayMax, minimum, maximum);
+			return postedRange(id, true, minimum, maximum);
 		}
 
 		Error keyframeCount(ParameterId id, int& out) override
@@ -451,6 +464,34 @@ struct OfxHostServices::Impl {
 		Error wrongPhase() const
 		{
 			return Error::make(ErrorCode::WrongPhase, "Parameter writes are not allowed in this phase").with("phase", std::string(toString(outer_.phase())));
+		}
+
+		/*! A range write between `ApiSetRangePre`, whose observers may rewrite or veto it, and
+		    `ApiSetRange`. */
+		Error postedRange(ParameterId id, bool display, const std::vector<double>& minimum, const std::vector<double>& maximum)
+		{
+			const ParameterBinding* b = outer_.binding(id);
+			if (b == nullptr) {
+				return notFound(id);
+			}
+			ApiEvent pre(EventId::ApiSetRangePre, id);
+			pre.spec = &b->spec;
+			pre.display = display;
+			pre.minimum = minimum;
+			pre.maximum = maximum;
+			if (Error e = outer_.bus().post(pre)) {
+				return e;
+			}
+			if (Error e = display ? writeRange(id, kOfxParamPropDisplayMin, kOfxParamPropDisplayMax, pre.minimum, pre.maximum) : writeRange(id, kOfxParamPropMin, kOfxParamPropMax, pre.minimum, pre.maximum)) {
+				return e;
+			}
+			ApiEvent post(EventId::ApiSetRange, id);
+			post.spec = &b->spec;
+			post.display = display;
+			post.minimum = pre.minimum;
+			post.maximum = pre.maximum;
+			outer_.bus().post(post);
+			return Error::none();
 		}
 
 		Error writeRange(ParameterId id, const char* minName, const char* maxName, const std::vector<double>& minimum, const std::vector<double>& maximum)
@@ -990,6 +1031,7 @@ struct OfxHostServices::Impl {
 		std::filesystem::path cacheDirectory() override { return defaultCacheDirectory(outer_.identity().pluginId); }
 		std::filesystem::path userSupportDirectory() override { return defaultUserSupportDirectory(outer_.identity().pluginId); }
 		std::filesystem::path logDirectory() override { return defaultLogDirectory(); }
+		std::filesystem::path channelDirectory() override { return defaultChannelDirectory(); }
 		bool openUrl(std::string_view url) override { return launch(std::string(url), false); }
 		bool reveal(const std::filesystem::path& path) override { return launch(path.string(), true); }
 

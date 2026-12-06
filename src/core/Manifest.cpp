@@ -6,6 +6,7 @@
 
 #include <array>
 #include <functional>
+#include <map>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -601,6 +602,82 @@ std::vector<ParameterSpec> EffectManifest::flattenedParameters() const
 	std::vector<ParameterSpec> out;
 	flattenInto(parameters, kParameterIdRoot, out);
 	return out;
+}
+
+namespace {
+
+void collectSpecs(std::vector<ParameterSpec>& specs, std::vector<ParameterSpec*>& order, std::map<std::string, ParameterSpec*, std::less<>>& byKey)
+{
+	for (ParameterSpec& spec : specs) {
+		order.push_back(&spec);
+		byKey[spec.key] = &spec;
+		collectSpecs(spec.children, order, byKey);
+	}
+}
+
+void applyPresetDefaults(const TargetPreset& preset, const std::map<std::string, ParameterSpec*, std::less<>>& byKey)
+{
+	auto target = [&byKey](const std::string& key) -> ParameterSpec* {
+		auto it = byKey.find(key);
+		return it == byKey.end() ? nullptr : it->second;
+	};
+	for (const auto& [key, value] : preset.values) {
+		if (ParameterSpec* spec = target(key)) {
+			spec->defaultValue = value;
+		}
+	}
+	for (const auto& [key, edits] : preset.flags) {
+		if (ParameterSpec* spec = target(key)) {
+			spec->hostFlags = parseFlags(edits, spec->hostFlags, {}).host;
+		}
+	}
+	for (const auto& [key, tags] : preset.tags) {
+		if (ParameterSpec* spec = target(key)) {
+			spec->tags = tags;
+		}
+	}
+	for (const auto& [key, entries] : preset.meta) {
+		if (ParameterSpec* spec = target(key)) {
+			for (const auto& [name, value] : entries) {
+				spec->meta[name] = value;
+			}
+		}
+	}
+	for (const auto& [key, label] : preset.labels) {
+		if (ParameterSpec* spec = target(key)) {
+			spec->label = label;
+		}
+	}
+}
+
+}  // namespace
+
+std::size_t EffectManifest::applyTargetPresetDefaults()
+{
+	std::vector<ParameterSpec*> order;
+	std::map<std::string, ParameterSpec*, std::less<>> byKey;
+	collectSpecs(parameters, order, byKey);
+	std::size_t applied = 0;
+	for (ParameterSpec* spec : order) {
+		if (spec->targetPresets.empty()) {
+			continue;
+		}
+		const bool choice = spec->type == ParameterType::Menu || spec->type == ParameterType::Presets;
+		const bool toggle = spec->type == ParameterType::Toggle || spec->type == ParameterType::Switch;
+		if (!choice && !toggle) {
+			continue;
+		}
+		const std::string option = choice ? std::string(spec->optionKey(spec->defaultValue.toInt(-1))) : std::string(spec->defaultValue.toBool() ? "true" : "false");
+		auto it = spec->targetPresets.find(option);
+		if (it == spec->targetPresets.end()) {
+			continue;
+		}
+		// A preset may rewrite its own selector; apply a copy.
+		const TargetPreset preset = it->second;
+		applyPresetDefaults(preset, byKey);
+		++applied;
+	}
+	return applied;
 }
 
 const ParameterSpec* EffectManifest::find(ParameterId id) const noexcept

@@ -102,7 +102,15 @@ struct ParsedFlags {
 	HostFlags host;
 	AppFlags app;
 	std::vector<std::string> unknown;  /*!< Names that matched neither set. */
+	/*! FxPlug flag names with no OpenFX counterpart, accepted so an FxGrip configuration ports
+	    unchanged and dropped: `dontdisplay` (Final Cut Pro's dashboard), `curveeditorhidden`
+	    (Motion's keyframe editor), and `dontremapcolors` (OpenFX defines no colour management
+	    of parameter values). Introduced in OfxGrip 0.5.0. */
+	std::vector<std::string> ignored;
 };
+
+/*! Whether a name is an FxPlug flag OfxGrip accepts and drops. Introduced in OfxGrip 0.5.0. */
+bool isIgnoredFxPlugFlag(std::string_view name) noexcept;
 
 /*! Parses a list of flag names. A bare or `+`-prefixed name sets its flag; a `-`-prefixed name
     clears it. The parse starts from `initial`, so a list can adjust defaults. */

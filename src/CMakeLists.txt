@@ -24,6 +24,7 @@ add_library(ofxgrip_core STATIC
   core/Quirks.cpp
   core/HostProfile.cpp
   core/RenderSnapshot.cpp
+  core/SharedFile.cpp
   core/Image.cpp
   core/ImageCompression.cpp
   core/CompressedImage.cpp
@@ -32,6 +33,7 @@ add_library(ofxgrip_core STATIC
   core/Presets.cpp
   core/InstanceChannel.cpp
   core/ChannelRelay.cpp
+  core/ChannelNudge.cpp
   core/About.cpp
   core/Debug.cpp
   core/FrameData.cpp
@@ -55,6 +57,8 @@ add_library(ofxgrip_core STATIC
   core/OverlayPoint.cpp
   core/ColorGamut.cpp
   core/Curve.cpp
+  core/CustomInterpolation.cpp
+  core/ParameterExtension.cpp
   core/Path.cpp
   core/Timecode.cpp
   core/UrlWhitelist.cpp
@@ -191,6 +195,7 @@ add_library(ofxgrip STATIC
   ofx/KernelEffect.cpp
   ofx/GlFunctions.cpp
   ofx/Interact.cpp
+  ofx/PointerButtons.cpp
   ofx/RenderWatermark.cpp
   ofx/InferenceEffect.cpp
   ofx/Plugin.cpp)
@@ -213,9 +218,9 @@ endif()
 # The OpenGL overlay fallback. macOS and Windows ship OpenGL with the system. Elsewhere the
 # library is opened at run time, so a plug-in loads on a machine without it.
 if(APPLE)
-  target_link_libraries(ofxgrip PRIVATE "-framework OpenGL")
+  target_link_libraries(ofxgrip PRIVATE "-framework OpenGL" "-framework CoreGraphics")
 elseif(WIN32)
-  target_link_libraries(ofxgrip PRIVATE opengl32)
+  target_link_libraries(ofxgrip PRIVATE opengl32 user32)
 else()
   target_link_libraries(ofxgrip PRIVATE ${CMAKE_DL_LIBS})
 endif()
