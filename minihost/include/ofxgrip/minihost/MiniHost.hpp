@@ -74,6 +74,7 @@ struct HostOptions {
 	bool renderDespiteIdentity{false};         /*!< Q-RESOLVE-027 */
 	bool noPluginHandleOnInstance{false};      /*!< Q-RESOLVE-014 */
 	bool changeInsideParamSet{false};          /*!< Q-RESOLVE-039: `paramSetValue` delivers `instanceChanged` before it returns. */
+	bool framesNeededSkipsUnconnected{false};  /*!< Q-RESOLVE-037: frames-needed has no range property for an unconnected clip. */
 	/*! The OpenFX 1.5 colour management style the host description offers, for example
 	    `OfxImageEffectColourManagementFull`. Empty offers none (Q-RESOLVE-028). */
 	std::string colourManagementStyle;
@@ -184,6 +185,9 @@ public:
 
 	/*! Connects an input clip to an image. */
 	void setInput(const std::string& clip, std::shared_ptr<const ImageBuffer> image);
+	/*! Gives an input clip a different image at one frame. `clipGetImage` at that time returns
+	    it on a CPU render, and the `setInput` image at every other time. */
+	void setInputAt(const std::string& clip, Time time, std::shared_ptr<const ImageBuffer> image);
 	void disconnect(const std::string& clip);
 	/*! States a colourspace name on every clip that is not a mask. It has an effect only when
 	    the host offers a colour management style and the plug-in declared one. */
@@ -197,6 +201,11 @@ public:
 	/*! The region of definition the plug-in answers, or the default (the union of connected
 	    inputs, else the project) when it replies default. */
 	OfxStatus regionOfDefinition(Time time, Point2D renderScale, RectD& out);
+	/*! Asks frames-needed. Each input clip starts at the render time, as the specification has
+	    the host do, and `frames` receives the ranges after the plug-in answers. */
+	OfxStatus framesNeeded(Time time, std::map<std::string, std::vector<FrameRange>>& frames);
+	/*! The range properties the last frames-needed call refused to write. */
+	const std::vector<std::string>& framesNeededRejectedWrites() const noexcept { return lastFramesNeededRejects_; }
 	/*! Asks is-identity. Returns true when the plug-in answers identity. */
 	bool isIdentity(Time time, Point2D renderScale, const RectI& window, std::string& clip, Time& identityTime);
 	/*! Runs clip preferences, RoD, is-identity, and the sequence-render actions around tiled,
@@ -254,6 +263,7 @@ private:
 	void fillInteractArgs(PropSet& in, Time time) const;
 
 	MiniHost& host_;
+	std::vector<std::string> lastFramesNeededRejects_;
 	std::unique_ptr<EffectObject> object_;
 	std::unique_ptr<InteractObject> interact_;
 	int overlayVersion_{0};

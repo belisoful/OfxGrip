@@ -56,7 +56,7 @@ module (section 5).
 | Versioning (`checkVersion:`, upgrade hook, `priorUuids`) | `VersioningExtension`, `Effect::onMigrate`, deprecated majors, `priorUuids` | Parity | — |
 | Project properties (document ID, media folder, aspect ratio) | `TimeService` project size, offset, pixel aspect; `PathService` folders | Partial | No project document identity. No project media folder. |
 | Timing (`FxGripTimingAPI_v4`, the `Timing` category, `FxGripTimecode`) | `TimeService`: current time, time bounds, frame rate, effect duration, and each clip's `ClipTiming` (range, frame rate, unmapped range and rate, field order). `RenderInfo` carries the effect duration and every clip's timing. `Timecode`: exact rates, drop-frame counting, fields, text | Partial | OpenFX states no start timecode, drop-frame flag, or retiming speed. The Resolve scripting bridge (D-007) is the route to the timeline's start timecode and drop-frame setting. Resolve states incomplete clip timing (Q-RESOLVE-040). |
-| Temporal access (`scheduleInputs`, other-time image requests) | `temporalAccess` manifest flag | Partial | `Effect` has no frames-needed hook. A render receives its inputs at the render time only. |
+| Temporal access (`scheduleInputs`, other-time image requests) | `temporalAccess` manifest flag on the effect or a clip. `Effect::onFramesNeeded` names each clip's frame ranges. `RenderContext::inputAt` fetches an input at another time and holds it until the render returns | Parity | The C contract and the Rust crate do not expose the hook or the fetch yet. |
 | Errors (`FxGripErrors.h`) | `Error`, `ErrorCode` | Parity | — |
 
 ### 3.2 Parameters
@@ -163,7 +163,7 @@ native window that hosts the real view on macOS.
 | `FxGripInferenceBridge` | `InferKitBackend` | Parity | — |
 | `FxGripMLCache` (document tier) | `InferenceCache` (memory), `InferenceDiskCache` (disk) | Replaced | — |
 | `FxGripMLImageEffect` | `InferenceEffect` | Parity | — |
-| `FxGripMLImageGenerator`, `FxGripMLVideoEffect`, `FxGripMLVideoGenerator` | None | Missing | The video templates need temporal access (section 3.1). |
+| `FxGripMLImageGenerator`, `FxGripMLVideoEffect`, `FxGripMLVideoGenerator` | None | Missing | The video templates build on temporal access (section 3.1). |
 | `FxGripObjectTracker` (Vision) | None | Companion | Runs inside the analysis pass, which exists. |
 | Space physics: FMM, particle variation, simulation store, `FxGripSpaceMotion` (pure math) | None | Missing | Host-neutral C++. Section 6. |
 | `FxGripPhysicsBake` | None | Missing | Persists through `FrameData` and the state parameter. Section 6. |
@@ -272,10 +272,11 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   1.5.0 read the clip timing on both pages (Q-RESOLVE-040), and HostDump 1.6.0 found that a
   Half or Quarter playback resolution shrinks the project on the Edit and Color pages
   (Q-RESOLVE-041). With the adapter's handling the Edit page at Half reads like the
-  Fusion page: scale 0.5 over the full project. Open: a node-level effect
+  Fusion page: scale 0.5 over the full project. HostDump 1.7.0 fetched the frame before
+  the render time on both pages, as a Metal buffer at the render's bounds. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 411. FxGrip has about 3,800.
+- Tests: OfxGrip has 414. FxGrip has about 3,800.
 - Documentation: OfxGrip has four documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
@@ -283,8 +284,8 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
 1. Run the live Resolve probes on the Mac for what exists. Done for the Edit and Fusion pages;
    section 8 lists what is open.
 2. Port the host-neutral C++ parts. Done: color gamut math, timecode, curve data, path data,
-   dictionary values with interpolation, the URL whitelist, kernel color conversion, clip timing.
-   Open: temporal access, the image buffer, the missing overlay parts, keyframed capture, the
+   dictionary values with interpolation, the URL whitelist, kernel color conversion, clip timing,
+   temporal access. Open: the image buffer, the missing overlay parts, keyframed capture, the
    instance channel, the custom-parameter interpolation action, the unposted events, the
    parameter-bound extension, describe-time target presets, and the parameter flags.
 3. Give each omitted parameter type an OpenFX form.

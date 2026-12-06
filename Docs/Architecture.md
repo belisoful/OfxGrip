@@ -85,8 +85,9 @@ the host libraries plan happens. `ofxgrip` is the OpenFX adapter and contains no
 | InstanceChanged | Map the name to an ID (unknown names ignored), `onInstanceChanged`, button clicks, flush | BeginInstanceChanged, InstanceChanged (target presets at −10, rules at 0), ParameterClicked, Flush (meta saves at −14), EndInstanceChanged |
 | SyncPrivateData | Re-apply the rules, commit the persistence blobs into the hidden state parameter | SyncPrivateData |
 | RoD, RoI, IsIdentity, ClipPreferences | Build a snapshot at the action time, call the hook, answer or reply default | — |
+| GetFramesNeeded | Build a snapshot at the action time, call `onFramesNeeded`, write each clip's ranges, skip a range the host does not state (Q-RESOLVE-037) | FramesNeeded |
 | Begin/EndSequenceRender | Hooks | BeginSequenceRender, EndSequenceRender |
-| Render | Build the snapshot (timed reads + `onBuildSnapshot` + `BuildSnapshot`), fetch output and inputs (RAII; `MTLBuffer` handles when the host enabled Metal), validate depth, `render(RenderContext&)` | BuildSnapshot, Render |
+| Render | Build the snapshot (timed reads + `onBuildSnapshot` + `BuildSnapshot`), fetch output and inputs (RAII; `MTLBuffer` handles when the host enabled Metal), validate depth, install the other-time fetcher, `render(RenderContext&)` | BuildSnapshot, Render |
 | DestroyInstance | Unload extensions, delete the effect | DestroyInstance (reverse order) |
 | Anything else | `kOfxStatReplyDefault` | — |
 
@@ -103,6 +104,10 @@ the host libraries plan happens. `ofxgrip` is the OpenFX adapter and contains no
 - Every snapshot carries the effect duration and the timing of each clip (`RenderInfo::clips`):
   the inclusive frame range, the frame rate, the unmapped range and rate, and the field order.
   A clip frame rate of 0 means the host states none (Q-RESOLVE-040).
+- An input at another time comes from `RenderContext::inputAt`, only for a clip the manifest
+  marks temporal (or for every clip when the capability is set). The context holds each image
+  until the render returns. The effect declares temporal access to the host when any clip is
+  temporal, because a host calls frames-needed only then.
 - Every parameter read and write goes through `ParameterService`, so the `Api…` events fire.
 - Parameter writes outside `CreateInstance`, `InstanceChanged`, `SyncPrivateData`, an interact, or
   an `EditScope` fail with `WrongPhase`.

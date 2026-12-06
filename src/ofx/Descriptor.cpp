@@ -21,6 +21,7 @@
 #include "ofxImageEffect.h"
 #include "ofxParam.h"
 
+#include <algorithm>
 #include <climits>
 #include <cmath>
 
@@ -373,7 +374,10 @@ Error lowerEffectDescriptor(const EffectManifest& manifest, const HostProfile& p
 	props.trySetInt(kOfxImageEffectPropSupportsTiles, cap.supportsTiles ? 1 : 0, &report.rejectedProperties);
 	props.trySetInt(kOfxImageEffectPropSupportsMultipleClipDepths, 0, &report.rejectedProperties);
 	props.trySetInt(kOfxImageEffectPropSupportsMultipleClipPARs, 0, &report.rejectedProperties);
-	props.trySetInt(kOfxImageEffectPropTemporalClipAccess, cap.temporalClipAccess ? 1 : 0, &report.rejectedProperties);
+	// A host calls frames-needed only for an effect that declares temporal access itself.
+	const std::vector<ClipSpec> clips = manifest.effectiveClips();
+	const bool temporal = cap.temporalClipAccess || std::any_of(clips.begin(), clips.end(), [](const ClipSpec& c) { return c.temporalAccess; });
+	props.trySetInt(kOfxImageEffectPropTemporalClipAccess, temporal ? 1 : 0, &report.rejectedProperties);
 	props.trySetInt(kOfxImageEffectPluginPropFieldRenderTwiceAlways, cap.fieldRenderTwiceAlways ? 1 : 0, &report.rejectedProperties);
 	props.trySetString(kOfxImageEffectPropOpenGLRenderSupported, cap.openGLRender ? "true" : "false", &report.rejectedProperties);
 	props.trySetString(kOfxImageEffectPropMetalRenderSupported, cap.metalRender ? "true" : "false", &report.rejectedProperties);

@@ -40,6 +40,10 @@ what the registry reports today; the live probes refine it.
 A render through the mini host runs clip preferences, region of definition, is-identity, begin
 sequence render, one render action per tile on the requested number of threads, and end sequence
 render. Tiles really tile: the output image handed to each render covers only that tile.
+`Instance::setInputAt` gives a clip its own image at one frame, which `clipGetImage` returns at
+that time on a CPU render. `Instance::framesNeeded` starts each input clip at the render time and
+returns the ranges the plug-in writes. On the Resolve preset an unconnected clip has no range
+property and refuses the write (Q-RESOLVE-037).
 
 With `RenderRequest::gpu = GpuApi::Metal` on macOS, the mini host uploads the inputs to
 `MTLBuffer`s, allocates the output buffer, passes its own command queue in the render arguments,

@@ -35,6 +35,7 @@
 #include <ofxgrip/ofx/Analysis.hpp>
 #include <ofxgrip/ofx/OfxHostServices.hpp>
 
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -50,6 +51,7 @@ OFXGRIP_NAMESPACE_BEGIN
     disconnected or returned no image (Q-RESOLVE-002). */
 struct InputImage {
 	std::string clip;
+	Time time{0};             /*!< The frame the image holds. Introduced in OfxGrip 0.5.0. */
 	bool connected{false};
 	ImageView view;
 	GpuImage gpu;
@@ -80,6 +82,22 @@ public:
 	/*! Runs `work` over horizontal bands of the render window on the threading service, polling
 	    abort between bands. */
 	Error forEachBand(const std::function<void(const RectI& band)>& work, unsigned bandCount = 0);
+	/*! The input for a clip at a frame. Introduced in OfxGrip 0.5.0.
+	    @discussion At the render time this is `input(clip)`. At another time the context asks
+	    the host on the first call and holds the image until the render returns. Null when the
+	    manifest declares no temporal access for the clip, the clip is unconnected, or the host
+	    has no image. Safe on the bands of `forEachBand`. The effect names the frames it reads
+	    in `Effect::onFramesNeeded`. */
+	const InputImage* inputAt(std::string_view clip, Time time);
+
+	/*! Fetches an input at another time. The adapter installs it. */
+	using Fetcher = std::function<bool(std::string_view clip, Time time, InputImage& image)>;
+	void setFetcher(Fetcher fetcher) { fetcher_ = std::move(fetcher); }
+
+private:
+	Fetcher fetcher_;
+	std::mutex fetchMutex_;
+	std::deque<InputImage> fetched_;
 };
 
 /*! The answers to the clip-preferences action. Empty optionals leave the host default. */
@@ -166,6 +184,10 @@ public:
 	virtual Error onRegionOfDefinition(const RegionArgs& args, const RenderSnapshot& snapshot, RectD& regionOfDefinition, bool& handled);
 	/*! Sets `handled` to answer per-clip regions of interest. */
 	virtual Error onRegionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot, std::map<std::string, RectD>& regions, bool& handled);
+	/*! Names the frames a render at `time` reads from each input clip, for a temporal effect.
+	    A clip left out reads the render time only. Set `handled` to answer. Introduced in
+	    OfxGrip 0.5.0. */
+	virtual Error onFramesNeeded(Time time, const RenderSnapshot& snapshot, std::map<std::string, std::vector<FrameRange>>& frames, bool& handled);
 	/*! Sets `identity` to pass a clip through. `clip` and `time` name the source. */
 	virtual Error onIsIdentity(const IsIdentityArgs& args, const RenderSnapshot& snapshot, std::string& clip, Time& time, bool& identity);
 	virtual Error onClipPreferences(ClipPreferences& preferences, bool& handled);

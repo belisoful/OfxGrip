@@ -234,6 +234,13 @@ enum class Field : std::uint8_t {
 	Doubled,
 };
 
+/*! An inclusive range of frames. Introduced in OfxGrip 0.5.0. */
+struct FrameRange {
+	Time first{0};
+	Time last{0};
+	bool operator==(const FrameRange&) const = default;
+};
+
 /*! A clip's place in time, as the host reports it. Introduced in OfxGrip 0.5.0.
 
 	@discussion This is OfxGrip's form of FxGrip's input start and duration. Times are in the

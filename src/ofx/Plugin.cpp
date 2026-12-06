@@ -19,9 +19,11 @@
 #include "ofxInteract.h"
 #include "ofxParam.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstring>
+#include <deque>
 #include <sstream>
 #include <utility>
 
@@ -336,6 +338,7 @@ private:
 		case Action::Render:
 			return render(*effect, in);
 		case Action::GetFramesNeeded:
+			return framesNeeded(*effect, in, out);
 		case Action::GetTimeDomain:
 		case Action::BeginInstanceEdit:
 		case Action::EndInstanceEdit:
@@ -755,6 +758,46 @@ private:
 		return kOfxStatOK;
 	}
 
+	OfxStatus framesNeeded(Effect& effect, const PropertySet& in, const PropertySet& out)
+	{
+		OfxHostServices& services = effect.ofxServices();
+		OfxHostServices::PhaseScope scope(services, Phase::Geometry);
+		const Time time = in.getDouble(kOfxPropTime, 0.0, 0);
+		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, time, toEffectScale({1, 1}, services.canonicalScale()), Field::None, {}, false, false, false));
+		std::map<std::string, std::vector<FrameRange>> frames;
+		bool handled = false;
+		if (Error e = effect.onFramesNeeded(time, snapshot, frames, handled)) {
+			return statusOf(e);
+		}
+		PlainEvent event(EventId::FramesNeeded);
+		effect.bus().post(event);
+		if (!handled) {
+			return kOfxStatReplyDefault;
+		}
+		for (const auto& [clip, ranges] : frames) {
+			if (ranges.empty() || services.clipHandle(clip) == nullptr) {
+				continue;
+			}
+			const std::string name = "OfxImageClipPropFrameRange_" + clip;
+			// Q-RESOLVE-037: the host has no range property for an unconnected clip, and its
+			// clips can report connected when they are not (Q-RESOLVE-002).
+			if (services.profile().has(Quirk::FramesNeededRangeMissingUnconnected) && !out.has(name.c_str())) {
+				services.logOnce("The host states no frame range for clip " + clip + " (Q-RESOLVE-037)");
+				continue;
+			}
+			std::vector<double> values;
+			values.reserve(ranges.size() * 2);
+			for (const FrameRange& range : ranges) {
+				values.push_back(std::min(range.first, range.last));
+				values.push_back(std::max(range.first, range.last));
+			}
+			if (Error e = out.setDoubles(name.c_str(), values)) {
+				services.log().warning("The host refused the frames needed for clip " + clip + ": " + e.describe());
+			}
+		}
+		return kOfxStatOK;
+	}
+
 	OfxStatus isIdentity(Effect& effect, const PropertySet& in, const PropertySet& out)
 	{
 		OfxHostServices::PhaseScope scope(effect.ofxServices(), Phase::Geometry);
@@ -834,6 +877,8 @@ private:
 		if (services.firstRenderOn(args.gpu)) {
 			services.log().info("First render on " + std::string(args.gpu == GpuApi::None ? "the CPU" : toString(args.gpu)));
 		}
+		// Declared before the context, so the images outlive every view of them.
+		std::deque<ImageHolder> temporalHolders;
 		RenderContext context(snapshot, args, services);
 		InputImage unused;
 		if (!readImage(outputHolder.handle, args, services.resolvePage(), unused, context.output, context.outputGpu)) {
@@ -855,6 +900,7 @@ private:
 		for (const ClipSpec& clip : manifest_.effectiveClips()) {
 			InputImage input;
 			input.clip = clip.name;
+			input.time = args.time;
 			OfxImageClipHandle handle = services.clipHandle(clip.name);
 			const bool reportsConnected = handle != nullptr && services.clipProperties(clip.name).getInt(kOfxImageClipPropConnected, 1, 0) != 0;
 			if (handle != nullptr && reportsConnected) {
@@ -867,6 +913,24 @@ private:
 			}
 			context.inputs.push_back(std::move(input));
 		}
+
+		context.setFetcher([&](std::string_view clipName, Time time, InputImage& image) {
+			const std::vector<ClipSpec> clips = manifest_.effectiveClips();
+			const auto spec = std::find_if(clips.begin(), clips.end(), [&](const ClipSpec& c) { return c.name == clipName; });
+			if (spec == clips.end() || !(spec->temporalAccess || manifest_.capabilities.temporalClipAccess)) {
+				return false;
+			}
+			OfxImageClipHandle handle = services.clipHandle(clipName);
+			if (handle == nullptr || services.clipProperties(clipName).getInt(kOfxImageClipPropConnected, 1, 0) == 0) {
+				return false;
+			}
+			temporalHolders.push_back(ImageHolder{&suites_, nullptr});
+			ImageHolder& holder = temporalHolders.back();
+			if (suites_.imageEffect->clipGetImage(handle, time, nullptr, &holder.handle) != kOfxStatOK || holder.handle == nullptr) {
+				return false;
+			}
+			return readImage(holder.handle, args, services.resolvePage(), image, image.view, image.gpu);
+		});
 
 		Error e = effect.render(context);
 		if (e && !e.isCancellation()) {

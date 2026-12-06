@@ -1612,3 +1612,127 @@ TEST(ReducedPlayback, ANewShapeReplacesTheReference)
 	EXPECT_EQ(rod.x2, 100);
 	EXPECT_EQ(rod.y2, 100);
 }
+
+namespace {
+
+struct TemporalTrace {
+	int earlierWidth{0};
+	bool sameAtRenderTime{false};
+	bool heldAcrossCalls{false};
+	bool matteEarlier{false};
+	int laterWidth{0};
+};
+
+TemporalTrace& temporalTrace()
+{
+	static TemporalTrace trace;
+	return trace;
+}
+
+class TemporalEffect final : public Effect {
+public:
+	Error onFramesNeeded(Time time, const RenderSnapshot&, std::map<std::string, std::vector<FrameRange>>& frames, bool& handled) override
+	{
+		frames["Source"] = {{time + 1, time - 1}};
+		frames["Matte"] = {{time, time}};
+		handled = true;
+		return Error::none();
+	}
+	Error render(RenderContext& context) override
+	{
+		TemporalTrace& trace = temporalTrace();
+		trace = {};
+		const Time t = context.args.time;
+		const InputImage* earlier = context.inputAt("Source", t - 1);
+		trace.earlierWidth = earlier != nullptr ? earlier->view.desc.bounds.width() : 0;
+		trace.heldAcrossCalls = earlier != nullptr && context.inputAt("Source", t - 1) == earlier && earlier->time == t - 1;
+		trace.sameAtRenderTime = context.inputAt("Source", t) == context.input("Source");
+		trace.matteEarlier = context.inputAt("Matte", t - 1) != nullptr;
+		const InputImage* later = context.inputAt("Source", t + 1);
+		trace.laterWidth = later != nullptr ? later->view.desc.bounds.width() : 0;
+		context.output.clear();
+		return Error::none();
+	}
+};
+
+struct TemporalRun {
+	EffectManifest manifest;
+	std::unique_ptr<MiniHost> host;
+	std::unique_ptr<Instance> instance;
+	TemporalRun(const HostOptions& options, bool temporal)
+	{
+		manifest = testManifest();
+		manifest.identity.ofxId = "com.belisoful.ofxgrip.test.temporal";
+		manifest.identity.uuid = "88888888-8888-4888-8888-888888888888";
+		manifest.clips = {ClipSpec{"Source", "Source", false, false, temporal, {Components::RGBA}},
+		                  ClipSpec{"Matte", "Matte", true, false, false, {Components::RGBA}}};
+		const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<TemporalEffect>>(manifest));
+		EXPECT_GE(index, 0);
+		host = std::make_unique<MiniHost>(options);
+		EXPECT_EQ(host->load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+		EXPECT_EQ(host->describe(), kOfxStatOK);
+		instance = host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50));
+		EXPECT_NE(instance, nullptr);
+		instance->setInput("Source", makeRampImage(100, 50, BitDepth::Float));
+		instance->setInputAt("Source", 9, makeRampImage(40, 20, BitDepth::Float));
+		instance->setInput("Matte", makeRampImage(100, 50, BitDepth::Float));
+		instance->setInputAt("Matte", 9, makeRampImage(30, 20, BitDepth::Float));
+	}
+	~TemporalRun()
+	{
+		instance.reset();
+		host->unload();
+		PluginRegistry::instance().clear();
+	}
+	void render()
+	{
+		RenderRequest request;
+		request.time = 10;
+		request.window = RectI{0, 0, 100, 50};
+		ASSERT_TRUE(instance->render(request).ok());
+	}
+};
+
+}  // namespace
+
+TEST(TemporalAccess, ARenderReadsTheFramesItNamed)
+{
+	TemporalRun run(HostOptions::spec(), true);
+	// A temporal clip makes the effect declare temporal access.
+	EXPECT_EQ(run.host->descriptorProps()->getInt(kOfxImageEffectPropTemporalClipAccess), 1);
+	std::map<std::string, std::vector<FrameRange>> frames;
+	ASSERT_EQ(run.instance->framesNeeded(10, frames), kOfxStatOK);
+	EXPECT_EQ(frames["Source"], (std::vector<FrameRange>{{9, 11}}));
+	EXPECT_EQ(frames["Matte"], (std::vector<FrameRange>{{10, 10}}));
+	run.render();
+	EXPECT_EQ(temporalTrace().earlierWidth, 40);
+	EXPECT_TRUE(temporalTrace().heldAcrossCalls);
+	EXPECT_TRUE(temporalTrace().sameAtRenderTime);
+	// The matte declares no temporal access.
+	EXPECT_FALSE(temporalTrace().matteEarlier);
+	EXPECT_EQ(temporalTrace().laterWidth, 100);
+}
+
+TEST(TemporalAccess, AnEffectWithoutTemporalAccessReadsTheRenderTimeOnly)
+{
+	TemporalRun run(HostOptions::spec(), false);
+	EXPECT_EQ(run.host->descriptorProps()->getInt(kOfxImageEffectPropTemporalClipAccess), 0);
+	run.render();
+	EXPECT_EQ(temporalTrace().earlierWidth, 0);
+	EXPECT_TRUE(temporalTrace().sameAtRenderTime);
+	EXPECT_EQ(temporalTrace().laterWidth, 0);
+}
+
+TEST(TemporalAccess, AnUnconnectedClipGetsNoRangeOnResolve)
+{
+	for (const bool resolve : {true, false}) {
+		TemporalRun run(resolve ? HostOptions::resolve21() : HostOptions::spec(), true);
+		run.instance->disconnect("Matte");
+		std::map<std::string, std::vector<FrameRange>> frames;
+		ASSERT_EQ(run.instance->framesNeeded(10, frames), kOfxStatOK);
+		EXPECT_EQ(frames["Source"], (std::vector<FrameRange>{{9, 11}}));
+		// Q-RESOLVE-037: the adapter writes no range the host lacks.
+		EXPECT_TRUE(run.instance->framesNeededRejectedWrites().empty()) << "resolve=" << resolve;
+		EXPECT_EQ(frames.count("Matte"), resolve ? 0u : 1u);
+	}
+}

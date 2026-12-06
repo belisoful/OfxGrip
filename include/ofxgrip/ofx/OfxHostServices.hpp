@@ -26,6 +26,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -166,6 +167,18 @@ public:
 	Point2D hostProjectSize() const;
 	Point2D hostProjectOffset() const;
 
+	/*! Logs `message` at the info level the first time the instance sees it. Introduced in
+	    OfxGrip 0.5.0. */
+	void logOnce(const std::string& message)
+	{
+		{
+			std::lock_guard<std::mutex> lock(noticeMutex_);
+			if (!notices_.insert(message).second) {
+				return;
+			}
+		}
+		log().info(message);
+	}
 	/*! Records a render on an API. True for the instance's first render on that API. Safe on
 	    concurrent render threads. Introduced in OfxGrip 0.5.0. */
 	bool firstRenderOn(GpuApi api) noexcept
@@ -193,6 +206,8 @@ private:
 	bool debugAllowed_{true};
 	std::shared_ptr<LicensingProvider> licensingProvider_;
 	std::atomic<std::uint32_t> renderApis_{0};
+	std::mutex noticeMutex_;
+	std::set<std::string> notices_;
 	mutable std::mutex referenceMutex_;
 	Point2D referenceSize_{};
 	std::unique_ptr<Impl> impl_;

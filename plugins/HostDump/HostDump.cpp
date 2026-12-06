@@ -54,7 +54,7 @@ EffectManifest makeManifest()
 	m.identity.description = "Records the host's capabilities and behavior to the OfxGrip log. Passes the image through.";
 	m.identity.kind = EffectKind::Filter;
 	m.identity.extraContexts = {EffectKind::General, EffectKind::Generator};
-	m.version = Version{1, 6, 0};
+	m.version = Version{1, 7, 1};
 	m.capabilities.depths = {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float};
 	// The probe declares colour management, so a host that offers it names each clip's
 	// colourspace and the render line records the name (Q-RESOLVE-028).
@@ -63,6 +63,10 @@ EffectManifest makeManifest()
 	m.capabilities.metalRender = true;
 #endif
 	m.properties["overlay"] = Value(true);
+	// Source reads its neighbors; the optional Probe clip, left unconnected, shows whether the
+	// host states a frame range for it (Q-RESOLVE-037).
+	m.clips = {ClipSpec{"Source", "Source", false, false, true, {Components::RGBA}},
+	           ClipSpec{"Probe", "Probe", true, false, false, {Components::RGBA}}};
 
 	// One of each kind, with and without ranges, so Q-RESOLVE-004 and Q-RESOLVE-015 can be read
 	// back from the instance.
@@ -162,6 +166,15 @@ public:
 		return Error::none();
 	}
 
+	Error onFramesNeeded(Time time, const RenderSnapshot&, std::map<std::string, std::vector<FrameRange>>& frames, bool& handled) override
+	{
+		frames["Source"] = {{time - 1, time + 1}};
+		frames["Probe"] = {{time, time}};
+		handled = true;
+		ofxServices().logOnce("framesNeeded asks Source for t-1..t+1 and Probe for t; first at time " + std::to_string(time));
+		return Error::none();
+	}
+
 	Error onIsIdentity(const IsIdentityArgs& args, const RenderSnapshot&, std::string&, Time&, bool& identity) override
 	{
 		std::ostringstream out;
@@ -189,6 +202,12 @@ public:
 				out << " bounds=" << input.view.desc.bounds.x1 << "," << input.view.desc.bounds.y1 << "," << input.view.desc.bounds.x2 << "," << input.view.desc.bounds.y2
 				    << " depth=" << toString(input.view.desc.depth) << " rowBytes=" << input.view.rowBytes;
 			}
+		}
+		if (const InputImage* earlier = context.inputAt("Source", context.args.time - 1)) {
+			const RectI& b = earlier->isGpu() ? earlier->gpu.desc.bounds : earlier->view.desc.bounds;
+			out << " | earlier time=" << earlier->time << " gpu=" << earlier->isGpu() << " bounds=" << b.x1 << "," << b.y1 << "," << b.x2 << "," << b.y2;
+		} else {
+			out << " | earlier=<none>";
 		}
 		const RenderInfo& info = context.snapshot.info();
 		out << " | projectSize=" << info.projectSize.x << "x" << info.projectSize.y << " projectOffset=" << info.projectOffset.x << "," << info.projectOffset.y;

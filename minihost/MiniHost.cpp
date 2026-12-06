@@ -61,6 +61,20 @@ public:
 		std::lock_guard<std::mutex> lock(mutex_);
 		image_ = std::move(image);
 	}
+	/*! The image at a frame: the one given for that frame, else the clip's image. The flag
+	    says whether it is a frame's own image. */
+	std::shared_ptr<const ImageBuffer> imageAt(Time time, bool& timed) const
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		auto it = timed_.find(time);
+		timed = it != timed_.end();
+		return timed ? it->second : image_;
+	}
+	void setImageAt(Time time, std::shared_ptr<const ImageBuffer> image)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		timed_[time] = std::move(image);
+	}
 	bool isOutput() const noexcept { return name_ == kOfxImageEffectOutputClipName; }
 
 	OfxImageClipHandle handle() noexcept { return reinterpret_cast<OfxImageClipHandle>(this); }
@@ -71,6 +85,7 @@ private:
 	PropSet props_;
 	mutable std::mutex mutex_;
 	std::shared_ptr<const ImageBuffer> image_;
+	std::map<Time, std::shared_ptr<const ImageBuffer>> timed_;
 };
 
 /*! An effect descriptor or instance. */
@@ -295,7 +310,7 @@ struct HostSuites {
 		*props = Clip::from(clip)->props().handle();
 		return kOfxStatOK;
 	}
-	static OfxStatus clipGetImage(OfxImageClipHandle clipHandle, OfxTime, const OfxRectD*, OfxPropertySetHandle* imageHandle)
+	static OfxStatus clipGetImage(OfxImageClipHandle clipHandle, OfxTime time, const OfxRectD*, OfxPropertySetHandle* imageHandle)
 	{
 		if (clipHandle == nullptr || imageHandle == nullptr) {
 			return kOfxStatErrBadHandle;
@@ -322,8 +337,10 @@ struct HostSuites {
 			*imageHandle = makeImage(tile, nullptr, scale, scaleOne, field)->props.handle();
 			return kOfxStatOK;
 		}
-		std::shared_ptr<const ImageBuffer> image = clip->image();
-		if (!image) {
+		bool timed = false;
+		std::shared_ptr<const ImageBuffer> image = clip->imageAt(time, timed);
+		// A frame's own image has no device buffer.
+		if (!image || (timed && task != nullptr && task->gpu != GpuApi::None)) {
 			*imageHandle = nullptr;
 			return kOfxStatFailed;
 		}
@@ -839,6 +856,7 @@ HostOptions HostOptions::resolve21()
 	o.nonConformantInstanceType = true;
 	o.paramCopyNoOp = true;
 	o.changeInsideParamSet = true;
+	o.framesNeededSkipsUnconnected = true;
 	o.renderDespiteIdentity = true;
 	o.noPluginHandleOnInstance = true;
 	return o;
@@ -1420,6 +1438,13 @@ void Instance::setStringParam(const std::string& name, const std::string& value)
 	}
 }
 
+void Instance::setInputAt(const std::string& clipName, Time time, std::shared_ptr<const ImageBuffer> image)
+{
+	if (Clip* clip = object_->clip(clipName)) {
+		clip->setImageAt(time, std::move(image));
+	}
+}
+
 void Instance::setInput(const std::string& clipName, std::shared_ptr<const ImageBuffer> image)
 {
 	Clip* clip = object_->clip(clipName);
@@ -1495,6 +1520,37 @@ OfxStatus Instance::clipPreferences()
 		}
 	}
 	return status == kOfxStatReplyDefault ? kOfxStatOK : status;
+}
+
+OfxStatus Instance::framesNeeded(Time time, std::map<std::string, std::vector<FrameRange>>& frames)
+{
+	PropSet in;
+	in.setDouble(kOfxPropTime, time);
+	PropSet outArgs;
+	std::vector<std::string> names;
+	for (const auto& clip : object_->clips()) {
+		if (clip->isOutput()) {
+			continue;
+		}
+		const std::string name = "OfxImageClipPropFrameRange_" + clip->name();
+		if (host_.options().framesNeededSkipsUnconnected && !isConnected(clip->name())) {
+			outArgs.makeReadOnly(name);
+			continue;
+		}
+		outArgs.setDoubles(name, {time, time});
+		names.push_back(clip->name());
+	}
+	const OfxStatus status = dispatch(kOfxImageEffectActionGetFramesNeeded, &in, &outArgs);
+	frames.clear();
+	for (const std::string& clip : names) {
+		const std::vector<double> values = outArgs.getDoubles("OfxImageClipPropFrameRange_" + clip);
+		std::vector<FrameRange>& ranges = frames[clip];
+		for (std::size_t i = 0; i + 1 < values.size(); i += 2) {
+			ranges.push_back(FrameRange{values[i], values[i + 1]});
+		}
+	}
+	lastFramesNeededRejects_ = outArgs.rejectedWrites;
+	return status;
 }
 
 OfxStatus Instance::regionOfDefinition(Time time, Point2D renderScale, RectD& out)

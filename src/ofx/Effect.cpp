@@ -19,6 +19,27 @@ const InputImage* RenderContext::input(std::string_view clip) const noexcept
 	return nullptr;
 }
 
+const InputImage* RenderContext::inputAt(std::string_view clip, Time time)
+{
+	if (time == args.time) {
+		return input(clip);
+	}
+	std::lock_guard<std::mutex> lock(fetchMutex_);
+	for (const InputImage& image : fetched_) {
+		if (image.clip == clip && image.time == time) {
+			return image.connected ? &image : nullptr;
+		}
+	}
+	InputImage image;
+	image.clip = std::string(clip);
+	image.time = time;
+	if (fetcher_) {
+		image.connected = fetcher_(clip, time, image);
+	}
+	fetched_.push_back(std::move(image));
+	return fetched_.back().connected ? &fetched_.back() : nullptr;
+}
+
 Error RenderContext::forEachBand(const std::function<void(const RectI& band)>& work, unsigned bandCount)
 {
 	ThreadingService& threading = services.threading();
@@ -94,6 +115,11 @@ Error Effect::onRegionOfDefinition(const RegionArgs&, const RenderSnapshot&, Rec
 	return Error::none();
 }
 Error Effect::onRegionsOfInterest(const RegionArgs&, const RenderSnapshot&, std::map<std::string, RectD>&, bool& handled)
+{
+	handled = false;
+	return Error::none();
+}
+Error Effect::onFramesNeeded(Time, const RenderSnapshot&, std::map<std::string, std::vector<FrameRange>>&, bool& handled)
 {
 	handled = false;
 	return Error::none();
