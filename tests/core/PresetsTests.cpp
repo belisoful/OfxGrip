@@ -494,6 +494,9 @@ TEST(PresetsExtension, AFileAddedToTheUserFolderJoinsTheMenuAtTheNextChange)
 	}
 	ASSERT_TRUE(ext->menusStale());
 	EXPECT_EQ(ext->shownEntries(kControl).size(), 7u);
+	// One save is several file events on Linux; a late one would mark the rebuilt menus stale
+	// again, so the folder settles first.
+	std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
 	ASSERT_TRUE(host.change("amount").ok());
 	EXPECT_FALSE(ext->menusStale());

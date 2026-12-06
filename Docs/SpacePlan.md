@@ -133,8 +133,15 @@ Consequences:
    host camera. Done apart from the probe: `Scene`, `SceneExtension`, and `addSceneParameters`.
 3. Add `SceneEngine` and the kernel renderer for the layer plane and particles. Port FxGrip's
    particle system as engine-neutral C++ (`FxGripRealityKitParticleSystem`'s simulation is plain
-   Swift over the C core and ports directly). The particle system is done: `ParticleSystem` and
-   `ParticleField`.
+   Swift over the C core and ports directly). Done: `ParticleSystem`, `ParticleField`,
+   `SceneEngine`, the CPU reference engine `CpuSceneEngine`, and the kernel renderer
+   `kernels/GripScene.slang` with `KernelSceneEngine`. Both engines draw from one
+   `SceneRaster`, which places and sorts the sprites on the CPU. The kernel contract carries
+   constants and textures, so the kernel reads the sprites from a float texture, three texels per
+   sprite. The kernel's PTX comes from the Windows machine's CUDA 12.8 toolkit. The effect base
+   is done: `SpaceEffect` declares the scene parameters and renders through the scene kernel on
+   CPU, Metal, and CUDA frames. Its `ParticleEmitter` keeps checkpoints of an instance's
+   simulation, so frames render in any order with the particles of a straight run.
 4. Add the bake and its persistence. Done: `PhysicsBakeExtension`.
 5. Add the SceneKit engine in the Mac module.
 6. Add the RealityKit engine after decision 7, with its post pass (motion blur and depth of field)

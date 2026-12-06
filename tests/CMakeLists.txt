@@ -70,6 +70,8 @@ add_executable(ofxgrip_core_tests
   core/SpaceMotionTests.cpp
   core/SceneTests.cpp
   core/ParticleSystemTests.cpp
+  core/ParticleEmitterTests.cpp
+  core/SceneEngineTests.cpp
   core/FmmTests.cpp
   core/FmmTreeTests.cpp
   core/FmmExpansionTests.cpp
@@ -82,7 +84,7 @@ add_executable(ofxgrip_core_tests
   core/ValueDictionaryTests.cpp)
 target_link_libraries(ofxgrip_core_tests PRIVATE OfxGrip::core ofxgrip_test_main)
 target_compile_definitions(ofxgrip_core_tests PRIVATE OFXGRIP_KERNEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/kernels")
-gtest_discover_tests(ofxgrip_core_tests DISCOVERY_MODE PRE_TEST)
+gtest_discover_tests(ofxgrip_core_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 
 add_executable(ofxgrip_ofx_tests
   ofx/ActionsTests.cpp
@@ -95,11 +97,12 @@ add_executable(ofxgrip_ofx_tests
   ofx/LicensingEffectTests.cpp
   ofx/InferenceEffectTests.cpp
   ofx/InferenceTemplateTests.cpp
-  ofx/ObjectTrackerEffectTests.cpp)
+  ofx/ObjectTrackerEffectTests.cpp
+  ofx/SpaceEffectTests.cpp)
 target_link_libraries(ofxgrip_ofx_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost ofxgrip_test_main)
 # These tests share the support, cache, and log folders (user presets, the trial record, a
 # plug-in's log), so `ctest -j` runs them one at a time.
-gtest_discover_tests(ofxgrip_ofx_tests DISCOVERY_MODE PRE_TEST PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
+gtest_discover_tests(ofxgrip_ofx_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
 
 add_executable(ofxgrip_integration_tests
   integration/MiniHostTests.cpp
@@ -127,12 +130,12 @@ if(OFXGRIP_BUILD_RUST)
 endif()
 # These tests share the support, cache, and log folders (user presets, the trial record, a
 # plug-in's log), so `ctest -j` runs them one at a time.
-gtest_discover_tests(ofxgrip_integration_tests DISCOVERY_MODE PRE_TEST PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
+gtest_discover_tests(ofxgrip_integration_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
 
 if(APPLE)
   add_executable(ofxgrip_gpu_tests gpu/MetalBackendTests.cpp)
   target_link_libraries(ofxgrip_gpu_tests PRIVATE OfxGrip::gpu_metal ofxgrip_test_main)
-  gtest_discover_tests(ofxgrip_gpu_tests DISCOVERY_MODE PRE_TEST)
+  gtest_discover_tests(ofxgrip_gpu_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 endif()
 
 add_executable(ofxgrip_kernel_tests gpu/KernelEngineTests.cpp)
@@ -140,7 +143,7 @@ target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::kernels ofxgrip_test
 if(APPLE)
   target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::gpu_metal)
 endif()
-target_sources(ofxgrip_kernel_tests PRIVATE gpu/KernelColorTests.cpp gpu/CudaBackendTests.cpp gpu/CudaDeviceContext.cpp)
+target_sources(ofxgrip_kernel_tests PRIVATE gpu/KernelColorTests.cpp gpu/KernelSceneTests.cpp gpu/CudaBackendTests.cpp gpu/CudaDeviceContext.cpp)
 target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::gpu_cuda ${CMAKE_DL_LIBS})
 target_compile_definitions(ofxgrip_kernel_tests PRIVATE OFXGRIP_KERNEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/kernels")
 if(TARGET ofxgrip_gpu_vulkan)
@@ -148,12 +151,12 @@ if(TARGET ofxgrip_gpu_vulkan)
   target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::gpu_vulkan)
 endif()
 ofxgrip_add_kernels(TARGET ofxgrip_kernel_tests KERNELS fixtures/kernels/GripBlur.slang fixtures/kernels/GripInspect.slang)
-gtest_discover_tests(ofxgrip_kernel_tests DISCOVERY_MODE PRE_TEST)
+gtest_discover_tests(ofxgrip_kernel_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 
 if(TARGET ofxgrip_gpu_opencl)
   add_executable(ofxgrip_opencl_tests gpu/OpenCLBackendTests.cpp)
   target_link_libraries(ofxgrip_opencl_tests PRIVATE OfxGrip::gpu_opencl ofxgrip_test_main)
-  gtest_discover_tests(ofxgrip_opencl_tests DISCOVERY_MODE PRE_TEST)
+  gtest_discover_tests(ofxgrip_opencl_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
   # A machine without OpenCL: the program names a library that does not exist before anything
   # opens the runtime, then loads the Gain bundle as an OpenCL host.
   add_executable(ofxgrip_opencl_absent_tests gpu/OpenCLRuntimeAbsentTests.cpp)
@@ -161,12 +164,12 @@ if(TARGET ofxgrip_gpu_opencl)
   target_compile_definitions(ofxgrip_opencl_absent_tests PRIVATE OFXGRIP_TEST_ROOT="${CMAKE_BINARY_DIR}")
   target_compile_definitions(ofxgrip_opencl_absent_tests PRIVATE OFXGRIP_GAIN_BUNDLE="${_gain_bundle}")
   add_dependencies(ofxgrip_opencl_absent_tests ofxgrip_plugin_OfxGripGain)
-  gtest_discover_tests(ofxgrip_opencl_absent_tests DISCOVERY_MODE PRE_TEST PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
+  gtest_discover_tests(ofxgrip_opencl_absent_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
 endif()
 
 add_executable(ofxgrip_c_tests c/CContractTests.cpp)
 target_link_libraries(ofxgrip_c_tests PRIVATE OfxGrip::c OfxGrip::minihost ofxgrip_test_main)
-gtest_discover_tests(ofxgrip_c_tests DISCOVERY_MODE PRE_TEST)
+gtest_discover_tests(ofxgrip_c_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 
 # The InferKit backend against a stand-in library that exports InferKit's C interface.
 add_library(ofxgrip_fake_inferkit MODULE fixtures/inferkit/FakeInferKit.cpp)
@@ -176,4 +179,4 @@ add_executable(ofxgrip_inference_tests inference/InferKitBackendTests.cpp)
 target_link_libraries(ofxgrip_inference_tests PRIVATE OfxGrip::inference ofxgrip_test_main)
 target_compile_definitions(ofxgrip_inference_tests PRIVATE OFXGRIP_FAKE_INFERKIT="$<TARGET_FILE:ofxgrip_fake_inferkit>")
 add_dependencies(ofxgrip_inference_tests ofxgrip_fake_inferkit)
-gtest_discover_tests(ofxgrip_inference_tests DISCOVERY_MODE PRE_TEST)
+gtest_discover_tests(ofxgrip_inference_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)

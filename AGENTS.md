@@ -112,7 +112,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Gradient`, `Histogram`,
   object tracking (`ObjectTracker`, `ObjectTrackerData`, `ObjectTrackerAnalysis`),
   Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`, `SimulationStore`,
-  `Fmm`, `Scene`, `SceneExtension`, `PhysicsBakeExtension`),
+  `Fmm`, `Scene`, `SceneExtension`, `SceneEngine`, `ParticleEmitter`, `PhysicsBakeExtension`),
   `Regression`, the kernel contract (`KernelLayout`, `KernelMetadata`, `KernelTile`,
   `KernelValues`, `KernelCatalog`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`Licensing`,
   `LicensingProviders`, `Watermark`, `Digest`), the inference seam (`Inference`,
@@ -123,7 +123,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   extensions (`MetaExtension`, `VisibilityExtension`, `VersioningExtension`,
   `AnalysisExtension`). These are the GripTruck candidates.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
-  `Effect`, `KernelEffect`, `InferenceEffect`, `InferenceGenerator`,
+  `Effect`, `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`,
   `InferenceVideoEffect`, `Interact`, `GlFunctions`, `RenderWatermark`,
   `Analysis`, `Plugin`, `OfxHostServices`, `ResolveExtensions`, `PointerButtons`.
 - `include/ofxgrip/c/ofxgrip_c.h`, `src/c/` — the C contract. It is additive: a point release adds
@@ -135,14 +135,15 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `OpenCLBackend`, `VulkanBackend` and `VulkanKernelBackend` (OfxGrip's own device, an
   accelerator for CPU frames), `CudaDriver` and `CudaKernelBackend` (the driver API, resolved at
   run time), the kernel engine (`KernelEngine`, `CpuKernelBackend`, `KernelCpu`), the
-  colourspace conversion around a kernel (`KernelColor`), and the
+  colourspace conversion around a kernel (`KernelColor`), the Space scene renderer
+  (`KernelScene`), and the
   watermarks (`MetalWatermark`, `OpenCLWatermark`, `CudaWatermark`). Opaque handles only; no
   Metal, OpenCL, Vulkan, or CUDA header is included from a public header.
 - `include/ofxgrip/inference/` — `InferKitBackend`, the inference backend over InferKit's C
   interface.
-- `kernels/` — `GripKernel.slang`, OfxGrip's copy of the D-009 kernel module, and
-  `GripColorConvert.slang`, the colourspace conversion the kernels library embeds with its
-  generated outputs.
+- `kernels/` — `GripKernel.slang`, OfxGrip's copy of the D-009 kernel module, and the two
+  kernels the kernels library embeds with their generated outputs: `GripColorConvert.slang`, the
+  colourspace conversion, and `GripScene.slang`, the Space scene renderer.
 - `external/slang-prelude/` — the Slang C++ prelude the CPU backend compiles emitted kernels
   against, and the Slang CUDA prelude `nvcc` compiles a kernel's PTX against (Apache-2.0 with
   LLVM exception).

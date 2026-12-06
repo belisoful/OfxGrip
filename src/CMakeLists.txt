@@ -52,6 +52,8 @@ add_library(ofxgrip_core STATIC
   core/Scene.cpp
   core/SceneExtension.cpp
   core/ParticleSystem.cpp
+  core/ParticleEmitter.cpp
+  core/SceneEngine.cpp
   core/Fmm.cpp
   core/fmm/FmmTree.cpp
   core/fmm/FmmExpansion.cpp
@@ -150,12 +152,15 @@ add_library(ofxgrip_kernels STATIC
   gpu/KernelEngine.cpp
   gpu/CpuKernelBackend.cpp
   gpu/KernelCpu.cpp
-  gpu/KernelColor.cpp)
+  gpu/KernelColor.cpp
+  gpu/KernelScene.cpp)
 add_library(OfxGrip::kernels ALIAS ofxgrip_kernels)
 target_link_libraries(ofxgrip_kernels PUBLIC OfxGrip::core)
 target_include_directories(ofxgrip_kernels SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/external/slang-prelude")
 # The colourspace conversion the engine runs around a kernel (gpu/KernelColor.cpp).
 ofxgrip_add_kernels(TARGET ofxgrip_kernels KERNELS "${PROJECT_SOURCE_DIR}/kernels/GripColorConvert.slang" ENTRY gripColorConvert)
+# The Space scene renderer (gpu/KernelScene.cpp).
+ofxgrip_add_kernels(TARGET ofxgrip_kernels KERNELS "${PROJECT_SOURCE_DIR}/kernels/GripScene.slang" ENTRY gripSceneKernel)
 
 if(APPLE)
   target_sources(ofxgrip_gpu_metal PRIVATE gpu/MetalKernelBackend.cpp)
@@ -238,6 +243,7 @@ add_library(ofxgrip STATIC
   ofx/Effect.cpp
   ofx/Analysis.cpp
   ofx/KernelEffect.cpp
+  ofx/SpaceEffect.cpp
   ofx/GlFunctions.cpp
   ofx/Interact.cpp
   ofx/PointerButtons.cpp

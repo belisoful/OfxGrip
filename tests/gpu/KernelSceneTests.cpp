@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: MIT
+// Copyright © 2026 Belisoful
+// The scene kernel against the reference engine: the CPU backend on every platform, Metal on
+// macOS, and Vulkan where a device opens. A sample that lands exactly on a sprite's edge can
+// fall either way under a different rounding, so a comparison allows a few pixels to differ.
+#include <ofxgrip/gpu/CpuKernelBackend.hpp>
+#include <ofxgrip/gpu/KernelScene.hpp>
+
+#if defined(OFXGRIP_HAS_METAL)
+#include <ofxgrip/gpu/MetalBackend.hpp>
+#include <ofxgrip/gpu/MetalKernelBackend.hpp>
+#endif
+#if defined(OFXGRIP_HAS_VULKAN)
+#include <ofxgrip/gpu/VulkanBackend.hpp>
+#include <ofxgrip/gpu/VulkanKernelBackend.hpp>
+#endif
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <cstring>
+#include <numbers>
+
+using namespace ofxgrip;
+
+namespace {
+
+ImageBuffer makeImage(const RectI& bounds, BitDepth depth = BitDepth::Float, Components components = Components::RGBA)
+{
+	ImageDesc desc;
+	desc.bounds = bounds;
+	desc.regionOfDefinition = bounds;
+	desc.depth = depth;
+	desc.components = components;
+	return ImageBuffer(desc);
+}
+
+float component(const ImageBuffer& image, int x, int y, std::size_t c)
+{
+	return readComponent(image.view().pixel(x, y), image.desc().depth, c);
+}
+
+/*! A deterministic generator, so every platform draws the same scene. */
+struct Lcg {
+	std::uint32_t state{12345u};
+	float next()
+	{
+		state = state * 1664525u + 1013904223u;
+		return static_cast<float>(state >> 8) / static_cast<float>(1u << 24);
+	}
+};
+
+SceneSnapshot turnedScene()
+{
+	SceneSnapshot scene;
+	scene.camera.cameraToWorld = SceneCamera::lookAt({0.4f, 0.3f, 2.2f}, {0, 0, 0}, 0.1f);
+	scene.layerTransform = Float4x4::rotation(Quat::fromAxisAngle({0, 1, 0}, 0.35f));
+	return scene;
+}
+
+std::vector<ParticleSprite> randomSprites(int count, float size)
+{
+	Lcg lcg;
+	std::vector<ParticleSprite> out;
+	for (int i = 0; i < count; ++i) {
+		ParticleSprite s;
+		s.position = {lcg.next() * 1.6f - 0.8f, lcg.next() * 1.0f - 0.5f, lcg.next() * 1.2f - 0.6f};
+		s.size = size * (0.5f + lcg.next());
+		s.angle = lcg.next() * static_cast<float>(std::numbers::pi);
+		s.color = {lcg.next(), lcg.next(), lcg.next(), 0.3f + 0.7f * lcg.next()};
+		out.push_back(s);
+	}
+	return out;
+}
+
+ImageBuffer gradientSource(const RectI& bounds)
+{
+	ImageBuffer source = makeImage(bounds);
+	const ImageView v = source.view();
+	for (int y = bounds.y1; y < bounds.y2; ++y) {
+		for (int x = bounds.x1; x < bounds.x2; ++x) {
+			auto* p = reinterpret_cast<float*>(v.pixel(x, y));
+			const float a = (x + y) % 7 == 0 ? 0.25f : 1.0f;
+			p[0] = static_cast<float>(x - bounds.x1) / static_cast<float>(bounds.width()) * a;
+			p[1] = static_cast<float>(y - bounds.y1) / static_cast<float>(bounds.height()) * a;
+			p[2] = 0.5f * a;
+			p[3] = a;
+		}
+	}
+	return source;
+}
+
+/*! The pixels whose channels differ by more than `tolerance`. */
+int differing(const ImageBuffer& a, const ImageBuffer& b, float tolerance)
+{
+	int n = 0;
+	const RectI bounds = a.desc().bounds;
+	const std::size_t channels = componentCount(a.desc().components);
+	for (int y = bounds.y1; y < bounds.y2; ++y) {
+		for (int x = bounds.x1; x < bounds.x2; ++x) {
+			for (std::size_t c = 0; c < channels; ++c) {
+				if (std::fabs(component(a, x, y, c) - component(b, x, y, c)) > tolerance) {
+					++n;
+					break;
+				}
+			}
+		}
+	}
+	return n;
+}
+
+int pixelCount(const ImageBuffer& image)
+{
+	return image.desc().bounds.width() * image.desc().bounds.height();
+}
+
+/*! The pixels with any coverage, so a comparison is known to cover drawn pixels. */
+int drawn(const ImageBuffer& image)
+{
+	int n = 0;
+	const RectI bounds = image.desc().bounds;
+	for (int y = bounds.y1; y < bounds.y2; ++y) {
+		for (int x = bounds.x1; x < bounds.x2; ++x) {
+			n += component(image, x, y, 3) > 0 ? 1 : 0;
+		}
+	}
+	return n;
+}
+
+}  // namespace
+
+TEST(KernelScene, TheSceneKernelHasABuildPerBackend)
+{
+	EXPECT_TRUE(hasSceneKernelBuild(GpuApi::None));
+	EXPECT_TRUE(hasSceneKernelBuild(GpuApi::Metal));
+	EXPECT_TRUE(hasSceneKernelBuild(GpuApi::Vulkan));
+	EXPECT_FALSE(hasSceneKernelBuild(GpuApi::OpenCL));
+	KernelSceneEngine engine;
+	EXPECT_EQ(engine.name(), "Kernel");
+}
+
+TEST(KernelScene, TheCpuKernelMatchesTheReferenceEngine)
+{
+	const RectI bounds{-10, 5, 70, 50};
+	ImageBuffer source = gradientSource({0, 0, 96, 54});
+	const std::vector<ParticleSprite> sprites = randomSprites(300, 0.08f);
+	CpuSceneEngine reference;
+	KernelSceneEngine kernel;
+	for (double aspect : {1.0, 2.0}) {
+		for (Premultiplication sourceForm : {Premultiplication::Premultiplied, Premultiplication::Unpremultiplied}) {
+			ImageView sourceView = source.view();
+			sourceView.desc.premultiplication = sourceForm;
+			ImageBuffer want = makeImage(bounds);
+			ImageBuffer got = makeImage(bounds);
+			ImageView wantView = want.view();
+			ImageView gotView = got.view();
+			wantView.desc.pixelAspect = aspect;
+			gotView.desc.pixelAspect = aspect;
+			ASSERT_TRUE(reference.render({turnedScene(), sourceView, true, sprites, wantView}).ok());
+			const Error e = kernel.render({turnedScene(), sourceView, true, sprites, gotView});
+			ASSERT_TRUE(e.ok()) << e.describe();
+			EXPECT_GT(drawn(want), pixelCount(want) / 3);
+			EXPECT_LE(differing(want, got, 1e-4f), pixelCount(want) / 200) << "aspect " << aspect;
+		}
+	}
+}
+
+TEST(KernelScene, TheCpuKernelWritesEveryLayoutLikeTheReference)
+{
+	ImageBuffer source = makeImage({0, 0, 8, 8});
+	for (int y = 0; y < 8; ++y) {
+		for (int x = 0; x < 8; ++x) {
+			auto* p = reinterpret_cast<float*>(source.view().pixel(x, y));
+			p[0] = 0.5f;
+			p[1] = 0.25f;
+			p[2] = 1.0f;
+			p[3] = 0.5f;
+		}
+	}
+	SceneSnapshot scene;
+	scene.camera.cameraToWorld = SceneCamera::lookAt({0, 0, 50.0f / 24.0f}, {0, 0, 0}, 0);
+	CpuSceneEngine reference;
+	KernelSceneEngine kernel;
+	struct Layout {
+		BitDepth depth;
+		Components components;
+		Premultiplication form;
+	};
+	for (const Layout& layout : {Layout{BitDepth::UInt8, Components::RGBA, Premultiplication::Unpremultiplied},
+	                             Layout{BitDepth::UInt16, Components::Alpha, Premultiplication::Premultiplied},
+	                             Layout{BitDepth::Half, Components::RGBA, Premultiplication::Premultiplied}}) {
+		ImageBuffer want = makeImage({0, 0, 8, 8}, layout.depth, layout.components);
+		ImageBuffer got = makeImage({0, 0, 8, 8}, layout.depth, layout.components);
+		ImageView wantView = want.view();
+		ImageView gotView = got.view();
+		wantView.desc.premultiplication = layout.form;
+		gotView.desc.premultiplication = layout.form;
+		ASSERT_TRUE(reference.render({scene, source.view(), true, {}, wantView}).ok());
+		ASSERT_TRUE(kernel.render({scene, source.view(), true, {}, gotView}).ok());
+		EXPECT_EQ(differing(want, got, 2e-3f), 0) << toString(layout.depth);
+	}
+	// An alpha-only source reads as gray.
+	ImageBuffer matte = makeImage({0, 0, 8, 8}, BitDepth::Float, Components::Alpha);
+	for (int y = 0; y < 8; ++y) {
+		for (int x = 0; x < 8; ++x) {
+			*reinterpret_cast<float*>(matte.view().pixel(x, y)) = static_cast<float>(x) / 7.0f;
+		}
+	}
+	ImageBuffer want = makeImage({0, 0, 8, 8});
+	ImageBuffer got = makeImage({0, 0, 8, 8});
+	ASSERT_TRUE(reference.render({scene, matte.view(), true, {}, want.view()}).ok());
+	ASSERT_TRUE(kernel.render({scene, matte.view(), true, {}, got.view()}).ok());
+	EXPECT_EQ(differing(want, got, 1e-4f), 0);
+}
+
+TEST(KernelScene, ManySpritesFillSeveralColumnsOfTheSpriteTexture)
+{
+	const RectI bounds{0, 0, 32, 24};
+	const std::vector<ParticleSprite> sprites = randomSprites(kSceneSpriteRows + 900, 0.02f);
+	CpuSceneEngine reference;
+	KernelSceneEngine kernel;
+	ImageBuffer want = makeImage(bounds);
+	ImageBuffer got = makeImage(bounds);
+	ASSERT_TRUE(reference.render({turnedScene(), {}, false, sprites, want.view()}).ok());
+	ASSERT_TRUE(kernel.render({turnedScene(), {}, false, sprites, got.view()}).ok());
+	EXPECT_GT(drawn(want), pixelCount(want) / 2);
+	EXPECT_LE(differing(want, got, 1e-4f), pixelCount(want) / 100);
+	// The last sprite, in the second column, draws: dropping it changes the frame.
+	std::vector<ParticleSprite> fewer = sprites;
+	fewer.back().size = 0.5f;
+	fewer.back().position = {0, 0, 0.5f};
+	fewer.back().color = {1, 0, 1, 1};
+	ASSERT_TRUE(kernel.render({turnedScene(), {}, false, fewer, got.view()}).ok());
+	EXPECT_GT(differing(want, got, 0.1f), pixelCount(want) / 10);
+}
+
+TEST(KernelScene, RefusesAMissingBuildAndABlindCamera)
+{
+	ImageBuffer out = makeImage({0, 0, 8, 8});
+	KernelSceneRequest request;
+	request.scene.camera.cameraToWorld = SceneCamera::lookAt({0, 0, 2}, {0, 0, 0}, 0);
+	request.destination.connected = true;
+	request.destination.cpu = out.view();
+	request.accelerator = GpuApi::OpenCL;
+	EXPECT_EQ(renderSceneKernel(request).code(), ErrorCode::MissingHostFeature);
+	request.accelerator = GpuApi::None;
+	ASSERT_TRUE(renderSceneKernel(request).ok());
+	request.scene.camera.focalLength = 0;
+	EXPECT_EQ(renderSceneKernel(request).code(), ErrorCode::Value);
+	KernelSceneEngine engine;
+	EXPECT_FALSE(engine.render({request.scene, {}, true, {}, out.view()}).ok());
+	EXPECT_FALSE(engine.render({request.scene, {}, true, {}, ImageView{}}).ok());
+}
+
+#if defined(OFXGRIP_HAS_METAL)
+TEST(KernelScene, MetalMatchesTheCpuKernel)
+{
+	std::shared_ptr<metal::MetalContext> context = metal::MetalContext::systemDefault();
+	if (!context) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	MetalKernelBackend::registerWithEngine();
+	const RectI bounds{0, 0, 120, 80};
+	ImageBuffer source = gradientSource({0, 0, 96, 54});
+	const std::vector<ParticleSprite> sprites = randomSprites(300, 0.08f);
+	auto upload = [&](ImageBuffer& buffer) {
+		metal::MetalBuffer b = context->newBuffer(buffer.bytes().size(), buffer.bytes().data());
+		KernelImage k;
+		k.connected = true;
+		k.gpu.api = GpuApi::Metal;
+		k.gpu.queue = context->queue();
+		k.gpu.handle = b.handle();
+		k.gpu.desc = buffer.desc();
+		k.gpu.rowBytes = static_cast<std::ptrdiff_t>(buffer.rowBytes());
+		return std::make_pair(k, b);
+	};
+	ImageBuffer want = makeImage(bounds);
+	KernelSceneEngine cpu;
+	ASSERT_TRUE(cpu.render({turnedScene(), source.view(), true, sprites, want.view()}).ok());
+
+	ImageBuffer got = makeImage(bounds);
+	auto [outImage, outBuffer] = upload(got);
+	auto [sourceImage, sourceBuffer] = upload(source);
+	KernelSceneRequest request;
+	request.scene = turnedScene();
+	request.source = sourceImage;
+	request.particles = sprites;
+	request.destination = outImage;
+	const Error e = renderSceneKernel(request);
+	ASSERT_TRUE(e.ok()) << e.describe();
+	ASSERT_TRUE(context->waitIdle().ok());
+	std::memcpy(got.bytes().data(), outBuffer.contents(), got.bytes().size());
+	EXPECT_GT(drawn(want), pixelCount(want) / 2);
+	EXPECT_LE(differing(want, got, 1e-3f), pixelCount(want) / 200);
+}
+#endif
+
+#if defined(OFXGRIP_HAS_VULKAN)
+TEST(KernelScene, VulkanMatchesTheCpuKernel)
+{
+	VulkanKernelBackend::registerWithEngine();
+	KernelBackend* backend = KernelEngine::shared().backend(GpuApi::Vulkan);
+	if (backend == nullptr || !backend->available()) {
+		GTEST_SKIP() << "No Vulkan device";
+	}
+	const RectI bounds{0, 0, 120, 80};
+	ImageBuffer source = gradientSource({0, 0, 96, 54});
+	const std::vector<ParticleSprite> sprites = randomSprites(300, 0.08f);
+	ImageBuffer want = makeImage(bounds);
+	ImageBuffer got = makeImage(bounds);
+	KernelSceneEngine cpu;
+	KernelSceneEngine vulkan(nullptr, GpuApi::Vulkan);
+	ASSERT_TRUE(cpu.render({turnedScene(), source.view(), true, sprites, want.view()}).ok());
+	const Error e = vulkan.render({turnedScene(), source.view(), true, sprites, got.view()});
+	ASSERT_TRUE(e.ok()) << e.describe();
+	EXPECT_LE(differing(want, got, 1e-3f), pixelCount(want) / 200);
+}
+#endif
