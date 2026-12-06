@@ -80,6 +80,8 @@ add_executable(ofxgrip_core_tests
   core/FmmKernelsTests.cpp
   core/GradientTests.cpp
   core/HistogramTests.cpp
+  core/DividerTests.cpp
+  core/TelemetryTests.cpp
   core/PathTests.cpp
   core/TimecodeTests.cpp
   core/UrlWhitelistTests.cpp

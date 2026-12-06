@@ -604,6 +604,13 @@ std::vector<std::unique_ptr<OverlayPart>> circleParts(std::uint8_t options, int 
 std::vector<std::unique_ptr<OverlayPart>> lineParts(std::uint8_t options, int firstPartId, ParameterId start, ParameterId end);
 std::vector<std::unique_ptr<OverlayPart>> polylineParts(std::uint8_t options, int firstPartId, const std::vector<ParameterId>& points, bool closed);
 std::vector<std::unique_ptr<OverlayPart>> boxParts(std::uint8_t options, int firstPartId, ParameterId center, ParameterId width, ParameterId height, ParameterId angle = kParameterIdNone);
+/*! An object tracker's region (FxGrip's `FxGripObjectTrackerOSC`): the body and the four corner
+    handles over the two corner parameters the analysis pass seeds the tracker from, and the
+    rotation handle when `angle` names a parameter. Introduced in OfxGrip 0.5.0. */
+std::vector<std::unique_ptr<OverlayPart>> trackerRegionParts(int firstPartId, ParameterId lowerLeft, ParameterId upperRight, ParameterId angle = kParameterIdNone);
+/*! Adds a tracker region's parts to a control, numbered after its highest part. Introduced in
+    OfxGrip 0.5.0. */
+void addTrackerRegionParts(OverlayControl& control, ParameterId lowerLeft, ParameterId upperRight, ParameterId angle = kParameterIdNone);
 
 /*! Snaps an angle to 45° increments when Shift is held. */
 double overlayConstrainedAngle(double radians, OverlayModifiers modifiers) noexcept;

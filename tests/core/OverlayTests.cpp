@@ -635,3 +635,26 @@ TEST(Overlay, ACurvePassesThroughItsPointsAndAnswersNoHit)
 	control.draw(none, g);
 	EXPECT_EQ(none.count("strip"), 0u);
 }
+
+TEST(Overlay, ATrackerRegionIsABodyFourCornersAndAnOptionalDial)
+{
+	Store store;
+	store.points[kA] = {10, 10};
+	store.points[kB] = {50, 30};
+	store.numbers[kAngle] = 0.0;
+	EXPECT_EQ(trackerRegionParts(1, kA, kB).size(), 5u) << "no angle, no dial";
+	OverlayControl control(store);
+	control.addParts(trackerRegionParts(1, kA, kB));
+	addTrackerRegionParts(control, kA, kB, kAngle);
+	ASSERT_EQ(control.parts().size(), 11u);
+	EXPECT_EQ(control.parts()[5]->partId(), 6) << "the second region numbers after the first";
+	EXPECT_EQ(control.parts().back()->partId(), 11);
+
+	OverlayControl region(store);
+	addTrackerRegionParts(region, kA, kB, kAngle);
+	ASSERT_EQ(region.parts().size(), 6u);
+	const OverlayGeometry g = geometryAt();
+	EXPECT_EQ(region.hitTest({30, 20}, g), 1);
+	EXPECT_EQ(region.hitTest({50, 30}, g), 4);
+	EXPECT_EQ(region.hitTest({30 + 40, 20}, g), 6) << "the dial tip";
+}

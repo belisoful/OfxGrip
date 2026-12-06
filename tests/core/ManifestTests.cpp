@@ -150,6 +150,30 @@ TEST(Manifest, EffectiveClipsPerKind)
 	EXPECT_NE(m.findClip("Mask"), nullptr);
 }
 
+TEST(Manifest, AnImageRefParameterAddsAnOptionalClip)
+{
+	EffectManifest m = validManifest();
+	ParameterSpec well;
+	well.id = 900;
+	well.key = "matte";
+	well.type = ParameterType::ImageRef;
+	well.label = "Matte Image";
+	ParameterSpec inner = well;
+	inner.id = 901;
+	inner.key = "Source";
+	inner.label = "Shadowed";
+	m.parameters.push_back(ParameterSpec::groupParam(902, "wells", "Wells", {well, inner}));
+	const std::vector<ClipSpec> clips = m.effectiveClips();
+	ASSERT_EQ(clips.size(), 2u) << "a reference that names an existing clip adds none";
+	EXPECT_EQ(clips[0].name, "Source");
+	EXPECT_EQ(clips[0].label, "Source");
+	EXPECT_EQ(clips[1].name, "matte");
+	EXPECT_EQ(clips[1].label, "Matte Image");
+	EXPECT_TRUE(clips[1].optional);
+	m.identity.kind = EffectKind::Generator;
+	EXPECT_TRUE(m.effectiveClips().empty()) << "a generator takes no input clip";
+}
+
 TEST(Manifest, ClipValidation)
 {
 	EffectManifest m = validManifest();

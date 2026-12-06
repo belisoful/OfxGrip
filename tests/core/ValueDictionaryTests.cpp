@@ -252,3 +252,58 @@ TEST(ValueDictionary, Codec)
 	tower.set("deep", deep);
 	EXPECT_EQ(ValueDictionary::decode(tower.encode(), decoded).code(), ErrorCode::Codec);
 }
+
+TEST(ValueDictionary, AHistogramWritesAChannelAndRgbWritesTheThreeColors)
+{
+	ValueDictionary d;
+	EXPECT_FALSE(d.histogramAt(HistogramChannel::Red).has_value());
+	const ChannelLevels lift{0.1, 0.0, 0.9, 1.0, 1.2};
+	ASSERT_TRUE(d.setHistogram(HistogramChannel::Green, lift));
+	ASSERT_NE(d.find(kDictionaryHistogramKey), nullptr);
+	EXPECT_EQ(d.find(kDictionaryHistogramKey)->array()->size(), 4u);
+	EXPECT_EQ(d.histogramAt(HistogramChannel::Green), lift);
+	EXPECT_EQ(d.histogramAt(HistogramChannel::Red), ChannelLevels{});
+	EXPECT_EQ(d.histogramAt(HistogramChannel::Alpha), ChannelLevels{});
+	const ChannelLevels rgb = *d.histogramAt(HistogramChannel::RGB);
+	EXPECT_NEAR(rgb.blackIn, 0.1 / 3.0, 1e-12);
+	EXPECT_NEAR(rgb.gamma, (1.0 + 1.2 + 1.0) / 3.0, 1e-12);
+
+	const ChannelLevels crush{0.2, 0.1, 0.8, 0.9, 0.5};
+	ASSERT_TRUE(d.setHistogram(HistogramChannel::RGB, crush));
+	EXPECT_EQ(d.histogramAt(HistogramChannel::Red), crush);
+	EXPECT_EQ(d.histogramAt(HistogramChannel::Blue), crush);
+	EXPECT_EQ(d.histogramAt(HistogramChannel::Alpha), ChannelLevels{}) << "RGB leaves alpha";
+	ASSERT_TRUE(d.setHistogram(HistogramChannel::Alpha, lift));
+	EXPECT_EQ(d.histogramAt(HistogramChannel::Alpha), lift);
+
+	ValueDictionary decoded;
+	ASSERT_TRUE(ValueDictionary::decode(d.encode(), decoded).ok());
+	EXPECT_EQ(decoded.histogramAt(HistogramChannel::Alpha), lift);
+}
+
+TEST(ValueDictionary, AShortHistogramArrayReadsAsFxGripsDoes)
+{
+	const auto entry = [](double blackIn) {
+		return ValueNode(ValueNode::Array{Value(blackIn), Value(0.0), Value(1.0), Value(1.0), Value(1)});
+	};
+	ValueDictionary one;
+	one.set(kDictionaryHistogramKey, ValueNode(ValueNode::Array{entry(0.3)}));
+	EXPECT_DOUBLE_EQ(one.histogramAt(HistogramChannel::Blue)->blackIn, 0.3) << "one entry serves every color channel";
+	EXPECT_EQ(one.histogramAt(HistogramChannel::Alpha), ChannelLevels{});
+	ValueDictionary two;
+	two.set(kDictionaryHistogramKey, ValueNode(ValueNode::Array{entry(0.3), entry(0.6)}));
+	EXPECT_DOUBLE_EQ(two.histogramAt(HistogramChannel::RGB)->blackIn, 0.3);
+	EXPECT_DOUBLE_EQ(two.histogramAt(HistogramChannel::Alpha)->blackIn, 0.6) << "a second entry is alpha";
+	ValueDictionary three;
+	three.set(kDictionaryHistogramKey, ValueNode(ValueNode::Array{entry(0.3), ValueNode(Value("bad")), entry(0.9)}));
+	EXPECT_EQ(three.histogramAt(HistogramChannel::Green), ChannelLevels{}) << "a malformed entry reads as identity";
+	EXPECT_EQ(three.histogramAt(HistogramChannel::Alpha), ChannelLevels{});
+	ValueDictionary scalar;
+	scalar.set(kDictionaryHistogramKey, ValueNode(Value(1.0)));
+	EXPECT_FALSE(scalar.histogramAt(HistogramChannel::Red).has_value());
+
+	ValueDictionary locked;
+	locked.setLocked(true);
+	EXPECT_FALSE(locked.setHistogram(HistogramChannel::Red, ChannelLevels{}));
+	EXPECT_EQ(locked.find(kDictionaryHistogramKey), nullptr);
+}

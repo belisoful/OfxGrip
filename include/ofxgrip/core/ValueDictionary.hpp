@@ -14,6 +14,7 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/core/Histogram.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
 
@@ -62,6 +63,9 @@ inline constexpr std::string_view kDictionaryRgbaKey = "rgbaValue";
 inline constexpr std::string_view kDictionaryRgbKey = "rgbValue";
 inline constexpr std::string_view kDictionaryStringKey = "stringValue";
 inline constexpr std::string_view kDictionaryPointKey = "xyValue";
+/*! The histogram key: an array of channel entries, each an array of black in, black out, white
+    in, white out, and gamma. Introduced in OfxGrip 0.5.0. */
+inline constexpr std::string_view kDictionaryHistogramKey = "histogramValue";
 /*! A key with this prefix is private to one keyframe: interpolation leaves it out. */
 inline constexpr std::string_view kDictionaryPrivatePrefix = "_";
 
@@ -100,6 +104,16 @@ public:
 	std::optional<RGB> rgbAt(std::string_view key = kDictionaryRgbKey) const noexcept;
 	std::optional<std::string> stringAt(std::string_view key = kDictionaryStringKey) const;
 	std::optional<Point2D> pointAt(std::string_view key = kDictionaryPointKey) const noexcept;
+	/*! One channel's levels from a histogram array, as FxGrip's `FxGripDictionary` reads them.
+	    Nothing when the key is absent or holds no array. Otherwise:
+
+	    - One or two entries → the first for every channel but Alpha; Alpha reads the second.
+	    - Three or more → Red, Green, and Blue read their own entries, and RGB their average.
+	    - Four or more → Alpha reads the fourth.
+	    - A channel with no entry, or an entry short of five numbers, reads the identity levels.
+
+	    Introduced in OfxGrip 0.5.0. */
+	std::optional<ChannelLevels> histogramAt(HistogramChannel channel, std::string_view key = kDictionaryHistogramKey) const;
 
 	/*! The default typed setters, on the type's well-known key. Each returns false and writes
 	    nothing when the dictionary is locked and the key is absent. */
@@ -110,6 +124,9 @@ public:
 	bool setRgb(RGB value);
 	bool setString(std::string value);
 	bool setPoint(Point2D value);
+	/*! Writes one channel's levels into the histogram array, growing it to the four channel
+	    entries first. RGB writes Red, Green, and Blue. Introduced in OfxGrip 0.5.0. */
+	bool setHistogram(HistogramChannel channel, const ChannelLevels& levels);
 
 	/*! The dictionary blended toward `right`, for a value between two keyframes.
 

@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Parameters.hpp>
 
+#include <ofxgrip/core/Plist.hpp>
+
 #include "FakeServices.hpp"
 
 #include <gtest/gtest.h>
@@ -221,4 +223,60 @@ TEST(Parameters, ReadsOfUnboundParametersFallBack)
 	EXPECT_EQ(p.set(0, Value(1.0)).code(), ErrorCode::NotFound);
 	EXPECT_EQ(p.setHidden(false).code(), ErrorCode::NotFound);
 	EXPECT_EQ(p.setEnabled(false).code(), ErrorCode::NotFound);
+}
+
+TEST(Parameters, ACustomDictionaryAnswersTheTypedReadsAndWrites)
+{
+	enum : ParameterId { kState = 30, kRaw = 31 };
+	ValueDictionary seed;
+	seed.setNumber(0.25);
+	seed.setString("label");
+	EffectManifest m;
+	m.identity.ofxId = "com.test.params.custom";
+	m.identity.name = "Custom";
+	ParameterSpec state;
+	state.id = kState;
+	state.key = "state";
+	state.type = ParameterType::Custom;
+	state.label = "State";
+	state.defaultValue = Value(base64Encode(seed.encode()));
+	m.parameters.push_back(state);
+	ParameterSpec raw = state;
+	raw.id = kRaw;
+	raw.key = "raw";
+	raw.defaultValue = Value("not a dictionary");
+	m.parameters.push_back(raw);
+	FakeEffectHost host(m);
+	ParameterModel model(host.params());
+	Parameter& custom = *model[kState];
+
+	EXPECT_DOUBLE_EQ(custom.number(0), 0.25);
+	EXPECT_EQ(custom.string(0), "label");
+	EXPECT_EQ(custom.integer(0, -1), -1) << "a dictionary without the key gives the fallback";
+	EXPECT_TRUE(custom.set(0, Value(7)).ok());
+	EXPECT_TRUE(custom.setCurrent(Value(true)).ok());
+	EXPECT_TRUE(custom.set(0, Value(Point2D{3, 4})).ok());
+	EXPECT_TRUE(custom.set(0, Value(RGB{0.1, 0.2, 0.3})).ok());
+	EXPECT_TRUE(custom.set(0, Value(RGBA{0.5, 0.6, 0.7, 0.8})).ok());
+	EXPECT_TRUE(custom.set(0, Value(1.5)).ok());
+	EXPECT_EQ(custom.integer(0), 7);
+	EXPECT_TRUE(custom.boolean(0));
+	EXPECT_DOUBLE_EQ(custom.point(0).y, 4.0);
+	EXPECT_DOUBLE_EQ(custom.rgb(0).b, 0.3);
+	EXPECT_DOUBLE_EQ(custom.rgba(0).a, 0.8);
+	EXPECT_DOUBLE_EQ(custom.number(0), 1.5);
+	EXPECT_EQ(custom.string(0), "label") << "the other keys survive each write";
+
+	Parameter& text = *model[kRaw];
+	EXPECT_EQ(text.string(0), "not a dictionary");
+	EXPECT_DOUBLE_EQ(text.number(0, 9.0), 9.0);
+	EXPECT_FALSE(text.set(0, Value(2.0)).ok()) << "text that is no dictionary takes no typed write";
+	EXPECT_TRUE(text.set(0, Value(std::string())).ok());
+	EXPECT_TRUE(text.set(0, Value(2.0)).ok()) << "empty text starts a dictionary";
+	EXPECT_DOUBLE_EQ(text.number(0), 2.0);
+
+	ValueDictionary locked;
+	locked.setLocked(true);
+	EXPECT_TRUE(text.set(0, Value(base64Encode(locked.encode()))).ok());
+	EXPECT_FALSE(text.setCurrent(Value(3)).ok()) << "a locked dictionary refuses a key it lacks";
 }

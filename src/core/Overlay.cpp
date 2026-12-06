@@ -1050,6 +1050,21 @@ std::vector<std::unique_ptr<OverlayPart>> rectParts(std::uint8_t options, int fi
 	return parts;
 }
 
+std::vector<std::unique_ptr<OverlayPart>> trackerRegionParts(int firstPartId, ParameterId lowerLeft, ParameterId upperRight, ParameterId angle)
+{
+	constexpr auto kRegion = static_cast<std::uint8_t>((OverlayShapeOption::Body | OverlayShapeOption::CornerHandles) | static_cast<std::uint8_t>(OverlayShapeOption::RotationHandle));
+	return rectParts(kRegion, firstPartId, lowerLeft, upperRight, angle);
+}
+
+void addTrackerRegionParts(OverlayControl& control, ParameterId lowerLeft, ParameterId upperRight, ParameterId angle)
+{
+	int highest = 0;
+	for (const auto& part : control.parts()) {
+		highest = std::max(highest, part->partId());
+	}
+	control.addParts(trackerRegionParts(highest + 1, lowerLeft, upperRight, angle));
+}
+
 std::vector<std::unique_ptr<OverlayPart>> circleParts(std::uint8_t options, int firstPartId, ParameterId center, ParameterId radius, ParameterId angle)
 {
 	std::vector<std::unique_ptr<OverlayPart>> parts;

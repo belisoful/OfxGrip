@@ -85,6 +85,8 @@ add_library(ofxgrip_core STATIC
   core/ParameterExtension.cpp
   core/Gradient.cpp
   core/Histogram.cpp
+  core/Divider.cpp
+  core/Telemetry.cpp
   core/Path.cpp
   core/Timecode.cpp
   core/UrlWhitelist.cpp

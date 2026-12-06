@@ -129,6 +129,19 @@ Error Effect::rerollRandom(std::string_view key, Time time)
 	}
 	return Error::make(ErrorCode::BadIndex, "No Random parameter has the key " + std::string(key));
 }
+void Effect::setClickAction(std::string name, ClickAction action)
+{
+	if (action) {
+		clickActions_.insert_or_assign(std::move(name), std::move(action));
+	} else {
+		clickActions_.erase(name);
+	}
+}
+const Effect::ClickAction* Effect::clickAction(std::string_view name) const
+{
+	const auto found = clickActions_.find(name);
+	return found != clickActions_.end() ? &found->second : nullptr;
+}
 
 Error Effect::onBuildSnapshot(RenderSnapshotBuilder&, const RenderInfo&)
 {
@@ -248,6 +261,12 @@ void Effect::loadFrameworkExtensions()
 	if (m.property("channel", false)) {
 		channelRelay_ = static_cast<ChannelRelayExtension*>(
 		    extensions_->load(std::make_unique<ChannelRelayExtension>(std::make_shared<ChannelMailbox>(services_->paths().channelDirectory()), ChannelSettings::fromManifest(m), metaManager)));
+	}
+	if (const auto declared = m.properties.find(std::string(kTelemetryProperty)); declared != m.properties.end() && declared->second.is<std::string>()) {
+		const std::string& measurementId = declared->second.as<std::string>();
+		if (!measurementId.empty() && measurementId.front() != '-') {
+			telemetry_ = static_cast<TelemetryExtension*>(extensions_->load(std::make_unique<TelemetryExtension>(measurementId)));
+		}
 	}
 	if (m.property("regression", false)) {
 		regressionExtension_ = static_cast<RegressionExtension*>(extensions_->load(std::make_unique<RegressionExtension>()));

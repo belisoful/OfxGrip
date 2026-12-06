@@ -705,14 +705,16 @@ private:
 			e = effect.onInstanceChanged(event);
 		}
 		if (!e && spec != nullptr && (spec->type == ParameterType::PushButton || spec->type == ParameterType::Analyzer || spec->type == ParameterType::Help)) {
-			if (spec->type == ParameterType::Analyzer) {
+			// A selector that names a registered action replaces the button's default action.
+			const Effect::ClickAction* action = spec->selector.empty() ? nullptr : effect.clickAction(spec->selector);
+			if (action == nullptr && spec->type == ParameterType::Analyzer) {
 				// An analyzer control starts the pass over the source clip, as FxGrip's does.
 				const AnalysisResult result = effect.runAnalysis(AnalysisRequest{});
 				if (result.error) {
 					logger_.warning("Analysis stopped: " + result.error.describe());
 				}
 			}
-			if (const auto link = spec->meta.find("reroll"); link != spec->meta.end() && link->second.is<std::string>()) {
+			if (const auto link = spec->meta.find("reroll"); action == nullptr && link != spec->meta.end() && link->second.is<std::string>()) {
 				if (Error rolled = effect.rerollRandom(link->second.as<std::string>(), args.time)) {
 					logger_.warning("Reroll failed: " + rolled.describe());
 				}
@@ -721,6 +723,9 @@ private:
 			e = effect.bus().post(clicked);
 			if (!e) {
 				e = effect.onParameterClicked(id);
+			}
+			if (!e && action != nullptr) {
+				e = (*action)(id, args.time);
 			}
 		}
 		Error flushed = effect.flush();

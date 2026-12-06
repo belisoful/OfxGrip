@@ -280,6 +280,92 @@ std::optional<Point2D> ValueDictionary::pointAt(std::string_view key) const noex
 	return v != nullptr && v->is<Point2D>() ? std::optional<Point2D>(v->as<Point2D>()) : std::nullopt;
 }
 
+namespace {
+
+std::optional<ChannelLevels> levelsOf(const ValueNode& entry)
+{
+	const ValueNode::Array* numbers = entry.array();
+	if (numbers == nullptr || numbers->size() < 5) {
+		return std::nullopt;
+	}
+	double fields[5] = {};
+	for (std::size_t i = 0; i < 5; ++i) {
+		const Value* v = (*numbers)[i].value();
+		if (v == nullptr || !(v->is<double>() || v->is<int>())) {
+			return std::nullopt;
+		}
+		fields[i] = v->toDouble();
+	}
+	return ChannelLevels{fields[0], fields[1], fields[2], fields[3], fields[4]};
+}
+
+ValueNode nodeOf(const ChannelLevels& levels)
+{
+	return ValueNode(ValueNode::Array{Value(levels.blackIn), Value(levels.blackOut), Value(levels.whiteIn), Value(levels.whiteOut), Value(levels.gamma)});
+}
+
+}  // namespace
+
+std::optional<ChannelLevels> ValueDictionary::histogramAt(HistogramChannel channel, std::string_view key) const
+{
+	const ValueNode* node = find(key);
+	const ValueNode::Array* entries = node != nullptr ? node->array() : nullptr;
+	if (entries == nullptr) {
+		return std::nullopt;
+	}
+	const auto entryAt = [entries](std::size_t index) {
+		return levelsOf((*entries)[index]).value_or(ChannelLevels{});
+	};
+	const std::size_t count = entries->size();
+	const bool alpha = channel == HistogramChannel::Alpha;
+	if ((count == 1 || count == 2) && !alpha) {
+		return entryAt(0);
+	}
+	if (count == 2 && alpha) {
+		return entryAt(1);
+	}
+	if (count >= 3) {
+		switch (channel) {
+		case HistogramChannel::Red: return entryAt(0);
+		case HistogramChannel::Green: return entryAt(1);
+		case HistogramChannel::Blue: return entryAt(2);
+		case HistogramChannel::RGB: {
+			const ChannelLevels r = entryAt(0);
+			const ChannelLevels g = entryAt(1);
+			const ChannelLevels b = entryAt(2);
+			return ChannelLevels{(r.blackIn + g.blackIn + b.blackIn) / 3.0, (r.blackOut + g.blackOut + b.blackOut) / 3.0,
+			                     (r.whiteIn + g.whiteIn + b.whiteIn) / 3.0, (r.whiteOut + g.whiteOut + b.whiteOut) / 3.0,
+			                     (r.gamma + g.gamma + b.gamma) / 3.0};
+		}
+		case HistogramChannel::Alpha:
+			if (count >= 4) {
+				return entryAt(3);
+			}
+			break;
+		}
+	}
+	return ChannelLevels{};
+}
+
+bool ValueDictionary::setHistogram(HistogramChannel channel, const ChannelLevels& levels)
+{
+	const ValueNode* existing = find(kDictionaryHistogramKey);
+	if (locked_ && existing == nullptr) {
+		return false;
+	}
+	ValueNode::Array entries = existing != nullptr && existing->array() != nullptr ? *existing->array() : ValueNode::Array{};
+	while (entries.size() < 4) {
+		entries.push_back(nodeOf(ChannelLevels{}));
+	}
+	const std::size_t first = channel == HistogramChannel::RGB ? 0 : static_cast<std::size_t>(channel) - 1;
+	const std::size_t last = channel == HistogramChannel::RGB ? 3 : first + 1;
+	for (std::size_t i = first; i < last; ++i) {
+		entries[i] = nodeOf(levels);
+	}
+	set(kDictionaryHistogramKey, ValueNode(std::move(entries)));
+	return true;
+}
+
 bool ValueDictionary::setDefault(std::string_view key, Value value)
 {
 	if (locked_ && find(key) == nullptr) {

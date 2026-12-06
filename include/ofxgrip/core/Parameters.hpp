@@ -21,6 +21,7 @@
 #include <ofxgrip/core/MetaManager.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
+#include <ofxgrip/core/ValueDictionary.hpp>
 
 #include <map>
 #include <memory>
@@ -56,7 +57,16 @@ public:
 	std::vector<Parameter*> descendants() const;
 
 	/*! Values. The `Error` forms report the host's answer; the typed forms return the fallback on
-	    any failure. */
+	    any failure.
+
+	    A Custom parameter whose text is an encoded `ValueDictionary` answers the typed forms from
+	    the dictionary's well-known keys (FxGrip's `FxGripMutableParameter`): `number` from
+	    `floatValue`, `integer` from `intValue`, `boolean` from `boolValue`, `point` from
+	    `xyValue`, `rgb` from `rgbValue`, `rgba` from `rgbaValue`, and `string` from
+	    `stringValue`. A dictionary without the key returns the fallback; `string` of other text
+	    returns the text. `set` and `setCurrent` with a boolean, number, point, or color write
+	    the matching key into the dictionary, starting one when the text is empty, and a locked
+	    dictionary refuses a key it lacks. */
 	Error get(Time time, Value& out) const;
 	Error getCurrent(Value& out) const;
 	Value value(Time time) const;
@@ -121,6 +131,9 @@ public:
 private:
 	friend class ParameterModel;
 	Error noMeta() const;
+	bool routesToDictionary() const noexcept { return spec_.type == ParameterType::Custom; }
+	std::optional<ValueDictionary> dictionary(const Value& text) const;
+	Error setInDictionary(const Value& text, const Value& value, Value& out) const;
 
 	ParameterSpec spec_;
 	ParameterService& service_;

@@ -451,6 +451,66 @@ TEST(PluginRandom, ARerollButtonDrawsAValueInTheRandomParametersRange)
 	PluginRegistry::instance().clear();
 }
 
+TEST(PluginClickAction, ASelectorNamingAnActionRunsItInPlaceOfTheDefault)
+{
+	enum : ParameterId { kSeed = 610, kSeedReroll = 611, kReset = 612, kUnbound = 613 };
+	EffectManifest m = testManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.clickaction";
+	const ParameterSpec seed = ParameterSpec::randomParam(kSeed, "seed", "Seed", 5, 10, 20);
+	m.parameters.push_back(seed);
+	ParameterSpec reroll = ParameterSpec::rerollButton(kSeedReroll, seed);
+	reroll.selector = "clickPinSeed";
+	m.parameters.push_back(reroll);
+	m.parameters.push_back(ParameterSpec::buttonParam(kReset, "reset", "Reset", "clickReset"));
+	m.parameters.push_back(ParameterSpec::buttonParam(kUnbound, "unbound", "Unbound", "clickNothing"));
+	ASSERT_TRUE(m.validate().ok()) << m.validate().describe();
+
+	PluginRegistry::instance().clear();
+	const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<TestEffect>>(m));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/clickaction.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	Project project;
+	project.width = 16;
+	project.height = 8;
+	std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, project);
+	ASSERT_NE(instance, nullptr);
+	Effect* effect = static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData));
+	ASSERT_NE(effect, nullptr);
+	std::vector<ParameterId> ran;
+	effect->setClickAction("clickReset", [&ran](ParameterId id, Time) {
+		ran.push_back(id);
+		return Error::none();
+	});
+	effect->setClickAction("clickPinSeed", [&ran, effect](ParameterId id, Time time) {
+		ran.push_back(id);
+		return effect->ofxServices().parameters().set(kSeed, time, Value(7));
+	});
+	ASSERT_NE(effect->clickAction("clickReset"), nullptr);
+	EXPECT_EQ(effect->clickAction("clickNothing"), nullptr);
+
+	ASSERT_EQ(instance->instanceChanged("reset"), kOfxStatOK);
+	ASSERT_EQ(instance->instanceChanged("unbound"), kOfxStatOK);
+	for (int click = 0; click < 5; ++click) {
+		ASSERT_EQ(instance->instanceChanged("seedReroll"), kOfxStatOK);
+		EXPECT_EQ(static_cast<int>(instance->param("seed")->numericValueAt(0).at(0)), 7) << "the action replaces the draw";
+	}
+	ASSERT_EQ(ran.size(), 6u);
+	EXPECT_EQ(ran.front(), kReset);
+	EXPECT_EQ(ran.back(), kSeedReroll);
+
+	effect->setClickAction("clickPinSeed", {});
+	EXPECT_EQ(effect->clickAction("clickPinSeed"), nullptr);
+	ASSERT_EQ(instance->instanceChanged("seedReroll"), kOfxStatOK);
+	const int drawn = static_cast<int>(instance->param("seed")->numericValueAt(0).at(0));
+	EXPECT_GE(drawn, 10) << "without the action the reroll draws again";
+	EXPECT_LE(drawn, 20);
+	instance.reset();
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
 TEST(PluginRandom, ARerollButtonMustNameARandomParameter)
 {
 	EffectManifest m = testManifest();

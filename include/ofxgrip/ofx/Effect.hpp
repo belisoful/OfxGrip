@@ -32,6 +32,7 @@
 #include <ofxgrip/core/Parameters.hpp>
 #include <ofxgrip/core/Presets.hpp>
 #include <ofxgrip/core/RenderSnapshot.hpp>
+#include <ofxgrip/core/Telemetry.hpp>
 #include <ofxgrip/core/VersioningExtension.hpp>
 #include <ofxgrip/core/VisibilityExtension.hpp>
 #include <ofxgrip/ofx/Actions.hpp>
@@ -165,6 +166,9 @@ public:
 	/*! The instance channel relay, or null unless the manifest property `channel` is true.
 	    Introduced in OfxGrip 0.5.0. */
 	ChannelRelayExtension* channelRelay() { return channelRelay_; }
+	/*! The telemetry extension, or null unless the manifest property `googleanalytics` names a
+	    measurement identifier. Introduced in OfxGrip 0.5.0. */
+	TelemetryExtension* telemetry() { return telemetry_; }
 	/*! The licensing extension, or null when the manifest declares no provider (phase 3). */
 	LicensingExtension* licensingExtension() { return licensingExtension_; }
 	/*! The preset service (phase 2). Valid once attached. */
@@ -177,6 +181,15 @@ public:
 	/*! Writes a uniform draw in a Random parameter's range at `time`: the click of a
 	    `ParameterSpec::rerollButton`. Introduced in OfxGrip 0.5.0. */
 	Error rerollRandom(std::string_view key, Time time);
+	/*! A click action: the work a push button runs when its `ParameterSpec::selector` names it. */
+	using ClickAction = std::function<Error(ParameterId id, Time time)>;
+	/*! Names a click action (FxGrip's configuration selector). A button whose selector names it
+	    runs the action after `onParameterClicked`, in place of its default action: the analysis
+	    pass of an Analyzer, the draw of a reroll button. An empty action removes the name.
+	    Introduced in OfxGrip 0.5.0. */
+	void setClickAction(std::string name, ClickAction action);
+	/*! The click action registered under a name, or null. Introduced in OfxGrip 0.5.0. */
+	const ClickAction* clickAction(std::string_view name) const;
 	/*! The stored analysis record at or before a time, or none. */
 	std::optional<Bytes> analysisRecordAt(Time time) const;
 	/*! The string table the instance localizes with, when the manifest sets `internationalize`
@@ -256,6 +269,8 @@ private:
 	RegressionExtension* regressionExtension_{nullptr};
 	ChannelRelayExtension* channelRelay_{nullptr};
 	LicensingExtension* licensingExtension_{nullptr};
+	TelemetryExtension* telemetry_{nullptr};
+	std::map<std::string, ClickAction, std::less<>> clickActions_;
 	EffectManifest emptyManifest_;
 };
 

@@ -5,6 +5,7 @@
 #include <ofxgrip/core/About.hpp>
 #include <ofxgrip/core/ColorGamut.hpp>
 #include <ofxgrip/core/Debug.hpp>
+#include <ofxgrip/core/Divider.hpp>
 #include <ofxgrip/core/FontCatalog.hpp>
 #include <ofxgrip/core/Licensing.hpp>
 #include <ofxgrip/core/Presets.hpp>
@@ -193,7 +194,7 @@ Error lowerDefault(const ParameterSpec& spec, const PropertySet& props, const ch
 		auto title = spec.meta.find("title");
 		controlDefault = Value(title != spec.meta.end() ? (title->second.is<std::string>() ? title->second.as<std::string>() : title->second.toString()) : spec.label);
 	} else if (spec.type == ParameterType::Divider && spec.defaultValue.empty()) {
-		controlDefault = Value("\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80");
+		controlDefault = Value(DividerLayout::fromMeta(spec.meta).labelLine());
 	}
 	const Value& v = controlDefault.empty() ? spec.defaultValue : controlDefault;
 	const std::string type(ofxType);
@@ -533,7 +534,8 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 		}
 		const char* ofxType = ofxParameterTypeFor(spec.type, profile);
 		if (ofxType == nullptr) {
-			report.omitted.push_back(spec.key + " (" + std::string(toString(spec.type)) + " has no OpenFX form)");
+			const bool clip = spec.type == ParameterType::ImageRef;
+			report.omitted.push_back(spec.key + (clip ? std::string(" (declared as an input clip)") : " (" + std::string(toString(spec.type)) + " has no OpenFX form)"));
 			continue;
 		}
 		std::vector<std::string> families;

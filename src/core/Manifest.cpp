@@ -774,12 +774,11 @@ const ClipSpec* EffectManifest::findClip(std::string_view name) const noexcept
 	return nullptr;
 }
 
-std::vector<ClipSpec> EffectManifest::effectiveClips() const
+namespace {
+
+std::vector<ClipSpec> standardClips(EffectKind kind)
 {
-	if (!clips.empty()) {
-		return clips;
-	}
-	switch (identity.kind) {
+	switch (kind) {
 	case EffectKind::Filter:
 	case EffectKind::General:
 	case EffectKind::Retimer:
@@ -791,6 +790,32 @@ std::vector<ClipSpec> EffectManifest::effectiveClips() const
 		return {};
 	}
 	return {};
+}
+
+void addImageRefClips(const std::vector<ParameterSpec>& parameters, std::vector<ClipSpec>& out)
+{
+	for (const ParameterSpec& spec : parameters) {
+		addImageRefClips(spec.children, out);
+		if (spec.type != ParameterType::ImageRef || spec.key.empty()) {
+			continue;
+		}
+		const bool named = std::any_of(out.begin(), out.end(), [&spec](const ClipSpec& clip) { return clip.name == spec.key; });
+		if (!named) {
+			out.push_back(ClipSpec{spec.key, spec.label.empty() ? spec.key : spec.label, true, false, false, {Components::RGBA}});
+		}
+	}
+}
+
+}  // namespace
+
+std::vector<ClipSpec> EffectManifest::effectiveClips() const
+{
+	if (identity.kind == EffectKind::Generator && clips.empty()) {
+		return {};
+	}
+	std::vector<ClipSpec> out = clips.empty() ? standardClips(identity.kind) : clips;
+	addImageRefClips(parameters, out);
+	return out;
 }
 
 OFXGRIP_NAMESPACE_END

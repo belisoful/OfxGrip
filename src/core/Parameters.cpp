@@ -2,11 +2,22 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Parameters.hpp>
 
+#include <ofxgrip/core/Plist.hpp>
+
 #include <algorithm>
 
 OFXGRIP_NAMESPACE_BEGIN
 
 // ---- Parameter ----------------------------------------------------------------------------------
+
+namespace {
+
+bool isDictionaryKind(const Value& value) noexcept
+{
+	return value.is<bool>() || value.is<int>() || value.is<double>() || value.is<Point2D>() || value.is<RGB>() || value.is<RGBA>();
+}
+
+}  // namespace
 
 Parameter::Parameter(ParameterSpec spec, ParameterService& service, MetaManager* meta) : spec_(std::move(spec)), service_(service), meta_(meta) {}
 
@@ -43,27 +54,80 @@ Value Parameter::current() const
 	return service_.getCurrent(spec_.id, v).ok() ? v : Value();
 }
 
+std::optional<ValueDictionary> Parameter::dictionary(const Value& text) const
+{
+	if (!routesToDictionary() || !text.is<std::string>() || text.as<std::string>().empty()) {
+		return std::nullopt;
+	}
+	Bytes bytes;
+	ValueDictionary out;
+	if (!base64Decode(text.as<std::string>(), bytes) || !ValueDictionary::decode(bytes, out).ok()) {
+		return std::nullopt;
+	}
+	return out;
+}
+
+Error Parameter::setInDictionary(const Value& text, const Value& value, Value& out) const
+{
+	const bool emptyText = !text.is<std::string>() || text.as<std::string>().empty();
+	std::optional<ValueDictionary> parsed = emptyText ? std::optional<ValueDictionary>(ValueDictionary()) : dictionary(text);
+	if (!parsed) {
+		return Error::make(ErrorCode::Unsupported, "The custom parameter holds no dictionary").with("parameter", spec_.key);
+	}
+	bool written = false;
+	if (value.is<bool>()) {
+		written = parsed->setBool(value.as<bool>());
+	} else if (value.is<int>()) {
+		written = parsed->setInt(value.as<int>());
+	} else if (value.is<double>()) {
+		written = parsed->setNumber(value.as<double>());
+	} else if (value.is<Point2D>()) {
+		written = parsed->setPoint(value.as<Point2D>());
+	} else if (value.is<RGB>()) {
+		written = parsed->setRgb(value.as<RGB>());
+	} else {
+		written = parsed->setRgba(value.as<RGBA>());
+	}
+	if (!written) {
+		return Error::make(ErrorCode::Unsupported, "The custom dictionary is locked").with("parameter", spec_.key);
+	}
+	out = Value(base64Encode(parsed->encode()));
+	return Error::none();
+}
+
 double Parameter::number(Time time, double fallback) const
 {
 	const Value v = value(time);
+	if (const std::optional<ValueDictionary> d = dictionary(v)) {
+		return d->numberAt().value_or(fallback);
+	}
 	return v.empty() ? fallback : v.toDouble(fallback);
 }
 
 int Parameter::integer(Time time, int fallback) const
 {
 	const Value v = value(time);
+	if (const std::optional<ValueDictionary> d = dictionary(v)) {
+		return d->intAt().value_or(fallback);
+	}
 	return v.empty() ? fallback : v.toInt(fallback);
 }
 
 bool Parameter::boolean(Time time, bool fallback) const
 {
 	const Value v = value(time);
+	if (const std::optional<ValueDictionary> d = dictionary(v)) {
+		return d->boolAt().value_or(fallback);
+	}
 	return v.empty() ? fallback : v.toBool(fallback);
 }
 
 Point2D Parameter::point(Time time, Point2D fallback) const
 {
 	const Value v = value(time);
+	if (const std::optional<ValueDictionary> d = dictionary(v)) {
+		return d->pointAt().value_or(fallback);
+	}
 	return v.is<Point2D>() ? v.as<Point2D>() : fallback;
 }
 
@@ -76,6 +140,9 @@ Point3D Parameter::point3D(Time time, Point3D fallback) const
 RGB Parameter::rgb(Time time, RGB fallback) const
 {
 	const Value v = value(time);
+	if (const std::optional<ValueDictionary> d = dictionary(v)) {
+		return d->rgbAt().value_or(fallback);
+	}
 	if (v.is<RGB>()) {
 		return v.as<RGB>();
 	}
@@ -89,6 +156,9 @@ RGB Parameter::rgb(Time time, RGB fallback) const
 RGBA Parameter::rgba(Time time, RGBA fallback) const
 {
 	const Value v = value(time);
+	if (const std::optional<ValueDictionary> d = dictionary(v)) {
+		return d->rgbaAt().value_or(fallback);
+	}
 	if (v.is<RGBA>()) {
 		return v.as<RGBA>();
 	}
@@ -102,6 +172,9 @@ RGBA Parameter::rgba(Time time, RGBA fallback) const
 std::string Parameter::string(Time time, std::string fallback) const
 {
 	const Value v = value(time);
+	if (const std::optional<ValueDictionary> d = dictionary(v)) {
+		return d->stringAt().value_or(std::move(fallback));
+	}
 	return v.is<std::string>() ? v.as<std::string>() : fallback;
 }
 
@@ -119,11 +192,33 @@ std::string Parameter::currentOptionKey() const
 
 Error Parameter::set(Time time, const Value& value)
 {
+	if (routesToDictionary() && isDictionaryKind(value)) {
+		Value text;
+		Value updated;
+		if (Error e = service_.get(spec_.id, time, text)) {
+			return e;
+		}
+		if (Error e = setInDictionary(text, value, updated)) {
+			return e;
+		}
+		return service_.set(spec_.id, time, updated);
+	}
 	return service_.set(spec_.id, time, value);
 }
 
 Error Parameter::setCurrent(const Value& value)
 {
+	if (routesToDictionary() && isDictionaryKind(value)) {
+		Value text;
+		Value updated;
+		if (Error e = service_.getCurrent(spec_.id, text)) {
+			return e;
+		}
+		if (Error e = setInDictionary(text, value, updated)) {
+			return e;
+		}
+		return service_.setCurrent(spec_.id, updated);
+	}
 	return service_.setCurrent(spec_.id, value);
 }
 

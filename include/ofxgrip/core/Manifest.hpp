@@ -383,8 +383,11 @@ struct EffectManifest {
 	const ParameterSpec* find(std::string_view key) const noexcept;
 	/*! The clip with a name, or null. */
 	const ClipSpec* findClip(std::string_view name) const noexcept;
-	/*! The standard clips of the effect kind when `clips` is empty: `Source` for a filter,
-	    `SourceFrom` and `SourceTo` for a transition, none for a generator. */
+	/*! The declared clips, or the standard clips of the effect kind when `clips` is empty:
+	    `Source` for a filter, `SourceFrom` and `SourceTo` for a transition, none for a
+	    generator. Each ImageRef parameter adds an optional clip named by its key and labeled
+	    with its label, unless a clip already has the name, so `RenderContext::input(key)` reads
+	    the image it refers to (FxGrip's image well). A generator takes none. */
 	std::vector<ClipSpec> effectiveClips() const;
 };
 

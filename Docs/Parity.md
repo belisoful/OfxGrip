@@ -78,13 +78,13 @@ module (section 5).
 | Info, Bounds, Grouping, Dynamic parameter APIs | `Parameter` accessors, `ParameterService` | Parity | — |
 | Flag cache, the flags DontDisplayInDashboard, Invalid, CurveEditorHidden, and DontRemapColors | `parseFlags` accepts `dontdisplay`, `curveeditorhidden`, and `dontremapcolors` and drops them (`ParsedFlags::ignored`) | Replaced | OpenFX has no dashboard, no per-parameter keyframe-editor visibility, and no colour management of parameter values. The flag cache and the Invalid sentinel are FxGrip bookkeeping: `ParameterService::getFlags` reads the host each time. |
 | RGB with a linked alpha parameter (`FxGripRGBParameter`) | `rgbParam` with `alphaParameter`, a Float or Percent source checked at validation, or a static `alpha`; the render snapshot holds the RGBA | Parity | — |
-| Click selectors (`FxGripParameterUtility`) | `ParameterSpec::selector` is parsed and stored | Partial | Nothing reads the selector. `Effect::onParameterClicked` receives every click. |
+| Click selectors (`FxGripParameterUtility`) | `ParameterSpec::selector` names an action from `Effect::setClickAction`. A click posts `ParameterClicked`, calls `onParameterClicked`, then runs the named action in place of the button's default action | Parity | OpenFX clicks arrive as instance changes, so no synthesized selector exists. |
 | `FxParameterType` Array (-1) and Dictionary (-2) | `Value` arrays and maps, `ValueDictionary` | Replaced | FxGrip declares no parameter of either type. The two numbers name container values in the type enum, which `NSNumber parameterType` reads back. |
 | Float, Int, Percent, Angle, Toggle, Menu, String, Point, RGB, RGBA, Group, PushButton, Help, Custom | Lowered to the OpenFX parameter types | Parity | — |
 | FontMenu | `fontParam`: a string-valued choice where the host has one, otherwise a choice, over the `FontCatalog` families | Partial | A plain choice stores an index into this machine's list, so a project opened where the list differs can name another family. |
 | Gradient | `GradientData` (stops, sampling, blending, codec); `gradientParam` lowers to Custom; a kernel binds a 256-texel ramp on the CPU, Vulkan, Metal, and CUDA | Partial | The CUDA upload is tested on the fake driver only. No host shows an editor; the window view is the likely carrier. |
 | Histogram | `HistogramLevels` (per-channel levels, codec, blending); `histogramParam` lowers to Custom | Partial | No host shows an editor; the window view is the likely carrier. |
-| ImageRef | A clip inside `KernelEffect` only | Partial | The manifest clip list covers other effects. No parameter-style access. |
+| ImageRef | An optional input clip named by the parameter's key (`EffectManifest::effectiveClips`), read with `RenderContext::input(key)` | Partial | A generator takes no input clip, so its image well has no OpenFX form. |
 | PathID, `FxGripPathData`, `FxGripPathGeometry` | `Path`: the vertex list, its edits, cubic segments, and a codec. `pathParam` lowers to Custom, and the `PathPart` overlay edits it (section 3.5) | Parity | — |
 
 ### 3.3 Inspector controls
@@ -94,7 +94,7 @@ native window that hosts the real view on macOS.
 
 | FxGrip control | OfxGrip today | Status | Remaining |
 | --- | --- | --- | --- |
-| Section, Divider | Group; label string | Partial | The divider is a fixed string. `FxGripDividerData` width and margins (223 lines) have no counterpart. |
+| Section, Divider | Group; a disabled label whose line is the divider's width (`DividerLayout`: width, margins, height, read from the `width`, `margintop`, and `marginbottom` meta) | Partial, Companion | OpenFX lays out no margins. The window draws the full layout. |
 | Banner, Capsule, Status, Progress | Label string or disabled standard parameter | Parity | — |
 | Switch | Boolean | Parity | — |
 | Presets | Choice with Default, user, plug-in, Reveal, Save | Parity | — |
@@ -112,9 +112,9 @@ native window that hosts the real view on macOS.
 | FxGrip subsystem | OfxGrip counterpart | Status | Remaining |
 | --- | --- | --- | --- |
 | `FxGripFrameData` | `FrameData` with disk spill | Parity | — |
-| `FxGripDictionary`, `FxGripSectionData` | `ValueDictionary`: scalars, arrays, nested maps, typed access on the same well-known keys, a lock, a codec | Partial | No histogram or path-ID accessors (`FxGripSectionData`). |
+| `FxGripDictionary`, `FxGripSectionData` | `ValueDictionary`: scalars, arrays, nested maps, typed access on the same well-known keys including the histogram array, a lock, a codec | Parity | The path-ID accessor is left out: an `FxPathID` names a host shape, and OpenFX has none. `Path` carries the shape itself. |
 | `FxGripInterpolatingDictionary` | `ValueDictionary::interpolated` with exempt paths and a custom hook; `interpolateCustomText`; `Effect::interpolateCustom` | Parity | Each animating custom parameter declares the adapter's interpolation callback. The default blends dictionaries, paths, and curve sets. A host without custom animation gets a static parameter. |
-| `FxGripMutableParameter`, custom view data delegates | None | Missing | The typed parameter reads and writes do not route into a custom value's dictionary. |
+| `FxGripMutableParameter`, custom view data delegates | `Parameter`'s typed reads and writes on a Custom parameter route into its `ValueDictionary` on the well-known keys | Partial, Companion | The view data delegates follow the window. |
 
 ### 3.5 On-screen controls
 
@@ -126,7 +126,7 @@ native window that hosts the real view on macOS.
 | Curve part, rect rotation handle part | `CurvePart`; `AngleDialPart` on two corners, which `rectParts` adds | Parity | — |
 | Editable path part (`FxGripOSCPathPart`, 957 lines) | `PathPart` over a path in a custom parameter or one point parameter per vertex | Parity | A segment press drags the vertex it inserts, and a segment drag moves the path only with the body option. |
 | Rich point parts, `FxGripPointOSC` (705 lines), `FxGripPointOptions` | `PointOptions` from a point parameter's `meta`, `RichPointHandlePart`, `PointDividerPart`, `PointLabelPart`, `pointParts` | Partial | The background image is not drawn: the OpenFX draw suite has no image primitive. |
-| `FxGripObjectTrackerOSC` | None | Missing | Follows tracking. |
+| `FxGripObjectTrackerOSC` | `trackerRegionParts`, `addTrackerRegionParts`: the region body, the corner handles, and the optional rotation dial over the tracker's corner parameters | Parity | — |
 | `FxGripEventModifiers` | `OverlayModifiers` with the four queries, a double click timed by the control | Parity | Off macOS, Control deletes and the host keeps the right-button menu. |
 
 ### 3.6 Rendering, GPU, color
@@ -156,7 +156,7 @@ native window that hosts the real view on macOS.
 | `FxGripAboutMenu`, `FxGripDebugMenu` | `About`, `Debug` | Parity | — |
 | `FxGripInstanceTracker` | `InstanceTracker` | Parity | — |
 | `FxGripRegression` | `Regression` | Parity | — |
-| `FxGripGoogleAnalytics` (446 lines) | None | Missing | The capture rules and idle latch are host-neutral. The transport needs a decision. |
+| `FxGripGoogleAnalytics` (446 lines) | `TelemetryExtension`: the priority-ordered capture rules with deny by default, the idle latch per event and parameter, the `googleanalytics` property; `TelemetrySink`, the transport seam | Partial | No sink ships: the transport needs a decision (decisions log item 11). |
 | Licensing extension, provider protocol, entitlement | `Licensing`, `LicensingProviders` (`static`, `trial`, `file`) | Parity | — |
 | `FxGripFxFactoryProvider` (694 lines) | None | Companion | Depends on the store decision (D-010) and on FxFactory's support for OpenFX products. |
 | `FxGripStoreKit` (864 lines, Swift) | None | Companion | Assumes an app wrapper and an App Group. An OpenFX bundle has neither. Needs a design. |
@@ -302,7 +302,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 689. FxGrip has about 3,800.
+- Tests: OfxGrip has 704. FxGrip has about 3,800.
 - Documentation: OfxGrip has five documents. FxGrip has 63 DocC articles.
 
 ## 9. Order

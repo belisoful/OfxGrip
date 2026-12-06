@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 // Phase 2 through the adapter and the mini host: control lowering, the presets control, the
 // About and Debug menus, the analysis pass, describe-time localization, and the trackers.
+#include <ofxgrip/core/Divider.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 #include <ofxgrip/ofx/Descriptor.hpp>
 #include <ofxgrip/ofx/Plugin.hpp>
@@ -76,6 +77,7 @@ EffectManifest phase2Manifest()
 	divider.id = kDivider;
 	divider.key = "divider";
 	divider.type = ParameterType::Divider;
+	DividerLayout{0.5, 4, 4}.writeMeta(divider.meta);
 	m.parameters.push_back(divider);
 	ParameterSpec status;
 	status.id = kStatus;
@@ -224,7 +226,8 @@ TEST_F(Phase2, LowersTheControlVocabularyToStandardParameters)
 	Param* divider = params->find("divider");
 	ASSERT_NE(divider, nullptr);
 	EXPECT_EQ(divider->props().getString(kOfxParamPropStringMode), kOfxParamStringIsLabel);
-	EXPECT_FALSE(divider->props().getString(kOfxParamPropDefault).empty());
+	const DividerLayout half{0.5, 4, 4};
+	EXPECT_EQ(divider->props().getString(kOfxParamPropDefault), half.labelLine()) << "half the full line";
 	Param* status = params->find("status");
 	ASSERT_NE(status, nullptr);
 	EXPECT_EQ(status->props().getString(kOfxParamPropStringMode), kOfxParamStringIsSingleLine);
