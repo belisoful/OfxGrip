@@ -23,6 +23,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -46,6 +47,21 @@ struct RenderInfo {
 	    one. */
 	std::string colourspace;
 	std::string resolvePage;           /*!< `Edit`, `Color`, or `Fusion` on Resolve; else empty. */
+	Time effectDuration{0};            /*!< The effect's duration in frames. Introduced in OfxGrip 0.5.0. */
+	/*! The timing of each manifest clip and of the output clip, in that order. Introduced in
+	    OfxGrip 0.5.0. */
+	std::vector<ClipTiming> clips;
+
+	/*! The timing of a clip by name, or null. Introduced in OfxGrip 0.5.0. */
+	const ClipTiming* clip(std::string_view name) const noexcept
+	{
+		for (const ClipTiming& timing : clips) {
+			if (timing.name == name) {
+				return &timing;
+			}
+		}
+		return nullptr;
+	}
 	bool operator==(const RenderInfo&) const = default;
 };
 
@@ -60,8 +76,8 @@ enum class LicenseState : std::uint8_t {
 /*! The snapshot. Immutable once built. */
 class RenderSnapshot {
 public:
-	/*! The codec version this build writes. */
-	static constexpr std::uint16_t kCodecVersion = 1;
+	/*! The codec version this build writes. Version 2 adds the timing section. */
+	static constexpr std::uint16_t kCodecVersion = 2;
 
 	const Value* value(ParameterId id) const noexcept;
 	bool has(ParameterId id) const noexcept { return value(id) != nullptr; }

@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/RenderSnapshot.hpp>
 
+#include <ofxgrip/core/Codec.hpp>
+
 #include <gtest/gtest.h>
 
 using namespace ofxgrip;
@@ -22,6 +24,21 @@ RenderSnapshot sample()
 	info.pixelAspect = 1.5;
 	info.colourspace = "lin_rec709";
 	info.resolvePage = "Fusion";
+	info.effectDuration = 240;
+	ClipTiming source;
+	source.name = "Source";
+	source.connected = true;
+	source.first = 10;
+	source.last = 109;
+	source.frameRate = 29.97;
+	source.unmappedFirst = 20;
+	source.unmappedLast = 219;
+	source.unmappedFrameRate = 59.94;
+	source.fieldOrder = Field::Upper;
+	info.clips.push_back(source);
+	ClipTiming output;
+	output.name = "Output";
+	info.clips.push_back(output);
 	b.setInfo(info);
 	b.set(100, Value(2.5));
 	b.set(101, Value(7));
@@ -63,6 +80,44 @@ TEST(RenderSnapshot, TypedGettersWithFallbacks)
 	EXPECT_EQ(s.extra("none"), nullptr);
 	EXPECT_EQ(s.license(), LicenseState::Trial);
 	EXPECT_EQ(s.info().resolvePage, "Fusion");
+}
+
+TEST(RenderSnapshot, ClipTimingIsFoundByName)
+{
+	const RenderSnapshot s = sample();
+	EXPECT_DOUBLE_EQ(s.info().effectDuration, 240);
+	const ClipTiming* source = s.info().clip("Source");
+	ASSERT_NE(source, nullptr);
+	EXPECT_DOUBLE_EQ(source->duration(), 100);
+	EXPECT_EQ(source->fieldOrder, Field::Upper);
+	const ClipTiming* output = s.info().clip("Output");
+	ASSERT_NE(output, nullptr);
+	EXPECT_DOUBLE_EQ(output->duration(), 0);
+	EXPECT_EQ(s.info().clip("Matte"), nullptr);
+}
+
+TEST(RenderSnapshot, ABadFieldOrderFailsToDecode)
+{
+	Bytes bytes{'O', 'G', 'S', 'N'};
+	ByteWriter w(bytes);
+	w.u16(RenderSnapshot::kCodecVersion);
+	w.u16(0);
+	w.u8(5);
+	w.f64(1);
+	w.u16(1);
+	w.str("Source");
+	w.u8(1);
+	for (int i = 0; i < 6; ++i) {
+		w.f64(0);
+	}
+	w.u8(99);
+	w.u8(0);
+	RenderSnapshot out;
+	EXPECT_NE(RenderSnapshot::decode(bytes, out).describe().find("bad field order"), std::string::npos);
+	bytes[bytes.size() - 2] = static_cast<std::uint8_t>(Field::Lower);
+	ASSERT_TRUE(RenderSnapshot::decode(bytes, out).ok());
+	ASSERT_EQ(out.info().clips.size(), 1u);
+	EXPECT_EQ(out.info().clips[0].fieldOrder, Field::Lower);
 }
 
 TEST(RenderSnapshot, CodecRoundTrip)

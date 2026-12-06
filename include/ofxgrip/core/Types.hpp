@@ -234,6 +234,30 @@ enum class Field : std::uint8_t {
 	Doubled,
 };
 
+/*! A clip's place in time, as the host reports it. Introduced in OfxGrip 0.5.0.
+
+	@discussion This is OfxGrip's form of FxGrip's input start and duration. Times are in the
+	effect's frames. The range is inclusive: a clip whose `first` is 0 and `last` is 99 holds
+	100 frames. The unmapped values are the clip's own before the host maps it to the effect's
+	frame rate. OpenFX states no retiming speed, start timecode, or drop-frame flag. A frame rate
+	of 0 means the host states no timing for the clip: Resolve's Fusion page reports 0 and a
+	range of 0..0 (Q-RESOLVE-040). */
+struct ClipTiming {
+	std::string name;                  /*!< The clip name. */
+	bool connected{false};
+	Time first{0};                     /*!< The first frame with images. */
+	Time last{0};                      /*!< The last frame with images. */
+	double frameRate{0};               /*!< Frames per second, after the host's mapping. */
+	Time unmappedFirst{0};
+	Time unmappedLast{0};
+	double unmappedFrameRate{0};
+	Field fieldOrder{Field::None};     /*!< `None`, `Lower`, or `Upper`. */
+
+	/*! The frame count of the range: `last - first + 1`, or 0 for an unconnected clip. */
+	Time duration() const noexcept { return connected ? last - first + 1 : 0; }
+	bool operator==(const ClipTiming&) const = default;
+};
+
 /*! An image's alpha premultiplication. */
 enum class Premultiplication : std::uint8_t {
 	Opaque = 0,

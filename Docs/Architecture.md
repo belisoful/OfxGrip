@@ -94,6 +94,9 @@ the host libraries plan happens. `ofxgrip` is the OpenFX adapter and contains no
 
 - Render reads only the `RenderSnapshot`, the images handed to it, and read-only services.
 - Render scale and field come from the action arguments, never from an image (Q-OFX-ANY-016).
+- Every snapshot carries the effect duration and the timing of each clip (`RenderInfo::clips`):
+  the inclusive frame range, the frame rate, the unmapped range and rate, and the field order.
+  A clip frame rate of 0 means the host states none (Q-RESOLVE-040).
 - Every parameter read and write goes through `ParameterService`, so the `Api…` events fire.
 - Parameter writes outside `CreateInstance`, `InstanceChanged`, `SyncPrivateData`, an interact, or
   an `EditScope` fail with `WrongPhase`.

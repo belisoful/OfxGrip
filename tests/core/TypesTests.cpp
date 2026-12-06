@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Types.hpp>
 
+#include "FakeServices.hpp"
+
 #include <gtest/gtest.h>
 
 using namespace ofxgrip;
@@ -97,4 +99,23 @@ TEST(Types, EnumNamesRoundTrip)
 	EXPECT_FALSE(parseEffectKind("nope", kind));
 	EXPECT_EQ(toString(Components::RGB), "rgb");
 	EXPECT_EQ(toString(Field::Lower), "lower");
+}
+
+TEST(Types, AClipTimingCountsBothEndsOfItsRange)
+{
+	ClipTiming timing;
+	timing.first = 10;
+	timing.last = 109;
+	EXPECT_DOUBLE_EQ(timing.duration(), 0);
+	timing.connected = true;
+	EXPECT_DOUBLE_EQ(timing.duration(), 100);
+}
+
+TEST(Types, TheDefaultTimeServiceDerivesTheDurationAndKnowsNoClip)
+{
+	ofxgrip::testing::FakeTime time;
+	EXPECT_DOUBLE_EQ(time.effectDuration(), 101);
+	const ClipTiming clip = time.clipTiming("Source");
+	EXPECT_EQ(clip.name, "Source");
+	EXPECT_FALSE(clip.connected);
 }

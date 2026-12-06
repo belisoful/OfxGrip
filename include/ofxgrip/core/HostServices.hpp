@@ -180,6 +180,21 @@ public:
 	virtual Point2D projectSize() = 0;
 	virtual Point2D projectOffset() = 0;
 	virtual double projectPixelAspect() = 0;
+	/*! The effect's duration in frames. The default is the span of `timeBounds`, counting both
+	    ends. Introduced in OfxGrip 0.5.0. */
+	virtual Time effectDuration()
+	{
+		const std::pair<Time, Time> bounds = timeBounds();
+		return bounds.second - bounds.first + 1;
+	}
+	/*! A clip's timing by name. An unknown clip reports `connected` false. The default knows no
+	    clip. Introduced in OfxGrip 0.5.0. */
+	virtual ClipTiming clipTiming(std::string_view clip)
+	{
+		ClipTiming timing;
+		timing.name = std::string(clip);
+		return timing;
+	}
 };
 
 /*! Per-OS directories. */

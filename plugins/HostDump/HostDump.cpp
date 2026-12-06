@@ -54,7 +54,7 @@ EffectManifest makeManifest()
 	m.identity.description = "Records the host's capabilities and behavior to the OfxGrip log. Passes the image through.";
 	m.identity.kind = EffectKind::Filter;
 	m.identity.extraContexts = {EffectKind::General, EffectKind::Generator};
-	m.version = Version{1, 4, 0};
+	m.version = Version{1, 5, 0};
 	m.capabilities.depths = {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float};
 	// The probe declares colour management, so a host that offers it names each clip's
 	// colourspace and the render line records the name (Q-RESOLVE-028).
@@ -190,6 +190,11 @@ public:
 				    << " depth=" << toString(input.view.desc.depth) << " rowBytes=" << input.view.rowBytes;
 			}
 		}
+		out << " | effectDuration=" << context.snapshot.info().effectDuration;
+		for (const ClipTiming& timing : context.snapshot.info().clips) {
+			out << " | timing " << timing.name << " connected=" << timing.connected << " range=" << timing.first << ".." << timing.last << " rate=" << timing.frameRate
+			    << " unmapped=" << timing.unmappedFirst << ".." << timing.unmappedLast << " unmappedRate=" << timing.unmappedFrameRate << " fieldOrder=" << toString(timing.fieldOrder);
+		}
 		// The first render, and each render whose colourspace name differs from the last one.
 		const std::string& colourspace = context.snapshot.info().colourspace;
 		bool report = false;
@@ -256,7 +261,7 @@ private:
 		const PropertySet props = ofxServices().instanceProperties();
 		out << "instance dump (" << why << ") page=" << ofxServices().resolvePage() << " pageProperty=" << props.getString(resolve::kPropPage, std::string("<missing>"), 0) << " type=" << props.getString(kOfxPropType, std::string("<missing>"), 0)
 		    << " pluginHandle=" << (props.has(kOfxImageEffectPropPluginHandle) ? "present" : "missing") << " context=" << props.getString(kOfxImageEffectPropContext, std::string("<missing>"), 0)
-		    << " frameRate=" << props.getDouble(kOfxImageEffectPropFrameRate, -1.0, 0) << " sequentialRender=" << (props.has(kOfxImageEffectInstancePropSequentialRender) ? "present" : "missing")
+		    << " frameRate=" << props.getDouble(kOfxImageEffectPropFrameRate, -1.0, 0) << " effectDuration=" << props.getDouble(kOfxImageEffectInstancePropEffectDuration, -1.0, 0) << " sequentialRender=" << (props.has(kOfxImageEffectInstancePropSequentialRender) ? "present" : "missing")
 		    << " srcFilePath=" << props.getString(resolve::kPropSourceFilePath, std::string("<missing>"), 0)
 		    << " colourManagementStyle=" << (ofxServices().profile().capabilities.colourManagement ? props.getString("OfxImageEffectPropColourManagementStyle", std::string("<missing>"), 0) : std::string("<host offers none>"));
 		const std::vector<double> size = props.getDoubles(kOfxImageEffectPropProjectSize);

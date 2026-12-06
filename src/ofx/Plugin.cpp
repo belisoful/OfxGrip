@@ -658,6 +658,11 @@ private:
 		info.projectOffset = services.time().projectOffset();
 		info.pixelAspect = services.time().projectPixelAspect();
 		info.resolvePage = services.resolvePage();
+		info.effectDuration = services.time().effectDuration();
+		for (const ClipSpec& clip : manifest_.effectiveClips()) {
+			info.clips.push_back(services.time().clipTiming(clip.name));
+		}
+		info.clips.push_back(services.time().clipTiming(kOfxImageEffectOutputClipName));
 		if (manifest_.capabilities.colorManagement && profile_.capabilities.colourManagement) {
 			info.colourspace = hostColourspace(services);
 		}

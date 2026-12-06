@@ -4,6 +4,8 @@
 
 #include <ofxgrip/core/Codec.hpp>
 
+#include <algorithm>
+#include <cstdint>
 #include <cstring>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -17,9 +19,12 @@ namespace {
 //     License(2): u8
 //     Value(3):   u32 parameter id, u8 kind, payload
 //     Extra(4):   u16 key length, key bytes, u32 data length, data
+//     Timing(5):  f64 effect duration, u16 clip count, per clip: u32 name length, name bytes,
+//                 u8 connected, f64 first, last, frame rate, unmapped first, unmapped last,
+//                 unmapped frame rate, u8 field order
 //     End(0)
 constexpr char kMagic[4] = {'O', 'G', 'S', 'N'};
-enum Tag : std::uint8_t { TagEnd = 0, TagInfo = 1, TagLicense = 2, TagValue = 3, TagExtra = 4 };
+enum Tag : std::uint8_t { TagEnd = 0, TagInfo = 1, TagLicense = 2, TagValue = 3, TagExtra = 4, TagTiming = 5 };
 
 }  // namespace
 
@@ -139,6 +144,22 @@ Bytes RenderSnapshot::encode() const
 	w.str(info_.colourspace);
 	w.str(info_.resolvePage);
 
+	w.u8(TagTiming);
+	w.f64(info_.effectDuration);
+	w.u16(static_cast<std::uint16_t>(std::min<std::size_t>(info_.clips.size(), UINT16_MAX)));
+	for (std::size_t c = 0; c < info_.clips.size() && c < UINT16_MAX; ++c) {
+		const ClipTiming& clip = info_.clips[c];
+		w.str(clip.name);
+		w.u8(clip.connected ? 1 : 0);
+		w.f64(clip.first);
+		w.f64(clip.last);
+		w.f64(clip.frameRate);
+		w.f64(clip.unmappedFirst);
+		w.f64(clip.unmappedLast);
+		w.f64(clip.unmappedFrameRate);
+		w.u8(static_cast<std::uint8_t>(clip.fieldOrder));
+	}
+
 	w.u8(TagLicense);
 	w.u8(static_cast<std::uint8_t>(license_));
 
@@ -201,6 +222,30 @@ Error RenderSnapshot::decode(std::span<const std::uint8_t> bytes, RenderSnapshot
 			i.draft = draft != 0;
 			i.interactive = interactive != 0;
 			i.sequential = sequential != 0;
+			break;
+		}
+		case TagTiming: {
+			RenderInfo& i = result.info_;
+			std::uint16_t count = 0;
+			if (!r.f64(i.effectDuration) || !r.u16(count)) {
+				return fail("truncated timing");
+			}
+			i.clips.clear();
+			for (std::uint16_t c = 0; c < count; ++c) {
+				ClipTiming clip;
+				std::uint8_t connected = 0;
+				std::uint8_t fieldOrder = 0;
+				if (!r.str(clip.name) || !r.u8(connected) || !r.f64(clip.first) || !r.f64(clip.last) || !r.f64(clip.frameRate)
+				    || !r.f64(clip.unmappedFirst) || !r.f64(clip.unmappedLast) || !r.f64(clip.unmappedFrameRate) || !r.u8(fieldOrder)) {
+					return fail("truncated timing");
+				}
+				if (fieldOrder > static_cast<std::uint8_t>(Field::Doubled)) {
+					return fail("bad field order");
+				}
+				clip.connected = connected != 0;
+				clip.fieldOrder = static_cast<Field>(fieldOrder);
+				i.clips.push_back(std::move(clip));
+			}
 			break;
 		}
 		case TagLicense: {

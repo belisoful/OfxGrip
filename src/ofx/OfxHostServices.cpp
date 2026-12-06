@@ -932,6 +932,46 @@ struct OfxHostServices::Impl {
 			const double par = outer_.instanceProperties().getDouble(kOfxImageEffectPropProjectPixelAspectRatio, 1.0, 0);
 			return par > 0.0 ? par : 1.0;  // Q-OFX-ANY-017
 		}
+		Time effectDuration() override
+		{
+			const std::optional<double> duration = outer_.instanceProperties().getDouble(kOfxImageEffectInstancePropEffectDuration);
+			if (duration.has_value() && *duration > 0.0) {
+				return *duration;
+			}
+			return TimeService::effectDuration();
+		}
+		ClipTiming clipTiming(std::string_view clip) override
+		{
+			ClipTiming result;
+			result.name = std::string(clip);
+			if (outer_.clipHandle(clip) == nullptr) {
+				return result;
+			}
+			const PropertySet props = outer_.clipProperties(clip);
+			result.connected = props.getInt(kOfxImageClipPropConnected, 0, 0) != 0;
+			const std::vector<double> range = props.getDoubles(kOfxImageEffectPropFrameRange);
+			if (range.size() == 2) {
+				result.first = range[0];
+				result.last = range[1];
+			}
+			result.frameRate = props.getDouble(kOfxImageEffectPropFrameRate, 0.0, 0);
+			std::vector<double> unmapped = props.getDoubles(kOfxImageEffectPropUnmappedFrameRange);
+			// Q-RESOLVE-040: the Edit page states an unmapped range of 0..0 beside the real range.
+			const bool unmappedUnstated = unmapped.size() == 2 && unmapped[0] == 0.0 && unmapped[1] == 0.0 && (result.first != 0.0 || result.last != 0.0);
+			if (unmappedUnstated && outer_.profile().has(Quirk::ClipTimingIncomplete)) {
+				unmapped.clear();
+			}
+			if (unmapped.size() == 2) {
+				result.unmappedFirst = unmapped[0];
+				result.unmappedLast = unmapped[1];
+			} else {
+				result.unmappedFirst = result.first;
+				result.unmappedLast = result.last;
+			}
+			result.unmappedFrameRate = props.getDouble(kOfxImageEffectPropUnmappedFrameRate, result.frameRate, 0);
+			parseOfxField(props.getString(kOfxImageClipPropFieldOrder, std::string(kOfxImageFieldNone), 0), result.fieldOrder);
+			return result;
+		}
 
 	private:
 		OfxHostServices& outer_;

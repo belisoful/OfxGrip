@@ -1,13 +1,15 @@
 # OfxGrip Parity With FxGrip on macOS
 
-Date: 2026-11-22, updated 2026-11-26. FxGrip `main` at `518e6d9`.
+Date: 2026-11-22, updated 2026-12-05. FxGrip `main` at `518e6d9`.
 
 The goal is parity on macOS: every FxGrip subsystem that is not specific to Final Cut Pro has a
 counterpart in OfxGrip on the Mac. This document lists each FxGrip subsystem, its OfxGrip
 counterpart, and the work that remains. `Docs/Plan.md` section 2 holds the original port mapping.
 
-The inventory compares public headers and their summaries. It does not audit behavior class by
-class. Line counts are FxGrip source lines (headers and implementation).
+The inventory compares public headers and their summaries. On 2026-12-05 every FxGrip source unit
+(246 units, 88,556 lines) was checked against this matrix, and the units it did not name were read
+for their functions. It does not audit behavior class by class. Line counts are FxGrip source
+lines (headers and implementation).
 
 ## 1. Scope decisions
 
@@ -46,13 +48,14 @@ module (section 5).
 | `FxGripTileableEffect` and its categories | `Effect`, `EffectFactory` | Parity | — |
 | `FxGripTileableGenerator` | `EffectKind::Generator` in the manifest and the descriptor | Partial | No sample generator. No generator bundle test. |
 | Host seam (`FxGripEffectHost`, `FxGripPluginHost`) | `HostServices`, the C contract, the Rust crate | Parity | — |
-| Extension bus (`FxGripExtension`, `FxGripExtensionSystem`), API-traffic events | `EventBus`, `Extension`, `ExtensionSystem` | Parity | — |
+| Extension bus (`FxGripExtension`, `FxGripExtensionSystem`), API-traffic and lifecycle notifications | `EventBus`, `Extension`, `ExtensionSystem` | Partial | `EventId` declares Load, Unload, Describe, DescribeInContext, AddParameters, RegionOfDefinition, RegionsOfInterest, FramesNeeded, ClipPreferences, ApiParameterAddPre, and ApiParameterAdd, and nothing posts them. `setRange` and `setDisplayRange` post no event. No event for FxGrip's group start and end, remove, type query, bounds writes, menu read, or flags read. |
+| Parameter-bound extension (`FxGripParameterExtension`, `FxGripCustomExtension`, `FxGripToggleExtension`, 274 lines) | None | Missing | An extension that owns one parameter and stamps itself on its config. |
 | Versioned API wrappers (`*API_v3` to `*API_v7`) | `Suites` with pointer validation and capability probes | Replaced | — |
 | Plugin state coder | `RenderSnapshot` and its codec | Parity | — |
 | Out-of-band access (`FxGripOOBParameterAccess`) | `EditScope`, `Effect::edit` | Parity | — |
 | Versioning (`checkVersion:`, upgrade hook, `priorUuids`) | `VersioningExtension`, `Effect::onMigrate`, deprecated majors, `priorUuids` | Parity | — |
 | Project properties (document ID, media folder, aspect ratio) | `TimeService` project size, offset, pixel aspect; `PathService` folders | Partial | No project document identity. No project media folder. |
-| Timing (`FxGripTimingAPI_v4`, the `Timing` category, `FxGripTimecode`) | `TimeService`: current time, time bounds, frame rate. `Timecode`: exact rates, drop-frame counting, fields, text | Partial | `TimeService` reports no start timecode, no drop-frame flag, no input start and duration, and no retiming speed. |
+| Timing (`FxGripTimingAPI_v4`, the `Timing` category, `FxGripTimecode`) | `TimeService`: current time, time bounds, frame rate, effect duration, and each clip's `ClipTiming` (range, frame rate, unmapped range and rate, field order). `RenderInfo` carries the effect duration and every clip's timing. `Timecode`: exact rates, drop-frame counting, fields, text | Partial | OpenFX states no start timecode, drop-frame flag, or retiming speed. The Resolve scripting bridge (D-007) is the route to the timeline's start timecode and drop-frame setting. Resolve states incomplete clip timing (Q-RESOLVE-040). |
 | Temporal access (`scheduleInputs`, other-time image requests) | `temporalAccess` manifest flag | Partial | `Effect` has no frames-needed hook. A render receives its inputs at the render time only. |
 | Errors (`FxGripErrors.h`) | `Error`, `ErrorCode` | Parity | — |
 
@@ -65,8 +68,12 @@ module (section 5).
 | Object model, groups, subscripts | `Parameter`, `ParameterModel` | Parity | — |
 | `FxGripParameterData` mirror (hidden 9998) | The manifest answers type, flags, parent, options, and selector | Replaced | — |
 | Meta and tags (`FxGripMetaManager`, `MetaAPI_v1`, `TagsAPI_v1`) | `MetaManager`, `MetaExtension` | Parity | — |
-| Target presets, declarative visibility | `MetaExtension`, `Rules`, `VisibilityExtension` | Parity | — |
+| Target presets, declarative visibility | `MetaExtension`, `Rules`, `VisibilityExtension` | Partial | A target preset applies on a user change only. FxGrip also applies the defaults at describe (`applyTargetPresetDefaults:`, 248 lines). |
 | Info, Bounds, Grouping, Dynamic parameter APIs | `Parameter` accessors, `ParameterService` | Parity | — |
+| Flag cache, the flags DontDisplayInDashboard, Invalid, CurveEditorHidden, and DontRemapColors | `HostFlags`, `AppFlags` without these | Missing | Each flag needs an OpenFX mapping or a Replaced verdict. |
+| RGB with a linked alpha parameter (`FxGripRGBParameter`) | `rgbParam`, `rgbaParam` | Missing | The alpha read and write through a separate Float or Percent parameter, and its check. |
+| Click selectors (`FxGripParameterUtility`) | `ParameterSpec::selector` is parsed and stored | Partial | Nothing reads the selector. `Effect::onParameterClicked` receives every click. |
+| `FxParameterType` Array (-1) and Dictionary (-2) | `ParameterType` without them | Missing | — |
 | Float, Int, Percent, Angle, Toggle, Menu, String, Point, RGB, RGBA, Group, PushButton, Help, Custom | Lowered to the OpenFX parameter types | Parity | — |
 | FontMenu | Accepted by the manifest, omitted at describe | Missing | Needs an OpenFX form (a choice filled from the system fonts) and font access on each OS. |
 | Gradient | Accepted, omitted | Missing | Needs a value type, an OpenFX form, and a kernel texture binding. |
@@ -81,7 +88,7 @@ native window that hosts the real view on macOS.
 
 | FxGrip control | OfxGrip today | Status | Remaining |
 | --- | --- | --- | --- |
-| Section, Divider | Group; label string | Parity | — |
+| Section, Divider | Group; label string | Partial | The divider is a fixed string. `FxGripDividerData` width and margins (223 lines) have no counterpart. |
 | Banner, Capsule, Status, Progress | Label string or disabled standard parameter | Parity | — |
 | Switch | Boolean | Parity | — |
 | Presets | Choice with Default, user, plug-in, Reveal, Save | Parity | — |
@@ -99,7 +106,7 @@ native window that hosts the real view on macOS.
 | FxGrip subsystem | OfxGrip counterpart | Status | Remaining |
 | --- | --- | --- | --- |
 | `FxGripFrameData` | `FrameData` with disk spill | Parity | — |
-| `FxGripDictionary` | `ValueDictionary`: scalars, arrays, nested maps, typed access on the same well-known keys, a lock, a codec | Parity | — |
+| `FxGripDictionary`, `FxGripSectionData` | `ValueDictionary`: scalars, arrays, nested maps, typed access on the same well-known keys, a lock, a codec | Partial | No histogram or path-ID accessors (`FxGripSectionData`). |
 | `FxGripInterpolatingDictionary` | `ValueDictionary::interpolated` with exempt paths and a custom hook | Partial | The adapter does not handle the OpenFX custom-parameter interpolation action, so a host does not call the blend yet. |
 | `FxGripMutableParameter`, custom view data delegates | None | Missing | The typed parameter reads and writes do not route into a custom value's dictionary. |
 
@@ -129,8 +136,9 @@ native window that hosts the real view on macOS.
 | `FxGripColorGamut`, the `ColorGamut` category | `ColorGamut`: five gamuts, nine transfer functions, conversion matrices with Bradford adaptation, and the OpenFX colourspace names. `capabilities.colorManagement` fills `RenderInfo::colourspace` from the host or the Color Space menu, and `RenderSnapshot::colorSpace` resolves it | Partial | No linear or gamma color parameters. |
 | `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `ImageView`, `GpuImage` | Missing | The compressed in-memory pixel container. |
 | `FxGripWatermark` | `Watermark` on CPU, Metal, OpenCL, and CUDA frames | Parity | — |
-| `FxGripTextImage` | A 5×7 glyph font inside the watermark | Partial, Companion | Real font text needs CoreText on macOS. |
-| `FxMatrix44` helpers | None | Missing | Arrives with Space. |
+| `FxGripTextImage`, `fxg_drawText:` | A 5×7 glyph font inside the watermark | Partial, Companion | Real font text needs CoreText on macOS. |
+| `fxg_compositeCIImage:` (`FxTileImage+FxGrip`) | None | Missing | An image composite with opacity onto a frame. |
+| `FxMatrix44` helpers, matrix pixel and image conversions, matrix coding | `toPixels` and `toCanonical` cover scale and pixel aspect | Missing | Arrives with Space. |
 
 ### 3.7 Extensions and state
 
@@ -171,6 +179,21 @@ native window that hosts the real view on macOS.
 | `FxGripWorkflowMailbox`, `FxGripWorkflowRelay` | 1,382 | Missing (function) | The channel is host-neutral. Section 7. |
 | `FxGripWorkflow` framework, `FxGripFinalCutHost` | 1,558 | Excluded | The Resolve counterpart is the scripting bridge (D-007). |
 
+### 3.10 Units checked on 2026-12-05 with no port planned
+
+| FxGrip unit | Reason |
+| --- | --- |
+| `FxGripCommonAPI`, `FxGripPrincipalDelegate`, `FxGripPluginGroupData`, `FxGripRegisteredPlugin`, the parameter library fragments | FxPlug plumbing. `Effect`, `HostProfile`, `PluginRegistry`, and `Parameter` hold the same functions. |
+| `FxGripCustomCreationAPI_v1` | The manifest declares the eleven controls by `ParameterType`. OfxGrip has no typed builder for them. |
+| `FxGripPluginInfo` | `EffectManifest`, `PluginRegistry`, and `HostProfile`. `EffectIdentity` has no copyright field. `hostIsMotion` is Motion-specific. |
+| `NSCoder+FxPlug`, `NSArray+FxPlug`, `NSDictionary+FxGripTileableEffect` | `RenderInfo`, `Codec`, `RenderContext::input`, `ManifestJson`. The camera and lights follow Space. Several tiles per parameter have no OpenFX form. |
+| `FxGripTileableEffect+CustomUI` | The window (section 5). |
+| `FxGripTileableEffect+PluginProperties` | `isEffectPropertiesInInfo` always returns NO. |
+| `FxGripPrimeNumbers` | FxGrip references the table nowhere. |
+
+`FxGripTypes.h` reserves 9991 for About and 9997 for Debug. OfxGrip uses 9993 and 9994, and 9997
+for the licensing menu. Only 9995 and 9998 mean the same in both.
+
 ## 4. Totals
 
 | Group | FxGrip lines (about) |
@@ -180,10 +203,12 @@ native window that hosts the real view on macOS.
 | Companion (Mac only) | 13,000 |
 | Excluded | 8,000 |
 
-FxGrip is about 87,000 source lines with its three companion frameworks. OfxGrip is about 32,000
-lines of product code. The three lower rows are summed from the files named in section 3. The
+FxGrip is 88,556 source lines with its three companion frameworks (counted on 2026-12-05).
+OfxGrip is about 32,000 lines of product code. The three lower rows are summed from the files named in section 3. The
 first row is the remainder. The 2026-11-26 ports (color gamut, timecode, curves, path, URL
-whitelist, dictionary) moved about 4,000 lines from the second row to the first.
+whitelist, dictionary) moved about 4,000 lines from the second row to the first. The 2026-12-05
+check found about 2,400 lines that the first row counted and that section 3 now lists as Missing,
+Partial, or no port planned. The rows are not yet summed again.
 
 ## 5. The Mac companion module
 
@@ -243,10 +268,11 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   page. The run found Q-RESOLVE-039 (a hang, fixed) and that Resolve states the page on the
   instance. The same day the 0.5.0 Spot converted around its kernel on the Fusion page with
   its Color Space menu set to Rec. 709, on Metal through Resolve's queue. Resolve names an
-  Edit-page clip `Raw` in both colour science modes (Q-RESOLVE-028). Open: a node-level effect
+  Edit-page clip `Raw` in both colour science modes (Q-RESOLVE-028). On 2026-12-05 HostDump
+  1.5.0 read the clip timing on both pages (Q-RESOLVE-040). Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 400. FxGrip has about 3,800.
+- Tests: OfxGrip has 406. FxGrip has about 3,800.
 - Documentation: OfxGrip has four documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
@@ -254,9 +280,10 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
 1. Run the live Resolve probes on the Mac for what exists. Done for the Edit and Fusion pages;
    section 8 lists what is open.
 2. Port the host-neutral C++ parts. Done: color gamut math, timecode, curve data, path data,
-   dictionary values with interpolation, the URL whitelist, kernel color conversion. Open: the
-   timing fields of `TimeService`, temporal access, the image buffer, the missing overlay parts,
-   keyframed capture, the instance channel, the custom-parameter interpolation action.
+   dictionary values with interpolation, the URL whitelist, kernel color conversion, clip timing.
+   Open: temporal access, the image buffer, the missing overlay parts, keyframed capture, the
+   instance channel, the custom-parameter interpolation action, the unposted events, the
+   parameter-bound extension, describe-time target presets, and the parameter flags.
 3. Give each omitted parameter type an OpenFX form.
 4. Add the generator sample and the remaining inference templates.
 5. Settle the companion's open design points, then build the window and its views.

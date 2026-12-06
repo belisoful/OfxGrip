@@ -1353,3 +1353,116 @@ TEST(ColorManagement, AnEffectThatDeclaresNoneReadsNoColourspace)
 	EXPECT_EQ(run.render().colourspace, "");
 	EXPECT_FALSE(colorTrace().hasChoice);
 }
+
+namespace {
+
+RenderInfo& timingTrace()
+{
+	static RenderInfo info;
+	return info;
+}
+
+class TimingEffect final : public Effect {
+public:
+	Error render(RenderContext& context) override
+	{
+		timingTrace() = context.snapshot.info();
+		context.output.clear();
+		return Error::none();
+	}
+};
+
+}  // namespace
+
+TEST(ClipTiming, ARenderReadsTheEffectDurationAndEachClipsTiming)
+{
+	EffectManifest m = testManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.test.timing";
+	m.identity.uuid = "66666666-6666-4666-8666-666666666666";
+	const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<TimingEffect>>(m));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	Project project;
+	project.frameRate = 25;
+	project.firstFrame = 10;
+	project.lastFrame = 109;
+	std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, project);
+	ASSERT_NE(instance, nullptr);
+	instance->setInput("Source", makeRampImage(32, 32, BitDepth::Float));
+	PropSet* source = instance->clipProps("Source");
+	ASSERT_NE(source, nullptr);
+	source->setDoubles(kOfxImageEffectPropFrameRange, {20, 69});
+	source->setDoubles(kOfxImageEffectPropUnmappedFrameRange, {40, 139});
+	source->setDouble(kOfxImageEffectPropUnmappedFrameRate, 50);
+	source->setString(kOfxImageClipPropFieldOrder, kOfxImageFieldLower);
+
+	timingTrace() = RenderInfo{};
+	RenderRequest request;
+	request.time = 30;
+	ASSERT_TRUE(instance->render(request).ok());
+	const RenderInfo& info = timingTrace();
+	EXPECT_DOUBLE_EQ(info.effectDuration, 100);
+	ASSERT_EQ(info.clips.size(), 2u);
+	EXPECT_EQ(info.clips[0].name, "Source");
+	EXPECT_EQ(info.clips[1].name, kOfxImageEffectOutputClipName);
+	const ClipTiming* timing = info.clip("Source");
+	ASSERT_NE(timing, nullptr);
+	EXPECT_TRUE(timing->connected);
+	EXPECT_DOUBLE_EQ(timing->first, 20);
+	EXPECT_DOUBLE_EQ(timing->last, 69);
+	EXPECT_DOUBLE_EQ(timing->duration(), 50);
+	EXPECT_DOUBLE_EQ(timing->frameRate, 25);
+	EXPECT_DOUBLE_EQ(timing->unmappedFirst, 40);
+	EXPECT_DOUBLE_EQ(timing->unmappedLast, 139);
+	EXPECT_DOUBLE_EQ(timing->unmappedFrameRate, 50);
+	EXPECT_EQ(timing->fieldOrder, Field::Lower);
+	const ClipTiming* output = info.clip(kOfxImageEffectOutputClipName);
+	ASSERT_NE(output, nullptr);
+	EXPECT_DOUBLE_EQ(output->first, 10);
+	EXPECT_DOUBLE_EQ(output->last, 109);
+
+	// A host that states no unmapped values reports the mapped ones in their place.
+	source->reset(kOfxImageEffectPropUnmappedFrameRange);
+	source->reset(kOfxImageEffectPropUnmappedFrameRate);
+	ASSERT_TRUE(instance->render(request).ok());
+	EXPECT_DOUBLE_EQ(timingTrace().clip("Source")->unmappedFirst, 20);
+	EXPECT_DOUBLE_EQ(timingTrace().clip("Source")->unmappedFrameRate, 25);
+
+	// A host that states no effect duration reports the span of the time bounds.
+	instance->props().reset(kOfxImageEffectInstancePropEffectDuration);
+	ASSERT_TRUE(instance->render(request).ok());
+	EXPECT_DOUBLE_EQ(timingTrace().effectDuration, 100);
+
+	instance.reset();
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
+TEST(ClipTiming, OnResolveAnUnmappedRangeOfZeroReadsAsTheMappedRange)
+{
+	EffectManifest m = testManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.test.timing";
+	m.identity.uuid = "66666666-6666-4666-8666-666666666666";
+	for (const bool resolve : {true, false}) {
+		const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<TimingEffect>>(m));
+		ASSERT_GE(index, 0);
+		MiniHost host(resolve ? HostOptions::resolve21() : HostOptions::spec());
+		ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+		ASSERT_EQ(host.describe(), kOfxStatOK);
+		Project project;
+		project.lastFrame = 119;
+		std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, project);
+		ASSERT_NE(instance, nullptr);
+		instance->setInput("Source", makeRampImage(32, 32, BitDepth::Float));
+		instance->clipProps("Source")->setDoubles(kOfxImageEffectPropUnmappedFrameRange, {0, 0});
+		ASSERT_TRUE(instance->render(RenderRequest{}).ok());
+		const ClipTiming* timing = timingTrace().clip("Source");
+		ASSERT_NE(timing, nullptr);
+		EXPECT_DOUBLE_EQ(timing->unmappedLast, resolve ? 119 : 0) << "resolve=" << resolve;
+		instance.reset();
+		host.unload();
+		PluginRegistry::instance().clear();
+	}
+}
