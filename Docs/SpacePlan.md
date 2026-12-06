@@ -143,7 +143,12 @@ Consequences:
    CPU, Metal, and CUDA frames. Its `ParticleEmitter` keeps checkpoints of an instance's
    simulation, so frames render in any order with the particles of a straight run.
 4. Add the bake and its persistence. Done: `PhysicsBakeExtension`.
-5. Add the SceneKit engine in the Mac module.
+5. Add the SceneKit engine in the Mac module. Done: `makeSceneKitEngine` builds a scene per
+   render with the camera, the lights, the layer plane, the particles as camera-facing quads, and
+   the content a `SceneKitContent` hook adds, and renders it on the system's Metal device.
+   `SceneKitPhysics` simulates the scene's physics world from a start time in fixed steps, so a
+   frame shows the same poses in any order, and stores each step's body poses in the simulation
+   store for replay. The `SCNParticleSystem` interaction fields remain.
 6. Add the RealityKit engine after decision 7, with its post pass (motion blur and depth of field)
    as Slang kernels so every platform gets it.
 7. Act on decision S1.

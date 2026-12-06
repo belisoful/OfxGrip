@@ -290,4 +290,11 @@ Error CpuSceneEngine::render(const SceneRenderRequest& request)
 	return Error::none();
 }
 
+#if !defined(__APPLE__)
+std::unique_ptr<SceneEngine> makeSceneKitEngine(SceneKitContent, SceneKitPhysics)
+{
+	return nullptr;
+}
+#endif
+
 OFXGRIP_NAMESPACE_END

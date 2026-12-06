@@ -88,7 +88,7 @@ bundle there (a copy, never a symlink: Q-RESOLVE-025). Resolve caches descriptor
 - No host SDK beyond the headers. Metal is reached through metal-cpp, and exactly one
   translation unit (`src/gpu/MetalCppImpl.cpp`) defines its private implementation. The only
   Objective-C is the Mac module (`src/mac/`, the `ofxgrip_mac` library): Objective-C++ under
-  ARC that calls Apple frameworks (Vision) for core's Mac seams and defines no Objective-C
+  ARC that calls Apple frameworks (Vision, SceneKit) for core's Mac seams and defines no Objective-C
   class, because every OpenFX bundle in a host shares one class table. Windows links the
   Imaging Component (`windowscodecs`) for the lossy codecs.
 - Optional: the Vulkan headers on the build machine build the Vulkan backend

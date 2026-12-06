@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
 // The scene kernel against the reference engine: the CPU backend on every platform, Metal on
-// macOS, and Vulkan where a device opens. A sample that lands exactly on a sprite's edge can
-// fall either way under a different rounding, so a comparison allows a few pixels to differ.
+// macOS, Vulkan where a device opens, and CUDA where an NVIDIA device opens. A sample that lands
+// exactly on a sprite's edge can fall either way under a different rounding, so a comparison
+// allows a few pixels to differ.
 #include <ofxgrip/gpu/CpuKernelBackend.hpp>
+#include <ofxgrip/gpu/CudaDriver.hpp>
+#include <ofxgrip/gpu/CudaKernelBackend.hpp>
+#include <ofxgrip/gpu/KernelEngine.hpp>
 #include <ofxgrip/gpu/KernelScene.hpp>
+
+#include "CudaDeviceContext.hpp"
 
 #if defined(OFXGRIP_HAS_METAL)
 #include <ofxgrip/gpu/MetalBackend.hpp>
@@ -134,6 +140,7 @@ TEST(KernelScene, TheSceneKernelHasABuildPerBackend)
 	EXPECT_TRUE(hasSceneKernelBuild(GpuApi::None));
 	EXPECT_TRUE(hasSceneKernelBuild(GpuApi::Metal));
 	EXPECT_TRUE(hasSceneKernelBuild(GpuApi::Vulkan));
+	EXPECT_TRUE(hasSceneKernelBuild(GpuApi::Cuda));
 	EXPECT_FALSE(hasSceneKernelBuild(GpuApi::OpenCL));
 	KernelSceneEngine engine;
 	EXPECT_EQ(engine.name(), "Kernel");
@@ -250,6 +257,74 @@ TEST(KernelScene, RefusesAMissingBuildAndABlindCamera)
 	KernelSceneEngine engine;
 	EXPECT_FALSE(engine.render({request.scene, {}, true, {}, out.view()}).ok());
 	EXPECT_FALSE(engine.render({request.scene, {}, true, {}, ImageView{}}).ok());
+}
+
+// Runs on a real device. It skips on a machine without an NVIDIA driver, and on a driver older
+// than the toolkit that built the scene kernel's PTX.
+TEST(KernelScene, CudaMatchesTheCpuKernelOnADevice)
+{
+	const cuda::CudaDriver* driver = cuda::CudaDriver::system();
+	if (driver == nullptr) {
+		GTEST_SKIP() << "No CUDA driver is installed";
+	}
+	const KernelImplementation* implementation = sceneKernelImplementation(GpuApi::Cuda);
+	ASSERT_NE(implementation, nullptr);
+	ofxgrip::testing::CudaDeviceContext context;
+	if (!context.current()) {
+		GTEST_SKIP() << context.unavailableReason();
+	}
+	CudaKernelBackend::registerWithEngine();
+	auto& backend = *static_cast<CudaKernelBackend*>(KernelEngine::shared().backend(GpuApi::Cuda));
+	if (!backend.accepts(*implementation)) {
+		GTEST_SKIP() << "The driver (CUDA " << driver->version() << ") is older than the toolkit that built the PTX (CUDA " << cudaToolkitVersionOf(implementation->source) << ")";
+	}
+	const RectI bounds{0, 0, 120, 80};
+	ImageBuffer source = gradientSource({0, 0, 96, 54});
+	const std::vector<ParticleSprite> sprites = randomSprites(300, 0.08f);
+	ImageBuffer want = makeImage(bounds);
+	KernelSceneEngine cpu;
+	ASSERT_TRUE(cpu.render({turnedScene(), source.view(), true, sprites, want.view()}).ok());
+
+	std::vector<cuda::CudaDevicePointer> allocations;
+	// ImageBuffer rows are 16-byte multiples, so a float RGBA buffer has no row padding.
+	auto upload = [&](const ImageBuffer& buffer) {
+		cuda::CudaDevicePointer pointer = 0;
+		EXPECT_EQ(driver->memAlloc(&pointer, buffer.bytes().size()), cuda::kCudaSuccess);
+		EXPECT_EQ(driver->memcpyHtoD(pointer, buffer.bytes().data(), buffer.bytes().size()), cuda::kCudaSuccess);
+		allocations.push_back(pointer);
+		KernelImage k;
+		k.connected = true;
+		k.gpu.api = GpuApi::Cuda;
+		k.gpu.handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(pointer));
+		k.gpu.desc = buffer.desc();
+		k.gpu.rowBytes = static_cast<std::ptrdiff_t>(buffer.rowBytes());
+		return k;
+	};
+	ImageBuffer got = makeImage(bounds);
+	KernelSceneRequest request;
+	request.scene = turnedScene();
+	request.source = upload(source);
+	request.particles = sprites;
+	request.destination = upload(got);
+	const Error e = renderSceneKernel(request);
+	ASSERT_TRUE(e.ok()) << e.describe();
+	ASSERT_EQ(driver->streamSynchronize(nullptr), cuda::kCudaSuccess);
+	cuda::CudaMemcpy2D copy;
+	copy.sourceType = cuda::kCudaMemoryDevice;
+	copy.sourceDevice = allocations.back();
+	copy.sourcePitch = got.rowBytes();
+	copy.destinationType = cuda::kCudaMemoryHost;
+	copy.destinationHost = got.bytes().data();
+	copy.destinationPitch = got.rowBytes();
+	copy.widthBytes = got.rowBytes();
+	copy.height = static_cast<std::size_t>(bounds.height());
+	ASSERT_EQ(driver->memcpy2D(&copy), cuda::kCudaSuccess);
+	for (cuda::CudaDevicePointer pointer : allocations) {
+		driver->memFree(pointer);
+	}
+	EXPECT_GT(drawn(want), pixelCount(want) / 2);
+	EXPECT_LE(differing(want, got, 1e-3f), pixelCount(want) / 200);
+	KernelEngine::shared().releaseDeviceState();
 }
 
 #if defined(OFXGRIP_HAS_METAL)

@@ -28,6 +28,8 @@
 #include <ofxgrip/core/Scene.hpp>
 #include <ofxgrip/core/SimulationStore.hpp>
 
+#include <functional>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -60,6 +62,8 @@ struct SceneRenderRequest {
 	std::vector<ParticleSprite> particles;
 	/*! The frame to render. Every pixel in its bounds is written. */
 	ImageView destination;
+	/*! The render time in seconds. An engine with a simulation advances it to this time. */
+	double time{0};
 };
 
 /*! A sprite placed in destination pixels. Introduced in OfxGrip 0.5.0. */
@@ -117,6 +121,35 @@ public:
 	/*! Renders the frame. */
 	virtual Error render(const SceneRenderRequest& request) = 0;
 };
+
+/*! Adds content to the SceneKit engine's scene for one render. Introduced in OfxGrip 0.5.0.
+    @discussion On macOS `scene` is the render's `SCNScene *` and `cameraNode` its point of view,
+    an `SCNNode *`. An Objective-C++ caller casts them with `(__bridge SCNScene *)`. The scene
+    belongs to the one render, so the hook adds nodes freely. It runs on render threads and may
+    reuse immutable geometry and materials it caches. */
+using SceneKitContent = std::function<void(void* scene, void* cameraNode, const SceneRenderRequest& request)>;
+
+/*! The SceneKit engine's rigid-body physics: FxGrip's `FxGripSceneKitPhysicsBackend`.
+    Introduced in OfxGrip 0.5.0.
+    @discussion A render simulates the scene's physics world from `startTime` to the render time
+    in fixed steps, so a frame reproduces the same poses in any order. With a simulation store
+    (`SceneEngine::installSimulationStore`, or `sessionCache`), each simulated step's poses of
+    the named physics bodies are stored, and a stored step replays without simulating. */
+struct SceneKitPhysics {
+	bool enabled{false};
+	double startTime{0};
+	double timeStep{1.0 / 60.0};
+	/*! Caches the steps in memory when no store is installed. */
+	bool sessionCache{false};
+};
+
+/*! The SceneKit engine: FxGrip's `FxGripSceneKitEffect` engine. Null where SceneKit is absent.
+    Introduced in OfxGrip 0.5.0.
+    @discussion The engine builds a scene per render: the camera, the scene's lights, the source
+    as an unlit plane at the layer transform, the particles as camera-facing quads, and the
+    content the hook adds. The particles behind the layer at their centers draw before it and the
+    rest after it. It renders on the system's Metal device and writes the destination's pixels. */
+std::unique_ptr<SceneEngine> makeSceneKitEngine(SceneKitContent content = {}, SceneKitPhysics physics = {});
 
 /*! The reference engine. Introduced in OfxGrip 0.5.0. */
 class CpuSceneEngine final : public SceneEngine {
