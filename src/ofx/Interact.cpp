@@ -101,7 +101,7 @@ bool EffectOverlayParameters::getPoint(ParameterId id, Time time, Point2D& out)
 
 bool EffectOverlayParameters::setPoint(ParameterId id, Time time, const Point2D& value)
 {
-	return effect_.services().parameters().set(id, time, Value(value)).ok();
+	return write(id, time, Value(value));
 }
 
 bool EffectOverlayParameters::getNumber(ParameterId id, Time time, double& out)
@@ -121,9 +121,21 @@ bool EffectOverlayParameters::setNumber(ParameterId id, Time time, double value)
 {
 	const ParameterSpec* spec = effect_.services().parameters().spec(id);
 	if (spec != nullptr && spec->type == ParameterType::Int) {
-		return effect_.services().parameters().set(id, time, Value(static_cast<int>(std::lround(value)))).ok();
+		return write(id, time, Value(static_cast<int>(std::lround(value))));
 	}
-	return effect_.services().parameters().set(id, time, Value(value)).ok();
+	return write(id, time, Value(value));
+}
+
+bool EffectOverlayParameters::write(ParameterId id, Time time, const Value& value)
+{
+	// A drag on a parameter without keys changes its value. A keyframe at the drag's time is
+	// written only when the parameter is already animated, as the host's own controls do.
+	ParameterService& parameters = effect_.services().parameters();
+	int keys = 0;
+	if (parameters.keyframeCount(id, keys).ok() && keys > 0) {
+		return parameters.set(id, time, value).ok();
+	}
+	return parameters.setCurrent(id, value).ok();
 }
 
 bool EffectOverlayParameters::hostDrawsHandle(ParameterId id)

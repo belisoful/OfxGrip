@@ -344,7 +344,8 @@ suite when the host passes a draw context or through OpenGL otherwise. The OpenG
 through a `GlFunctions` table and is a no-op without an OpenGL library or a current context. On
 Linux the table comes from `libGL.so.1` or `libOpenGL.so.0`, and the context check asks GLX and
 EGL. Hosts that draw their own point handles (`Quirk::NativeXYHandles`)
-make the point parts stand down.
+make the point parts stand down. A drag writes a parameter's value. It writes a keyframe at the
+overlay's time only when the parameter already has keys.
 
 ## Licensing (phase 3)
 

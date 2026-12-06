@@ -6,6 +6,7 @@
 #include <ofxgrip/ofx/KernelEffect.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 #include <ofxgrip/ofx/Descriptor.hpp>
+#include <ofxgrip/ofx/OfxHostServices.hpp>
 #include <ofxgrip/ofx/Plugin.hpp>
 
 #include "ofxParam.h"
@@ -13,6 +14,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <atomic>
 
 using namespace ofxgrip;
@@ -1356,6 +1359,16 @@ TEST(ColorManagement, AnEffectThatDeclaresNoneReadsNoColourspace)
 
 namespace {
 
+std::size_t occurrences(const std::filesystem::path& file, std::string_view text)
+{
+	std::ifstream in(file);
+	std::size_t count = 0;
+	for (std::string line; std::getline(in, line);) {
+		count += line.find(text) != std::string::npos ? 1u : 0u;
+	}
+	return count;
+}
+
 RenderInfo& timingTrace()
 {
 	static RenderInfo info;
@@ -1398,6 +1411,8 @@ TEST(ClipTiming, ARenderReadsTheEffectDurationAndEachClipsTiming)
 	source->setDouble(kOfxImageEffectPropUnmappedFrameRate, 50);
 	source->setString(kOfxImageClipPropFieldOrder, kOfxImageFieldLower);
 
+	const std::filesystem::path log = defaultLogDirectory() / "com.belisoful.ofxgrip.test.timing.log";
+	const std::size_t firstRenderLines = occurrences(log, "First render on the CPU");
 	timingTrace() = RenderInfo{};
 	RenderRequest request;
 	request.time = 30;
@@ -1434,6 +1449,8 @@ TEST(ClipTiming, ARenderReadsTheEffectDurationAndEachClipsTiming)
 	instance->props().reset(kOfxImageEffectInstancePropEffectDuration);
 	ASSERT_TRUE(instance->render(request).ok());
 	EXPECT_DOUBLE_EQ(timingTrace().effectDuration, 100);
+	// The instance names the API of its first render on each API once.
+	EXPECT_EQ(occurrences(log, "First render on the CPU"), firstRenderLines + 1);
 
 	instance.reset();
 	host.unload();

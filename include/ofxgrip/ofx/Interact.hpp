@@ -61,6 +61,7 @@ public:
 	bool hostDrawsHandle(ParameterId id) override;
 
 private:
+	bool write(ParameterId id, Time time, const Value& value);
 	Effect& effect_;
 };
 

@@ -218,6 +218,30 @@ TEST_F(Interact, PenEventsDragParametersInsideOneEdit)
 	EXPECT_EQ(numericValue(*instance_, "count"), std::vector<double>{15});
 }
 
+TEST_F(Interact, ADragWritesAKeyframeOnlyOnAnAnimatedParameter)
+{
+	start();
+	Param* center = instance_->param("center");
+	Param* radius = instance_->param("radius");
+	ASSERT_NE(center, nullptr);
+	ASSERT_NE(radius, nullptr);
+	// No keys: the drag changes the value and adds none.
+	EXPECT_EQ(instance_->overlayPenDown({55, 55}), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayPenMotion({60, 58}), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayPenUp({60, 58}), kOfxStatOK);
+	EXPECT_EQ(center->keyCount(), 0);
+	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{55, 53}));
+	// One key: the drag writes a key at the overlay's time.
+	radius->setNumericValueAt(10, {20});
+	ASSERT_EQ(radius->keyCount(), 1);
+	EXPECT_EQ(instance_->overlayPenDown({75, 53}), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayPenMotion({85, 53}), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayPenUp({85, 53}), kOfxStatOK);
+	EXPECT_EQ(radius->keyCount(), 2);
+	EXPECT_EQ(radius->numericValueAt(0), std::vector<double>{30});
+	EXPECT_EQ(radius->numericValueAt(10), std::vector<double>{20});
+}
+
 TEST_F(Interact, FallsBackToTheOpenGLInteractWithoutTheDrawSuite)
 {
 	HostOptions options = HostOptions::nuke();

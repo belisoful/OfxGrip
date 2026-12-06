@@ -20,6 +20,8 @@
 #include <ofxgrip/ofx/PropertySet.hpp>
 #include <ofxgrip/ofx/Suites.hpp>
 
+#include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -151,6 +153,13 @@ public:
 	    manifest. Set before `attach`. Introduced in OfxGrip 0.4.0. */
 	void setLicensingProvider(std::shared_ptr<LicensingProvider> provider) { licensingProvider_ = std::move(provider); }
 	const std::shared_ptr<LicensingProvider>& licensingProvider() const noexcept { return licensingProvider_; }
+	/*! Records a render on an API. True for the instance's first render on that API. Safe on
+	    concurrent render threads. Introduced in OfxGrip 0.5.0. */
+	bool firstRenderOn(GpuApi api) noexcept
+	{
+		const std::uint32_t bit = 1u << static_cast<unsigned>(api);
+		return (renderApis_.fetch_or(bit) & bit) == 0;
+	}
 
 private:
 	struct Impl;
@@ -170,6 +179,7 @@ private:
 	std::string resolvePage_;
 	bool debugAllowed_{true};
 	std::shared_ptr<LicensingProvider> licensingProvider_;
+	std::atomic<std::uint32_t> renderApis_{0};
 	std::unique_ptr<Impl> impl_;
 };
 

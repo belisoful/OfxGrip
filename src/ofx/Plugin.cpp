@@ -816,6 +816,9 @@ private:
 			logger_.error("The host supplied no output image");
 			return kOfxStatFailed;
 		}
+		if (services.firstRenderOn(args.gpu)) {
+			services.log().info("First render on " + std::string(args.gpu == GpuApi::None ? "the CPU" : toString(args.gpu)));
+		}
 		RenderContext context(snapshot, args, services);
 		InputImage unused;
 		if (!readImage(outputHolder.handle, args, services.resolvePage(), unused, context.output, context.outputGpu)) {
