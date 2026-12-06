@@ -244,11 +244,13 @@ in a detached worktree, and commit directly on `main`. No feature branches, pull
 3. `git push origin HEAD:main`. A rejected push → `git fetch && git rebase origin/main`, re-run the
    affected tests, push again.
 
-Commits and pushes require developer approval.
+The developer approves commits and pushes in advance (2026-12-05). A session commits and pushes
+once the Full Check passes, and reads the CI run after the push.
 
 ## Safeguards (Anti-Patterns)
 
-- **NEVER** run `git clone/mv/restore/rm/branch/commit/merge/rebase/reset/pull/push` without developer approval first.
+- **NEVER** run `git clone/mv/restore/rm/branch/merge/rebase/reset/pull` without developer approval first.
+  Commits and pushes are approved in advance (Git Workflow).
 - **NEVER** run `rm` on any path without developer approval first.
 - **NEVER** erase or overwrite files for the task of unit testing.
 - **NEVER** delete a file or folder until its associated task is completely finished.
