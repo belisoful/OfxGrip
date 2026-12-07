@@ -54,7 +54,7 @@ local function wake(comp)
 	if comp == nil then
 		return
 	end
-	for _, tool in pairs(comp:GetToolList(false, regId) or {}) do
+	for _, tool in ipairs(comp:GetToolList(false, regId) or {}) do
 		local value = tool:GetInput(key)
 		if type(value) == "number" then
 			tool:SetInput(key, (math.floor(value) + 1) % modulus)
@@ -66,7 +66,7 @@ local project = resolve and resolve:GetProjectManager():GetCurrentProject()
 local timeline = project and project:GetCurrentTimeline()
 if timeline then
 	for track = 1, timeline:GetTrackCount("video") do
-		for _, item in pairs(timeline:GetItemListInTrack("video", track) or {}) do
+		for _, item in ipairs(timeline:GetItemListInTrack("video", track) or {}) do
 			for index = 1, (item:GetFusionCompCount() or 0) do
 				wake(item:GetFusionCompByIndex(index))
 			end

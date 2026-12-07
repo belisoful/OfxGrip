@@ -10,6 +10,9 @@
 	parameter change by name, and the image layout of each render. The log lands in the OfxGrip
 	log directory, which on macOS is `~/Library/Logs/OfxGrip/com.belisoful.ofxgrip.hostdump.log`.
 	Registry step 1 of the verification plan runs this plug-in on Resolve 21.1.1 free.
+
+	Every logged action records `main=1` when it arrives on the host's main thread. The "Open window
+	probe" button opens a native panel and window (`WindowProbe.hpp`) for the window design.
 */
 #include <ofxgrip/ofx/Plugin.hpp>
 
@@ -19,6 +22,8 @@
 #include <ofxgrip/ofx/ResolveExtensions.hpp>
 
 #include "ofxImageEffect.h"
+
+#include "WindowProbe.hpp"
 
 #include <mutex>
 #include <sstream>
@@ -41,7 +46,14 @@ enum : ParameterId {
 	kProbeGroup = 110,
 	kProbeChild = 111,
 	kProbeStatus = 112,
+	kProbeWindow = 113,
 };
+
+/*! The thread tag every action line carries. */
+const char* mainTag()
+{
+	return hostdump::isMainThread() ? " main=1" : " main=0";
+}
 
 EffectManifest makeManifest()
 {
@@ -54,7 +66,7 @@ EffectManifest makeManifest()
 	m.identity.description = "Records the host's capabilities and behavior to the OfxGrip log. Passes the image through.";
 	m.identity.kind = EffectKind::Filter;
 	m.identity.extraContexts = {EffectKind::General, EffectKind::Generator};
-	m.version = Version{1, 8, 1};
+	m.version = Version{1, 9, 0};
 	m.capabilities.depths = {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float};
 	// The probe declares colour management, so a host that offers it names each clip's
 	// colourspace and the render line records the name (Q-RESOLVE-028).
@@ -94,6 +106,7 @@ EffectManifest makeManifest()
 	m.parameters.push_back(ParameterSpec::pointParam(kProbePoint, "probePoint", "Probe point", {0.5, 0.5}));
 	m.parameters.push_back(ParameterSpec::rgbaParam(kProbeColor, "probeColor", "Probe color", {1.0, 0.5, 0.25, 1.0}));
 	m.parameters.push_back(ParameterSpec::buttonParam(kProbeButton, "probeButton", "Dump instance now", "dump"));
+	m.parameters.push_back(ParameterSpec::buttonParam(kProbeWindow, "probeWindow", "Open window probe", "window"));
 	m.parameters.push_back(ParameterSpec::groupParam(kProbeGroup, "probeGroup", "Probe group", {ParameterSpec::floatParam(kProbeChild, "probeChild", "Probe child", 0.0, 0.0, 1.0)}));
 	ParameterSpec status = ParameterSpec::stringParam(kProbeStatus, "probeStatus", "Status", "not yet dumped");
 	status.hostFlags = HostFlag::Disabled | HostFlag::NotAnimatable;
@@ -118,7 +131,7 @@ public:
 	void drawBackground(DrawKit&, const OverlayGeometry& g) override
 	{
 		const std::string line = "overlay draw pixelScale=" + std::to_string(g.pixelScale.x) + "," + std::to_string(g.pixelScale.y) + " screenPixelRatio=" + std::to_string(g.screenPixelRatio) + " image=" + std::to_string(g.imageBounds.x1) + ","
-		                         + std::to_string(g.imageBounds.y1) + "," + std::to_string(g.imageBounds.x2) + "," + std::to_string(g.imageBounds.y2) + " time=" + std::to_string(g.time);
+		                         + std::to_string(g.imageBounds.y1) + "," + std::to_string(g.imageBounds.x2) + "," + std::to_string(g.imageBounds.y2) + " time=" + std::to_string(g.time) + mainTag();
 		if (line != lastLine_) {
 			log_.info(line);
 			lastLine_ = line;
@@ -134,9 +147,19 @@ class HostDumpEffect final : public Effect {
 public:
 	std::unique_ptr<OverlayControl> createOverlay(OverlayParameters& parameters) override { return std::make_unique<ProbeOverlay>(parameters, services().log()); }
 
+	~HostDumpEffect() override
+	{
+		if (windowProbe_ != nullptr) {
+			hostdump::windowProbeDestroy(windowProbe_);
+		}
+	}
+
 	Error onCreate() override
 	{
 		dumpInstance("create");
+		destroyLog_ = bus().subscribe(EventId::DestroyInstance, 0, [this](Event&) {
+			services().log().info(std::string("destroyInstance") + mainTag() + " windowProbe=" + (windowProbe_ != nullptr ? "open" : "none"));
+		});
 		return Error::none();
 	}
 
@@ -144,7 +167,7 @@ public:
 	{
 		std::ostringstream out;
 		out << "instanceChanged name=" << change.name << " id=" << change.parameter << " time=" << change.time << " reason=" << static_cast<int>(change.reason)
-		    << " scale=" << change.renderScale.x << "," << change.renderScale.y << " phase=" << toString(services().phase());
+		    << " scale=" << change.renderScale.x << "," << change.renderScale.y << " phase=" << toString(services().phase()) << mainTag();
 		if (change.parameter != kParameterIdNone) {
 			Value value;
 			if (services().parameters().get(change.parameter, change.time, value).ok()) {
@@ -164,6 +187,8 @@ public:
 		if (id == kProbeButton) {
 			dumpInstance("button");
 			services().parameters().setCurrent(kProbeStatus, Value("dumped; see the OfxGrip log"));
+		} else if (id == kProbeWindow) {
+			openWindowProbe();
 		}
 		return Error::none();
 	}
@@ -173,7 +198,7 @@ public:
 		frames["Source"] = {{time - 1, time + 1}};
 		frames["Probe"] = {{time, time}};
 		handled = true;
-		ofxServices().logOnce("framesNeeded asks Source for t-1..t+1 and Probe for t; first at time " + std::to_string(time));
+		ofxServices().logOnce("framesNeeded asks Source for t-1..t+1 and Probe for t; first at time " + std::to_string(time) + mainTag());
 		return Error::none();
 	}
 
@@ -181,7 +206,7 @@ public:
 	{
 		std::ostringstream out;
 		out << "isIdentity time=" << args.time << " scale=" << args.renderScale.x << "," << args.renderScale.y << " window=" << args.renderWindow.x1 << "," << args.renderWindow.y1 << ","
-		    << args.renderWindow.x2 << "," << args.renderWindow.y2 << " field=" << toString(args.field);
+		    << args.renderWindow.x2 << "," << args.renderWindow.y2 << " field=" << toString(args.field) << mainTag();
 		services().log().info(out.str());
 		identity = false;
 		return Error::none();
@@ -197,7 +222,7 @@ public:
 		    << " openGL=" << context.args.openGLEnabled << " srcFrame=" << context.args.resolveSourceFrame << " page=" << context.snapshot.info().resolvePage
 		    << " colourspace=" << (context.snapshot.info().colourspace.empty() ? "<none>" : context.snapshot.info().colourspace) << " | output bounds=" << o.desc.bounds.x1 << "," << o.desc.bounds.y1 << "," << o.desc.bounds.x2 << "," << o.desc.bounds.y2 << " rod=" << o.desc.regionOfDefinition.x1 << ","
 		    << o.desc.regionOfDefinition.y1 << "," << o.desc.regionOfDefinition.x2 << "," << o.desc.regionOfDefinition.y2 << " depth=" << toString(o.desc.depth)
-		    << " components=" << toString(o.desc.components) << " par=" << o.desc.pixelAspect << " rowBytes=" << o.rowBytes << " premult=" << static_cast<int>(o.desc.premultiplication);
+		    << " components=" << toString(o.desc.components) << " par=" << o.desc.pixelAspect << " rowBytes=" << o.rowBytes << " premult=" << static_cast<int>(o.desc.premultiplication) << mainTag();
 		for (const InputImage& input : context.inputs) {
 			out << " | input " << input.clip << " connected=" << input.connected;
 			if (input.connected) {
@@ -223,7 +248,7 @@ public:
 		// The first render, and each render whose colourspace, project size, or render scale
 		// differs from the last one (Q-RESOLVE-028, Q-RESOLVE-041).
 		std::ostringstream signature;
-		signature << info.colourspace << '|' << info.projectSize.x << 'x' << info.projectSize.y << '|' << info.renderScale.x << ',' << info.renderScale.y;
+		signature << info.colourspace << '|' << hostdump::isMainThread() << '|' << info.projectSize.x << 'x' << info.projectSize.y << '|' << info.renderScale.x << ',' << info.renderScale.y;
 		bool report = false;
 		{
 			std::lock_guard<std::mutex> lock(renderLogMutex_);
@@ -248,6 +273,38 @@ public:
 	}
 
 private:
+	/*! Opens the window probe, creating it on first use. Its write hook sets probeDouble inside an
+	    edit block from the panel, outside any action. */
+	void openWindowProbe()
+	{
+		services().log().info(std::string("window probe requested") + mainTag() + " phase=" + std::string(toString(services().phase())));
+		if (windowProbe_ == nullptr) {
+			hostdump::WindowProbeHooks hooks;
+			hooks.log = [this](const std::string& line) { services().log().info(line + mainTag()); };
+			hooks.writeParameter = [this]() {
+				Value current;
+				double next = 0.75;
+				if (services().parameters().getCurrent(kProbeDouble, current).ok()) {
+					next = current.toDouble(0.5) + 0.25;
+				}
+				std::ostringstream out;
+				out << "phase=" << toString(services().phase());
+				{
+					auto scope = edit("Window probe write");
+					const Error e = services().parameters().setCurrent(kProbeDouble, Value(next));
+					out << " set probeDouble=" << next << " result=" << (e ? e.describe() : std::string("ok"));
+				}
+				Value after;
+				if (services().parameters().getCurrent(kProbeDouble, after).ok()) {
+					out << " readBack=" << after.toString();
+				}
+				return out.str();
+			};
+			windowProbe_ = hostdump::windowProbeCreate(std::move(hooks));
+		}
+		hostdump::windowProbeOpen(windowProbe_);
+	}
+
 	/*! A GPU render: on Metal, logs the device and copies the source frame to the output with a
 	    blit (or clears it), so the probe exercises the host's GPU path without a kernel. */
 	Error renderGpu(RenderContext& context)
@@ -295,7 +352,7 @@ private:
 		if (size.size() == 2) {
 			out << " projectSize=" << size[0] << "x" << size[1];
 		}
-		out << " par=" << props.getDouble(kOfxImageEffectPropProjectPixelAspectRatio, -1.0, 0);
+		out << " par=" << props.getDouble(kOfxImageEffectPropProjectPixelAspectRatio, -1.0, 0) << mainTag();
 		services().log().info(out.str());
 
 		for (const auto& [id, binding] : ofxServices().bindings()) {
@@ -347,6 +404,8 @@ private:
 		}
 	}
 
+	hostdump::WindowProbe* windowProbe_{nullptr};
+	Subscription destroyLog_;
 	std::mutex renderLogMutex_;
 	bool renderLogged_{false};
 	std::string lastSignature_;

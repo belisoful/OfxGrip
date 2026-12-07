@@ -26,6 +26,16 @@ TEST(ChannelNudge, ScriptAdvancesThePluginsChannelInputOnEveryClip)
 	EXPECT_NE(odd.find("local regId = \"ofx.a\\\"b\\\\c\\010d\""), std::string::npos);
 }
 
+TEST(ChannelNudge, ScriptWalksResolvesListsInOrderOnly)
+{
+	// Resolve's list tables carry a `__flags` number beside the items (Resolve 21.1.1), so a
+	// `pairs` walk hands the script a number where it expects a timeline item.
+	const std::string script = resolveChannelNudgeScript("com.test.spot");
+	EXPECT_NE(script.find("ipairs(timeline:GetItemListInTrack(\"video\", track) or {})"), std::string::npos);
+	EXPECT_NE(script.find("ipairs(comp:GetToolList(false, regId) or {})"), std::string::npos);
+	EXPECT_EQ(script.find(" pairs("), std::string::npos);
+}
+
 TEST(ChannelNudge, NamesResolvesFoldersAndWritesTheScript)
 {
 	const std::filesystem::path utility = resolveUtilityScriptsDirectory();

@@ -105,7 +105,7 @@ native window that hosts the real view on macOS.
 | LiveImage | Accepted, omitted | Companion | Render publishes frames in memory. OpenFX renders in the host process, so the same route works. |
 | WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. The parameter types are accepted and omitted | Partial, Companion | The views belong in the window. |
 | ObjectTracker parameter, data, and view | `ParameterSpec::trackerParam`: a static Custom parameter holding `ObjectTrackerData` | Partial, Companion | The options view belongs in the window. `includeLeadingFilters` has no OpenFX form: the pass reads the effect's own clip. |
-| `FxGripWindow` extension | None | Companion | A window the plug-in opens from a button. Needs a live probe in Resolve. |
+| `FxGripWindow` extension | None | Companion | A window the plug-in opens from a button. The Resolve probe is done (section 5); the window is not built. |
 
 ### 3.4 Custom values
 
@@ -262,9 +262,21 @@ Open design points:
   Windows and Linux have no process-wide class table; their implementations are C++ with hidden
   visibility.
 - **The window on the host's main thread.** The plug-in opens a native window inside the host
-  process. Resolve and Natron need a live probe on each OS: which actions arrive on the main
-  thread, whether a panel stays above the host window, and how it closes when the instance is
-  destroyed.
+  process. HostDump 1.9.0 probed Resolve 21.1.1 on the Mac on 2026-12-06 (the quirks registry,
+  section 3.1, "Window probe"):
+  - Create, `instanceChanged`, and destroy arrive on the main thread on the Edit and Fusion
+    pages, so the window opens from a button and closes inside the destroy action with no
+    dispatch. Render and `isIdentity` arrive on worker threads, and `getFramesNeeded` mostly
+    does.
+  - A floating `NSPanel` with `hidesOnDeactivate` off stays above Resolve's main window, whether
+    Resolve is active or not. A plain `NSWindow` falls behind the main window. The window is a
+    floating panel.
+  - A write from the panel inside an edit block, outside any action, reaches the host on both
+    pages. The Fusion page's inspector shows it at once. The Edit page's Inspector shows it at
+    the next action that reaches the instance.
+  - Deleting an Edit-page effect keeps the instance alive for Undo, so its window stays open.
+    The window closes at destroy (closing the project, quitting).
+  Natron and the Windows and Linux hosts still need the same probe.
 - **Swift.** RealityKit and StoreKit 2 parts are Swift behind an Objective-C access point, as
   FxGrip does with `FxGripStoreKitRegistration.m`.
 
@@ -309,10 +321,12 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   (Q-RESOLVE-041). With the adapter's handling the Edit page at Half reads like the
   Fusion page: scale 0.5 over the full project. HostDump 1.7.0 fetched the frame before
   the render time on both pages, as a Metal buffer at the render's bounds, and HostDump 1.7.1
-  confirmed Q-RESOLVE-037 on the Edit page. Open: a node-level effect
+  confirmed Q-RESOLVE-037 on the Edit page. On 2026-12-06 HostDump 1.9.0 probed the window
+  (section 5), and the channel nudge applied a queued preset on the Fusion page once its
+  script walked Resolve's lists with `ipairs`. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 711. FxGrip has about 3,800.
+- Tests: OfxGrip has 712. FxGrip has about 3,800.
 - Documentation: OfxGrip has five documents. FxGrip has 63 DocC articles.
 
 ## 9. Order
