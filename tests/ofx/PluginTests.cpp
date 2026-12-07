@@ -6,6 +6,7 @@
 #include <ofxgrip/ofx/KernelEffect.hpp>
 #include <ofxgrip/core/CustomInterpolation.hpp>
 #include <ofxgrip/core/FontCatalog.hpp>
+#include <ofxgrip/core/InstanceChannel.hpp>
 #include <ofxgrip/core/Path.hpp>
 #include <ofxgrip/core/Presets.hpp>
 #include <ofxgrip/core/ParameterExtension.hpp>
@@ -1838,6 +1839,117 @@ TEST(ReducedPlayback, ANewShapeReplacesTheReference)
 	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
 	EXPECT_EQ(rod.x2, 100);
 	EXPECT_EQ(rod.y2, 100);
+}
+
+namespace {
+
+/*! States a timeline size for this process in the plug-ins' channel folder, as the Resolve
+    script does, and removes it when the test ends. */
+struct StatedTimeline {
+	ChannelMailbox mailbox{defaultChannelDirectory()};
+	void state(int width, int height) { ASSERT_TRUE(mailbox.writeTimelineSize(ChannelTimelineSize{currentProcessId(), width, height}).ok()); }
+	~StatedTimeline()
+	{
+		std::error_code ec;
+		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(mailbox.timelineDirectory(), ec)) {
+			ChannelTimelineSize size;
+			if (ChannelTimelineSize::fromStem(entry.path().stem().string(), size) && size.processId == currentProcessId()) {
+				std::filesystem::remove(entry.path(), ec);
+			}
+		}
+	}
+};
+
+}  // namespace
+
+TEST(ReducedPlayback, AStatedTimelineSizeCorrectsAnInstanceCreatedAtAReducedSize)
+{
+	StatedTimeline timeline;
+	ProjectRun run(HostOptions::resolve21());
+	// Created at Half, the instance has never seen the full size.
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit");
+	ASSERT_NE(instance, nullptr);
+	instance->setInput("Source", makeRampImage(100, 50, BitDepth::Float));
+	RenderRequest request;
+	request.window = RectI{0, 0, 100, 50};
+	ASSERT_TRUE(instance->render(request).ok());
+	EXPECT_EQ(timingTrace().projectSize, (Point2D{100, 50}));
+	// The script states the timeline's size; the next action reads the full project.
+	timeline.state(200, 100);
+	ASSERT_TRUE(instance->render(request).ok());
+	EXPECT_EQ(timingTrace().projectSize, (Point2D{200, 100}));
+	EXPECT_EQ(timingTrace().renderScale, (Point2D{0.5, 0.5}));
+}
+
+TEST(ReducedPlayback, AStatedTimelineSizeCorrectsATimelineMadeSmaller)
+{
+	StatedTimeline timeline;
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(400, 200), "Edit");
+	ASSERT_NE(instance, nullptr);
+	instance->setInput("Source", makeRampImage(200, 100, BitDepth::Float));
+	RectD rod;
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	// The timeline becomes 200x100 at Full. The kept reference reads it as a reduced size.
+	instance->props().setDoubles(kOfxImageEffectPropProjectSize, {200, 100});
+	instance->props().setDoubles(kOfxImageEffectPropProjectExtent, {200, 100});
+	RenderRequest request;
+	request.window = RectI{0, 0, 200, 100};
+	ASSERT_TRUE(instance->render(request).ok());
+	EXPECT_EQ(timingTrace().projectSize, (Point2D{400, 200}));
+	timeline.state(200, 100);
+	ASSERT_TRUE(instance->render(request).ok());
+	EXPECT_EQ(timingTrace().projectSize, (Point2D{200, 100}));
+	EXPECT_EQ(timingTrace().renderScale, (Point2D{1, 1}));
+}
+
+TEST(ReducedPlayback, AStatementOfAnotherShapeOrASmallerSizeIsIgnored)
+{
+	StatedTimeline timeline;
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(200, 100), "Edit");
+	ASSERT_NE(instance, nullptr);
+	instance->setInput("Source", makeRampImage(100, 50, BitDepth::Float));
+	RenderRequest request;
+	request.window = RectI{0, 0, 200, 100};
+	// A square timeline's statement, then one smaller than the stated project: both are left
+	// over from another timeline.
+	for (const Point2D stated : {Point2D{300, 300}, Point2D{100, 50}}) {
+		timeline.state(static_cast<int>(stated.x), static_cast<int>(stated.y));
+		ASSERT_TRUE(instance->render(request).ok());
+		EXPECT_EQ(timingTrace().projectSize, (Point2D{200, 100})) << stated.x;
+		EXPECT_EQ(timingTrace().renderScale, (Point2D{1, 1})) << stated.x;
+	}
+}
+
+TEST(ReducedPlayback, TheDebugResetForgetsTheReference)
+{
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(400, 200), "Edit");
+	ASSERT_NE(instance, nullptr);
+	instance->setInput("Source", makeRampImage(200, 100, BitDepth::Float));
+	RectD rod;
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	instance->props().setDoubles(kOfxImageEffectPropProjectSize, {200, 100});
+	instance->props().setDoubles(kOfxImageEffectPropProjectExtent, {200, 100});
+	Effect* effect = static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData));
+	ASSERT_NE(effect, nullptr);
+	EXPECT_TRUE(effect->services().time().resetProjectReference());
+	RenderRequest request;
+	request.window = RectI{0, 0, 200, 100};
+	ASSERT_TRUE(instance->render(request).ok());
+	EXPECT_EQ(timingTrace().projectSize, (Point2D{200, 100}));
+	EXPECT_EQ(timingTrace().renderScale, (Point2D{1, 1}));
+}
+
+TEST(ReducedPlayback, TheResetDoesNothingWhereTheHostStatesTheProjectFaithfully)
+{
+	ProjectRun run(HostOptions::spec());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(200, 100));
+	ASSERT_NE(instance, nullptr);
+	Effect* effect = static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData));
+	ASSERT_NE(effect, nullptr);
+	EXPECT_FALSE(effect->services().time().resetProjectReference());
 }
 
 namespace {

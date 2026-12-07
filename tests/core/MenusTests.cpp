@@ -147,7 +147,7 @@ TEST(AboutMenu, BuildsTheParameterAndRunsTheRows)
 TEST(DebugMenu, RevealsAndHidesParameters)
 {
 	const ParameterSpec spec = debugMenuParameter(kDebug, "ofxgrip_debug");
-	EXPECT_EQ(spec.options.size(), 3u);
+	EXPECT_EQ(spec.options.size(), 4u);
 	EXPECT_TRUE(spec.appFlags.has(AppFlag::NoDebug));
 	FakeEffectHost host(manifest());
 	ExtensionSystem system(host);
@@ -172,6 +172,18 @@ TEST(DebugMenu, RevealsAndHidesParameters)
 	EXPECT_TRUE(params.flagsOf(kSecret).has(HostFlag::Hidden));
 	EXPECT_TRUE(params.flagsOf(kDebugOnly).has(HostFlag::Hidden));
 	EXPECT_TRUE(ext->revealed().empty());
+	// Row 3 forgets the inferred project size where the adapter keeps one (Q-RESOLVE-041).
+	EXPECT_EQ(spec.options[3].key, kDebugMenuKeyResetProjectSize);
+	params.valueRef(kDebug) = Value(3);
+	ASSERT_TRUE(host.change("ofxgrip_debug").ok());
+	EXPECT_EQ(host.fakes().timeService.resets, 1);
+	EXPECT_TRUE(host.fakes().logService.contains("keeps no inferred project size"));
+	host.fakes().timeService.infersProjectSize = true;
+	params.valueRef(kDebug) = Value(3);
+	ASSERT_TRUE(host.change("ofxgrip_debug").ok());
+	EXPECT_EQ(host.fakes().timeService.resets, 2);
+	EXPECT_TRUE(host.fakes().logService.contains("the full project size is forgotten"));
+	EXPECT_EQ(params.valueRef(kDebug), Value(0));
 	// Row 0, other parameters, and plug-in edits do nothing.
 	params.valueRef(kDebug) = Value(0);
 	ASSERT_TRUE(host.change("ofxgrip_debug").ok());

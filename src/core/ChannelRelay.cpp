@@ -24,6 +24,14 @@ ChannelSettings ChannelSettings::fromManifest(const EffectManifest& manifest)
 	return s;
 }
 
+namespace {
+
+/*! A timeline-size statement of another process older than a day is a leftover of an earlier
+    host session. */
+constexpr double kStaleTimelineSizeSeconds = 24 * 3600.0;
+
+}  // namespace
+
 ChannelRelayExtension::ChannelRelayExtension(std::shared_ptr<ChannelMailbox> mailbox, ChannelSettings settings, MetaManager* meta)
 : mailbox_(std::move(mailbox)), settings_(std::move(settings)), meta_(meta)
 {
@@ -78,6 +86,9 @@ bool ChannelRelayExtension::load(EffectHost& host, int index)
 			std::lock_guard<std::mutex> lock(recordMutex_);
 			record_.lastSeen = copy.lastSeen;
 			registered_ = true;
+			// A Resolve script's EDL export states the timeline size here and creates no folder.
+			std::error_code ec;
+			std::filesystem::create_directories(mailbox_->timelineDirectory(), ec);
 		} else {
 			services.log().warning("The instance channel folder cannot be written: " + mailbox_->root().string());
 		}
@@ -178,6 +189,7 @@ void ChannelRelayExtension::heartbeat()
 		record_.lastSeen = copy.lastSeen;
 	}
 	mailbox_->removeStaleInstanceRecords(settings_.presenceWindow * 4);
+	mailbox_->removeStaleTimelineSizes(kStaleTimelineSizeSeconds);
 	refreshStatus();
 	pending_.store(countPending(mailbox_->inbox(copy.pluginUuid, copy.instanceId, copy.processId)));
 }

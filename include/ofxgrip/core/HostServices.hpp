@@ -195,6 +195,11 @@ public:
 		timing.name = std::string(clip);
 		return timing;
 	}
+	/*! Forgets the full project size the adapter inferred on a host that shrinks the project at
+	    a reduced playback resolution (Q-RESOLVE-041), so the next action takes the size the host
+	    states as full. Returns false where the adapter infers none. Introduced in OfxGrip
+	    0.5.0. */
+	virtual bool resetProjectReference() { return false; }
 };
 
 /*! Per-OS directories. */

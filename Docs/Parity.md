@@ -323,10 +323,11 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   the render time on both pages, as a Metal buffer at the render's bounds, and HostDump 1.7.1
   confirmed Q-RESOLVE-037 on the Edit page. On 2026-12-06 HostDump 1.9.0 probed the window
   (section 5), and the channel nudge applied a queued preset on the Fusion page once its
-  script walked Resolve's lists with `ipairs`. Open: a node-level effect
+  script walked Resolve's lists with `ipairs`. The same script states the timeline size, and
+  a HostDump instance added at Half read the full project once the script ran. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 712. FxGrip has about 3,800.
+- Tests: OfxGrip has 720. FxGrip has about 3,800.
 - Documentation: OfxGrip has five documents. FxGrip has 63 DocC articles.
 
 ## 9. Order

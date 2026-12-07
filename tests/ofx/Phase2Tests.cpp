@@ -255,7 +255,7 @@ TEST_F(Phase2, LowersTheControlVocabularyToStandardParameters)
 	EXPECT_EQ(about->props().getStrings(kOfxParamPropChoiceOption).size(), 3u);
 	Param* debug = params->find(kDebugMenuParameterKey);
 	ASSERT_NE(debug, nullptr);
-	EXPECT_EQ(debug->props().getStrings(kOfxParamPropChoiceOption).size(), 3u);
+	EXPECT_EQ(debug->props().getStrings(kOfxParamPropChoiceOption).size(), 4u);
 	// On a host whose label strings do not persist, banners lower to disabled single-line fields.
 	instance_.reset();
 	host_.reset();

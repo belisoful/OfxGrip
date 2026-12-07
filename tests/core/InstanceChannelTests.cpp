@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 
@@ -177,4 +178,54 @@ TEST(InstanceChannel, ReportsAFolderItCannotWrite)
 	EXPECT_FALSE(mailbox.isCompanionPresent(10));
 	EXPECT_GT(currentProcessId(), 0);
 	EXPECT_GT(channelNow(), 0);
+}
+
+TEST(InstanceChannel, ReadsATimelineSizeFromAFileName)
+{
+	ChannelTimelineSize size;
+	ASSERT_TRUE(ChannelTimelineSize::fromStem("4242-1920x1080", size));
+	EXPECT_EQ(size, (ChannelTimelineSize{4242, 1920, 1080}));
+	EXPECT_EQ(size.stem(), "4242-1920x1080");
+	for (const char* bad : {"", "4242", "4242-1920", "4242-x1080", "4242-1920x", "0-1920x1080", "4242-0x1080", "4242-1920x-1", "a-1920x1080", "4242-1920x1080x2", "4242-19 20x1080"}) {
+		EXPECT_FALSE(ChannelTimelineSize::fromStem(bad, size)) << bad;
+	}
+	EXPECT_EQ(size, (ChannelTimelineSize{4242, 1920, 1080}));
+}
+
+TEST(InstanceChannel, KeepsTheNewestTimelineSizeOfEachProcess)
+{
+	const std::filesystem::path root = freshRoot();
+	ChannelMailbox mailbox(root);
+	EXPECT_FALSE(mailbox.timelineSize(7).has_value());
+	EXPECT_EQ(mailbox.writeTimelineSize(ChannelTimelineSize{7, 0, 1080}).code(), ErrorCode::Value);
+	ASSERT_TRUE(mailbox.writeTimelineSize(ChannelTimelineSize{7, 3840, 2160}).ok());
+	ASSERT_TRUE(mailbox.writeTimelineSize(ChannelTimelineSize{8, 1280, 720}).ok());
+	EXPECT_EQ(mailbox.timelineSize(7), (ChannelTimelineSize{7, 3840, 2160}));
+	EXPECT_EQ(mailbox.timelineSize(8), (ChannelTimelineSize{8, 1280, 720}));
+
+	// A Resolve script states a size with an EDL export under the same name form. The newest
+	// file wins, and the reader removes the older statements of that process.
+	const std::filesystem::path edl = mailbox.timelineDirectory() / "7-1920x1080.edl";
+	std::ofstream(edl) << "TITLE: Timeline 1\n";
+	std::filesystem::last_write_time(edl, std::filesystem::file_time_type::clock::now() + std::chrono::seconds(5));
+	std::ofstream(mailbox.timelineDirectory() / "notes.txt") << "not a statement";
+	EXPECT_EQ(mailbox.timelineSize(7), (ChannelTimelineSize{7, 1920, 1080}));
+	EXPECT_FALSE(std::filesystem::exists(mailbox.timelineDirectory() / "7-3840x2160.size"));
+	EXPECT_TRUE(std::filesystem::exists(mailbox.timelineDirectory() / "notes.txt"));
+
+	// A new statement replaces the process's earlier one.
+	ASSERT_TRUE(mailbox.writeTimelineSize(ChannelTimelineSize{7, 3840, 2160}).ok());
+	EXPECT_EQ(mailbox.timelineSize(7), (ChannelTimelineSize{7, 3840, 2160}));
+	EXPECT_FALSE(std::filesystem::exists(edl));
+
+	// Stale statements of other processes go; this process's statement stays at any age.
+	const std::int64_t self = currentProcessId();
+	ASSERT_TRUE(mailbox.writeTimelineSize(ChannelTimelineSize{self, 1920, 1080}).ok());
+	const auto old = std::filesystem::file_time_type::clock::now() - std::chrono::hours(48);
+	for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(mailbox.timelineDirectory())) {
+		std::filesystem::last_write_time(entry.path(), old);
+	}
+	EXPECT_EQ(mailbox.removeStaleTimelineSizes(24 * 3600.0), 2u);
+	EXPECT_EQ(mailbox.timelineSize(self), (ChannelTimelineSize{self, 1920, 1080}));
+	EXPECT_FALSE(mailbox.timelineSize(8).has_value());
 }

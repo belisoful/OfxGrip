@@ -6,6 +6,7 @@
 #include <ofxgrip/ofx/Descriptor.hpp>
 #include <ofxgrip/ofx/ResolveExtensions.hpp>
 #include <ofxgrip/core/Codec.hpp>
+#include <ofxgrip/core/InstanceChannel.hpp>
 #include <ofxgrip/core/Plist.hpp>
 
 #include "ofxImageEffect.h"
@@ -31,6 +32,7 @@ extern char** environ;  // NOLINT(bugprone-reserved-identifier)
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <optional>
 #include <thread>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -989,6 +991,7 @@ struct OfxHostServices::Impl {
 			const Point2D size = outer_.hostProjectSize();
 			return {size.x * k, size.y * k};
 		}
+		bool resetProjectReference() override { return outer_.resetProjectReference(); }
 		Point2D projectOffset() override
 		{
 			const double k = outer_.canonicalScale();
@@ -1311,6 +1314,63 @@ Point2D OfxHostServices::hostProjectOffset() const
 	return v.size() == 2 ? Point2D{v[0], v[1]} : Point2D{};
 }
 
+namespace {
+
+bool sameShape(Point2D a, Point2D b)
+{
+	return a.x > 0.0 && a.y > 0.0 && b.x > 0.0 && b.y > 0.0 && std::abs(a.x / a.y - b.x / b.y) < 1e-3 * (b.x / b.y);
+}
+
+/*! The timeline size a companion stated for this process (Q-RESOLVE-041). A statement adds a
+    file to the channel's `Timeline` folder, so the folder's modification time keys the cache:
+    each call costs one `stat`, and the folder is listed again only after it changes. One cache
+    serves every instance in the binary. */
+std::optional<Point2D> statedTimelineSize(PathService& paths)
+{
+	static std::mutex mutex;
+	static std::filesystem::path directory;
+	static std::filesystem::file_time_type stamp;
+	static bool read = false;
+	static std::optional<Point2D> size;
+	std::lock_guard<std::mutex> lock(mutex);
+	if (directory.empty()) {
+		directory = paths.channelDirectory();
+	}
+	ChannelMailbox mailbox(directory);
+	std::error_code ec;
+	const std::filesystem::file_time_type now = std::filesystem::last_write_time(mailbox.timelineDirectory(), ec);
+	if (ec) {
+		size.reset();
+		read = false;
+		return size;
+	}
+	if (!read || now != stamp) {
+		size.reset();
+		if (const std::optional<ChannelTimelineSize> stated = mailbox.timelineSize(currentProcessId())) {
+			size = Point2D{static_cast<double>(stated->width), static_cast<double>(stated->height)};
+		}
+		// The read may remove older statements, which changes the folder again.
+		stamp = std::filesystem::last_write_time(mailbox.timelineDirectory(), ec);
+		read = !ec;
+	}
+	return size;
+}
+
+}  // namespace
+
+bool OfxHostServices::resetProjectReference()
+{
+	if (!profile_.has(Quirk::ReducedPlaybackShrinksProject)) {
+		return false;
+	}
+	{
+		std::lock_guard<std::mutex> lock(referenceMutex_);
+		referenceSize_ = Point2D{};
+	}
+	impl_->persist.remove(kProjectReferenceKey);
+	return true;
+}
+
 double OfxHostServices::canonicalScale()
 {
 	if (!profile_.has(Quirk::ReducedPlaybackShrinksProject) || resolvePage_ == resolve::kPageFusion) {
@@ -1320,12 +1380,15 @@ double OfxHostServices::canonicalScale()
 	if (size.x <= 0.0 || size.y <= 0.0) {
 		return 1.0;
 	}
+	const std::optional<Point2D> stated = statedTimelineSize(paths());
 	bool changed = false;
 	Point2D reference;
 	{
 		std::lock_guard<std::mutex> lock(referenceMutex_);
-		const bool sameShape = referenceSize_.x > 0.0 && std::abs(referenceSize_.x / referenceSize_.y - size.x / size.y) < 1e-3 * (size.x / size.y);
-		if (!sameShape || size.x > referenceSize_.x) {
+		if (stated && sameShape(*stated, size) && size.x <= stated->x) {
+			changed = referenceSize_.x != stated->x || referenceSize_.y != stated->y;
+			referenceSize_ = *stated;
+		} else if (!sameShape(referenceSize_, size) || size.x > referenceSize_.x) {
 			changed = referenceSize_.x != size.x || referenceSize_.y != size.y;
 			referenceSize_ = size;
 		}

@@ -14,6 +14,12 @@
 	of the plug-in, and advances its `ofxgrip_channel` input. Edit-page and Color-page instances
 	have no scripting route; they apply the presets at their next parameter change or sync.
 
+	Given the channel folder, the script also states the current timeline's size in the channel
+	(`ChannelTimelineSize`), so Edit-page and Color-page instances that see a reduced size at a
+	reduced playback resolution learn the full one at their next action (Q-RESOLVE-041). The
+	menu's Lua has no file library, so the script exports an EDL whose file name carries the
+	process and the size.
+
 	Two ways to run the script:
 
 	- Resolve Studio with external scripting allowed → `fuscript -l lua <file>`
@@ -32,9 +38,10 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
-/*! The Lua text that wakes every Fusion-page instance of a plug-in in the current timeline. The
-    script prints the count it woke. */
-std::string resolveChannelNudgeScript(std::string_view pluginId);
+/*! The Lua text that wakes every Fusion-page instance of a plug-in in the current timeline and,
+    given the channel folder, states the timeline's size there. The script prints the count it
+    woke and the size it stated. */
+std::string resolveChannelNudgeScript(std::string_view pluginId, const std::filesystem::path& channelDirectory = {});
 /*! The current user's Resolve folder for Workspace > Scripts > Utility, from the home or
     application-data folder of the running OS. Empty when the OS names none. */
 std::filesystem::path resolveUtilityScriptsDirectory();
@@ -43,7 +50,8 @@ std::filesystem::path resolveFuscriptPath();
 /*! The script's file name for a plug-in display name: `OfxGrip Channel - <name>.lua`, with the
     characters a file system refuses replaced. */
 std::string resolveChannelNudgeFileName(std::string_view displayName);
-/*! Writes the script into a folder, creating it. `written` receives the file path. */
-Error writeResolveChannelNudgeScript(const std::filesystem::path& directory, std::string_view pluginId, std::string_view displayName, std::filesystem::path* written = nullptr);
+/*! Writes the script into a folder, creating it. `written` receives the file path. Given the
+    channel folder, the script states the timeline size, and its `Timeline` folder is created. */
+Error writeResolveChannelNudgeScript(const std::filesystem::path& directory, std::string_view pluginId, std::string_view displayName, std::filesystem::path* written = nullptr, const std::filesystem::path& channelDirectory = {});
 
 OFXGRIP_NAMESPACE_END

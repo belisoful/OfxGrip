@@ -52,6 +52,25 @@ std::int64_t channelNow();
 /*! The running process's identifier. */
 std::int64_t currentProcessId();
 
+/*! A host timeline's frame size, which a companion states in the channel so instances that
+    see a reduced size learn the full one (Q-RESOLVE-041). Introduced in OfxGrip 0.5.0.
+
+    The size travels in a file name, `<processId>-<width>x<height>.<any extension>`, in the
+    mailbox's `Timeline` folder. A Resolve menu script has no file library, but
+    `Timeline:Export` writes a file at a path the script names, so the script exports a small
+    EDL under that name (`ChannelNudge.hpp`). The file's content is never read. */
+struct ChannelTimelineSize {
+	std::int64_t processId{0};
+	int width{0};
+	int height{0};
+
+	/*! The file stem `<processId>-<width>x<height>`. */
+	std::string stem() const;
+	/*! Reads a file stem. False unless the process and both sizes are positive. */
+	static bool fromStem(std::string_view stem, ChannelTimelineSize& out);
+	friend bool operator==(const ChannelTimelineSize&, const ChannelTimelineSize&) = default;
+};
+
 /*! One live plug-in instance, as a companion sees it. */
 struct ChannelInstanceRecord {
 	std::string pluginUuid;
@@ -147,10 +166,21 @@ public:
 	/*! Removes every inbox and outbox message. Returns the count removed. */
 	std::size_t removeAllMessages() const;
 
+	/*! States a host timeline's size for the instances of one process. Writes an empty file
+	    named for the size, replacing any earlier statement of that process. */
+	Error writeTimelineSize(const ChannelTimelineSize& size) const;
+	/*! The size most recently stated for a process (by file time), or none. Removes the older
+	    statements of that process. */
+	std::optional<ChannelTimelineSize> timelineSize(std::int64_t processId) const;
+	/*! Removes the statements of other processes older than `seconds`. Returns the count
+	    removed. */
+	std::size_t removeStaleTimelineSizes(double seconds) const;
+
 	std::filesystem::path instancesDirectory() const;
 	std::filesystem::path inboxDirectory(std::string_view pluginUuid) const;
 	std::filesystem::path outboxDirectory() const;
 	std::filesystem::path presencePath() const;
+	std::filesystem::path timelineDirectory() const;
 
 private:
 	std::int64_t now() const;

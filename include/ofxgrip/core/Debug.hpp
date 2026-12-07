@@ -24,8 +24,9 @@
 OFXGRIP_NAMESPACE_BEGIN
 
 /*! The choice parameter that presents the menu: `Debug`, `Reveal hidden parameters`,
-    `Hide parameters again`, and with `licensing` the rows that force a license status for a
-    debug session (`licenseLicensed`, `licenseTrial`, `licenseUnlicensed`, `licenseClear`). */
+    `Hide parameters again`, `Reset the full project size`, and with `licensing` the rows that
+    force a license status for a debug session (`licenseLicensed`, `licenseTrial`,
+    `licenseUnlicensed`, `licenseClear`). */
 ParameterSpec debugMenuParameter(ParameterId id, std::string key, bool licensing = false);
 
 /*! The option keys of the debug menu's licensing rows. Introduced in OfxGrip 0.4.0. */
@@ -33,6 +34,9 @@ inline constexpr std::string_view kDebugMenuKeyLicenseLicensed = "licenseLicense
 inline constexpr std::string_view kDebugMenuKeyLicenseTrial = "licenseTrial";
 inline constexpr std::string_view kDebugMenuKeyLicenseUnlicensed = "licenseUnlicensed";
 inline constexpr std::string_view kDebugMenuKeyLicenseClear = "licenseClear";
+/*! The option key of the row that forgets the full project size the adapter inferred on Resolve
+    (Q-RESOLVE-041, `TimeService::resetProjectReference`). Introduced in OfxGrip 0.5.0. */
+inline constexpr std::string_view kDebugMenuKeyResetProjectSize = "resetProjectSize";
 
 /*! The extension. */
 class DebugExtension final : public Extension {

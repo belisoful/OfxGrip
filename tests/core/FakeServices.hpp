@@ -316,7 +316,14 @@ public:
 	Point2D projectSize() override { return {1920, 1080}; }
 	Point2D projectOffset() override { return {}; }
 	double projectPixelAspect() override { return 1.0; }
+	bool resetProjectReference() override
+	{
+		++resets;
+		return infersProjectSize;
+	}
 	Time now{0};
+	int resets{0};
+	bool infersProjectSize{false};
 	std::pair<Time, Time> bounds{0, 100};
 	double rate{24.0};
 };

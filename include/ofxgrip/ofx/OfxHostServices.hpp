@@ -176,11 +176,18 @@ public:
 	    @discussion Q-RESOLVE-041: on Resolve's Edit and Color pages a reduced playback
 	    resolution shrinks the project and keeps the render scale at 1. The instance keeps the
 	    largest project size of the current shape it has seen, in its state, as the reference.
+	    A timeline size a companion states in the channel (`ChannelTimelineSize`) replaces the
+	    reference when it has the current shape and is no smaller than the stated project, so a
+	    statement corrects an instance created at a reduced resolution and a timeline made
+	    smaller.
 	    The factor is the reference width over the current width. The adapter multiplies the
 	    host's canonical values by it and divides the render scale by it, so the effect sees the
 	    reference project at a reduced render scale. Each call reads the project size and
 	    updates the reference. Introduced in OfxGrip 0.5.0. */
 	double canonicalScale();
+	/*! Forgets the reference of `canonicalScale`, in memory and in the state. Returns false on a
+	    host without Q-RESOLVE-041. Introduced in OfxGrip 0.5.0. */
+	bool resetProjectReference();
 	/*! The project size and offset the host states, before `canonicalScale`. */
 	Point2D hostProjectSize() const;
 	Point2D hostProjectOffset() const;

@@ -60,3 +60,30 @@ TEST(ChannelNudge, NamesResolvesFoldersAndWritesTheScript)
 	std::ofstream(dir / "blocked") << "file";
 	EXPECT_EQ(writeResolveChannelNudgeScript(dir / "blocked", "x", "y").code(), ErrorCode::Failed);
 }
+
+TEST(ChannelNudge, ScriptStatesTheTimelineSizeGivenTheChannelFolder)
+{
+	// Without the channel folder the script states nothing.
+	const std::string bare = resolveChannelNudgeScript("com.test.spot");
+	EXPECT_NE(bare.find("local channelDirectory = \"\""), std::string::npos);
+	// With it, the script exports an EDL named <pid>-<width>x<height> into the Timeline folder
+	// (Q-RESOLVE-041), because the menu's Lua has no file library.
+	const std::filesystem::path channel = std::filesystem::temp_directory_path() / ("ofxgrip-nudge-channel-" + ofxgrip::testing::currentTestTag());
+	const std::string script = resolveChannelNudgeScript("com.test.spot", channel);
+	EXPECT_NE(script.find("local channelDirectory = \"" + channel.generic_string() + "\""), std::string::npos);
+	EXPECT_NE(script.find("timeline:GetSetting(\"timelineResolutionWidth\")"), std::string::npos);
+	EXPECT_NE(script.find("timeline:GetSetting(\"timelineResolutionHeight\")"), std::string::npos);
+	EXPECT_NE(script.find("channelDirectory .. \"/Timeline/\" .. string.format(\"%d-%dx%d.edl\", bmd.getpid(), width, height)"), std::string::npos);
+	EXPECT_NE(script.find("timeline:Export(file, resolve.EXPORT_EDL, resolve.EXPORT_NONE)"), std::string::npos);
+	ChannelTimelineSize parsed;
+	EXPECT_TRUE(ChannelTimelineSize::fromStem("123-1920x1080", parsed));
+
+	const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("ofxgrip-nudge-sized-" + ofxgrip::testing::currentTestTag());
+	std::filesystem::path written;
+	ASSERT_TRUE(writeResolveChannelNudgeScript(dir, "com.test.spot", "Spot", &written, channel).ok());
+	EXPECT_TRUE(std::filesystem::is_directory(channel / "Timeline"));
+	std::ifstream in(written);
+	std::stringstream text;
+	text << in.rdbuf();
+	EXPECT_EQ(text.str(), script);
+}

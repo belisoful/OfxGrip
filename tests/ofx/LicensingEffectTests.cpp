@@ -168,7 +168,7 @@ TEST_F(LicensingEffect, DeclaresTheParametersAndMirrorsTheStatus)
 	EXPECT_NE(std::find(names.begin(), names.end(), kLicensingMenuParameterKey), names.end());
 	EXPECT_NE(std::find(names.begin(), names.end(), kDebugMenuParameterKey), names.end());
 	EXPECT_EQ(options(instance_->param(kLicensingMenuParameterKey)).size(), 7u);
-	EXPECT_EQ(options(instance_->param(kDebugMenuParameterKey)).size(), 7u);
+	EXPECT_EQ(options(instance_->param(kDebugMenuParameterKey)).size(), 8u);
 	EXPECT_TRUE(licensedToggle());
 	auto* effect = dynamic_cast<LevelEffect*>(static_cast<Effect*>(instance_->props().getPointer(kOfxPropInstanceData)));
 	ASSERT_NE(effect, nullptr);

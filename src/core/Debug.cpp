@@ -6,7 +6,7 @@ OFXGRIP_NAMESPACE_BEGIN
 
 ParameterSpec debugMenuParameter(ParameterId id, std::string key, bool licensing)
 {
-	std::vector<ChoiceOption> options{{"debug", "Debug"}, {"reveal", "Reveal hidden parameters"}, {"hide", "Hide parameters again"}};
+	std::vector<ChoiceOption> options{{"debug", "Debug"}, {"reveal", "Reveal hidden parameters"}, {"hide", "Hide parameters again"}, {std::string(kDebugMenuKeyResetProjectSize), "Reset the full project size"}};
 	if (licensing) {
 		options.push_back({std::string(kDebugMenuKeyLicenseLicensed), "License: force Licensed"});
 		options.push_back({std::string(kDebugMenuKeyLicenseTrial), "License: force Trial"});
@@ -34,10 +34,16 @@ void DebugExtension::handle(Event& event)
 		return;
 	}
 	const int index = current.toInt(0);
-	if (index == 1) {
+	const ParameterSpec* spec = params.spec(parameter_);
+	const std::string row = spec != nullptr && index > 0 && static_cast<std::size_t>(index) < spec->options.size() ? spec->options[static_cast<std::size_t>(index)].key : std::string();
+	if (row == "reveal") {
 		reveal();
-	} else if (index == 2) {
+	} else if (row == "hide") {
 		hide();
+	} else if (row == kDebugMenuKeyResetProjectSize) {
+		HostServices& services = host()->services();
+		services.log().info(services.time().resetProjectReference() ? "Debug: the full project size is forgotten; the next action takes the stated size as full"
+		                                                            : "Debug: this host keeps no inferred project size");
 	}
 	if (index != 0) {
 		params.setCurrent(parameter_, Value(0));

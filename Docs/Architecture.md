@@ -111,7 +111,11 @@ answer and may change it.
   (Q-RESOLVE-041). Each instance stores the largest project size of the same shape it has seen in
   its state. When the stated size is smaller, the adapter multiplies the project values, a region
   of interest, and a pen position by the ratio, and divides a render scale and the regions it
-  answers by it. An instance that has seen only the reduced size treats it as the full size.
+  answers by it. An instance that has seen only the reduced size treats it as the full size,
+  unless the channel nudge script has stated the timeline size. The script writes the size into
+  the channel's `Timeline` folder as a file name keyed by Resolve's process ID, and a same-shape
+  stated size at or above the reported size is the full size. The Debug menu's "Reset the full
+  project size" row forgets the stored size.
 - Every snapshot carries the effect duration and the timing of each clip (`RenderInfo::clips`):
   the inclusive frame range, the frame rate, the unmapped range and rate, and the field order.
   A clip frame rate of 0 means the host states none (Q-RESOLVE-040).

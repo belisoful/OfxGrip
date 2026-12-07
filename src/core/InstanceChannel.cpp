@@ -5,6 +5,7 @@
 #include <ofxgrip/core/SharedFile.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <fstream>
 #include <system_error>
@@ -261,6 +262,11 @@ std::filesystem::path ChannelMailbox::outboxDirectory() const
 	return root_ / "Outbox";
 }
 
+std::filesystem::path ChannelMailbox::timelineDirectory() const
+{
+	return root_ / "Timeline";
+}
+
 std::filesystem::path ChannelMailbox::presencePath() const
 {
 	return root_ / (std::string("Companion") + kExtension);
@@ -482,6 +488,121 @@ std::size_t ChannelMailbox::removeAllMessages() const
 			if (std::filesystem::remove(file, removeError)) {
 				++removed;
 			}
+		}
+	}
+	return removed;
+}
+
+// ---- Timeline size ---------------------------------------------------------------------------
+
+std::string ChannelTimelineSize::stem() const
+{
+	return std::to_string(processId) + "-" + std::to_string(width) + "x" + std::to_string(height);
+}
+
+bool ChannelTimelineSize::fromStem(std::string_view stem, ChannelTimelineSize& out)
+{
+	const auto number = [](std::string_view text, auto& value) {
+		const char* end = text.data() + text.size();
+		const auto result = std::from_chars(text.data(), end, value);
+		return result.ec == std::errc() && result.ptr == end && !text.empty() && value > 0;
+	};
+	const std::size_t dash = stem.find('-');
+	const std::size_t cross = stem.find('x', dash == std::string_view::npos ? 0 : dash);
+	if (dash == std::string_view::npos || cross == std::string_view::npos) {
+		return false;
+	}
+	ChannelTimelineSize size;
+	if (!number(stem.substr(0, dash), size.processId) || !number(stem.substr(dash + 1, cross - dash - 1), size.width) || !number(stem.substr(cross + 1), size.height)) {
+		return false;
+	}
+	out = size;
+	return true;
+}
+
+namespace {
+
+struct TimelineFile {
+	std::filesystem::path path;
+	ChannelTimelineSize size;
+	std::filesystem::file_time_type written;
+};
+
+std::vector<TimelineFile> timelineFiles(const std::filesystem::path& directory)
+{
+	std::vector<TimelineFile> out;
+	std::error_code ec;
+	for (std::filesystem::directory_iterator it(directory, ec), end; !ec && it != end; it.increment(ec)) {
+		std::error_code fileError;
+		TimelineFile file;
+		file.path = it->path();
+		if (!it->is_regular_file(fileError) || !ChannelTimelineSize::fromStem(file.path.stem().string(), file.size)) {
+			continue;
+		}
+		file.written = it->last_write_time(fileError);
+		if (!fileError) {
+			out.push_back(std::move(file));
+		}
+	}
+	// Newest first; the name breaks a tie, so every reader picks the same file.
+	std::sort(out.begin(), out.end(), [](const TimelineFile& a, const TimelineFile& b) { return a.written != b.written ? a.written > b.written : a.path.filename() < b.path.filename(); });
+	return out;
+}
+
+void removeOlderStatements(const std::vector<TimelineFile>& files, std::int64_t processId, const std::filesystem::path& keep)
+{
+	for (const TimelineFile& file : files) {
+		if (file.size.processId == processId && file.path != keep) {
+			std::error_code ec;
+			std::filesystem::remove(file.path, ec);
+		}
+	}
+}
+
+}  // namespace
+
+Error ChannelMailbox::writeTimelineSize(const ChannelTimelineSize& size) const
+{
+	ChannelTimelineSize check;
+	if (!ChannelTimelineSize::fromStem(size.stem(), check)) {
+		return Error::make(ErrorCode::Value, "A timeline size needs a process and a positive width and height");
+	}
+	std::error_code ec;
+	std::filesystem::create_directories(timelineDirectory(), ec);
+	const std::filesystem::path file = timelineDirectory() / (size.stem() + ".size");
+	std::ofstream out(file, std::ios::binary | std::ios::trunc);
+	if (!out) {
+		return Error::make(ErrorCode::Failed, "The timeline size cannot be written").with("path", file.string());
+	}
+	out.close();
+	// Touch the file, so a statement equal to the last one still becomes the newest.
+	std::filesystem::last_write_time(file, std::filesystem::file_time_type::clock::now(), ec);
+	removeOlderStatements(timelineFiles(timelineDirectory()), size.processId, file);
+	return Error::none();
+}
+
+std::optional<ChannelTimelineSize> ChannelMailbox::timelineSize(std::int64_t processId) const
+{
+	const std::vector<TimelineFile> files = timelineFiles(timelineDirectory());
+	for (const TimelineFile& file : files) {
+		if (file.size.processId == processId) {
+			removeOlderStatements(files, processId, file.path);
+			return file.size;
+		}
+	}
+	return std::nullopt;
+}
+
+std::size_t ChannelMailbox::removeStaleTimelineSizes(double seconds) const
+{
+	const auto now = std::filesystem::file_time_type::clock::now();
+	const auto limit = std::chrono::duration_cast<std::filesystem::file_time_type::duration>(std::chrono::duration<double>(seconds));
+	const std::int64_t self = currentProcessId();
+	std::size_t removed = 0;
+	for (const TimelineFile& file : timelineFiles(timelineDirectory())) {
+		std::error_code ec;
+		if (file.size.processId != self && now - file.written > limit && std::filesystem::remove(file.path, ec)) {
+			++removed;
 		}
 	}
 	return removed;
