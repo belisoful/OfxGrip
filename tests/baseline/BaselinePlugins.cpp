@@ -25,7 +25,6 @@
 #include <cstdio>
 #include <filesystem>
 #include <sstream>
-#include <tuple>
 
 OFXGRIP_DECLARE_KERNEL(GripBlur);
 
@@ -753,12 +752,15 @@ const std::vector<BaselinePlugin>& baselinePlugins()
 		features.unedited = {"presets"};
 		features.steps = featuresSteps;
 		add("Answers", [] { return factoryFor<AnswersEffect>(answersManifest()); }).steps = answersSteps;
-		for (const auto& [name, uuid, status] : {std::tuple{"Unlicensed", 4u, "unlicensed"}, std::tuple{"Trial", 5u, "trial"}, std::tuple{"Licensed", 6u, "licensed"}}) {
-			BaselinePlugin& licensed = add(name, [plugin = std::string(name), id = uuid, state = status] { return factoryFor<LevelEffect>(licensedManifest(plugin, id, state)); });
+		const auto addLicensed = [&add](const std::string& name, unsigned number, const char* status) {
+			BaselinePlugin& licensed = add(name, [name, number, status] { return factoryFor<LevelEffect>(licensedManifest(name, number, status)); });
 			licensed.depths = {BitDepth::UInt8};
 			licensed.width = 48;
 			licensed.height = 27;
-		}
+		};
+		addLicensed("Unlicensed", 4, "unlicensed");
+		addLicensed("Trial", 5, "trial");
+		addLicensed("Licensed", 6, "licensed");
 		BaselinePlugin& kernel = add("Kernel", [] {
 			EffectManifest m = manifestFor("Kernel", 7);
 			m.capabilities.colorManagement = true;
