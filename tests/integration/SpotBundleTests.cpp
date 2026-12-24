@@ -7,6 +7,10 @@
 #include <ofxgrip/minihost/BundleLoader.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 
+#include "../TestEnvironment.hpp"
+
+#include <filesystem>
+
 #if defined(OFXGRIP_HAS_METAL)
 #include <ofxgrip/gpu/MetalBackend.hpp>
 #endif
@@ -17,8 +21,6 @@
 #endif
 #if defined(OFXGRIP_HAS_VULKAN)
 #include <ofxgrip/gpu/VulkanBackend.hpp>
-
-#include "../TestEnvironment.hpp"
 
 #include <cstdlib>
 #include <filesystem>

@@ -331,9 +331,7 @@ TEST(StoreKitLicensing, TheRegistryCreatesItFromTheSettings)
 
 TEST(StoreKitLicensing, ASignedTransactionDecidesTheStatus)
 {
-#if !defined(__APPLE__)
-	GTEST_SKIP() << "App Store signatures are checked only on the Mac";
-#endif
+#if defined(__APPLE__)
 	namespace fixtures = ofxgrip::testing::storekit;
 	const std::filesystem::path file = recordsFile();
 	StoreKitEntitlementRecord monthly = claiming("com.example.forge.monthly", fixtures::kMonthly);
@@ -360,13 +358,14 @@ TEST(StoreKitLicensing, ASignedTransactionDecidesTheStatus)
 
 	ASSERT_TRUE(StoreKitEntitlementStore(file).save({{"com.example.forge.pro", claiming("com.example.forge.pro", fixtures::kRevoked)}}).ok());
 	EXPECT_EQ(early.status("com.example.forge.pro"), LicenseStatus::Revoked);
+#else
+	GTEST_SKIP() << "App Store signatures are checked only on the Mac";
+#endif
 }
 
 TEST(StoreKitLicensing, ARecordThatFailsTheCheckDoesNotCount)
 {
-#if !defined(__APPLE__)
-	GTEST_SKIP() << "App Store signatures are checked only on the Mac";
-#endif
+#if defined(__APPLE__)
 	namespace fixtures = ofxgrip::testing::storekit;
 	const std::filesystem::path file = recordsFile();
 	StoreKitEntitlementRecord unsignedRecord = claiming("com.example.forge.pro", "");
@@ -389,4 +388,7 @@ TEST(StoreKitLicensing, ARecordThatFailsTheCheckDoesNotCount)
 	StoreKitTrust apple;
 	apple.bundleId = fixtures::kBundleId;
 	EXPECT_EQ(StoreKitLicensingProvider(file, StoreKitLauncher{}, at("2026-12-23T00:00:00Z"), apple).status("com.example.forge.pro"), LicenseStatus::Unlicensed);
+#else
+	GTEST_SKIP() << "App Store signatures are checked only on the Mac";
+#endif
 }
