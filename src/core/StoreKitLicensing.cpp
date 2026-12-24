@@ -2,10 +2,11 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/StoreKitLicensing.hpp>
 
+#include <ofxgrip/core/SharedFile.hpp>
+
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
-#include <sstream>
 #include <system_error>
 #include <vector>
 
@@ -224,14 +225,13 @@ bool StoreKitEntitlementRecord::fromPlist(const PlistValue& plist, StoreKitEntit
 std::map<std::string, StoreKitEntitlementRecord> StoreKitEntitlementStore::records() const
 {
 	std::map<std::string, StoreKitEntitlementRecord> out;
-	std::ifstream in(file_, std::ios::binary);
-	if (!in) {
+	// A folder watch reads the file as the wrapper app replaces it, so the read shares it.
+	std::string text;
+	if (!readSharedFile(file_, text)) {
 		return out;
 	}
-	std::ostringstream text;
-	text << in.rdbuf();
 	PlistValue root;
-	if (parsePlist(text.str(), root) || !root.is<PlistDict>()) {
+	if (parsePlist(text, root) || !root.is<PlistDict>()) {
 		return out;
 	}
 	for (const auto& [key, value] : root.as<PlistDict>()) {
@@ -272,11 +272,7 @@ Error StoreKitEntitlementStore::save(const std::map<std::string, StoreKitEntitle
 			return Error::make(ErrorCode::Failed, "The entitlement records cannot be written").with("path", temporary.string());
 		}
 	}
-	std::filesystem::rename(temporary, file_, ec);
-	if (ec) {
-		return Error::make(ErrorCode::Failed, "The entitlement records cannot be replaced", ec.message()).with("path", file_.string());
-	}
-	return Error::none();
+	return replaceFile(temporary, file_);
 }
 
 std::filesystem::path StoreKitEntitlementStore::groupContainerFile(std::string_view appGroup)
