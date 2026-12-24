@@ -105,7 +105,7 @@ StoreKitTrust unsignedRecords()
 	return trust;
 }
 
-StoreKitTrust signedThrough(const char* root)
+[[maybe_unused]] StoreKitTrust signedThrough(const char* root)
 {
 	StoreKitTrust trust;
 	trust.bundleId = ofxgrip::testing::storekit::kBundleId;
@@ -116,7 +116,7 @@ StoreKitTrust signedThrough(const char* root)
 }
 
 /*! A record that claims more than its signed transaction says. */
-StoreKitEntitlementRecord claiming(const char* productId, const char* jws)
+[[maybe_unused]] StoreKitEntitlementRecord claiming(const char* productId, const char* jws)
 {
 	StoreKitEntitlementRecord record;
 	record.productId = productId;
