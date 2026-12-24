@@ -23,7 +23,7 @@
 
 #include <ofxgrip/core/ColorGamut.hpp>
 #include <ofxgrip/core/Error.hpp>
-#include <ofxgrip/core/Manifest.hpp>
+#include <ofxgrip/core/ParameterType.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
 
@@ -33,13 +33,6 @@
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
-
-/*! The meta names the manifest reader stores the kernel keys under on a `ParameterSpec`. */
-inline constexpr std::string_view kKernelMetaConstant = "kernelConstant";
-inline constexpr std::string_view kKernelMetaPixelUnits = "kernelPixelUnits";
-inline constexpr std::string_view kKernelMetaContinuousConstant = "kernelContinuousConstant";
-/*! Set on a record whose key the scanner derived from its label, so it binds no global. */
-inline constexpr std::string_view kKernelMetaDerivedKey = "kernelDerivedKey";
 
 /*! The word that marks a metadata block. */
 inline constexpr std::string_view kKernelMetadataMarker = "FxGripShader";
@@ -79,10 +72,29 @@ struct KernelBinding {
 	bool operator==(const KernelBinding&) const = default;
 };
 
+/*! One parameter record of a metadata block. The scanner reads the fields a kernel needs. The rest
+    of the record stays in `json`, which an effect model lowers to its own parameter
+    (`KernelManifest.hpp`). Introduced in OfxGrip 0.5.0. */
+struct KernelParameter {
+	ParameterId id{kParameterIdNone};
+	std::string key;                        /*!< The record's key, or one derived from its label. */
+	bool derivedKey{false};                 /*!< The key is derived, so the record binds no global. */
+	ParameterType type{ParameterType::None};
+	std::string label;
+	Value defaultValue;
+	std::vector<double> minimum;            /*!< Per component; empty for no limit. */
+	std::vector<double> maximum;
+	bool constant{false};
+	bool pixelUnits{false};
+	bool allowContinuousConstant{false};
+	std::vector<KernelParameter> children;  /*!< The records nested in a group. */
+	std::string json;                       /*!< The whole record as JSON text, its children included. */
+};
+
 /*! The scanned metadata. */
 struct KernelMetadata {
 	KernelColorSpace colorSpace;
-	std::vector<ParameterSpec> parameters;  /*!< In source order, groups nested. */
+	std::vector<KernelParameter> parameters; /*!< In source order, groups nested. */
 	std::vector<KernelBinding> bindings;    /*!< One per keyed parameter, groups flattened. */
 	std::map<std::string, Value> properties; /*!< Other top-level keys, as scalars or JSON text. */
 	int blockCount{0};

@@ -7,7 +7,7 @@
 	Introduced in OfxGrip 0.5.0. This is the engine-neutral scene FxGrip's `FxGripSpaceEffect`
 	captures from the FxPlug 3D and lighting APIs. OpenFX has no camera or light API, so
 	`SceneExtension` reads the scene from the camera and light parameters and places it in the
-	render snapshot under `SceneSnapshot::kSnapshotKey`.
+	render snapshot under `SceneExtension::kSnapshotKey`.
 
 	- Transforms follow the `SpaceMath` convention: column-major, right-handed, and a camera that
 	  looks down its own −Z axis with +Y up.
@@ -27,12 +27,10 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string_view>
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
 
-class RenderSnapshot;
 
 /*! The kind of a light. Introduced in OfxGrip 0.5.0. */
 enum class LightKind : std::uint8_t {
@@ -88,8 +86,6 @@ struct SceneCamera {
 
 /*! The scene a render reads. Introduced in OfxGrip 0.5.0. */
 struct SceneSnapshot {
-	/*! The key of the encoded scene among the render snapshot's extras. */
-	static constexpr std::string_view kSnapshotKey = "ofxgrip.scene";
 	/*! The most lights a scene carries. */
 	static constexpr std::uint32_t kMaximumLights = 64;
 
@@ -116,8 +112,6 @@ struct SceneSnapshot {
 	/*! Reads a scene `encode` wrote. A truncated, unknown, or newer stream is an error and leaves
 	    `out` at its defaults. */
 	static Error decode(std::span<const std::uint8_t> bytes, SceneSnapshot& out);
-	/*! The scene in a render snapshot, or nothing when it carries none or it is unreadable. */
-	static std::optional<SceneSnapshot> from(const RenderSnapshot& snapshot);
 	bool operator==(const SceneSnapshot&) const = default;
 };
 

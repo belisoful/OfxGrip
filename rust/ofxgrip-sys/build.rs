@@ -48,6 +48,7 @@ fn main() {
     println!("cargo:rustc-link-lib=static=ofxgrip");
     println!("cargo:rustc-link-lib=static=ofxgrip_kernels");
     println!("cargo:rustc-link-lib=static=ofxgrip_core");
+    println!("cargo:rustc-link-lib=static=ofxgrip_stores");
     // The optional backends the adapter was built with. CMake's Rust integration sets these;
     // a crate-driven build reads what its own CMake run produced. The OpenCL library is opened
     // at run time on every platform, and so is OpenGL on Linux, so neither is linked here.
@@ -59,6 +60,8 @@ fn main() {
     if has_opencl {
         println!("cargo:rustc-link-lib=static=ofxgrip_gpu_opencl");
     }
+    // After every library that uses the tools, for a linker that reads its libraries once.
+    println!("cargo:rustc-link-lib=static=ofxgrip_tools");
     if target.contains("apple") {
         println!("cargo:rustc-link-lib=static=ofxgrip_gpu_metal");
         println!("cargo:rustc-link-lib=static=ofxgrip_mac");

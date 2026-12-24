@@ -2,11 +2,10 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/KernelMetadata.hpp>
 
-#include <ofxgrip/core/ManifestJson.hpp>
-
-#include <nlohmann/json.hpp>
+#include "JsonValue.hpp"
 
 #include <cctype>
+#include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -30,6 +29,136 @@ std::size_t skipSpace(std::string_view text, std::size_t i)
 		++i;
 	}
 	return i;
+}
+
+Error readRecords(const Json& j, const std::string& path, std::vector<KernelParameter>& out);
+
+/*! Reads a number or an array of numbers under a name, when the record has it. */
+Error readLimit(const Json& j, const char* name, const std::string& path, std::vector<double>& out)
+{
+	if (j.contains(name) && !json::readDoubles(j[name], out)) {
+		return json::fail(path + "." + name, "expected a number or array");
+	}
+	return Error::none();
+}
+
+Error readRecord(const Json& j, const std::string& path, KernelParameter& out)
+{
+	if (!j.is_object()) {
+		return json::fail(path, "expected an object");
+	}
+	if (j.contains("id")) {
+		if (!j["id"].is_number_unsigned()) {
+			return json::fail(path + ".id", "expected an unsigned integer");
+		}
+		out.id = j["id"].get<ParameterId>();
+	}
+	if (j.contains("key")) {
+		out.key = j["key"].get<std::string>();
+	}
+	if (j.contains("type") && (!j["type"].is_string() || !parseParameterType(j["type"].get<std::string>(), out.type))) {
+		return json::fail(path + ".type", "unknown parameter type");
+	}
+	if (j.contains("label")) {
+		out.label = j["label"].get<std::string>();
+	} else if (j.contains("name")) {
+		out.label = j["name"].get<std::string>();
+	}
+	if (j.contains("default") && !json::readValue(j["default"], out.defaultValue)) {
+		return json::fail(path + ".default", "unreadable value");
+	}
+	if (j.contains("range")) {
+		const Json& range = j["range"];
+		if (!range.is_array() || range.size() != 2) {
+			return json::fail(path + ".range", "expected [min, max]");
+		}
+		if (!json::readDoubles(range[0], out.minimum) || !json::readDoubles(range[1], out.maximum)) {
+			return json::fail(path + ".range", "expected numbers");
+		}
+	}
+	if (Error e = readLimit(j, "minimum", path, out.minimum)) {
+		return e;
+	}
+	if (Error e = readLimit(j, "maximum", path, out.maximum)) {
+		return e;
+	}
+	const std::pair<const char*, bool*> flags[] = {{"constant", &out.constant}, {"pixelUnits", &out.pixelUnits}, {"allowContinuousConstant", &out.allowContinuousConstant}};
+	for (const auto& [name, flag] : flags) {
+		if (j.contains(name)) {
+			if (!j[name].is_boolean()) {
+				return json::fail(path + "." + name, "expected a boolean");
+			}
+			*flag = j[name].get<bool>();
+		}
+	}
+	if (j.contains("parameters")) {
+		if (Error e = readRecords(j["parameters"], path + ".parameters", out.children)) {
+			return e;
+		}
+	}
+	out.json = j.dump();
+	return Error::none();
+}
+
+Error readRecords(const Json& j, const std::string& path, std::vector<KernelParameter>& out)
+{
+	if (!j.is_array()) {
+		return json::fail(path, "expected an array");
+	}
+	std::size_t index = 0;
+	for (const Json& item : j) {
+		KernelParameter record;
+		if (Error e = readRecord(item, path + "[" + std::to_string(index) + "]", record)) {
+			return e;
+		}
+		out.push_back(std::move(record));
+		++index;
+	}
+	return Error::none();
+}
+
+/*! Gives a record without a key, such as a group, one from its label, as OpenFX names every
+    parameter. Keyed records bind by their key. */
+void deriveKeys(std::vector<KernelParameter>& list)
+{
+	for (KernelParameter& record : list) {
+		if (record.key.empty()) {
+			std::string key;
+			for (char c : record.label) {
+				key.push_back(std::isalnum(static_cast<unsigned char>(c)) != 0 ? c : '_');
+			}
+			if (key.empty() || std::isdigit(static_cast<unsigned char>(key.front())) != 0) {
+				key = "p" + std::to_string(record.id) + (key.empty() ? std::string() : "_" + key);
+			}
+			record.key = key;
+			record.derivedKey = true;
+		}
+		deriveKeys(record.children);
+	}
+}
+
+/*! Collects the bindings of the keyed records, groups flattened, children before their record. */
+Error collectBindings(const std::vector<KernelParameter>& list, std::vector<KernelBinding>& out)
+{
+	for (const KernelParameter& record : list) {
+		if (Error e = collectBindings(record.children, out)) {
+			return e;
+		}
+		if (parameterTypeIsGroup(record.type) || record.derivedKey) {
+			continue;
+		}
+		if (record.constant) {
+			const bool continuous = record.type == ParameterType::Float || record.type == ParameterType::Percent || record.type == ParameterType::Angle;
+			if (parameterTypeDimensions(record.type) != 1) {
+				return Error::make(ErrorCode::InvalidParameter, "A constant parameter must be a scalar").with("key", record.key);
+			}
+			if (continuous && !record.allowContinuousConstant) {
+				return Error::make(ErrorCode::InvalidParameter, "A continuous parameter binds a specialization constant only with allowContinuousConstant").with("key", record.key);
+			}
+		}
+		out.push_back({record.id, record.key, record.type, record.constant, record.pixelUnits, record.allowContinuousConstant});
+	}
+	return Error::none();
 }
 
 }  // namespace
@@ -226,12 +355,8 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 				if (!value.is_array()) {
 					return Error::make(ErrorCode::InvalidParameter, "The kernel metadata's parameters are not an array");
 				}
-				std::vector<ParameterSpec> specs;
-				if (Error e = parseParameterListJson(value.dump(), specs)) {
+				if (Error e = readRecords(value, "$", result.parameters)) {
 					return e;
-				}
-				for (ParameterSpec& spec : specs) {
-					result.parameters.push_back(std::move(spec));
 				}
 				continue;
 			}
@@ -270,62 +395,8 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 		}
 		++result.blockCount;
 	}
-	// A record without a key, such as a group, takes one from its label, as OpenFX names every
-	// parameter. Keyed records bind by their key.
-	std::function<void(std::vector<ParameterSpec>&)> deriveKeys = [&](std::vector<ParameterSpec>& list) {
-		for (ParameterSpec& spec : list) {
-			if (spec.key.empty()) {
-				std::string key;
-				for (char c : spec.label) {
-					key.push_back(std::isalnum(static_cast<unsigned char>(c)) != 0 ? c : '_');
-				}
-				if (key.empty() || std::isdigit(static_cast<unsigned char>(key.front())) != 0) {
-					key = "p" + std::to_string(spec.id) + (key.empty() ? std::string() : "_" + key);
-				}
-				spec.key = key;
-				spec.meta[std::string(kKernelMetaDerivedKey)] = Value(true);
-			}
-			deriveKeys(spec.children);
-		}
-	};
 	deriveKeys(result.parameters);
-	std::function<Error(const std::vector<ParameterSpec>&)> collect = [&](const std::vector<ParameterSpec>& list) -> Error {
-		for (const ParameterSpec& spec : list) {
-			if (!spec.children.empty()) {
-				if (Error e = collect(spec.children)) {
-					return e;
-				}
-			}
-			const bool derived = spec.meta.count(std::string(kKernelMetaDerivedKey)) != 0;
-			if (spec.type == ParameterType::Group || spec.type == ParameterType::Section || spec.key.empty() || derived) {
-				continue;
-			}
-			KernelBinding binding;
-			binding.id = spec.id;
-			binding.key = spec.key;
-			binding.type = spec.type;
-			auto flag = [&spec](std::string_view name) {
-				auto it = spec.meta.find(std::string(name));
-				return it != spec.meta.end() && it->second.toBool(false);
-			};
-			binding.constant = flag(kKernelMetaConstant);
-			binding.pixelUnits = flag(kKernelMetaPixelUnits);
-			binding.allowContinuousConstant = flag(kKernelMetaContinuousConstant);
-			if (binding.constant) {
-				const bool scalar = spec.dimensions() == 1 || spec.type == ParameterType::Toggle || spec.type == ParameterType::Menu || spec.type == ParameterType::Int;
-				const bool continuous = spec.type == ParameterType::Float || spec.type == ParameterType::Percent || spec.type == ParameterType::Angle;
-				if (!scalar) {
-					return Error::make(ErrorCode::InvalidParameter, "A constant parameter must be a scalar").with("key", spec.key);
-				}
-				if (continuous && !binding.allowContinuousConstant) {
-					return Error::make(ErrorCode::InvalidParameter, "A continuous parameter binds a specialization constant only with allowContinuousConstant").with("key", spec.key);
-				}
-			}
-			result.bindings.push_back(std::move(binding));
-		}
-		return Error::none();
-	};
-	if (Error e = collect(result.parameters)) {
+	if (Error e = collectBindings(result.parameters, result.bindings)) {
 		return e;
 	}
 	out = std::move(result);

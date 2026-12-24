@@ -44,7 +44,7 @@ an OpenFX plug-in no access to the Fusion page's 3D scene.
 ## 3. Snapshot
 
 `SceneExtension` stores a `SceneSnapshot` among the render snapshot's extras under
-`ofxgrip.scene`, read before render like every other value. `SceneSnapshot::from` reads it back.
+`ofxgrip.scene`, read before render like every other value. `sceneFrom` reads it back.
 It holds:
 
 - The camera transform, projection, focal length, and frustum, at t, t−dt, and t+dt.

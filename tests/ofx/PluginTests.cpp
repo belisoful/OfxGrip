@@ -1323,7 +1323,7 @@ TEST_F(Rigged, TheChannelPropertyLinksTheInstanceToACompanion)
 
 	Preset preset;
 	preset.values[effect()->services().parameters().idForKey("rigSoftness")] = Value(0.125);
-	ASSERT_TRUE(relay->mailbox()->enqueue(preset, self.pluginUuid, self.instanceId, self.processId, "test", "Soft").ok());
+	ASSERT_TRUE(relay->mailbox()->enqueue(preset.toPlist(), self.pluginUuid, self.instanceId, self.processId, "test", "Soft").ok());
 	instance_->setParam("rigMode", {0.0});
 	ASSERT_EQ(instance_->instanceChanged("rigMode"), kOfxStatOK);
 	EXPECT_EQ(numericValue(*instance_, "rigSoftness")[0], 0.125);

@@ -3,7 +3,6 @@
 #include <ofxgrip/core/Scene.hpp>
 
 #include <ofxgrip/core/Codec.hpp>
-#include <ofxgrip/core/RenderSnapshot.hpp>
 
 #include <bit>
 #include <cmath>
@@ -234,19 +233,6 @@ Error SceneSnapshot::decode(std::span<const std::uint8_t> bytes, SceneSnapshot& 
 	}
 	out = std::move(value);
 	return Error::none();
-}
-
-std::optional<SceneSnapshot> SceneSnapshot::from(const RenderSnapshot& snapshot)
-{
-	const Bytes* bytes = snapshot.extra(kSnapshotKey);
-	if (bytes == nullptr) {
-		return std::nullopt;
-	}
-	SceneSnapshot scene;
-	if (decode(*bytes, scene)) {
-		return std::nullopt;
-	}
-	return scene;
 }
 
 OFXGRIP_NAMESPACE_END

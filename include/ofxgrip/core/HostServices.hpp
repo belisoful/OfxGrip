@@ -17,6 +17,7 @@
 #include <ofxgrip/core/Flags.hpp>
 #include <ofxgrip/core/HostProfile.hpp>
 #include <ofxgrip/core/Manifest.hpp>
+#include <ofxgrip/core/Services.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
 
@@ -139,36 +140,6 @@ public:
 	virtual Error progressEnd() = 0;
 };
 
-/*! Parallel work. The OFX adapter uses the host's multithread suite unless the profile says it
-    is a stub (Q-RESOLVE-003) or missing (Q-OFX-ANY-013), in which case it runs its own pool. */
-class ThreadingService {
-public:
-	virtual ~ThreadingService() = default;
-	virtual unsigned cpuCount() = 0;
-	/*! Runs `work(index, count)` for `index` in `[0, count)` across threads and waits for all. */
-	virtual Error parallelFor(unsigned count, const std::function<void(unsigned index, unsigned count)>& work) = 0;
-	virtual bool isSpawnedThread() = 0;
-};
-
-/*! A log line's level. */
-enum class LogLevel : std::uint8_t {
-	Debug = 0,
-	Info,
-	Warning,
-	Error,
-};
-
-/*! Structured logging with a per-host sink. */
-class LogService {
-public:
-	virtual ~LogService() = default;
-	virtual void log(LogLevel level, std::string_view message) = 0;
-	void debug(std::string_view m) { log(LogLevel::Debug, m); }
-	void info(std::string_view m) { log(LogLevel::Info, m); }
-	void warning(std::string_view m) { log(LogLevel::Warning, m); }
-	void error(std::string_view m) { log(LogLevel::Error, m); }
-};
-
 /*! The host's time and the project's geometry. */
 class TimeService {
 public:
@@ -200,33 +171,6 @@ public:
 	    states as full. Returns false where the adapter infers none. Introduced in OfxGrip
 	    0.5.0. */
 	virtual bool resetProjectReference() { return false; }
-};
-
-/*! Per-OS directories. */
-class PathService {
-public:
-	virtual ~PathService() = default;
-	/*! A machine-local cache directory for this plug-in, created on demand. */
-	virtual std::filesystem::path cacheDirectory() = 0;
-	/*! The per-user support directory for this plug-in, where user presets live. */
-	virtual std::filesystem::path userSupportDirectory() = 0;
-	/*! The directory for log files. */
-	virtual std::filesystem::path logDirectory() = 0;
-	/*! The instance channel's folder, which every OfxGrip plug-in of the user shares. The
-	    default is `Channel` beside the plug-in's support folder. Introduced in OfxGrip 0.5.0. */
-	virtual std::filesystem::path channelDirectory() { return userSupportDirectory().parent_path() / "Channel"; }
-	/*! Opens a URL in the user's browser. The default does nothing and reports false. */
-	virtual bool openUrl(std::string_view url)
-	{
-		(void)url;
-		return false;
-	}
-	/*! Reveals a file or folder in the user's file browser. The default does nothing. */
-	virtual bool reveal(const std::filesystem::path& path)
-	{
-		(void)path;
-		return false;
-	}
 };
 
 /*! The complete seam. */

@@ -50,7 +50,7 @@ The FxGrip profile (`Research/Analysis/FxGrip.md` §13) divides FxGrip into what
 | On-screen controls (`FxGripOSCPart`) | `OverlayControl` and `OverlayPart` in the core (point, line, rect, circle, angle dial, polyline, box, HUD; composites; Shift and Alt modifiers); the adapter's `OverlayInteract` over the OFX draw suite (1.5) with an OpenGL 2.1 fallback that stands down without a current context. | 3 |
 | `FxGripMTLDeviceCache`, `FxGripImageBuffer` | `GpuImage` descriptor (API, device, queue, handle, layout) and a per-queue resource pool; CPU `ImageView` with pixel-format dispatch. | 0 (CPU), 1 (Metal) |
 | Licensing (`FxGripLicensing`, provider protocol) | `LicensingProvider` interface, entitlement, and `LicensingExtension` in the core with the built-in `static`, `trial`, and `file` providers; license state in the render snapshot; the watermark after render on CPU, Metal, and OpenCL frames. Providers per store are a separate decision (D-010). | 3 |
-| Shader metadata (`FxGripShaderMetadata`, JSON5 in shader source) | `KernelMetadata` scans the `FxGripShader` JSON5 block in the `.slang` source into `ParameterSpec`s; `KernelLayout` binds the globals from the slangc reflection JSON (D-009). | 3 |
+| Shader metadata (`FxGripShaderMetadata`, JSON5 in shader source) | `KernelMetadata` scans the `FxGripShader` JSON5 block in the `.slang` source, and `KernelManifest` lowers it to `ParameterSpec`s; `KernelLayout` binds the globals from the slangc reflection JSON (D-009). | 3 |
 | Inference seam (`FxGripInferenceBackend`) | `Inference.hpp` (request, result, backend, passthrough, frame cache, runner), `InferenceDiskCache` (the disk tier), and `InferenceEffect`; `InferKitBackend` over InferKit's C interface. The engine runs on the runner's thread, never on the render thread. A Wraz server over HTTP is open. | 4 |
 | I18N, About and Debug menus, instance tracker, regression | Extensions over the event bus. Menus become choice parameters. | 2 |
 | Registrars (`PROPlugInRegistering`) | Bounded plug-in table with one generated `mainEntry` trampoline per plug-in; `OfxGetNumberOfPlugins`/`OfxGetPlugin` from one macro. | 0 |
@@ -132,10 +132,11 @@ OfxGrip/
                    Rules, Events, Extension, HostServices, HostProfile, Quirks, RenderSnapshot,
                    Image, Parameters, MetaManager, Preset, Presets, FrameData, I18n, About, Debug,
                    InstanceTracker, Regression, Kernel* (layout, metadata, tile, values, catalog),
-                   Overlay, Licensing, LicensingProviders, Watermark, Digest, Inference, InferenceDiskCache,
+                   Overlay, Licensing, LicensingSeam, LicensingProviders, Watermark, Digest, Inference, InferenceDiskCache,
                    ColorGamut, Timecode, Curve, Path, UrlWhitelist, ValueDictionary, and the framework
                    extensions (Meta, Visibility, Versioning, Analysis, Licensing)
-                   (GripTruck candidates, no OFX headers)
+                   (no OFX headers; cmake/OfxGripLayers.cmake lists the tools, which are
+                   the GripTruck candidates)
     ofx/           the OpenFX adapter: Suites, PropertySet, Actions, Descriptor, Effect,
                    KernelEffect, InferenceEffect, Interact, GlFunctions, RenderWatermark, Analysis, Plugin, OfxHostServices,
                    ResolveExtensions

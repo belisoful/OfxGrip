@@ -230,6 +230,19 @@ Error captureScene(ParameterService& parameters, Time time, double frameRate, Sc
 	return Error::none();
 }
 
+std::optional<SceneSnapshot> sceneFrom(const RenderSnapshot& snapshot)
+{
+	const Bytes* bytes = snapshot.extra(SceneExtension::kSnapshotKey);
+	if (bytes == nullptr) {
+		return std::nullopt;
+	}
+	SceneSnapshot scene;
+	if (SceneSnapshot::decode(*bytes, scene)) {
+		return std::nullopt;
+	}
+	return scene;
+}
+
 void SceneExtension::handle(Event& event)
 {
 	if (event.id != EventId::BuildSnapshot) {
@@ -242,7 +255,7 @@ void SceneExtension::handle(Event& event)
 		host()->services().log().warning("The scene parameters could not be read: " + e.describe());
 		return;
 	}
-	snapshot.builder.setExtra(std::string(SceneSnapshot::kSnapshotKey), scene.encode());
+	snapshot.builder.setExtra(std::string(kSnapshotKey), scene.encode());
 }
 
 OFXGRIP_NAMESPACE_END

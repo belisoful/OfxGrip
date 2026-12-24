@@ -2,13 +2,14 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Preset.hpp>
 
+#include <ofxgrip/core/Uuid.hpp>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <fstream>
-#include <random>
 #include <sstream>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -306,14 +307,7 @@ Error Preset::save(const std::filesystem::path& file) const
 
 std::string Preset::makeUuid()
 {
-	static thread_local std::mt19937_64 engine{std::random_device{}()};
-	std::uniform_int_distribution<std::uint64_t> dist;
-	const std::uint64_t a = dist(engine);
-	const std::uint64_t b = dist(engine);
-	char buffer[40];
-	std::snprintf(buffer, sizeof buffer, "%08X-%04X-4%03X-%04X-%012llX", static_cast<unsigned>(a >> 32), static_cast<unsigned>((a >> 16) & 0xFFFF), static_cast<unsigned>(a & 0xFFF),
-	              static_cast<unsigned>(0x8000 | ((b >> 48) & 0x3FFF)), static_cast<unsigned long long>(b & 0xFFFFFFFFFFFFull));
-	return buffer;
+	return ofxgrip::makeUuid();
 }
 
 std::string Preset::nowIso8601()

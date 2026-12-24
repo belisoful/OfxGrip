@@ -231,3 +231,40 @@ target_link_libraries(ofxgrip_inference_tests PRIVATE OfxGrip::inference ofxgrip
 target_compile_definitions(ofxgrip_inference_tests PRIVATE OFXGRIP_FAKE_INFERKIT="$<TARGET_FILE:ofxgrip_fake_inferkit>")
 add_dependencies(ofxgrip_inference_tests ofxgrip_fake_inferkit)
 gtest_discover_tests(ofxgrip_inference_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
+
+# The layers (Docs/Layering.md). The include check runs in the build; this runs it on a fixture
+# that breaks each rule once, and expects every report.
+add_test(NAME Layers.TheIncludeCheckReportsEachBrokenRule
+  COMMAND ${CMAKE_COMMAND} "-DOFXGRIP_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/layers" -P "${PROJECT_SOURCE_DIR}/cmake/OfxGripCheckLayers.cmake")
+string(JOIN "[^A-Za-z]+" _layer_reports
+  "src/core/Tool.cpp .tools. includes ofxgrip/core/Store.hpp .stores"
+  "src/core/Tool.cpp .tools. includes the OpenFX header ofxImageEffect.h"
+  "src/gpu/Backend.cpp .tools. includes ../core/ModelPrivate.hpp .above"
+  "src/mac/StoreRuntime.mm .stores. includes ofxgrip/core/Model.hpp .above"
+  "cmake/OfxGripLayers.cmake lists core/Missing, which has no file")
+set_tests_properties(Layers.TheIncludeCheckReportsEachBrokenRule PROPERTIES PASS_REGULAR_EXPRESSION "${_layer_reports}")
+
+# A forward declaration passes the include check. Linking every object of a layer with only the
+# layers under it finds the symbols that point up.
+add_executable(ofxgrip_tools_link_test link/Main.cpp)
+# The kernels, the tools, and the Mac module arrive as dependencies of these. Naming one here too
+# would list it twice, and GNU ld loads a whole archive again each time.
+target_link_libraries(ofxgrip_tools_link_test PRIVATE OfxGrip::gpu_cuda OfxGrip::inference)
+set(_whole ofxgrip_tools ofxgrip_kernels ofxgrip_gpu_cuda ofxgrip_inference)
+if(APPLE)
+  list(APPEND _whole ofxgrip_mac)
+endif()
+foreach(_library IN ITEMS ofxgrip_gpu_metal ofxgrip_gpu_opencl ofxgrip_gpu_vulkan)
+  if(TARGET ${_library})
+    target_link_libraries(ofxgrip_tools_link_test PRIVATE ${_library})
+    list(APPEND _whole ${_library})
+  endif()
+endforeach()
+list(JOIN _whole "," _whole)
+set_target_properties(ofxgrip_tools_link_test PROPERTIES LINK_LIBRARY_OVERRIDE "WHOLE_ARCHIVE,${_whole}")
+add_test(NAME Layers.TheToolsLinkAlone COMMAND ofxgrip_tools_link_test)
+
+add_executable(ofxgrip_stores_link_test link/Main.cpp)
+target_link_libraries(ofxgrip_stores_link_test PRIVATE OfxGrip::stores)
+set_target_properties(ofxgrip_stores_link_test PROPERTIES LINK_LIBRARY_OVERRIDE "WHOLE_ARCHIVE,ofxgrip_stores")
+add_test(NAME Layers.TheStoresLinkOverTheTools COMMAND ofxgrip_stores_link_test)

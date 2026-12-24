@@ -64,7 +64,7 @@ add_custom_command(
   OUTPUT "${_cdylib}"
   COMMAND ${CMAKE_COMMAND} -E env "${_cargo_env}" "OFXGRIP_BUILD_DIR=${CMAKE_BINARY_DIR}" "CARGO_TARGET_DIR=${_rust_target_dir}" "OFXGRIP_LINK_OPENCL=${_ofxgrip_rust_opencl}" "OFXGRIP_LINK_OPENGL=${_ofxgrip_rust_opengl}"
           "${OFXGRIP_CARGO}" build ${_cargo_profile_flag} ${_cargo_target_flag} --manifest-path "${_rust_root}/Cargo.toml" --workspace
-  DEPENDS ofxgrip_c ofxgrip ofxgrip_core
+  DEPENDS ofxgrip_c ofxgrip ofxgrip_core ofxgrip_stores ofxgrip_tools
   WORKING_DIRECTORY "${_rust_root}"
   COMMENT "cargo build (OfxGrip Rust workspace)"
   VERBATIM)

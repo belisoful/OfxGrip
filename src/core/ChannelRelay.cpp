@@ -32,6 +32,16 @@ constexpr double kStaleTimelineSizeSeconds = 24 * 3600.0;
 
 }  // namespace
 
+Error channelPreset(const ChannelMessage& message, Preset& out)
+{
+	Preset preset;
+	if (Error e = Preset::fromPlist(message.payload, preset)) {
+		return e;
+	}
+	out = std::move(preset);
+	return Error::none();
+}
+
 ChannelRelayExtension::ChannelRelayExtension(std::shared_ptr<ChannelMailbox> mailbox, ChannelSettings settings, MetaManager* meta)
 : mailbox_(std::move(mailbox)), settings_(std::move(settings)), meta_(meta)
 {
@@ -159,12 +169,24 @@ bool ChannelRelayExtension::alreadyApplied(const ChannelMessage& message) const
 	return !message.addressed() && appliedBroadcasts_.count(message.id) != 0;
 }
 
-std::size_t ChannelRelayExtension::countPending(const std::vector<ChannelMessage>& messages) const
+std::vector<ChannelRelayExtension::WaitingPreset> ChannelRelayExtension::waitingPresets(const ChannelInstanceRecord& self) const
+{
+	std::vector<WaitingPreset> out;
+	for (ChannelMessage& message : mailbox_->inbox(self.pluginUuid, self.instanceId, self.processId)) {
+		Preset preset;
+		if (channelPreset(message, preset).ok()) {
+			out.push_back({std::move(message), std::move(preset)});
+		}
+	}
+	return out;
+}
+
+std::size_t ChannelRelayExtension::countPending(const std::vector<WaitingPreset>& waiting) const
 {
 	std::lock_guard<std::mutex> lock(recordMutex_);
 	std::size_t count = 0;
-	for (const ChannelMessage& message : messages) {
-		if (!alreadyApplied(message)) {
+	for (const WaitingPreset& each : waiting) {
+		if (!alreadyApplied(each.message)) {
 			++count;
 		}
 	}
@@ -191,7 +213,7 @@ void ChannelRelayExtension::heartbeat()
 	mailbox_->removeStaleInstanceRecords(settings_.presenceWindow * 4);
 	mailbox_->removeStaleTimelineSizes(kStaleTimelineSizeSeconds);
 	refreshStatus();
-	pending_.store(countPending(mailbox_->inbox(copy.pluginUuid, copy.instanceId, copy.processId)));
+	pending_.store(countPending(waitingPresets(copy)));
 }
 
 std::size_t ChannelRelayExtension::processInbox()
@@ -205,7 +227,7 @@ std::size_t ChannelRelayExtension::processInbox()
 	PresetApplyOptions options;
 	options.ignoreKeyframes = !settings_.keyframes;
 	HostServices& services = host()->services();
-	for (const ChannelMessage& message : mailbox_->inbox(self.pluginUuid, self.instanceId, self.processId)) {
+	for (const auto& [message, preset] : waitingPresets(self)) {
 		{
 			std::lock_guard<std::mutex> lock(recordMutex_);
 			if (alreadyApplied(message)) {
@@ -219,9 +241,9 @@ std::size_t ChannelRelayExtension::processInbox()
 		{
 			std::optional<EditScope> scope;
 			if (settings_.undo) {
-				scope.emplace(services, "Apply " + (message.name.empty() ? message.preset.name : message.name), false);
+				scope.emplace(services, "Apply " + (message.name.empty() ? preset.name : message.name), false);
 			}
-			error = presets_->apply(message.preset, options);
+			error = presets_->apply(preset, options);
 		}
 		if (error) {
 			services.log().warning("The channel preset " + message.id + " did not apply cleanly: " + error.describe());
@@ -235,7 +257,7 @@ std::size_t ChannelRelayExtension::processInbox()
 			appliedBroadcasts_.insert(message.id);
 		}
 	}
-	pending_.store(countPending(mailbox_->inbox(self.pluginUuid, self.instanceId, self.processId)));
+	pending_.store(countPending(waitingPresets(self)));
 	processing_ = false;
 	return applied;
 }
@@ -249,7 +271,7 @@ Error ChannelRelayExtension::publishCapture(std::string_view name, bool keyframe
 	options.keyframes = keyframes;
 	const ChannelInstanceRecord self = record();
 	const Preset preset = presets_->capture(name, "", options);
-	return mailbox_->publish(preset, self.pluginUuid, self.instanceId, name, out);
+	return mailbox_->publish(preset.toPlist(), self.pluginUuid, self.instanceId, name, out);
 }
 
 void ChannelRelayExtension::writeStatusParameter()

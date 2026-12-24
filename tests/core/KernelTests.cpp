@@ -5,6 +5,7 @@
 // resolution rules. The fixtures are slangc's real output for the two probe kernels.
 #include <ofxgrip/core/KernelCatalog.hpp>
 #include <ofxgrip/core/KernelLayout.hpp>
+#include <ofxgrip/core/KernelManifest.hpp>
 #include <ofxgrip/core/KernelMetadata.hpp>
 #include <ofxgrip/core/KernelTile.hpp>
 #include <ofxgrip/core/KernelValues.hpp>
@@ -329,6 +330,48 @@ TEST(KernelMetadata, ScansSeveralBlocksAndRejectsBrokenOnes)
 	EXPECT_EQ(out.parameters[2].key, "p3");
 }
 
+TEST(KernelManifest, LowersEveryRecordToAManifestParameter)
+{
+	const KernelMetadata metadata = metadataOf("GripBlur.slang");
+	std::vector<ParameterSpec> specs;
+	ASSERT_TRUE(kernelParameterSpecs(metadata.parameters, specs).ok());
+	ASSERT_EQ(specs.size(), metadata.parameters.size());
+	for (std::size_t i = 0; i < specs.size(); ++i) {
+		const KernelParameter& record = metadata.parameters[i];
+		EXPECT_EQ(specs[i].id, record.id);
+		EXPECT_EQ(specs[i].key, record.key);
+		EXPECT_EQ(specs[i].type, record.type);
+		EXPECT_EQ(specs[i].label, record.label);
+		EXPECT_EQ(specs[i].defaultValue, record.defaultValue);
+		EXPECT_EQ(specs[i].minimum, record.minimum);
+		EXPECT_EQ(specs[i].maximum, record.maximum);
+		EXPECT_EQ(specs[i].children.size(), record.children.size());
+		EXPECT_EQ(specs[i].meta.count(std::string(kKernelMetaDerivedKey)) != 0, record.derivedKey);
+	}
+	EXPECT_EQ(specs[0].meta.at(std::string(kKernelMetaPixelUnits)), Value(true));
+	EXPECT_EQ(specs[1].meta.at(std::string(kKernelMetaConstant)), Value(true));
+}
+
+TEST(KernelManifest, KeepsTheManifestVocabularyAndDerivedKeys)
+{
+	KernelMetadata metadata;
+	ASSERT_TRUE(KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'group', name: 'My Group', parameters: [ { id: 2, type: 'float', name: '9 lives', hint: 'Help', range: [0, 5], slidermax: 2 } ] } ] } */", metadata).ok());
+	std::vector<ParameterSpec> specs;
+	ASSERT_TRUE(kernelParameterSpecs(metadata.parameters, specs).ok());
+	ASSERT_EQ(specs.size(), 1u);
+	EXPECT_EQ(specs[0].key, "My_Group");
+	ASSERT_EQ(specs[0].children.size(), 1u);
+	EXPECT_EQ(specs[0].children[0].key, "p2_9_lives");
+	EXPECT_EQ(specs[0].children[0].hint, "Help");
+	EXPECT_EQ(specs[0].children[0].displayMaximum, std::vector<double>{2.0});
+	EXPECT_EQ(metadata.parameters[0].children[0].maximum, std::vector<double>{5.0});
+
+	// The scanner reads the fields a kernel needs, and the lowering rejects the rest.
+	ASSERT_TRUE(KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'float', key: 'a', flags: 'nonsense' } ] } */", metadata).ok());
+	EXPECT_EQ(kernelParameterSpecs(metadata.parameters, specs).code(), ErrorCode::InvalidManifest);
+	EXPECT_EQ(specs.size(), 1u);
+}
+
 TEST(KernelTile, MapsDestinationPixelsIntoTextures)
 {
 	const GripTileMap ascend = gripTileMapFor(RectI{10, 20, 30, 60}, true);
@@ -511,7 +554,7 @@ TEST(KernelCatalog, ResolvesTheMostSpecificImplementation)
 	base.cudaStream = true;
 	base.openGLRender = true;
 	base.cpuRender = true;
-	const Capabilities declared = catalog.capabilitiesFor(base, "resolve", "macos");
+	const Capabilities declared = kernelCapabilities(base, catalog.resolvedApis("resolve", "macos"));
 	EXPECT_TRUE(declared.metalRender);
 	EXPECT_FALSE(declared.openCLRender);
 	EXPECT_FALSE(declared.cudaRender);

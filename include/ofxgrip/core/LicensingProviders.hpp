@@ -12,7 +12,7 @@
 */
 #pragma once
 
-#include <ofxgrip/core/Licensing.hpp>
+#include <ofxgrip/core/LicensingSeam.hpp>
 
 #include <filesystem>
 #include <map>
@@ -137,8 +137,7 @@ private:
 	std::map<std::string, LicenseStatus> lastStatus_;
 };
 
-/*! Registers the built-in providers: these three, `fxfactory` (`FxFactoryLicensing.hpp`), and
-    `storekit` (`StoreKitLicensing.hpp`). `LicensingProviders::create` calls it once. */
+/*! Registers these three providers. The registry calls it once, on its first use. */
 void registerBuiltInLicensingProviders();
 
 OFXGRIP_NAMESPACE_END

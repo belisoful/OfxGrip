@@ -89,15 +89,14 @@ bool KernelCatalog::everyKernelResolves(GpuApi api, std::string_view host, std::
 	return true;
 }
 
-Capabilities KernelCatalog::capabilitiesFor(const Capabilities& base, std::string_view host, std::string_view os) const
+std::vector<GpuApi> KernelCatalog::resolvedApis(std::string_view host, std::string_view os) const
 {
-	Capabilities out = base;
-	out.metalRender = base.metalRender && everyKernelResolves(GpuApi::Metal, host, os);
-	out.cudaRender = base.cudaRender && everyKernelResolves(GpuApi::Cuda, host, os);
-	out.cudaStream = out.cudaRender && base.cudaStream;
-	out.openCLRender = base.openCLRender && everyKernelResolves(GpuApi::OpenCL, host, os);
-	out.openGLRender = base.openGLRender && everyKernelResolves(GpuApi::OpenGL, host, os);
-	out.cpuRender = base.cpuRender && everyKernelResolves(GpuApi::None, host, os);
+	std::vector<GpuApi> out;
+	for (GpuApi api : {GpuApi::None, GpuApi::Metal, GpuApi::Cuda, GpuApi::OpenCL, GpuApi::OpenGL, GpuApi::Vulkan, GpuApi::D3D11, GpuApi::D3D12}) {
+		if (everyKernelResolves(api, host, os)) {
+			out.push_back(api);
+		}
+	}
 	return out;
 }
 

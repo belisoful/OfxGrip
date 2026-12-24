@@ -24,8 +24,10 @@
 #include <ofxgrip/core/Extension.hpp>
 #include <ofxgrip/core/Manifest.hpp>
 #include <ofxgrip/core/Parameters.hpp>
+#include <ofxgrip/core/RenderSnapshot.hpp>
 #include <ofxgrip/core/Scene.hpp>
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -55,9 +57,16 @@ std::string sceneParameterKey(std::string_view field, unsigned light = 0);
     camera samples. Introduced in OfxGrip 0.5.0. */
 Error captureScene(ParameterService& parameters, Time time, double frameRate, SceneSnapshot& out);
 
+/*! The scene in a render snapshot, or nothing when it carries none or it is unreadable.
+    Introduced in OfxGrip 0.5.0. */
+std::optional<SceneSnapshot> sceneFrom(const RenderSnapshot& snapshot);
+
 /*! The extension. Introduced in OfxGrip 0.5.0. */
 class SceneExtension final : public Extension {
 public:
+	/*! The key of the encoded scene among the render snapshot's extras. */
+	static constexpr std::string_view kSnapshotKey = "ofxgrip.scene";
+
 	std::string name() const override { return "Scene"; }
 	std::vector<EventId> interests() const override { return {EventId::BuildSnapshot}; }
 	void handle(Event& event) override;

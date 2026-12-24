@@ -2,7 +2,7 @@
 
 Date: 2026-10-15.
 
-Four layers, as `Research/Comparison.md` §3.16 and D-004 lay out.
+The layers of the tests, as `Research/Comparison.md` §3.16 and D-004 lay them out.
 
 | Layer | Where | What it covers |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ Four layers, as `Research/Comparison.md` §3.16 and D-004 lay out.
 | Adapter contract tests | `tests/ofx/` | Action decoding, property sets, descriptor lowering, and the whole adapter driven in process: a test effect registered with the `PluginRegistry` and run through the mini host (lifecycle events, parameter service and phases, persistence, snapshots, tiled and threaded render, identity, the Resolve profile's quirk paths, the overlay interact through the draw suite and the OpenGL fallback, the OpenGL kit's calls against a recording `GlFunctions` table, licensing through the framework parameters and the watermark on CPU, Metal, and OpenCL frames) |
 | Baseline | `tests/baseline/` (`ofxgrip_baseline_tests`) | What thirteen test plug-ins declare, do, save, and render under every host profile, compared with checked-in records |
 | Artifact and bundle tests | `tests/integration/`, `scripts/validate-bundle.py` | The built `OfxGripGain`, `OfxGripChecker`, `OfxGripHostDump`, and `OfxGripSpot` bundles loaded with `dlopen`, described, and rendered across depths, tiles, threads, and profiles, on CPU frames and on Metal and OpenCL frames (compared per pixel); the Rust `OfxGripGainRs` bundle when `OFXGRIP_BUILD_RUST` is on; bundle layout, `Info.plist`, exports, architectures, and on Linux no GPU runtime among the load-time dependencies |
+| Layers | `tests/link/`, `tests/fixtures/layers/`, `cmake/OfxGripCheckLayers.cmake` | The include check runs in every build, and once on a fixture that breaks each of its rules. Two programs link the whole of the tools and of the stores with only the layers under them (`Docs/Layering.md`) |
 | Live probes | `plugins/HostDump`, `scripts/install-bundle.sh` | Run in DaVinci Resolve; results go into `Research/Host Quirks Registry.md` with host version, OS, and date |
 
 ## The mini host

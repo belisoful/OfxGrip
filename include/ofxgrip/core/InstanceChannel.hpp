@@ -14,8 +14,9 @@
 	- `Inbox/<plug-in UUID>/`: presets a companion drops for the plug-in's instances to apply;
 	- `Outbox/`: presets an instance published for a companion.
 
-	A message carries a preset in its `.fxpreset` dictionary form where FxGrip's carries an
-	FCPXML document. Every file is an XML property list written to a temporary name and renamed,
+	A message carries a property-list value that the mailbox stores and returns without reading
+	it. The relay (`ChannelRelay.hpp`) puts a preset's `.fxpreset` dictionary there, where FxGrip's
+	message carries an FCPXML document. Every file is an XML property list written to a temporary name and renamed,
 	so a reader never sees a partial write. A reader skips files it cannot parse. The mailbox
 	holds no state beyond its root and clock, so any thread may call it, and several processes
 	may share one folder.
@@ -24,7 +25,6 @@
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Plist.hpp>
-#include <ofxgrip/core/Preset.hpp>
 #include <ofxgrip/core/Types.hpp>
 
 #include <cstdint>
@@ -103,7 +103,7 @@ struct ChannelPresence {
 	std::int64_t lastSeen{0};
 };
 
-/*! One queued preset in an inbox or the outbox. */
+/*! One message in an inbox or the outbox. */
 struct ChannelMessage {
 	std::string id;              /*!< A UUID. */
 	std::string kind;            /*!< `kChannelMessageApply` or `kChannelMessageExport`. */
@@ -113,7 +113,7 @@ struct ChannelMessage {
 	std::string sender;
 	std::string name;
 	std::int64_t date{0};        /*!< Milliseconds since the epoch. */
-	Preset preset;
+	PlistValue payload;          /*!< What the sender put in it. `channelPreset` reads a preset. */
 	std::filesystem::path path;  /*!< The message file. Not written to the file. */
 
 	/*! Whether the message addresses one instance. */
@@ -149,16 +149,16 @@ public:
 	/*! Whether a companion refreshed its presence within `seconds`. */
 	bool isCompanionPresent(double seconds) const;
 
-	/*! Drops a preset in a plug-in's inbox for one instance, or for every instance when
+	/*! Drops a payload in a plug-in's inbox for one instance, or for every instance when
 	    `instanceId` is empty. `processId` narrows an addressed message to one process. */
-	Error enqueue(const Preset& preset, std::string_view pluginUuid, std::string_view instanceId, std::int64_t processId, std::string_view sender, std::string_view name, ChannelMessage* out = nullptr) const;
+	Error enqueue(const PlistValue& payload, std::string_view pluginUuid, std::string_view instanceId, std::int64_t processId, std::string_view sender, std::string_view name, ChannelMessage* out = nullptr) const;
 	/*! The inbox messages for an instance: those addressed to it and those for every instance,
 	    oldest first. */
 	std::vector<ChannelMessage> inbox(std::string_view pluginUuid, std::string_view instanceId, std::int64_t processId) const;
 	/*! Every inbox message of a plug-in, oldest first. */
 	std::vector<ChannelMessage> inbox(std::string_view pluginUuid) const;
-	/*! Publishes a preset from an instance to the outbox. */
-	Error publish(const Preset& preset, std::string_view pluginUuid, std::string_view instanceId, std::string_view name, ChannelMessage* out = nullptr) const;
+	/*! Publishes a payload from an instance to the outbox. */
+	Error publish(const PlistValue& payload, std::string_view pluginUuid, std::string_view instanceId, std::string_view name, ChannelMessage* out = nullptr) const;
 	/*! The outbox messages, oldest first. */
 	std::vector<ChannelMessage> outbox() const;
 	/*! Removes a message file. A file already gone is not an error. */

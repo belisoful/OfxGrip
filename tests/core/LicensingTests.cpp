@@ -146,6 +146,29 @@ TEST(Licensing, StatusesEntitlementsAndDates)
 	EXPECT_EQ(parsed.status, LicenseStatus::Unknown);
 }
 
+TEST(Licensing, TheStoresRegisterWithTheBuiltInProviders)
+{
+	const std::vector<std::string> names = LicensingProviders::names();
+	for (const char* name : {"static", "trial", "file", "fxfactory", "storekit"}) {
+		EXPECT_NE(std::find(names.begin(), names.end(), name), names.end()) << name;
+		EXPECT_NE(LicensingProviders::create(name), nullptr) << name;
+	}
+}
+
+TEST(Licensing, AFurtherBuiltInRegistersOnTheNextUse)
+{
+	static int runs = 0;
+	(void)LicensingProviders::names();
+	LicensingProviders::addBuiltIns([]() {
+		++runs;
+		LicensingProviders::registerProvider("later", [](const LicensingSettings&) { return std::make_shared<StaticLicensingProvider>(); });
+	});
+	EXPECT_EQ(runs, 0);
+	EXPECT_NE(LicensingProviders::create("later"), nullptr);
+	EXPECT_NE(LicensingProviders::create("later"), nullptr);
+	EXPECT_EQ(runs, 1);
+}
+
 TEST(Licensing, RegistryCreatesTheBuiltInProviders)
 {
 	const std::vector<std::string> names = LicensingProviders::names();

@@ -159,10 +159,10 @@ TEST(ChannelRelay, AppliesInboxPresetsOnWritableCallbacks)
 	const ChannelInstanceRecord self = relay.record();
 	FakeParameterService& params = rig.host.params();
 
-	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.9), self.pluginUuid, "", 0, "companion", "Everyone").ok());
+	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.9).toPlist(), self.pluginUuid, "", 0, "companion", "Everyone").ok());
 	rig.now += 1;
-	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.2), self.pluginUuid, self.instanceId, self.processId, "companion", "Mine").ok());
-	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.4), self.pluginUuid, "another#9", self.processId, "companion", "Theirs").ok());
+	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.2).toPlist(), self.pluginUuid, self.instanceId, self.processId, "companion", "Mine").ok());
+	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.4).toPlist(), self.pluginUuid, "another#9", self.processId, "companion", "Theirs").ok());
 	relay.heartbeat();
 	EXPECT_EQ(relay.pendingCount(), 2u);
 
@@ -184,7 +184,7 @@ TEST(ChannelRelay, AppliesInboxPresetsOnWritableCallbacks)
 	EXPECT_EQ(relay.pendingCount(), 0u);
 
 	// A change of the status parameter itself does not run the inbox.
-	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.3), self.pluginUuid, self.instanceId, self.processId, "companion", "Later").ok());
+	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.3).toPlist(), self.pluginUuid, self.instanceId, self.processId, "companion", "Later").ok());
 	ASSERT_TRUE(rig.host.change("link").ok());
 	EXPECT_EQ(params.valueRef(kAmount), Value(0.6));
 
@@ -199,7 +199,7 @@ TEST(ChannelRelay, AppliesInboxPresetsOnWritableCallbacks)
 	// A preset for another plug-in fails the compatibility check, is logged, and is consumed.
 	Preset foreign = amountPreset(0.8);
 	foreign.pluginUuid = "99999999-0000-4000-8000-000000000000";
-	ASSERT_TRUE(rig.mailbox->enqueue(foreign, self.pluginUuid, self.instanceId, self.processId, "companion", "Foreign").ok());
+	ASSERT_TRUE(rig.mailbox->enqueue(foreign.toPlist(), self.pluginUuid, self.instanceId, self.processId, "companion", "Foreign").ok());
 	EXPECT_EQ(relay.processInbox(), 0u);
 	EXPECT_EQ(params.valueRef(kAmount), Value(0.3));
 	EXPECT_EQ(rig.mailbox->inbox(self.pluginUuid, self.instanceId, self.processId).size(), 1u);
@@ -214,12 +214,25 @@ TEST(ChannelRelay, LeavesTheInboxAloneWhenApplyOnReceiveIsOff)
 	ChannelRelayExtension relay(rig.mailbox, settings);
 	ASSERT_TRUE(relay.load(rig.host, 0));
 	const ChannelInstanceRecord self = relay.record();
-	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.9), self.pluginUuid, self.instanceId, self.processId, "companion", "Mine").ok());
+	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.9).toPlist(), self.pluginUuid, self.instanceId, self.processId, "companion", "Mine").ok());
 	rig.host.fakes().currentPhase = Phase::InstanceChanged;
 	ASSERT_TRUE(rig.host.change("other").ok());
 	EXPECT_EQ(rig.host.params().valueRef(kAmount), Value(0.5));
 	EXPECT_EQ(relay.processInbox(), 1u);
 	EXPECT_EQ(rig.host.params().valueRef(kAmount), Value(0.9));
+}
+
+TEST(ChannelRelay, LeavesAMessageThatCarriesNoPreset)
+{
+	Rig rig;
+	ChannelRelayExtension relay(rig.mailbox, quietSettings());
+	ASSERT_TRUE(relay.load(rig.host, 0));
+	const ChannelInstanceRecord self = relay.record();
+	ASSERT_TRUE(rig.mailbox->enqueue(PlistValue("no preset"), self.pluginUuid, self.instanceId, self.processId, "companion", "Unreadable").ok());
+	relay.heartbeat();
+	EXPECT_EQ(relay.pendingCount(), 0u);
+	EXPECT_EQ(relay.processInbox(), 0u);
+	EXPECT_EQ(rig.mailbox->inbox(self.pluginUuid).size(), 1u);
 }
 
 TEST(ChannelRelay, PublishesACaptureToTheOutbox)
@@ -235,7 +248,9 @@ TEST(ChannelRelay, PublishesACaptureToTheOutbox)
 	EXPECT_EQ(outbox[0].id, message.id);
 	EXPECT_EQ(outbox[0].name, "Snapshot");
 	EXPECT_EQ(outbox[0].instanceId, "com.test.relay#1");
-	EXPECT_EQ(outbox[0].preset.values.at(kAmount), Value(0.25));
+	Preset published;
+	ASSERT_TRUE(channelPreset(outbox[0], published).ok());
+	EXPECT_EQ(published.values.at(kAmount), Value(0.25));
 }
 
 TEST(ChannelRelay, IsUnavailableWithoutAWritableMailbox)

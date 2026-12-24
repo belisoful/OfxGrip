@@ -58,26 +58,44 @@ Date: 2026-10-15. Phase 3.
  ofxgrip_inference (include/ofxgrip/inference)
    InferKitBackend  an InferenceBackend over InferKit's C interface, opened at run time
  ────────────────────────────────────────────────────────────────────────────────────────────────
- ofxgrip_core (host-neutral, include/ofxgrip/core; no OpenFX include)
-   Types · Error · Value · Codec · Plist · Flags · Manifest (+ JSON, target presets, presets
-   table, About menu) · Rules · Events (bus) · Extension (system) · Parameters · MetaManager
-   Preset (.fxpreset) · Presets (manager, control) · FrameData · I18n · About · Debug
-   InstanceTracker · Regression · the framework extensions (Meta, Visibility, Versioning,
-   Analysis, Presets, About, Debug, I18n, InstanceTracker, Regression, Licensing)
+ ofxgrip_core (the effect model over the tools, include/ofxgrip/core; no OpenFX include)
+   Flags · Manifest (+ JSON, target presets, presets table, About menu) · Rules · Events (bus)
+   Extension (system) · HostServices · Parameters · MetaManager · Preset (.fxpreset) · Presets
+   (manager, control) · ChannelRelay · I18n · About · Debug · InstanceTracker · Regression
+   the framework extensions (Meta, Visibility, Versioning, Analysis, Presets, About, Debug, I18n,
+   InstanceTracker, Regression, Licensing, Scene, PhysicsBake) · KernelManifest (a kernel's
+   records and paths as manifest parameters and capabilities)
+   HostProfile + Quirks (registry table) · RenderSnapshot (+ codec)
+ ────────────────────────────────────────────────────────────────────────────────────────────────
+ ofxgrip_stores (the store providers, include/ofxgrip/core)
+   FxFactoryLicensing · StoreKitLicensing · StoreKitTransaction · StoreProviders (registration)
+ ────────────────────────────────────────────────────────────────────────────────────────────────
+ ofxgrip_tools (no host and no effect model, include/ofxgrip/core; no OpenFX include)
+   Types · Error · Value · Codec · Plist · Uuid · SharedFile · FrameData · Services (threads, log,
+   paths) · ParameterType · Image (CPU, GpuImage) · ImageCompression (codec IDs, LZ4 block codec,
+   envelope, the ImageCodecs seam) · CompressedImage
    KernelLayout · KernelMetadata · KernelTile · KernelValues · KernelCatalog (the D-009 contract)
    Overlay (parts, composites, the parameters seam, draw kits), OverlayPath, OverlayPoint
-   Licensing (statuses, entitlement, provider, registry, extension) · LicensingProviders
-   (static, trial, file) · Watermark · Digest (SHA-256, HMAC)
+   LicensingSeam (statuses, entitlement, provider, registry) · LicensingProviders (static, trial,
+   file) · Watermark · Digest (SHA-256, HMAC) · InstanceChannel · the Space math and simulation
    Inference (request, result, backend, passthrough, frame cache, runner) · InferenceDiskCache
-   HostProfile + Quirks (registry table) · RenderSnapshot (+ codec) · Image (CPU, GpuImage)
-   ImageCompression (codec IDs, LZ4 block codec, envelope, the ImageCodecs seam) · CompressedImage
  ────────────────────────────────────────────────────────────────────────────────────────────────
  Hosts: DaVinci Resolve (live, macOS), the mini host (CI on macOS and Linux; CPU, Metal, and
         OpenCL frames; the interact and draw suites), Nuke and Natron (profiles only so far)
 ```
 
-`ofxgrip_core` is the GripTruck candidate: it is what AEGrip will share once the extraction in
-the host libraries plan happens. `ofxgrip` is the OpenFX adapter and contains no effect logic.
+`ofxgrip_tools`, with the GPU and inference libraries, is the GripTruck candidate: it is what
+AEGrip will share once the extraction in the host libraries plan happens. `ofxgrip` is the OpenFX
+adapter and contains no effect logic.
+
+The GPU backends, the kernel engine, the inference backend, and the stores link the tools and nothing
+above them. Two checks hold that:
+
+- `cmake/OfxGripCheckLayers.cmake` runs in every build. It fails on an include that points from the
+  tools or the stores to a higher layer, or to an OpenFX header. `cmake/OfxGripLayers.cmake` lists the
+  files of both layers.
+- `ofxgrip_tools_link_test` and `ofxgrip_stores_link_test` link every object of a layer with only the
+  layers under it, so a symbol reached through a forward declaration fails the link.
 
 ## Lifecycle
 
@@ -236,7 +254,8 @@ presets control's Save row captures values only, as FxGrip's does.
 through `SharedFile`, so a reader never blocks a replace.
 It holds one record per live instance under `Instances/`, the companion's presence in
 `Companion.plist`, an inbox per plug-in UUID under `Inbox/`, and the `Outbox/`. A message carries
-a preset in its `.fxpreset` dictionary form. Every file is an XML property list written to a
+a property-list value that the mailbox never reads. The relay puts a preset's `.fxpreset` dictionary
+there. Every file is an XML property list written to a
 temporary name and renamed into place.
 
 `ChannelRelayExtension` loads when the manifest property `channel` is true. It writes the
@@ -282,7 +301,8 @@ plug-in through `cmake/KernelAdapter.cpp.in`, which compiles the C++ output agai
 Slang prelude with the entry symbols renamed per kernel. `KernelLayout` reads the JSON in three
 forms: Metal binds by slot (buffers, textures, samplers, function constants), the C++ and CUDA
 targets by byte offset into one globals block, and SPIR-V by one descriptor index space in set 0
-with constants by specialization ID. `KernelMetadata` reads the `FxGripShader` JSON5 block into parameters. `KernelValues`
+with constants by specialization ID. `KernelMetadata` reads the `FxGripShader` JSON5 block into
+kernel-parameter records, and `KernelManifest` lowers them to manifest parameters. `KernelValues`
 resolves a binding plan (which parameter feeds which member, texture, or constant) and packs the
 uniforms and the specialization constants for a render. `KernelCatalog` holds every
 implementation of a kernel and resolves one per API, host, and OS: native for the backend, host,
@@ -491,8 +511,10 @@ watermark the status calls for (`RenderWatermark`): the CPU composite in the cor
 and OpenCL blend kernels over the host's frame, or the CPU composite between two copies of a
 CUDA frame, placed on the whole frame so tiles line up. The
 built-in providers are `static` (a status set in code), `trial` (days from first run, recorded in
-the support folder), and `file` (an HMAC-SHA256-signed license file). A store's provider
-registers beside them under its own name (D-010).
+the support folder), and `file` (an HMAC-SHA256-signed license file). The store
+providers `fxfactory` and `storekit` register beside them under their own names (D-010).
+`StoreProviders.cpp` is the one source that includes them, and the extension's source calls it when
+the plug-in loads.
 
 ## Rules
 

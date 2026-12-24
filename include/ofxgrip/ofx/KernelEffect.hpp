@@ -47,6 +47,7 @@ struct CompiledKernel {
 	};
 	KernelRecord record;
 	KernelMetadata metadata;
+	std::vector<ParameterSpec> parameters;  /*!< The metadata's records as manifest parameters. */
 	std::map<GpuApi, Build> builds;
 	/*! The build for an API, or null. */
 	const Build* build(GpuApi api) const noexcept;

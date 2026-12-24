@@ -157,7 +157,7 @@ native window that hosts the real view on macOS.
 | `FxGripInstanceTracker` | `InstanceTracker` | Parity | — |
 | `FxGripRegression` | `Regression` | Parity | — |
 | `FxGripGoogleAnalytics` (446 lines) | `TelemetryExtension`: the priority-ordered capture rules with deny by default, the idle latch per event and parameter, the `googleanalytics` property; `TelemetrySink`, the transport seam | Partial | No sink ships: the transport needs a decision (decisions log item 11). |
-| Licensing extension, provider protocol, entitlement | `Licensing`, `LicensingProviders` (`static`, `trial`, `file`, `fxfactory`, `storekit`) | Parity | — |
+| Licensing extension, provider protocol, entitlement | `Licensing`, `LicensingSeam`, `LicensingProviders`, `StoreProviders` (`static`, `trial`, `file`, `fxfactory`, `storekit`) | Parity | — |
 | `FxGripFxFactoryProvider` (694 lines) | `FxFactoryLicensingProvider` over `FxFactoryRuntime`; the Mac runtime opens `FxFactory.framework` at run time; `ofxgrip_add_plugin` `FXFACTORY` writes the update policy | Parity | Untested inside Resolve with a registered FxFactory product: that needs a product UUID from FxFactory. |
 | `FxGripStoreKit` (864 lines, Swift) | `StoreKitLicensingProvider`: reads the records FxGrip's wrapper app writes into its App Group container, checks each transaction's App Store signature (`StoreKitTransaction`), and opens the app by URL | Parity | The wrapper app stays FxGrip's Swift app. StoreKit sells Final Cut Pro products; an OpenFX product sells through FxFactory or the file provider. |
 
@@ -240,9 +240,9 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 | FxFactory licensing | `LicensingProvider` (`FxFactoryLicensingProvider`, done) | FxFactory, opened at run time | none | none |
 
 The Mac module is the `ofxgrip_mac` static library: Objective-C++ under ARC, in `src/mac/`. It
-defines no Objective-C class. Core's Mac seams call into it, and it reads core headers without
-needing a core symbol. The other static
-libraries (`core`, `ofx`, `gpu`, `inference`) hold no Objective-C.
+defines no Objective-C class. The Mac seams of the tools call into it, and it reads their headers
+without needing one of their symbols. The Mac sources of the stores are in the same folder and belong
+to `ofxgrip_stores`. The other static libraries hold no Objective-C.
 
 Open design points:
 

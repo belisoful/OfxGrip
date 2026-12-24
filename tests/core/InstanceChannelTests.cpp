@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/InstanceChannel.hpp>
 
+#include <ofxgrip/core/ChannelRelay.hpp>
+
 #include "../TestEnvironment.hpp"
 
 #include <gtest/gtest.h>
@@ -47,6 +49,14 @@ Preset makePreset(double amount)
 	p.keyframes[1] = {{0, Value(0.0)}, {12, Value(amount)}};
 	p.frameRate = 24;
 	return p;
+}
+
+Preset presetOf(const ChannelMessage& message)
+{
+	Preset out;
+	const Error e = channelPreset(message, out);
+	EXPECT_TRUE(e.ok()) << e.describe();
+	return out;
 }
 
 }  // namespace
@@ -117,19 +127,19 @@ TEST(InstanceChannel, QueuesPresetsForInstancesAndTheCompanion)
 	mailbox.clock = [&now] { return now; };
 
 	ChannelMessage broadcast;
-	ASSERT_TRUE(mailbox.enqueue(makePreset(0.5), "UUID-A", "", 99, "companion", "Everyone", &broadcast).ok());
+	ASSERT_TRUE(mailbox.enqueue(makePreset(0.5).toPlist(), "UUID-A", "", 99, "companion", "Everyone", &broadcast).ok());
 	EXPECT_EQ(broadcast.processId, 0);
 	EXPECT_FALSE(broadcast.addressed());
 	now += 1;
 	ChannelMessage mine;
-	ASSERT_TRUE(mailbox.enqueue(makePreset(0.7), "UUID-A", "inst#1", 41, "companion", "Mine", &mine).ok());
+	ASSERT_TRUE(mailbox.enqueue(makePreset(0.7).toPlist(), "UUID-A", "inst#1", 41, "companion", "Mine", &mine).ok());
 	EXPECT_TRUE(mine.addressed());
 	now += 1;
-	ASSERT_TRUE(mailbox.enqueue(makePreset(0.9), "UUID-A", "inst#2", 41, "companion", "Other").ok());
+	ASSERT_TRUE(mailbox.enqueue(makePreset(0.9).toPlist(), "UUID-A", "inst#2", 41, "companion", "Other").ok());
 	now += 1;
-	ASSERT_TRUE(mailbox.enqueue(makePreset(0.1), "UUID-A", "inst#1", 77, "companion", "Other process").ok());
-	ASSERT_TRUE(mailbox.enqueue(makePreset(0.3), "UUID-B", "", 0, "companion", "Elsewhere").ok());
-	EXPECT_EQ(mailbox.enqueue(makePreset(0.3), "", "", 0, "companion", "Nobody").code(), ErrorCode::Value);
+	ASSERT_TRUE(mailbox.enqueue(makePreset(0.1).toPlist(), "UUID-A", "inst#1", 77, "companion", "Other process").ok());
+	ASSERT_TRUE(mailbox.enqueue(makePreset(0.3).toPlist(), "UUID-B", "", 0, "companion", "Elsewhere").ok());
+	EXPECT_EQ(mailbox.enqueue(makePreset(0.3).toPlist(), "", "", 0, "companion", "Nobody").code(), ErrorCode::Value);
 
 	const std::vector<ChannelMessage> inbox = mailbox.inbox("UUID-A", "inst#1", 41);
 	ASSERT_EQ(inbox.size(), 2u);
@@ -138,7 +148,7 @@ TEST(InstanceChannel, QueuesPresetsForInstancesAndTheCompanion)
 	EXPECT_EQ(inbox[1].name, "Mine");
 	EXPECT_EQ(inbox[1].sender, "companion");
 	EXPECT_EQ(inbox[1].date, 7'001);
-	EXPECT_EQ(inbox[1].preset, makePreset(0.7));
+	EXPECT_EQ(presetOf(inbox[1]), makePreset(0.7));
 	EXPECT_EQ(inbox[1].path, mine.path);
 	EXPECT_EQ(mailbox.inbox("UUID-A").size(), 4u);
 	EXPECT_EQ(mailbox.inbox("UUID-B").size(), 1u);
@@ -148,13 +158,13 @@ TEST(InstanceChannel, QueuesPresetsForInstancesAndTheCompanion)
 	EXPECT_EQ(mailbox.inbox("UUID-A").size(), 4u);
 
 	ChannelMessage published;
-	ASSERT_TRUE(mailbox.publish(makePreset(0.2), "UUID-A", "inst#1", "Captured", &published).ok());
+	ASSERT_TRUE(mailbox.publish(makePreset(0.2).toPlist(), "UUID-A", "inst#1", "Captured", &published).ok());
 	EXPECT_EQ(published.kind, kChannelMessageExport);
 	EXPECT_EQ(published.processId, currentProcessId());
 	const std::vector<ChannelMessage> outbox = mailbox.outbox();
 	ASSERT_EQ(outbox.size(), 1u);
-	EXPECT_EQ(outbox[0].preset, makePreset(0.2));
-	EXPECT_EQ(mailbox.publish(makePreset(0.2), "", "", "x").code(), ErrorCode::Value);
+	EXPECT_EQ(presetOf(outbox[0]), makePreset(0.2));
+	EXPECT_EQ(mailbox.publish(makePreset(0.2).toPlist(), "", "", "x").code(), ErrorCode::Value);
 
 	ASSERT_TRUE(mailbox.remove(mine).ok());
 	EXPECT_TRUE(mailbox.remove(mine).ok());
@@ -228,4 +238,21 @@ TEST(InstanceChannel, KeepsTheNewestTimelineSizeOfEachProcess)
 	EXPECT_EQ(mailbox.removeStaleTimelineSizes(24 * 3600.0), 2u);
 	EXPECT_EQ(mailbox.timelineSize(self), (ChannelTimelineSize{self, 1920, 1080}));
 	EXPECT_FALSE(mailbox.timelineSize(8).has_value());
+}
+
+TEST(InstanceChannel, CarriesAPayloadWithoutReadingIt)
+{
+	const ChannelMailbox mailbox(freshRoot());
+	const PlistValue payload(PlistDict{{"anything", PlistValue("at all")}});
+	ASSERT_TRUE(mailbox.enqueue(payload, "UUID-A", "", 0, "companion", "Opaque").ok());
+	const std::vector<ChannelMessage> inbox = mailbox.inbox("UUID-A");
+	ASSERT_EQ(inbox.size(), 1u);
+	EXPECT_EQ(writePlist(inbox[0].payload), writePlist(payload));
+
+	Preset preset;
+	preset.name = "Kept";
+	ChannelMessage text;
+	text.payload = PlistValue("no preset");
+	EXPECT_FALSE(channelPreset(text, preset).ok());
+	EXPECT_EQ(preset.name, "Kept");
 }

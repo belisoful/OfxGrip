@@ -55,7 +55,7 @@ Error SpaceEffect::renderWithEngine(RenderContext& context, const SceneSnapshot&
 
 Error SpaceEffect::render(RenderContext& context)
 {
-	const SceneSnapshot scene = SceneSnapshot::from(context.snapshot).value_or(SceneSnapshot{});
+	const SceneSnapshot scene = sceneFrom(context.snapshot).value_or(SceneSnapshot{});
 	if (sceneEngine_) {
 		return renderWithEngine(context, scene);
 	}

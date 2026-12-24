@@ -7,6 +7,7 @@
 #include <ofxgrip/gpu/VulkanBackend.hpp>
 #include <ofxgrip/core/KernelLayout.hpp>
 #include <ofxgrip/core/KernelTile.hpp>
+#include <ofxgrip/core/Value.hpp>
 
 #include <gtest/gtest.h>
 

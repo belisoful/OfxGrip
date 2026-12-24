@@ -3,6 +3,7 @@
 #include <ofxgrip/ofx/KernelEffect.hpp>
 
 #include <ofxgrip/core/Gradient.hpp>
+#include <ofxgrip/core/KernelManifest.hpp>
 
 #if defined(OFXGRIP_HAS_METAL)
 #include <ofxgrip/gpu/MetalKernelBackend.hpp>
@@ -44,6 +45,9 @@ Error KernelSet::add(const KernelRecord& record, std::string_view hostFamily, st
 	CompiledKernel compiled;
 	compiled.record = record;
 	if (Error e = KernelMetadata::scan(record.slangSource, compiled.metadata)) {
+		return e.with("kernel", record.name);
+	}
+	if (Error e = kernelParameterSpecs(compiled.metadata.parameters, compiled.parameters)) {
 		return e.with("kernel", record.name);
 	}
 	catalog_.add(record);
@@ -89,7 +93,7 @@ Error KernelSet::collectParameters(std::vector<ParameterSpec>& out) const
 	std::set<ParameterId> ids;
 	std::set<std::string> keys;
 	for (const CompiledKernel& kernel : kernels_) {
-		for (const ParameterSpec& spec : kernel.metadata.parameters) {
+		for (const ParameterSpec& spec : kernel.parameters) {
 			std::vector<ParameterSpec> flat{spec};
 			for (const ParameterSpec& child : spec.children) {
 				flat.push_back(child);
@@ -126,7 +130,7 @@ std::vector<ClipSpec> KernelSet::imageClips() const
 			ClipSpec clip;
 			clip.name = binding.key;
 			const ParameterSpec* spec = nullptr;
-			for (const ParameterSpec& candidate : kernel.metadata.parameters) {
+			for (const ParameterSpec& candidate : kernel.parameters) {
 				if (candidate.id == binding.id) {
 					spec = &candidate;
 				}
@@ -285,7 +289,7 @@ KernelEffectFactory::KernelEffectFactory(EffectManifest base, std::vector<Kernel
 	allowed.cudaRender = true;
 	allowed.openCLRender = true;
 	allowed.cpuRender = true;
-	manifest_.capabilities = kernels_.catalog().capabilitiesFor(allowed, "", currentOsName());
+	manifest_.capabilities = kernelCapabilities(allowed, kernels_.catalog().resolvedApis("", currentOsName()));
 	manifest_.capabilities.openGLRender = false;
 	if (Error e = manifest_.validate()) {
 		error_ = e;

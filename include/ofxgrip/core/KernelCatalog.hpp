@@ -15,7 +15,6 @@
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Image.hpp>
-#include <ofxgrip/core/Manifest.hpp>
 #include <ofxgrip/core/Types.hpp>
 
 #include <string>
@@ -60,9 +59,9 @@ public:
 	const KernelImplementation* resolve(std::string_view name, GpuApi api, std::string_view host, std::string_view os) const noexcept;
 	/*! Whether every kernel resolves on a backend. An empty catalog resolves nowhere. */
 	bool everyKernelResolves(GpuApi api, std::string_view host, std::string_view os) const noexcept;
-	/*! The capabilities an effect declares: `base` with each GPU flag set only where every
-	    kernel resolves, and `cpuRender` where every kernel has a CPU build. */
-	Capabilities capabilitiesFor(const Capabilities& base, std::string_view host, std::string_view os) const;
+	/*! The paths an effect can declare: the APIs on which every kernel resolves, in the order of
+	    `GpuApi`. `GpuApi::None` is the CPU build. Introduced in OfxGrip 0.5.0. */
+	std::vector<GpuApi> resolvedApis(std::string_view host, std::string_view os) const;
 
 private:
 	std::vector<KernelRecord> kernels_;

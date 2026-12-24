@@ -26,6 +26,7 @@
 #include <ofxgrip/core/Extension.hpp>
 #include <ofxgrip/core/InstanceChannel.hpp>
 #include <ofxgrip/core/MetaManager.hpp>
+#include <ofxgrip/core/Preset.hpp>
 #include <ofxgrip/core/Presets.hpp>
 
 #include <atomic>
@@ -38,6 +39,10 @@
 #include <thread>
 
 OFXGRIP_NAMESPACE_BEGIN
+
+/*! Reads the preset a channel message carries. A payload that is no preset is an error and leaves
+    `out` alone. A sender puts a preset in with `Preset::toPlist`. Introduced in OfxGrip 0.5.0. */
+Error channelPreset(const ChannelMessage& message, Preset& out);
 
 /*! How far the link to a companion reaches. */
 enum class ChannelLinkStatus : std::uint8_t {
@@ -113,7 +118,14 @@ private:
 	void startHeartbeat();
 	void refreshTimeline();
 	void writeStatusParameter();
-	std::size_t countPending(const std::vector<ChannelMessage>& messages) const;
+	/*! One inbox message with the preset it carries. */
+	struct WaitingPreset {
+		ChannelMessage message;
+		Preset preset;
+	};
+	/*! The inbox messages for an instance whose payload reads as a preset, oldest first. */
+	std::vector<WaitingPreset> waitingPresets(const ChannelInstanceRecord& self) const;
+	std::size_t countPending(const std::vector<WaitingPreset>& waiting) const;
 	bool alreadyApplied(const ChannelMessage& message) const;
 
 	std::shared_ptr<ChannelMailbox> mailbox_;

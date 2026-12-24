@@ -16,7 +16,7 @@
 */
 #pragma once
 
-#include <ofxgrip/core/Licensing.hpp>
+#include <ofxgrip/core/LicensingSeam.hpp>
 #include <ofxgrip/core/Plist.hpp>
 
 #include <functional>

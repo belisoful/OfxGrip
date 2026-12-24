@@ -1,8 +1,9 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-the automated half of step 1 and all of step 2 are done. The Resolve recording of step 1 waits until
-before step 5a. No layer has moved. `Docs/Architecture.md` describes the code as it is today.
+the automated half of step 1, step 2, and step 3 are done. The Resolve recording of step 1 waits until
+before step 5a. The tools and the stores are separate libraries. Their files keep their old paths
+until step 5c. `Docs/Architecture.md` describes the code as it is today.
 
 ## 1. Purpose
 
@@ -329,6 +330,19 @@ same-named public header, mainly the C contract, the Mac module, and the fast mu
 | `Licensing` | `Manifest`, `Extension` | Split the status, entitlement, provider interface, and registry into a tools header |
 | `LicensingProviders` | The two store providers | Move their registration to the store registration unit. Naming a provider in `licensing.provider` keeps working, from C and Rust too |
 | `FxFactoryRuntime`, `StoreKitSignature`, `StoreKitLauncher` in the Mac module | The store headers | Move them to the stores |
+
+Step 3 made these changes. They differ from the table in three places:
+
+- `ParameterType` moved to a tools header, `ParameterType.hpp`. A kernel's metadata names its
+  parameter types with the same words as a manifest, so the vocabulary is part of the D-009 contract.
+- A kernel-parameter record holds the fields a kernel needs and the record's JSON.
+  `KernelManifest` lowers it to a `ParameterSpec`.
+- A channel message carries a property-list value, because the message file stores the preset as a
+  nested dictionary and its format does not change.
+
+The new tools headers are `Services.hpp`, `LicensingSeam.hpp`, `ParameterType.hpp`, and `Uuid.hpp`.
+`StoreProviders` is the registration unit. `cmake/OfxGripLayers.cmake` lists the files of the two
+layers, and `cmake/OfxGripCheckLayers.cmake` is the include check, which every build runs.
 
 ### 7.2 Native
 

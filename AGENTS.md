@@ -88,7 +88,7 @@ bundle there (a copy, never a symlink: Q-RESOLVE-025). Resolve caches descriptor
 - No host SDK beyond the headers. Metal is reached through metal-cpp, and exactly one
   translation unit (`src/gpu/MetalCppImpl.cpp`) defines its private implementation. The only
   Objective-C is the Mac module (`src/mac/`, the `ofxgrip_mac` library): Objective-C++ under
-  ARC that calls Apple frameworks (Vision, SceneKit, AppKit, Security) for core's Mac seams and defines no Objective-C
+  ARC that calls Apple frameworks (Vision, SceneKit, AppKit, Security) for the Mac seams of the tools and defines no Objective-C
   class, because every OpenFX bundle in a host shares one class table. An Objective-C class
   compiles into each bundle under the bundle's prefix (`ofxgrip_add_plugin` `MAC_CLASSES`,
   `OfxGripClassNames.h`, `MacClassNames.hpp`). Windows links the
@@ -109,21 +109,22 @@ paraphrase their code. The official OpenFX headers are a separate case.
 
 - `include/ofxgrip/core/` — host-neutral headers, no OpenFX include: `Types`, `Error`, `Value`,
   `Codec`, `Plist`, `Flags`, `Manifest`, `ManifestJson`, `Rules`, `Events`, `Extension`,
-  `HostServices`, `HostProfile`, `Quirks`, `RenderSnapshot`, `Image`, `Parameters`,
+  `HostServices`, `Services`, `ParameterType`, `Uuid`, `HostProfile`, `Quirks`, `RenderSnapshot`, `Image`, `Parameters`,
   `MetaManager`, `Preset`, `Presets`, `FrameData`, `I18n`, `About`, `Debug`, `InstanceTracker`,
   `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Gradient`, `Histogram`, `MacClassNames`,
   object tracking (`ObjectTracker`, `ObjectTrackerData`, `ObjectTrackerAnalysis`),
   Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`, `SimulationStore`,
   `Fmm`, `InteractionField`, `Scene`, `SceneExtension`, `SceneEngine`, `ParticleEmitter`, `PhysicsBakeExtension`),
   `Regression`, the kernel contract (`KernelLayout`, `KernelMetadata`, `KernelTile`,
-  `KernelValues`, `KernelCatalog`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`Licensing`,
-  `LicensingProviders`, `FxFactoryLicensing`, `StoreKitLicensing`, `StoreKitTransaction`, `Watermark`, `Digest`), the inference seam (`Inference`,
+  `KernelValues`, `KernelCatalog`, `KernelManifest`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`Licensing`,
+  `LicensingSeam`, `LicensingProviders`, `StoreProviders`, `FxFactoryLicensing`, `StoreKitLicensing`, `StoreKitTransaction`, `Watermark`, `Digest`), the inference seam (`Inference`,
   `InferenceDiskCache`), the value and math modules ported from FxGrip (`ColorGamut`,
   `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`, `CustomInterpolation`), the compressed image
   (`ImageCompression`, `CompressedImage`), the instance channel (`InstanceChannel`,
   `ChannelRelay`, `ChannelNudge`), and the framework
   extensions (`MetaExtension`, `VisibilityExtension`, `VersioningExtension`,
-  `AnalysisExtension`). These are the GripTruck candidates.
+  `AnalysisExtension`). `cmake/OfxGripLayers.cmake` lists which of these are tools (the GripTruck
+  candidates) and which are stores. The rest is the effect model.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
   `Effect`, `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`,
   `InferenceVideoEffect`, `Interact`, `GlFunctions`, `RenderWatermark`,
@@ -150,8 +151,9 @@ paraphrase their code. The official OpenFX headers are a separate case.
   against, and the Slang CUDA prelude `nvcc` compiles a kernel's PTX against (Apache-2.0 with
   LLVM exception).
 - `src/core/`, `src/ofx/`, `src/gpu/`, `src/inference/` — implementations, same split.
-- `src/mac/` — the Mac module (`ofxgrip_mac`): Objective-C++ behind core's Mac seams, linked
-  into core on macOS.
+- `src/mac/` — the Mac module (`ofxgrip_mac`): Objective-C++ behind the Mac seams of the tools,
+  linked into them on macOS. The Mac sources of the stores are here too and build into
+  `ofxgrip_stores`.
 - `minihost/` — the headless OFX host (library and `ofxgrip-minihost` CLI).
 - `plugins/` — `HostDump` (probe), `Gain` (sample), `Checker` (the sample generator), and `Spot`
   (the Slang kernel sample with an overlay and a trial license), each built into an `.ofx.bundle`.
@@ -164,17 +166,22 @@ paraphrase their code. The official OpenFX headers are a separate case.
   rewritten.
 - `cmake/` — `OfxGripPlugin.cmake` (bundle layout, `Info.plist`), `OfxGripKernels.cmake`
   (`ofxgrip_add_kernels`: checked-in slangc outputs embedded through `KernelAdapter.cpp.in`),
+  `OfxGripLayers.cmake` and `OfxGripCheckLayers.cmake` (the layer lists and the include check),
   sanitizer and coverage helpers.
 - `scripts/` — `install-bundle.sh`, `validate-bundle.py`, `coverage.sh`, `ofxgrip-slang.sh`
   (regenerates a kernel's Metal, C++, SPIR-V, and CUDA outputs and reflection JSON with
   `slangc`, and the PTX with `nvcc`).
-- `Docs/` — `Plan.md`, `Parity.md`, `SpacePlan.md`, `Architecture.md`, `Testing.md`.
+- `Docs/` — `Plan.md`, `Parity.md`, `SpacePlan.md`, `Architecture.md`, `Layering.md`, `Testing.md`.
 - `external/openfx/`, `external/metal-cpp/`, `external/slang-prelude/` — vendored headers and
   licenses.
 
 Rules of the layering:
 
 - `core/` never includes an OpenFX header.
+- A tool includes only tools, and a store provider includes only store providers and tools. The
+  build fails otherwise. Add a new file of either kind to `cmake/OfxGripLayers.cmake` and to its
+  library in `src/CMakeLists.txt`.
+- Only `StoreProviders.cpp` includes a store provider (D-010).
 - `ofx/` never contains effect logic.
 - Effect code asks `HostProfile::has(Quirk)` for host behavior, never for a host name.
 - Every parameter read and write goes through `ParameterService`, so the API-traffic events fire.

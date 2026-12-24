@@ -8,34 +8,25 @@ set(JSON_BuildTests OFF CACHE INTERNAL "")
 set(JSON_Install OFF CACHE INTERNAL "")
 FetchContent_MakeAvailable(nlohmann_json)
 
-# ---- ofxgrip_core: host-neutral, no OpenFX include --------------------------------------------
+# The three libraries below are the layers of Docs/Layering.md. Each links only the ones under it,
+# and OfxGripCheckLayers.cmake fails the build on an include that points up.
 
-add_library(ofxgrip_core STATIC
+# ---- ofxgrip_tools: no host model, no effect model, no OpenFX include --------------------------------
+
+add_library(ofxgrip_tools STATIC
   core/Types.cpp
   core/Error.cpp
   core/Value.cpp
   core/Codec.cpp
-  core/Flags.cpp
-  core/Manifest.cpp
-  core/ManifestJson.cpp
-  core/Events.cpp
-  core/Extension.cpp
-  core/HostServices.cpp
-  core/Quirks.cpp
-  core/HostProfile.cpp
-  core/RenderSnapshot.cpp
+  core/ParameterType.cpp
+  core/JsonValue.cpp
   core/SharedFile.cpp
   core/Image.cpp
   core/ImageCompression.cpp
   core/CompressedImage.cpp
   core/Plist.cpp
-  core/Preset.cpp
-  core/Presets.cpp
+  core/Uuid.cpp
   core/InstanceChannel.cpp
-  core/ChannelRelay.cpp
-  core/ChannelNudge.cpp
-  core/About.cpp
-  core/Debug.cpp
   core/FrameData.cpp
   core/FolderWatcher.cpp
   core/ImageIOCodecs.cpp
@@ -44,13 +35,11 @@ add_library(ofxgrip_core STATIC
   core/TextImage.cpp
   core/ObjectTracker.cpp
   core/ObjectTrackerData.cpp
-  core/ObjectTrackerAnalysis.cpp
   core/SpaceMath.cpp
   core/ParticleInteraction.cpp
   core/SimulationStore.cpp
   core/SpaceMotion.cpp
   core/Scene.cpp
-  core/SceneExtension.cpp
   core/ParticleSystem.cpp
   core/InteractionField.cpp
   core/ParticleEmitter.cpp
@@ -60,17 +49,6 @@ add_library(ofxgrip_core STATIC
   core/fmm/FmmExpansion.cpp
   core/fmm/FmmKernels.cpp
   core/FontCatalog.cpp
-  core/AnalysisExtension.cpp
-  core/PhysicsBakeExtension.cpp
-  core/I18n.cpp
-  core/InstanceTracker.cpp
-  core/Regression.cpp
-  core/MetaManager.cpp
-  core/Rules.cpp
-  core/Parameters.cpp
-  core/MetaExtension.cpp
-  core/VisibilityExtension.cpp
-  core/VersioningExtension.cpp
   core/KernelLayout.cpp
   core/KernelMetadata.cpp
   core/KernelTile.cpp
@@ -82,11 +60,9 @@ add_library(ofxgrip_core STATIC
   core/ColorGamut.cpp
   core/Curve.cpp
   core/CustomInterpolation.cpp
-  core/ParameterExtension.cpp
   core/Gradient.cpp
   core/Histogram.cpp
   core/Divider.cpp
-  core/Telemetry.cpp
   core/MacClassNames.cpp
   core/Path.cpp
   core/Timecode.cpp
@@ -94,46 +70,112 @@ add_library(ofxgrip_core STATIC
   core/ValueDictionary.cpp
   core/Digest.cpp
   core/Watermark.cpp
-  core/Licensing.cpp
+  core/LicensingSeam.cpp
   core/LicensingProviders.cpp
-  core/FxFactoryLicensing.cpp
-  core/StoreKitLicensing.cpp
-  core/StoreKitTransaction.cpp
   core/Inference.cpp
   core/InferenceDiskCache.cpp)
-add_library(OfxGrip::core ALIAS ofxgrip_core)
-target_include_directories(ofxgrip_core PUBLIC "${PROJECT_SOURCE_DIR}/include")
-target_link_libraries(ofxgrip_core PUBLIC OfxGrip::options PRIVATE nlohmann_json::nlohmann_json)
-target_compile_features(ofxgrip_core PUBLIC cxx_std_20)
+add_library(OfxGrip::tools ALIAS ofxgrip_tools)
+target_include_directories(ofxgrip_tools PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(ofxgrip_tools PUBLIC OfxGrip::options PRIVATE nlohmann_json::nlohmann_json)
+target_compile_features(ofxgrip_tools PUBLIC cxx_std_20)
 # The physics core's output is bit-identical across platforms only without floating-point
 # contraction (fused multiply-add), which clang and GCC otherwise apply.
 set_source_files_properties(core/SpaceMotion.cpp core/ParticleSystem.cpp core/InteractionField.cpp core/Fmm.cpp core/fmm/FmmTree.cpp core/fmm/FmmExpansion.cpp core/fmm/FmmKernels.cpp
   PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/fp:precise,-ffp-contract=off>")
 find_package(Threads REQUIRED)
-target_link_libraries(ofxgrip_core PUBLIC Threads::Threads)
+target_link_libraries(ofxgrip_tools PUBLIC Threads::Threads)
 if(APPLE)
-  target_link_libraries(ofxgrip_core PUBLIC "-framework CoreText" "-framework CoreServices" "-framework CoreFoundation" "-framework CoreGraphics" "-framework ImageIO" compression)
+  target_link_libraries(ofxgrip_tools PUBLIC "-framework CoreText" "-framework CoreServices" "-framework CoreFoundation" "-framework CoreGraphics" "-framework ImageIO" compression)
   # ---- ofxgrip_mac: the Mac platform module (Objective-C++, ARC, no class definitions) ---------
   # A framework Objective-C class compiles into each bundle under the bundle's prefix: add its
   # source (absolute path) to OFXGRIP_MAC_CLASS_SOURCES and its name to OFXGRIP_MAC_CLASSES.
   set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASS_SOURCES)
   set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASSES)
-  # Core's Mac seams call into it. It reads core headers and needs no core symbol.
-  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm mac/FxFactoryRuntime.mm mac/StoreKitLauncher.mm
-    mac/StoreKitSignature.mm)
+  # The Mac seams of the tools call into it. It reads the tools' headers and needs none of their
+  # symbols.
+  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm)
   add_library(OfxGrip::mac ALIAS ofxgrip_mac)
   target_include_directories(ofxgrip_mac PRIVATE "${PROJECT_SOURCE_DIR}/include")
   target_link_libraries(ofxgrip_mac PRIVATE OfxGrip::options)
   target_compile_features(ofxgrip_mac PRIVATE cxx_std_20)
   target_compile_options(ofxgrip_mac PRIVATE -fobjc-arc)
-  target_link_libraries(ofxgrip_mac PUBLIC "-framework Vision" "-framework Foundation" "-framework CoreGraphics" "-framework SceneKit" "-framework Metal" "-framework AppKit" "-framework Security")
-  target_link_libraries(ofxgrip_core PUBLIC ofxgrip_mac)
+  target_link_libraries(ofxgrip_mac PUBLIC "-framework Vision" "-framework Foundation" "-framework CoreGraphics" "-framework SceneKit" "-framework Metal" "-framework AppKit")
+  target_link_libraries(ofxgrip_tools PUBLIC ofxgrip_mac)
 elseif(WIN32)
-  target_link_libraries(ofxgrip_core PUBLIC gdi32 user32 ole32 oleaut32 windowscodecs)
+  target_link_libraries(ofxgrip_tools PUBLIC gdi32 user32 ole32 oleaut32 windowscodecs)
 else()
   # fontconfig is opened at run time (FontCatalog), never linked.
-  target_link_libraries(ofxgrip_core PRIVATE ${CMAKE_DL_LIBS})
+  target_link_libraries(ofxgrip_tools PRIVATE ${CMAKE_DL_LIBS})
 endif()
+
+# ---- ofxgrip_stores: the store providers and their registration (D-010) ------------------------------
+
+add_library(ofxgrip_stores STATIC
+  core/FxFactoryLicensing.cpp
+  core/StoreKitLicensing.cpp
+  core/StoreKitTransaction.cpp
+  core/StoreProviders.cpp)
+add_library(OfxGrip::stores ALIAS ofxgrip_stores)
+target_link_libraries(ofxgrip_stores PUBLIC OfxGrip::tools PRIVATE nlohmann_json::nlohmann_json)
+if(APPLE)
+  # Each store carries its own Mac source.
+  set(_store_mac_sources mac/FxFactoryRuntime.mm mac/StoreKitLauncher.mm mac/StoreKitSignature.mm)
+  target_sources(ofxgrip_stores PRIVATE ${_store_mac_sources})
+  set_source_files_properties(${_store_mac_sources} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_link_libraries(ofxgrip_stores PUBLIC "-framework Foundation" "-framework AppKit" "-framework Security")
+endif()
+
+# ---- ofxgrip_core: the effect model over the tools, no OpenFX include --------------------------------
+
+add_library(ofxgrip_core STATIC
+  core/Flags.cpp
+  core/Manifest.cpp
+  core/ManifestJson.cpp
+  core/Events.cpp
+  core/Extension.cpp
+  core/HostServices.cpp
+  core/Quirks.cpp
+  core/HostProfile.cpp
+  core/RenderSnapshot.cpp
+  core/Preset.cpp
+  core/Presets.cpp
+  core/ChannelRelay.cpp
+  core/ChannelNudge.cpp
+  core/About.cpp
+  core/Debug.cpp
+  core/ObjectTrackerAnalysis.cpp
+  core/SceneExtension.cpp
+  core/AnalysisExtension.cpp
+  core/PhysicsBakeExtension.cpp
+  core/I18n.cpp
+  core/InstanceTracker.cpp
+  core/Regression.cpp
+  core/MetaManager.cpp
+  core/Rules.cpp
+  core/Parameters.cpp
+  core/MetaExtension.cpp
+  core/VisibilityExtension.cpp
+  core/VersioningExtension.cpp
+  core/KernelManifest.cpp
+  core/ParameterExtension.cpp
+  core/Telemetry.cpp
+  core/Licensing.cpp)
+add_library(OfxGrip::core ALIAS ofxgrip_core)
+target_link_libraries(ofxgrip_core PUBLIC OfxGrip::tools OfxGrip::stores PRIVATE nlohmann_json::nlohmann_json)
+
+# ---- the include check ---------------------------------------------------------------------------------
+
+file(GLOB_RECURSE _layer_files CONFIGURE_DEPENDS
+  "${PROJECT_SOURCE_DIR}/include/ofxgrip/*.hpp" "${PROJECT_SOURCE_DIR}/include/ofxgrip/*.h"
+  "${PROJECT_SOURCE_DIR}/src/*.hpp" "${PROJECT_SOURCE_DIR}/src/*.h" "${PROJECT_SOURCE_DIR}/src/*.cpp" "${PROJECT_SOURCE_DIR}/src/*.mm")
+add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/layers.stamp"
+  COMMAND ${CMAKE_COMMAND} "-DOFXGRIP_ROOT=${PROJECT_SOURCE_DIR}" "-DOFXGRIP_STAMP=${CMAKE_CURRENT_BINARY_DIR}/layers.stamp" -P "${PROJECT_SOURCE_DIR}/cmake/OfxGripCheckLayers.cmake"
+  DEPENDS ${_layer_files} "${PROJECT_SOURCE_DIR}/cmake/OfxGripCheckLayers.cmake" "${PROJECT_SOURCE_DIR}/cmake/OfxGripLayers.cmake"
+  COMMENT "Checking the includes of the tools and the stores"
+  VERBATIM)
+add_custom_target(ofxgrip_layers ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/layers.stamp")
+# Building any part of the framework runs the check.
+add_dependencies(ofxgrip_tools ofxgrip_layers)
 
 # ---- metal-cpp: Apple's C++ Metal interface, vendored ---------------------------------------------
 
@@ -154,7 +196,7 @@ if(APPLE)
     gpu/MetalWatermark.cpp
     gpu/MetalCppImpl.cpp)
   add_library(OfxGrip::gpu_metal ALIAS ofxgrip_gpu_metal)
-  target_link_libraries(ofxgrip_gpu_metal PUBLIC OfxGrip::core PRIVATE OfxGrip::metal_cpp)
+  target_link_libraries(ofxgrip_gpu_metal PUBLIC OfxGrip::tools PRIVATE OfxGrip::metal_cpp)
   target_compile_definitions(ofxgrip_gpu_metal PUBLIC OFXGRIP_HAS_METAL=1)
 endif()
 
@@ -167,7 +209,7 @@ add_library(ofxgrip_kernels STATIC
   gpu/KernelColor.cpp
   gpu/KernelScene.cpp)
 add_library(OfxGrip::kernels ALIAS ofxgrip_kernels)
-target_link_libraries(ofxgrip_kernels PUBLIC OfxGrip::core)
+target_link_libraries(ofxgrip_kernels PUBLIC OfxGrip::tools)
 target_include_directories(ofxgrip_kernels SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/external/slang-prelude")
 # The colourspace conversion the engine runs around a kernel (gpu/KernelColor.cpp).
 ofxgrip_add_kernels(TARGET ofxgrip_kernels KERNELS "${PROJECT_SOURCE_DIR}/kernels/GripColorConvert.slang" ENTRY gripColorConvert)
@@ -201,7 +243,7 @@ endif()
 if(OFXGRIP_OPENCL_FOUND)
   add_library(ofxgrip_gpu_opencl STATIC gpu/OpenCLBackend.cpp gpu/OpenCLWatermark.cpp)
   add_library(OfxGrip::gpu_opencl ALIAS ofxgrip_gpu_opencl)
-  target_link_libraries(ofxgrip_gpu_opencl PUBLIC OfxGrip::core PRIVATE ${CMAKE_DL_LIBS})
+  target_link_libraries(ofxgrip_gpu_opencl PUBLIC OfxGrip::tools PRIVATE ${CMAKE_DL_LIBS})
   if(OFXGRIP_OPENCL_INCLUDE_DIR)
     target_include_directories(ofxgrip_gpu_opencl SYSTEM PRIVATE ${OFXGRIP_OPENCL_INCLUDE_DIR})
   endif()
@@ -222,7 +264,7 @@ endif()
 if(OFXGRIP_VULKAN AND OFXGRIP_VULKAN_INCLUDE_DIR)
   add_library(ofxgrip_gpu_vulkan STATIC gpu/VulkanBackend.cpp gpu/VulkanKernelBackend.cpp)
   add_library(OfxGrip::gpu_vulkan ALIAS ofxgrip_gpu_vulkan)
-  target_link_libraries(ofxgrip_gpu_vulkan PUBLIC OfxGrip::core OfxGrip::kernels PRIVATE ${CMAKE_DL_LIBS})
+  target_link_libraries(ofxgrip_gpu_vulkan PUBLIC OfxGrip::tools OfxGrip::kernels PRIVATE ${CMAKE_DL_LIBS})
   target_include_directories(ofxgrip_gpu_vulkan SYSTEM PRIVATE "${OFXGRIP_VULKAN_INCLUDE_DIR}")
   target_compile_definitions(ofxgrip_gpu_vulkan PUBLIC OFXGRIP_HAS_VULKAN=1)
   message(STATUS "OfxGrip: Vulkan kernel backend (headers in ${OFXGRIP_VULKAN_INCLUDE_DIR})")
@@ -237,7 +279,7 @@ endif()
 
 add_library(ofxgrip_gpu_cuda STATIC gpu/CudaDriver.cpp gpu/CudaKernelBackend.cpp gpu/CudaWatermark.cpp)
 add_library(OfxGrip::gpu_cuda ALIAS ofxgrip_gpu_cuda)
-target_link_libraries(ofxgrip_gpu_cuda PUBLIC OfxGrip::core OfxGrip::kernels PRIVATE ${CMAKE_DL_LIBS})
+target_link_libraries(ofxgrip_gpu_cuda PUBLIC OfxGrip::tools OfxGrip::kernels PRIVATE ${CMAKE_DL_LIBS})
 target_compile_definitions(ofxgrip_gpu_cuda PUBLIC OFXGRIP_HAS_CUDA=1)
 
 # ---- ofxgrip: the OpenFX adapter ---------------------------------------------------------------
@@ -291,12 +333,12 @@ else()
 endif()
 
 # ---- ofxgrip_inference: inference backends over engines opened at run time ---------------------------
-# The seam itself (Inference.hpp) is in core. A plug-in links this library when it runs models
+# The seam itself (Inference.hpp) is in the tools. A plug-in links this library when it runs models
 # through InferKit.
 
 add_library(ofxgrip_inference STATIC inference/InferKitBackend.cpp)
 add_library(OfxGrip::inference ALIAS ofxgrip_inference)
-target_link_libraries(ofxgrip_inference PUBLIC OfxGrip::core PRIVATE nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
+target_link_libraries(ofxgrip_inference PUBLIC OfxGrip::tools PRIVATE nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
 
 # ---- ofxgrip_c: the C contract over the adapter ---------------------------------------------------
 

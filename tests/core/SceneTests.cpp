@@ -226,7 +226,7 @@ TEST(SceneExtension, PlacesTheSceneInTheRenderSnapshot)
 	builder.setInfo(info);
 	SnapshotEvent event(builder);
 	host.bus().post(event);
-	const std::optional<SceneSnapshot> scene = SceneSnapshot::from(builder.build());
+	const std::optional<SceneSnapshot> scene = sceneFrom(builder.build());
 	ASSERT_TRUE(scene.has_value());
 	EXPECT_FLOAT_EQ(scene->frameDuration, 0.02f);
 	EXPECT_NEAR(scene->camera.cameraToWorld.translationPart().z, 50.0 / 24.0, 1e-6);
@@ -240,8 +240,8 @@ TEST(SceneExtension, PlacesTheSceneInTheRenderSnapshot)
 	EXPECT_FALSE(defaults.previousCamera.has_value());
 	EXPECT_EQ(defaults.camera.cameraToWorld, SceneCamera::lookAt({0, 0, 50.0f / 24.0f}, {0, 0, 0}, 0));
 
-	EXPECT_FALSE(SceneSnapshot::from(RenderSnapshot{}).has_value());
+	EXPECT_FALSE(sceneFrom(RenderSnapshot{}).has_value());
 	RenderSnapshotBuilder broken;
-	broken.setExtra(std::string(SceneSnapshot::kSnapshotKey), Bytes{1, 2, 3});
-	EXPECT_FALSE(SceneSnapshot::from(broken.build()).has_value());
+	broken.setExtra(std::string(SceneExtension::kSnapshotKey), Bytes{1, 2, 3});
+	EXPECT_FALSE(sceneFrom(broken.build()).has_value());
 }

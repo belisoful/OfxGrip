@@ -35,7 +35,7 @@
 #pragma once
 
 #include <ofxgrip/core/FolderWatcher.hpp>
-#include <ofxgrip/core/Licensing.hpp>
+#include <ofxgrip/core/LicensingSeam.hpp>
 #include <ofxgrip/core/Plist.hpp>
 #include <ofxgrip/core/StoreKitTransaction.hpp>
 

@@ -21,11 +21,11 @@
 
 #include <ofxgrip/core/ColorGamut.hpp>
 #include <ofxgrip/core/Error.hpp>
-#include <ofxgrip/core/HostServices.hpp>
 #include <ofxgrip/core/Image.hpp>
 #include <ofxgrip/core/KernelCatalog.hpp>
 #include <ofxgrip/core/KernelLayout.hpp>
 #include <ofxgrip/core/KernelValues.hpp>
+#include <ofxgrip/core/Services.hpp>
 #include <ofxgrip/core/Types.hpp>
 
 #include <functional>

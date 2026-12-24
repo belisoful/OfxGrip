@@ -1,0 +1,74 @@
+# The layers of Docs/Layering.md that the include check enforces, read by OfxGripCheckLayers.cmake.
+# A name is a file's path under include/ofxgrip/ or src/, without its extension. The folders gpu/,
+# inference/, mac/, and core/fmm/ hold tools unless a name is listed as a store. A core/ file that
+# neither list names belongs to a layer above them.
+
+set(OFXGRIP_LAYER_TOOLS
+  core/Codec
+  core/ColorGamut
+  core/CompressedImage
+  core/Curve
+  core/CustomInterpolation
+  core/Digest
+  core/Divider
+  core/Error
+  core/Fmm
+  core/FolderWatcher
+  core/FontCatalog
+  core/FrameData
+  core/Gradient
+  core/Histogram
+  core/Image
+  core/ImageCompression
+  core/ImageIOCodecs
+  core/Inference
+  core/InferenceDiskCache
+  core/InstanceChannel
+  core/InteractionField
+  core/JsonValue
+  core/KernelCatalog
+  core/KernelLayout
+  core/KernelMetadata
+  core/KernelTile
+  core/KernelValues
+  core/LicensingProviders
+  core/LicensingSeam
+  core/LinuxCompression
+  core/MacClassNames
+  core/ObjectTracker
+  core/ObjectTrackerData
+  core/Overlay
+  core/OverlayPath
+  core/OverlayPoint
+  core/ParameterType
+  core/ParticleEmitter
+  core/ParticleInteraction
+  core/ParticleSystem
+  core/Path
+  core/Plist
+  core/Scene
+  core/SceneEngine
+  core/Services
+  core/SharedFile
+  core/SimulationStore
+  core/SpaceMath
+  core/SpaceMotion
+  core/SystemImageCodecs
+  core/TextImage
+  core/Timecode
+  core/Types
+  core/UrlWhitelist
+  core/Uuid
+  core/Value
+  core/ValueDictionary
+  core/Watermark
+  core/WicCodecs)
+
+set(OFXGRIP_LAYER_STORES
+  core/FxFactoryLicensing
+  core/StoreKitLicensing
+  core/StoreKitTransaction
+  core/StoreProviders
+  mac/FxFactoryRuntime
+  mac/StoreKitLauncher
+  mac/StoreKitSignature)

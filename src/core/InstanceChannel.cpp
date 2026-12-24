@@ -3,6 +3,7 @@
 #include <ofxgrip/core/InstanceChannel.hpp>
 
 #include <ofxgrip/core/SharedFile.hpp>
+#include <ofxgrip/core/Uuid.hpp>
 
 #include <algorithm>
 #include <charconv>
@@ -206,7 +207,7 @@ PlistValue ChannelMessage::toPlist() const
 	dict.emplace_back(keys::kSender, PlistValue(sender));
 	dict.emplace_back(keys::kName, PlistValue(name));
 	dict.emplace_back(keys::kDate, PlistValue(date));
-	dict.emplace_back(keys::kPreset, preset.toPlist());
+	dict.emplace_back(keys::kPreset, payload);
 	return PlistValue(std::move(dict));
 }
 
@@ -222,13 +223,11 @@ Error ChannelMessage::fromPlist(const PlistValue& plist, ChannelMessage& out)
 	if (m.id.empty() || m.kind.empty() || m.pluginUuid.empty()) {
 		return Error::make(ErrorCode::Codec, "The channel message lacks an identifier, a kind, or a plug-in");
 	}
-	const PlistValue* preset = plist.get(keys::kPreset);
-	if (preset == nullptr) {
+	const PlistValue* payload = plist.get(keys::kPreset);
+	if (payload == nullptr) {
 		return Error::make(ErrorCode::Codec, "The channel message carries no preset");
 	}
-	if (Error e = Preset::fromPlist(*preset, m.preset)) {
-		return e;
-	}
+	m.payload = *payload;
 	m.instanceId = stringAt(plist, keys::kInstanceId);
 	m.processId = integerAt(plist, keys::kProcessId);
 	m.sender = stringAt(plist, keys::kSender);
@@ -279,7 +278,7 @@ Error ChannelMailbox::write(const std::filesystem::path& file, const PlistValue&
 	if (ec) {
 		return Error::make(ErrorCode::Failed, "The channel folder cannot be created").with("path", file.parent_path().string());
 	}
-	const std::filesystem::path temporary = file.parent_path() / (file.filename().string() + "." + Preset::makeUuid() + kTemporarySuffix);
+	const std::filesystem::path temporary = file.parent_path() / (file.filename().string() + "." + makeUuid() + kTemporarySuffix);
 	{
 		std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
 		if (!out) {
@@ -379,7 +378,7 @@ bool ChannelMailbox::isCompanionPresent(double seconds) const
 
 Error ChannelMailbox::post(const std::filesystem::path& directory, ChannelMessage& message, ChannelMessage* out) const
 {
-	message.id = Preset::makeUuid();
+	message.id = makeUuid();
 	message.date = now();
 	message.path = directory / (message.id + kExtension);
 	if (Error e = write(message.path, message.toPlist())) {
@@ -391,7 +390,7 @@ Error ChannelMailbox::post(const std::filesystem::path& directory, ChannelMessag
 	return Error::none();
 }
 
-Error ChannelMailbox::enqueue(const Preset& preset, std::string_view pluginUuid, std::string_view instanceId, std::int64_t processId, std::string_view sender, std::string_view name, ChannelMessage* out) const
+Error ChannelMailbox::enqueue(const PlistValue& payload, std::string_view pluginUuid, std::string_view instanceId, std::int64_t processId, std::string_view sender, std::string_view name, ChannelMessage* out) const
 {
 	if (pluginUuid.empty()) {
 		return Error::make(ErrorCode::Value, "A channel message needs a plug-in UUID");
@@ -403,7 +402,7 @@ Error ChannelMailbox::enqueue(const Preset& preset, std::string_view pluginUuid,
 	message.processId = instanceId.empty() ? 0 : processId;
 	message.sender = std::string(sender);
 	message.name = std::string(name);
-	message.preset = preset;
+	message.payload = payload;
 	return post(inboxDirectory(pluginUuid), message, out);
 }
 
@@ -438,7 +437,7 @@ std::vector<ChannelMessage> ChannelMailbox::inbox(std::string_view pluginUuid) c
 	return out;
 }
 
-Error ChannelMailbox::publish(const Preset& preset, std::string_view pluginUuid, std::string_view instanceId, std::string_view name, ChannelMessage* out) const
+Error ChannelMailbox::publish(const PlistValue& payload, std::string_view pluginUuid, std::string_view instanceId, std::string_view name, ChannelMessage* out) const
 {
 	if (pluginUuid.empty()) {
 		return Error::make(ErrorCode::Value, "A channel message needs a plug-in UUID");
@@ -450,7 +449,7 @@ Error ChannelMailbox::publish(const Preset& preset, std::string_view pluginUuid,
 	message.processId = currentProcessId();
 	message.sender = std::string(pluginUuid);
 	message.name = std::string(name);
-	message.preset = preset;
+	message.payload = payload;
 	return post(outboxDirectory(), message, out);
 }
 
