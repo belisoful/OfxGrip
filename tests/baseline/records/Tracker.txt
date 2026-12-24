@@ -1,0 +1,697 @@
+@@ profile spec
+# plug-in
+  identifier com.belisoful.ofxgrip.baseline.Tracker
+  version 1.2
+  slots 1
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite OfxDialogSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe
+  host OfxActionDescribe
+  AddParameters 3 parameters
+  Describe filter
+  host OfxImageEffectActionDescribeInContext
+  DescribeInContext filter
+  ApiParameterAddPre analyze
+  ApiParameterAdd analyze
+  ApiParameterAddPre tracker
+  ApiParameterAdd tracker
+  ApiParameterAddPre center
+  ApiParameterAdd center
+  ApiParameterAddPre ofxgrip_state
+  ApiParameterAdd ofxgrip_state
+  describe OK
+# descriptor
+  OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
+  OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
+  OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
+  OfxImageEffectPropCPURenderSupported "true"
+  OfxImageEffectPropCudaRenderSupported "false"
+  OfxImageEffectPropCudaStreamSupported "false"
+  OfxImageEffectPropMetalRenderSupported "false"
+  OfxImageEffectPropMultipleClipDepths int:0
+  OfxImageEffectPropNoSpatialAwareness "false"
+  OfxImageEffectPropOpenCLRenderSupported "false"
+  OfxImageEffectPropOpenGLRenderSupported "false"
+  OfxImageEffectPropSupportedContexts "OfxImageEffectContextFilter"
+  OfxImageEffectPropSupportedPixelDepths "OfxBitDepthByte" "OfxBitDepthShort" "OfxBitDepthHalf" "OfxBitDepthFloat"
+  OfxImageEffectPropSupportsMultiResolution int:1
+  OfxImageEffectPropSupportsMultipleClipPARs int:0
+  OfxImageEffectPropSupportsTiles int:1
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPluginPropFilePath "<baseline>/Baseline.ofx.bundle"
+  OfxPropLabel "Baseline Tracker"
+  OfxPropLongLabel "Baseline Tracker"
+  OfxPropPluginDescription "A baseline test plug-in  Tracker "
+  OfxPropShortLabel "Tracker"
+  OfxPropType "OfxTypeImageEffect"
+# Filter clip Source
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Source"
+  OfxPropName "Source"
+  OfxPropType "OfxTypeClip"
+# Filter clip Output
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxPropName "Output"
+  OfxPropType "OfxTypeClip"
+# Filter parameter order
+  analyze
+  tracker
+  center
+  ofxgrip_state
+# Filter parameter analyze
+  type OfxParamTypePushButton
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "analyze"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePushButton"
+  OfxPropLabel "The analyze"
+  OfxPropName "analyze"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter tracker
+  type OfxParamTypeCustom
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAAAAAAAA=="
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "tracker"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeCustom"
+  OfxPropLabel "Tracker"
+  OfxPropName "tracker"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter center
+  type OfxParamTypeDouble2D
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0 double:0
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:4096 double:4096
+  OfxParamPropDisplayMin double:-4096 double:-4096
+  OfxParamPropDoubleType "OfxParamDoubleTypeXYAbsolute"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+06 double:1e+06
+  OfxParamPropMin double:-1e+06 double:-1e+06
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "center"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble2D"
+  OfxPropLabel "Center"
+  OfxPropName "center"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_state
+  type OfxParamTypeString
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:0
+  OfxParamPropDefault ""
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:0
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_state"
+  OfxParamPropSecret int:1
+  OfxParamPropStringMode "OfxParamStringIsSingleLine"
+  OfxParamPropType "OfxParamTypeString"
+  OfxPropLabel "OfxGrip State"
+  OfxPropName "ofxgrip_state"
+  OfxPropType "OfxTypeParameter"
+# create
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  changed ofxgrip_state value blob ofxgrip.analysis: none -> (66 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (44 bytes) "OGMT\x01\x00\x00\x00\x04\x00\x00\x00X\x02\x00\x00\x00\x00\x00\x00Y\x02\x00\x00\x00\x00\x00\x00Z\x02\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids
+  analyze 600
+  tracker 601
+  center 602
+  ofxgrip_state 9998
+# extensions
+  Versioning CreateInstance:-19
+  Meta CreateInstance:-18 InstanceChanged:-10 Flush:-14
+  Visibility CreateInstance:-17 InstanceChanged:0 SyncPrivateData:0
+  Analysis CreateInstance:-18 Flush:-14
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+# edit analyze
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged analyze reason 0 @0
+  ApiGetValue tracker "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAAAAAAAA=="
+  ApiSetValuePre tracker "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiSetValue tracker "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiSetValuePre center (6 4.5)
+  ApiSetValue center (6 4.5)
+  ApiSetValuePre center @1 (8 4.5)
+  ApiSetValue center @1 (8 4.5)
+  ApiSetValuePre center @2 (10 4.5)
+  ApiSetValue center @2 (10 4.5)
+  ApiSetValuePre center @3 (12 4.5)
+  ApiSetValue center @3 (12 4.5)
+  ApiSetValuePre center @4 (14 4.5)
+  ApiSetValue center @4 (14 4.5)
+  ParameterClicked analyze reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed center value: 0 0 -> keys {0: 6 4.5, 1: 8 4.5, 2: 10 4.5, 3: 12 4.5, 4: 14 4.5}
+  changed tracker value: "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAAAAAAAA==" -> "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+# edit center
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged center reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed center value: keys {0: 6 4.5, 1: 8 4.5, 2: 10 4.5, 3: 12 4.5, 4: 14 4.5} -> 6.25 4.75
+# geometry
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionGetFramesNeeded
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  FramesNeeded @1 default
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  IsIdentity @1 renders
+  region of definition OK [0 0 16 9]
+  frames needed ReplyDefault Source:1..1,
+  clip preferences OK
+  not identity
+# render whole frame
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  license 0
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 100,100,600,1000 167,100,600,1000 233,100,600,1000 300,100,600,1000 367,100,600,1000 433,100,600,1000 500,100,600,1000 567,100,600,1000 633,100,600,1000 700,100,600,1000 767,100,600,1000 833,100,600,1000 900,100,600,1000 967,100,600,1000 1033,100,600,1000 1100,100,600,1000
+  px y1 100,225,600,1000 167,225,600,1000 233,225,600,1000 300,225,600,1000 367,225,600,1000 433,225,600,1000 500,225,600,1000 567,225,600,1000 633,225,600,1000 700,225,600,1000 767,225,600,1000 833,225,600,1000 900,225,600,1000 967,225,600,1000 1033,225,600,1000 1100,225,600,1000
+  px y2 100,350,600,1000 167,350,600,1000 233,350,600,1000 300,350,600,1000 367,350,600,1000 433,350,600,1000 500,350,600,1000 567,350,600,1000 633,350,600,1000 700,350,600,1000 767,350,600,1000 833,350,600,1000 900,350,600,1000 967,350,600,1000 1033,350,600,1000 1100,350,600,1000
+  px y3 100,475,600,1000 167,475,600,1000 233,475,600,1000 300,475,600,1000 367,475,600,1000 433,475,600,1000 500,475,600,1000 567,475,600,1000 633,475,600,1000 700,475,600,1000 767,475,600,1000 833,475,600,1000 900,475,600,1000 967,475,600,1000 1033,475,600,1000 1100,475,600,1000
+  px y4 100,600,600,1000 167,600,600,1000 233,600,600,1000 300,600,600,1000 367,600,600,1000 433,600,600,1000 500,600,600,1000 567,600,600,1000 633,600,600,1000 700,600,600,1000 767,600,600,1000 833,600,600,1000 900,600,600,1000 967,600,600,1000 1033,600,600,1000 1100,600,600,1000
+  px y5 100,725,600,1000 167,725,600,1000 233,725,600,1000 300,725,600,1000 367,725,600,1000 433,725,600,1000 500,725,600,1000 567,725,600,1000 633,725,600,1000 700,725,600,1000 767,725,600,1000 833,725,600,1000 900,725,600,1000 967,725,600,1000 1033,725,600,1000 1100,725,600,1000
+  px y6 100,850,600,1000 167,850,600,1000 233,850,600,1000 300,850,600,1000 367,850,600,1000 433,850,600,1000 500,850,600,1000 567,850,600,1000 633,850,600,1000 700,850,600,1000 767,850,600,1000 833,850,600,1000 900,850,600,1000 967,850,600,1000 1033,850,600,1000 1100,850,600,1000
+  px y7 100,975,600,1000 167,975,600,1000 233,975,600,1000 300,975,600,1000 367,975,600,1000 433,975,600,1000 500,975,600,1000 567,975,600,1000 633,975,600,1000 700,975,600,1000 767,975,600,1000 833,975,600,1000 900,975,600,1000 967,975,600,1000 1033,975,600,1000 1100,975,600,1000
+  px y8 100,1100,600,1000 167,1100,600,1000 233,1100,600,1000 300,1100,600,1000 367,1100,600,1000 433,1100,600,1000 500,1100,600,1000 567,1100,600,1000 633,1100,600,1000 700,1100,600,1000 767,1100,600,1000 833,1100,600,1000 900,1100,600,1000 967,1100,600,1000 1033,1100,600,1000 1100,1100,600,1000
+# render tiled
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  license 0
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  license 0
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  license 0
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  license 0
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 4
+  frame 32f rgba [0 0 16 9]
+  px y0 100,100,600,1000 167,100,600,1000 233,100,600,1000 300,100,600,1000 367,100,600,1000 433,100,600,1000 500,100,600,1000 567,100,600,1000 633,100,600,1000 700,100,600,1000 767,100,600,1000 833,100,600,1000 900,100,600,1000 967,100,600,1000 1033,100,600,1000 1100,100,600,1000
+  px y1 100,225,600,1000 167,225,600,1000 233,225,600,1000 300,225,600,1000 367,225,600,1000 433,225,600,1000 500,225,600,1000 567,225,600,1000 633,225,600,1000 700,225,600,1000 767,225,600,1000 833,225,600,1000 900,225,600,1000 967,225,600,1000 1033,225,600,1000 1100,225,600,1000
+  px y2 100,350,600,1000 167,350,600,1000 233,350,600,1000 300,350,600,1000 367,350,600,1000 433,350,600,1000 500,350,600,1000 567,350,600,1000 633,350,600,1000 700,350,600,1000 767,350,600,1000 833,350,600,1000 900,350,600,1000 967,350,600,1000 1033,350,600,1000 1100,350,600,1000
+  px y3 100,475,600,1000 167,475,600,1000 233,475,600,1000 300,475,600,1000 367,475,600,1000 433,475,600,1000 500,475,600,1000 567,475,600,1000 633,475,600,1000 700,475,600,1000 767,475,600,1000 833,475,600,1000 900,475,600,1000 967,475,600,1000 1033,475,600,1000 1100,475,600,1000
+  px y4 100,600,600,1000 167,600,600,1000 233,600,600,1000 300,600,600,1000 367,600,600,1000 433,600,600,1000 500,600,600,1000 567,600,600,1000 633,600,600,1000 700,600,600,1000 767,600,600,1000 833,600,600,1000 900,600,600,1000 967,600,600,1000 1033,600,600,1000 1100,600,600,1000
+  px y5 100,725,600,1000 167,725,600,1000 233,725,600,1000 300,725,600,1000 367,725,600,1000 433,725,600,1000 500,725,600,1000 567,725,600,1000 633,725,600,1000 700,725,600,1000 767,725,600,1000 833,725,600,1000 900,725,600,1000 967,725,600,1000 1033,725,600,1000 1100,725,600,1000
+  px y6 100,850,600,1000 167,850,600,1000 233,850,600,1000 300,850,600,1000 367,850,600,1000 433,850,600,1000 500,850,600,1000 567,850,600,1000 633,850,600,1000 700,850,600,1000 767,850,600,1000 833,850,600,1000 900,850,600,1000 967,850,600,1000 1033,850,600,1000 1100,850,600,1000
+  px y7 100,975,600,1000 167,975,600,1000 233,975,600,1000 300,975,600,1000 367,975,600,1000 433,975,600,1000 500,975,600,1000 567,975,600,1000 633,975,600,1000 700,975,600,1000 767,975,600,1000 833,975,600,1000 900,975,600,1000 967,975,600,1000 1033,975,600,1000 1100,975,600,1000
+  px y8 100,1100,600,1000 167,1100,600,1000 233,1100,600,1000 300,1100,600,1000 367,1100,600,1000 433,1100,600,1000 500,1100,600,1000 567,1100,600,1000 633,1100,600,1000 700,1100,600,1000 767,1100,600,1000 833,1100,600,1000 900,1100,600,1000 967,1100,600,1000 1033,1100,600,1000 1100,1100,600,1000
+# render half scale
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  license 0
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 8 5]
+  px y0 100,100,600,1000 167,100,600,1000 233,100,600,1000 300,100,600,1000 367,100,600,1000 433,100,600,1000 500,100,600,1000 567,100,600,1000
+  px y1 100,225,600,1000 167,225,600,1000 233,225,600,1000 300,225,600,1000 367,225,600,1000 433,225,600,1000 500,225,600,1000 567,225,600,1000
+  px y2 100,350,600,1000 167,350,600,1000 233,350,600,1000 300,350,600,1000 367,350,600,1000 433,350,600,1000 500,350,600,1000 567,350,600,1000
+  px y3 100,475,600,1000 167,475,600,1000 233,475,600,1000 300,475,600,1000 367,475,600,1000 433,475,600,1000 500,475,600,1000 567,475,600,1000
+  px y4 100,600,600,1000 167,600,600,1000 233,600,600,1000 300,600,600,1000 367,600,600,1000 433,600,600,1000 500,600,600,1000 567,600,600,1000
+# render disconnected
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue tracker "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center (6.25 4.75)
+  BuildSnapshot
+  RegionOfDefinition @0 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue tracker "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center (6.25 4.75)
+  BuildSnapshot
+  IsIdentity @0 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue tracker "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center (6.25 4.75)
+  BuildSnapshot
+  license 0
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK
+# edit bracket
+  host OfxActionBeginInstanceEdit
+  host OfxActionEndInstanceEdit
+  begin OK
+  end OK
+# purge
+  host OfxActionPurgeCaches
+  PurgeCaches
+  purge OK
+# save
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  sync OK
+# destroy
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  > DestroyInstance
+# open saved project
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+# render opened project
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue tracker @1 "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiGetValue center @1 (6.25 4.75)
+  BuildSnapshot
+  license 0
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 100,100,100,1000*16
+  px y1 100,100,100,1000*16
+  px y2 100,100,100,1000*16
+  px y3 100,100,100,1000*16
+  px y4 100,100,100,1000*16
+  px y5 100,100,100,1000*16
+  px y6 100,100,100,1000*16
+  px y7 100,100,100,1000*16
+  px y8 100,100,100,1000*16
+# save opened project
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  sync OK
+# close opened project
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  > DestroyInstance
+# unload
+  host OfxActionUnload
+  < Unload
+  > Unload
+  unload OK
+@@ profile resolve21
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order = spec
+# Filter parameter analyze = spec
+# Filter parameter tracker = spec
+# Filter parameter center = spec
+# Filter parameter ofxgrip_state = spec
+# create
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  changed ofxgrip_state value blob ofxgrip.analysis: none -> (66 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (44 bytes) "OGMT\x01\x00\x00\x00\x04\x00\x00\x00X\x02\x00\x00\x00\x00\x00\x00Y\x02\x00\x00\x00\x00\x00\x00Z\x02\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids = spec
+# extensions = spec
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+  changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x000@\x00\x00\x00\x00\x00\x00\"@"
+# edit analyze
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged analyze reason 0 @0
+  ApiGetValue tracker "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAAAAAAAA=="
+  ApiSetValuePre tracker "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue tracker "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+  ApiSetValuePre center (6 4.5)
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue center (6 4.5)
+  ApiSetValuePre center @1 (8 4.5)
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue center @1 (8 4.5)
+  ApiSetValuePre center @2 (10 4.5)
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue center @2 (10 4.5)
+  ApiSetValuePre center @3 (12 4.5)
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue center @3 (12 4.5)
+  ApiSetValuePre center @4 (14 4.5)
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue center @4 (14 4.5)
+  ParameterClicked analyze reason 0 @0
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed center value: 0 0 -> keys {0: 6 4.5, 1: 8 4.5, 2: 10 4.5, 3: 12 4.5, 4: 14 4.5}
+  changed tracker value: "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAAAAAAAA==" -> "T0dPVAEAAAAAAAAAAAEAAAAAAAIAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAWgIAAAAAAAAAAAAABQAAAAAAAAAAAAAAAADQPwAAAAAAANA/AAAAAAAA4D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA8D8BAAAAAAAAAAAA2D8AAAAAAADQPwAAAAAAAOQ/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/AgAAAAAAAAAAAOA/AAAAAAAA0D8AAAAAAADoPwAAAAAAAOg/AAAAAAAAAAAAAAAAAADgPwMAAAAAAAAAAADkPwAAAAAAANA/AAAAAAAA7D8AAAAAAADoPwAAAAAAAAAAAAAAAAAA4D8EAAAAAAAAAAAA6D8AAAAAAADQPwAAAAAAAPA/AAAAAAAA6D8AAAAAAAAAAAAAAAAAAOA/"
+# edit center = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile nuke
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order
+  analyze
+  tracker
+  center
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter analyze = spec
+# Filter parameter tracker = spec
+# Filter parameter center = spec
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "analyze" "tracker" "center" "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline Tracker"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# edit analyze = spec
+# edit center = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile natron
+# plug-in = spec
+# load = spec
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order
+  analyze
+  tracker
+  center
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter analyze = spec
+# Filter parameter tracker = spec
+# Filter parameter center = spec
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "analyze" "tracker" "center" "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline Tracker"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# edit analyze = spec
+# edit center = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec

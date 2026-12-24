@@ -1,0 +1,3491 @@
+@@ profile spec
+# plug-in
+  identifier com.belisoful.ofxgrip.baseline.Space
+  version 1.2
+  slots 1
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite OfxDialogSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe
+  host OfxActionDescribe
+  AddParameters 3 parameters
+  Describe filter
+  host OfxImageEffectActionDescribeInContext
+  DescribeInContext filter
+  ApiParameterAddPre camera
+  ApiParameterAdd camera
+  ApiParameterAddPre cameraPosition
+  ApiParameterAdd cameraPosition
+  ApiParameterAddPre cameraTarget
+  ApiParameterAdd cameraTarget
+  ApiParameterAddPre cameraRoll
+  ApiParameterAdd cameraRoll
+  ApiParameterAddPre cameraFocalLength
+  ApiParameterAdd cameraFocalLength
+  ApiParameterAddPre cameraNear
+  ApiParameterAdd cameraNear
+  ApiParameterAddPre cameraFar
+  ApiParameterAdd cameraFar
+  ApiParameterAddPre light1
+  ApiParameterAdd light1
+  ApiParameterAddPre light1Kind
+  ApiParameterAdd light1Kind
+  ApiParameterAddPre light1Color
+  ApiParameterAdd light1Color
+  ApiParameterAddPre light1Intensity
+  ApiParameterAdd light1Intensity
+  ApiParameterAddPre light1Position
+  ApiParameterAdd light1Position
+  ApiParameterAddPre light1Target
+  ApiParameterAdd light1Target
+  ApiParameterAddPre light1Cone
+  ApiParameterAdd light1Cone
+  ApiParameterAddPre light1Falloff
+  ApiParameterAdd light1Falloff
+  ApiParameterAddPre light2
+  ApiParameterAdd light2
+  ApiParameterAddPre light2Kind
+  ApiParameterAdd light2Kind
+  ApiParameterAddPre light2Color
+  ApiParameterAdd light2Color
+  ApiParameterAddPre light2Intensity
+  ApiParameterAdd light2Intensity
+  ApiParameterAddPre light2Position
+  ApiParameterAdd light2Position
+  ApiParameterAddPre light2Target
+  ApiParameterAdd light2Target
+  ApiParameterAddPre light2Cone
+  ApiParameterAdd light2Cone
+  ApiParameterAddPre light2Falloff
+  ApiParameterAdd light2Falloff
+  ApiParameterAddPre ofxgrip_state
+  ApiParameterAdd ofxgrip_state
+  describe OK
+# descriptor
+  OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
+  OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
+  OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
+  OfxImageEffectPropCPURenderSupported "true"
+  OfxImageEffectPropCudaRenderSupported decided by the machine
+  OfxImageEffectPropCudaStreamSupported decided by the machine
+  OfxImageEffectPropMetalRenderSupported decided by the machine
+  OfxImageEffectPropMultipleClipDepths int:0
+  OfxImageEffectPropNoSpatialAwareness "false"
+  OfxImageEffectPropOpenCLRenderSupported decided by the machine
+  OfxImageEffectPropOpenGLRenderSupported "false"
+  OfxImageEffectPropSupportedContexts "OfxImageEffectContextFilter"
+  OfxImageEffectPropSupportedPixelDepths "OfxBitDepthByte" "OfxBitDepthShort" "OfxBitDepthHalf" "OfxBitDepthFloat"
+  OfxImageEffectPropSupportsMultiResolution int:1
+  OfxImageEffectPropSupportsMultipleClipPARs int:0
+  OfxImageEffectPropSupportsTiles int:1
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPluginPropFilePath "<baseline>/Baseline.ofx.bundle"
+  OfxPropLabel "Baseline Space"
+  OfxPropLongLabel "Baseline Space"
+  OfxPropPluginDescription "A baseline test plug-in  Space "
+  OfxPropShortLabel "Space"
+  OfxPropType "OfxTypeImageEffect"
+# Filter clip Source
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Source"
+  OfxPropName "Source"
+  OfxPropType "OfxTypeClip"
+# Filter clip Output
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxPropName "Output"
+  OfxPropType "OfxTypeClip"
+# Filter parameter order
+  camera
+  cameraPosition
+  cameraTarget
+  cameraRoll
+  cameraFocalLength
+  cameraNear
+  cameraFar
+  light1
+  light1Kind
+  light1Color
+  light1Intensity
+  light1Position
+  light1Target
+  light1Cone
+  light1Falloff
+  light2
+  light2Kind
+  light2Color
+  light2Intensity
+  light2Position
+  light2Target
+  light2Cone
+  light2Falloff
+  ofxgrip_state
+# Filter parameter camera
+  type OfxParamTypeGroup
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropGroupOpen int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "camera"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeGroup"
+  OfxPropLabel "Camera"
+  OfxPropName "camera"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter cameraPosition
+  type OfxParamTypeDouble3D
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0 double:0 double:2.08333
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:4096 double:4096 double:4096
+  OfxParamPropDisplayMin double:-4096 double:-4096 double:-4096
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+06 double:1e+06 double:1e+06
+  OfxParamPropMin double:-1e+06 double:-1e+06 double:-1e+06
+  OfxParamPropParent "camera"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "cameraPosition"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble3D"
+  OfxPropLabel "Position"
+  OfxPropName "cameraPosition"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter cameraTarget
+  type OfxParamTypeDouble3D
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0 double:0 double:0
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:4096 double:4096 double:4096
+  OfxParamPropDisplayMin double:-4096 double:-4096 double:-4096
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+06 double:1e+06 double:1e+06
+  OfxParamPropMin double:-1e+06 double:-1e+06 double:-1e+06
+  OfxParamPropParent "camera"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "cameraTarget"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble3D"
+  OfxPropLabel "Target"
+  OfxPropName "cameraTarget"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter cameraRoll
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:360
+  OfxParamPropDisplayMin double:-360
+  OfxParamPropDoubleType "OfxParamDoubleTypeAngle"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:360
+  OfxParamPropMin double:-360
+  OfxParamPropParent "camera"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "cameraRoll"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Roll"
+  OfxPropName "cameraRoll"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter cameraFocalLength
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:50
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:300
+  OfxParamPropDisplayMin double:10
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropHint "The focal length in millimeters on a 24 mm sensor height."
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:2000
+  OfxParamPropMin double:1
+  OfxParamPropParent "camera"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "cameraFocalLength"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Focal Length"
+  OfxPropName "cameraFocalLength"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter cameraNear
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0.01
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:10
+  OfxParamPropDisplayMin double:0.001
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+06
+  OfxParamPropMin double:0.0001
+  OfxParamPropParent "camera"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "cameraNear"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Near Plane"
+  OfxPropName "cameraNear"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter cameraFar
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:1000
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:10000
+  OfxParamPropDisplayMin double:10
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+09
+  OfxParamPropMin double:0.001
+  OfxParamPropParent "camera"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "cameraFar"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Far Plane"
+  OfxPropName "cameraFar"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light1
+  type OfxParamTypeGroup
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropGroupOpen int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light1"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeGroup"
+  OfxPropLabel "Light 1"
+  OfxPropName "light1"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light1Kind
+  type OfxParamTypeChoice
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropChoiceOption "Off" "Ambient" "Directional" "Point" "Spot"
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropParent "light1"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light1Kind"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeChoice"
+  OfxPropLabel "Kind"
+  OfxPropName "light1Kind"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light1Color
+  type OfxParamTypeRGB
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:1 double:1 double:1
+  OfxParamPropDisplayMax double:1 double:1 double:1
+  OfxParamPropDisplayMin double:0 double:0 double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1 double:1 double:1
+  OfxParamPropMin double:0 double:0 double:0
+  OfxParamPropParent "light1"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light1Color"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeRGB"
+  OfxPropLabel "Color"
+  OfxPropName "light1Color"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light1Intensity
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:1
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:4
+  OfxParamPropDisplayMin double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1000
+  OfxParamPropMin double:0
+  OfxParamPropParent "light1"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light1Intensity"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Intensity"
+  OfxPropName "light1Intensity"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light1Position
+  type OfxParamTypeDouble3D
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0 double:0 double:1
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:4096 double:4096 double:4096
+  OfxParamPropDisplayMin double:-4096 double:-4096 double:-4096
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+06 double:1e+06 double:1e+06
+  OfxParamPropMin double:-1e+06 double:-1e+06 double:-1e+06
+  OfxParamPropParent "light1"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light1Position"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble3D"
+  OfxPropLabel "Position"
+  OfxPropName "light1Position"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light1Target
+  type OfxParamTypeDouble3D
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0 double:0 double:0
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:4096 double:4096 double:4096
+  OfxParamPropDisplayMin double:-4096 double:-4096 double:-4096
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+06 double:1e+06 double:1e+06
+  OfxParamPropMin double:-1e+06 double:-1e+06 double:-1e+06
+  OfxParamPropParent "light1"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light1Target"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble3D"
+  OfxPropLabel "Target"
+  OfxPropName "light1Target"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light1Cone
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:45
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:360
+  OfxParamPropDisplayMin double:-360
+  OfxParamPropDoubleType "OfxParamDoubleTypeAngle"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:360
+  OfxParamPropMin double:-360
+  OfxParamPropParent "light1"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light1Cone"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Cone Angle"
+  OfxPropName "light1Cone"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light1Falloff
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:360
+  OfxParamPropDisplayMin double:-360
+  OfxParamPropDoubleType "OfxParamDoubleTypeAngle"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:360
+  OfxParamPropMin double:-360
+  OfxParamPropParent "light1"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light1Falloff"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Falloff Angle"
+  OfxPropName "light1Falloff"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light2
+  type OfxParamTypeGroup
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropGroupOpen int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light2"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeGroup"
+  OfxPropLabel "Light 2"
+  OfxPropName "light2"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light2Kind
+  type OfxParamTypeChoice
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropChoiceOption "Off" "Ambient" "Directional" "Point" "Spot"
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropParent "light2"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light2Kind"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeChoice"
+  OfxPropLabel "Kind"
+  OfxPropName "light2Kind"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light2Color
+  type OfxParamTypeRGB
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:1 double:1 double:1
+  OfxParamPropDisplayMax double:1 double:1 double:1
+  OfxParamPropDisplayMin double:0 double:0 double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1 double:1 double:1
+  OfxParamPropMin double:0 double:0 double:0
+  OfxParamPropParent "light2"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light2Color"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeRGB"
+  OfxPropLabel "Color"
+  OfxPropName "light2Color"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light2Intensity
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:1
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:4
+  OfxParamPropDisplayMin double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1000
+  OfxParamPropMin double:0
+  OfxParamPropParent "light2"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light2Intensity"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Intensity"
+  OfxPropName "light2Intensity"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light2Position
+  type OfxParamTypeDouble3D
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0 double:0 double:1
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:4096 double:4096 double:4096
+  OfxParamPropDisplayMin double:-4096 double:-4096 double:-4096
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+06 double:1e+06 double:1e+06
+  OfxParamPropMin double:-1e+06 double:-1e+06 double:-1e+06
+  OfxParamPropParent "light2"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light2Position"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble3D"
+  OfxPropLabel "Position"
+  OfxPropName "light2Position"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light2Target
+  type OfxParamTypeDouble3D
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0 double:0 double:0
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:4096 double:4096 double:4096
+  OfxParamPropDisplayMin double:-4096 double:-4096 double:-4096
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+06 double:1e+06 double:1e+06
+  OfxParamPropMin double:-1e+06 double:-1e+06 double:-1e+06
+  OfxParamPropParent "light2"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light2Target"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble3D"
+  OfxPropLabel "Target"
+  OfxPropName "light2Target"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light2Cone
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:45
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:360
+  OfxParamPropDisplayMin double:-360
+  OfxParamPropDoubleType "OfxParamDoubleTypeAngle"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:360
+  OfxParamPropMin double:-360
+  OfxParamPropParent "light2"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light2Cone"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Cone Angle"
+  OfxPropName "light2Cone"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter light2Falloff
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:360
+  OfxParamPropDisplayMin double:-360
+  OfxParamPropDoubleType "OfxParamDoubleTypeAngle"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:360
+  OfxParamPropMin double:-360
+  OfxParamPropParent "light2"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "light2Falloff"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Falloff Angle"
+  OfxPropName "light2Falloff"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_state
+  type OfxParamTypeString
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:0
+  OfxParamPropDefault ""
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:0
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_state"
+  OfxParamPropSecret int:1
+  OfxParamPropStringMode "OfxParamStringIsSingleLine"
+  OfxParamPropType "OfxParamTypeString"
+  OfxPropLabel "OfxGrip State"
+  OfxPropName "ofxgrip_state"
+  OfxPropType "OfxTypeParameter"
+# create
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetFlags light1Color flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Color flags 2
+  ApiSetFlags light1Color flags 2
+  ApiGetFlags light1Intensity flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Intensity flags 2
+  ApiSetFlags light1Intensity flags 2
+  ApiGetFlags light1Position flags 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Position flags 2
+  ApiSetFlags light1Position flags 2
+  ApiGetFlags light1Target flags 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Target flags 2
+  ApiSetFlags light1Target flags 2
+  ApiGetFlags light1Cone flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Cone flags 2
+  ApiSetFlags light1Cone flags 2
+  ApiGetFlags light1Falloff flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Falloff flags 2
+  ApiSetFlags light1Falloff flags 2
+  ApiGetFlags light2Color flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Color flags 2
+  ApiSetFlags light2Color flags 2
+  ApiGetFlags light2Intensity flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Intensity flags 2
+  ApiSetFlags light2Intensity flags 2
+  ApiGetFlags light2Position flags 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Position flags 2
+  ApiSetFlags light2Position flags 2
+  ApiGetFlags light2Target flags 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Target flags 2
+  ApiSetFlags light2Target flags 2
+  ApiGetFlags light2Cone flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Cone flags 2
+  ApiSetFlags light2Cone flags 2
+  ApiGetFlags light2Falloff flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Falloff flags 2
+  ApiSetFlags light2Falloff flags 2
+  < CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  changed light1Color OfxParamPropSecret: int:0 -> int:1
+  changed light1Cone OfxParamPropSecret: int:0 -> int:1
+  changed light1Falloff OfxParamPropSecret: int:0 -> int:1
+  changed light1Intensity OfxParamPropSecret: int:0 -> int:1
+  changed light1Position OfxParamPropSecret: int:0 -> int:1
+  changed light1Target OfxParamPropSecret: int:0 -> int:1
+  changed light2Color OfxParamPropSecret: int:0 -> int:1
+  changed light2Cone OfxParamPropSecret: int:0 -> int:1
+  changed light2Falloff OfxParamPropSecret: int:0 -> int:1
+  changed light2Intensity OfxParamPropSecret: int:0 -> int:1
+  changed light2Position OfxParamPropSecret: int:0 -> int:1
+  changed light2Target OfxParamPropSecret: int:0 -> int:1
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (204 bytes) "OGMT\x01\x00\x00\x00\x18\x00\x00\x00\n\x00\x00\x00\x00\x00\x00\x00\x0B\x00\x00\x00\x00\x00\x00\x00\x0C\x00\x00\x00\x00\x00\x00\x00\x0D\x00\x00\x00\x00\x00\x00\x00\x0E\x00\x00\x00\x00\x00\x00\x00\x0F\x00\x00\x00\x00\x00\x00\x00\x10\x00\x00\x00\x00\x00\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x14\x00\x00\x00\x00\x00\x00\x00\x15\x00\x00\x00\x00\x00\x00\x00\x16\x00\x00\x00\x00\x00\x00\x00\x17\x00\x00\x00\x00\x00\x00\x00\x18\x00\x00\x00\x00\x00\x00\x00\x19\x00\x00\x00\x00\x00\x00\x00\x1A\x00\x00\x00\x00\x00\x00\x00\x1B\x00\x00\x00\x00\x00\x00\x00\x1C\x00\x00\x00\x00\x00\x00\x00\x1D\x00\x00\x00\x00\x00\x00\x00\x1E\x00\x00\x00\x00\x00\x00\x00\x1F\x00\x00\x00\x00\x00\x00\x00 \x00\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids
+  camera 10
+  cameraPosition 11
+  cameraTarget 12
+  cameraRoll 13
+  cameraFocalLength 14
+  cameraNear 15
+  cameraFar 16
+  light1 17
+  light1Kind 18
+  light1Color 19
+  light1Intensity 20
+  light1Position 21
+  light1Target 22
+  light1Cone 23
+  light1Falloff 24
+  light2 25
+  light2Kind 26
+  light2Color 27
+  light2Intensity 28
+  light2Position 29
+  light2Target 30
+  light2Cone 31
+  light2Falloff 32
+  ofxgrip_state 9998
+# extensions
+  Versioning CreateInstance:-19
+  Meta CreateInstance:-18 InstanceChanged:-10 Flush:-14
+  Visibility CreateInstance:-17 InstanceChanged:0 SyncPrivateData:0
+  Scene BuildSnapshot:10
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+# edit cameraPosition
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged cameraPosition reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed cameraPosition value: 0 0 2.08333 -> 0.25 0.25 2.33333
+# edit cameraTarget
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged cameraTarget reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed cameraTarget value: 0 0 0 -> 0.25 0.25 0.25
+# edit cameraRoll
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged cameraRoll reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed cameraRoll value: 0 -> 0.25
+# edit cameraFocalLength
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged cameraFocalLength reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed cameraFocalLength value: 50 -> 50.25
+# edit cameraNear
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged cameraNear reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed cameraNear value: 0.01 -> 0.26
+# edit cameraFar
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged cameraFar reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed cameraFar value: 1000 -> 1000.25
+# edit light1Kind
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged light1Kind reason 0 @0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Color flags 2
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Color flags 0
+  ApiSetFlags light1Color flags 0
+  ApiGetFlags light1Intensity flags 2
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Intensity flags 0
+  ApiSetFlags light1Intensity flags 0
+  ApiGetFlags light1Position flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Target flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Cone flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Falloff flags 2
+  ApiGetValue light1Kind int 1
+  < InstanceChanged light1Kind reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light1Color OfxParamPropSecret: int:1 -> int:0
+  changed light1Intensity OfxParamPropSecret: int:1 -> int:0
+  changed light1Kind value: 0 -> 1
+# edit light1Color
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light1Color reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light1Color value: 1 1 1 -> 1.25 1.25 1.25
+# edit light1Intensity
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light1Intensity reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light1Intensity value: 1 -> 1.25
+# edit light1Position
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light1Position reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light1Position value: 0 0 1 -> 0.25 0.25 1.25
+# edit light1Target
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light1Target reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light1Target value: 0 0 0 -> 0.25 0.25 0.25
+# edit light1Cone
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light1Cone reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light1Cone value: 45 -> 45.25
+# edit light1Falloff
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light1Falloff reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light1Falloff value: 0 -> 0.25
+# edit light2Kind
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged light2Kind reason 0 @0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Color flags 2
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Color flags 0
+  ApiSetFlags light2Color flags 0
+  ApiGetFlags light2Intensity flags 2
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Intensity flags 0
+  ApiSetFlags light2Intensity flags 0
+  ApiGetFlags light2Position flags 2
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Target flags 2
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Cone flags 2
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Falloff flags 2
+  ApiGetValue light2Kind int 1
+  < InstanceChanged light2Kind reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light2Color OfxParamPropSecret: int:1 -> int:0
+  changed light2Intensity OfxParamPropSecret: int:1 -> int:0
+  changed light2Kind value: 0 -> 1
+# edit light2Color
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light2Color reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light2Color value: 1 1 1 -> 1.25 1.25 1.25
+# edit light2Intensity
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light2Intensity reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light2Intensity value: 1 -> 1.25
+# edit light2Position
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light2Position reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light2Position value: 0 0 1 -> 0.25 0.25 1.25
+# edit light2Target
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light2Target reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light2Target value: 0 0 0 -> 0.25 0.25 0.25
+# edit light2Cone
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light2Cone reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light2Cone value: 45 -> 45.25
+# edit light2Falloff
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged light2Falloff reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light2Falloff value: 0 -> 0.25
+# geometry
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionGetFramesNeeded
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  FramesNeeded @1 default
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  IsIdentity @1 renders
+  region of definition OK [0 0 32 18]
+  frames needed ReplyDefault Source:1..1,
+  clip preferences OK
+  not identity
+# render whole frame
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 32 18]
+  px y0 89,203,500,1000 125,203,500,1000 161,204,500,1000 197,204,500,1000 233,204,500,1000 452,203,400,1000 1000,200,100,1000*9 791,204,325,1000 1000,200,100,1000*4 856,207,400,1000 844,209,500,1000 880,209,500,1000 916,210,500,1000 952,210,500,1000 988,210,500,1000 0,0,0,0*6
+  px y1 89,269,500,1000 125,269,500,1000 161,269,500,1000 197,269,500,1000 425,252,400,1000 863,213,175,1000 1000,200,100,1000*9 791,241,325,1000 1000,200,100,1000*4 856,256,400,1000 844,275,500,1000 880,275,500,1000 916,275,500,1000 952,275,500,1000 988,276,500,1000 0,0,0,0*6
+  px y2 89,334,500,1000 125,334,500,1000 161,335,500,1000 598,268,300,1000 712,251,250,1000 1000,200,100,1000*10 961,215,142,1000 1000,200,100,1000*4 856,305,400,1000 844,340,500,1000 880,340,500,1000 916,341,500,1000 952,341,500,1000 988,341,500,1000 0,0,0,0*6
+  px y3 89,400,500,1000 125,400,500,1000 161,400,500,1000 1000,200,100,1000*12 997,202,104,1000 1000,200,100,1000*2 975,219,138,1000 943,251,200,1000 856,354,400,1000 844,406,500,1000 880,406,500,1000 916,406,500,1000 952,407,500,1000 988,407,500,1000 0,0,0,0*6
+  px y4 89,465,500,1000 125,466,500,1000 161,466,500,1000 1000,200,100,1000*15 934,268,200,1000 772,471,500,1000 808,471,500,1000 844,471,500,1000 880,472,500,1000 915,472,500,1000 951,472,500,1000 987,472,500,1000 0,0,0,0*6
+  px y5 89,531,500,1000 124,531,500,1000 160,531,500,1000 1000,200,100,1000*15 934,284,200,1000 772,536,500,1000 807,537,500,1000 843,537,500,1000 879,537,500,1000 915,537,500,1000 951,538,500,1000 987,538,500,1000 0,0,0,0*6
+  px y6 88,596,500,1000 124,597,500,1000 160,597,500,1000 397,498,400,1000 712,349,250,1000 1000,200,100,1000*13 868,401,300,1000 771,602,500,1000 807,602,500,1000 843,602,500,1000 879,603,500,1000 915,603,500,1000 951,603,500,1000 987,604,500,1000 0,0,0,0*6
+  px y7 88,662,500,1000 124,662,500,1000 160,663,500,1000 196,663,500,1000 616,432,300,1000 1000,200,100,1000*2 997,202,102,1000 1000,200,100,1000*10 868,434,300,1000 771,667,500,1000 807,668,500,1000 843,668,500,1000 879,668,500,1000 915,669,500,1000 951,669,500,1000 987,669,500,1000 0,0,0,0*6
+  px y8 88,727,500,1000 124,728,500,1000 160,728,500,1000 196,728,500,1000 616,464,300,1000 1000,200,100,1000*13 735,733,500,1000 771,733,500,1000 807,733,500,1000 843,734,500,1000 879,734,500,1000 915,734,500,1000 951,734,500,1000 987,735,500,1000 0,0,0,0*6
+  px y9 88,793,500,1000 124,793,500,1000 160,794,500,1000 196,794,500,1000 424,646,400,1000 863,311,175,1000 1000,200,100,1000*11 944,312,175,1000 735,798,500,1000 771,798,500,1000 807,799,500,1000 843,799,500,1000 879,799,500,1000 915,800,500,1000 951,800,500,1000 987,800,500,1000 0,0,0,0*6
+  px y10 88,859,500,1000 124,859,500,1000 370,694,400,1000 598,530,300,1000 616,530,300,1000 863,324,175,1000 1000,200,100,1000*3 853,365,200,1000 724,531,300,1000 742,531,300,1000 639,697,400,1000 555,862,500,1000 796,531,300,1000 1000,200,100,1000*2 925,366,200,1000 735,864,500,1000 771,864,500,1000 807,864,500,1000 843,865,500,1000 879,865,500,1000 915,865,500,1000 950,865,500,1000 986,866,500,1000 0,0,0,0*6
+  px y11 88,924,500,1000 124,924,500,1000 580,562,300,1000 1000,200,100,1000*5 531,745,400,1000 411,927,500,1000 447,927,500,1000 483,927,500,1000 519,928,500,1000 555,928,500,1000 795,564,300,1000 1000,200,100,1000*2 925,382,200,1000 735,929,500,1000 771,930,500,1000 807,930,500,1000 842,930,500,1000 878,930,500,1000 914,931,500,1000 950,931,500,1000 986,931,500,1000 0,0,0,0*6
+  px y12 87,990,500,1000 123,990,500,1000 580,595,300,1000 1000,200,100,1000*5 648,645,325,1000 411,992,500,1000 447,993,500,1000 483,993,500,1000 519,993,500,1000 555,993,500,1000 591,994,500,1000 627,994,500,1000 663,994,500,1000 699,995,500,1000 734,995,500,1000 770,995,500,1000 806,995,500,1000 842,996,500,1000 878,996,500,1000 914,996,500,1000 950,997,500,1000 986,997,500,1000 0,0,0,0*6
+  px y13 0,0,0,0*2 500,100,50,500 1000,200,100,1000*6 250,50,25,250 0,0,0,0*5 625,125,63,625 750,150,75,750*2 500,100,50,500 250,50,25,250 0,0,0,0*12
+  px y14 0,0,0,0*2 500,100,50,500 1000,200,100,1000*6 250,50,25,250 0,0,0,0*4 250,50,25,250 1000,200,100,1000*4 250,50,25,250 0,0,0,0*12
+  px y15 0,0,0,0*3 250,50,25,250*2 813,163,81,813 1000,200,100,1000*3 250,50,25,250 0,0,0,0*4 250,50,25,250 1000,200,100,1000*4 250,50,25,250 0,0,0,0*12
+  px y16 0,0,0,0*5 750,150,75,750 1000,200,100,1000*3 250,50,25,250 0,0,0,0*4 250,50,25,250 938,188,94,938 1000,200,100,1000*3 250,50,25,250 0,0,0,0*12
+  px y17 0,0,0,0*15 500,100,50,500*4 0,0,0,0*13
+# render tiled
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 12
+  frame 32f rgba [0 0 32 18]
+  px y0 89,203,500,1000 125,203,500,1000 161,204,500,1000 197,204,500,1000 233,204,500,1000 452,203,400,1000 1000,200,100,1000*9 791,204,325,1000 1000,200,100,1000*4 856,207,400,1000 844,209,500,1000 880,209,500,1000 916,210,500,1000 952,210,500,1000 988,210,500,1000 0,0,0,0*6
+  px y1 89,269,500,1000 125,269,500,1000 161,269,500,1000 197,269,500,1000 425,252,400,1000 863,213,175,1000 1000,200,100,1000*9 791,241,325,1000 1000,200,100,1000*4 856,256,400,1000 844,275,500,1000 880,275,500,1000 916,275,500,1000 952,275,500,1000 988,276,500,1000 0,0,0,0*6
+  px y2 89,334,500,1000 125,334,500,1000 161,335,500,1000 598,268,300,1000 712,251,250,1000 1000,200,100,1000*10 961,215,142,1000 1000,200,100,1000*4 856,305,400,1000 844,340,500,1000 880,340,500,1000 916,341,500,1000 952,341,500,1000 988,341,500,1000 0,0,0,0*6
+  px y3 89,400,500,1000 125,400,500,1000 161,400,500,1000 1000,200,100,1000*12 997,202,104,1000 1000,200,100,1000*2 975,219,138,1000 943,251,200,1000 856,354,400,1000 844,406,500,1000 880,406,500,1000 916,406,500,1000 952,407,500,1000 988,407,500,1000 0,0,0,0*6
+  px y4 89,465,500,1000 125,466,500,1000 161,466,500,1000 1000,200,100,1000*15 934,268,200,1000 772,471,500,1000 808,471,500,1000 844,471,500,1000 880,472,500,1000 915,472,500,1000 951,472,500,1000 987,472,500,1000 0,0,0,0*6
+  px y5 89,531,500,1000 124,531,500,1000 160,531,500,1000 1000,200,100,1000*15 934,284,200,1000 772,536,500,1000 807,537,500,1000 843,537,500,1000 879,537,500,1000 915,537,500,1000 951,538,500,1000 987,538,500,1000 0,0,0,0*6
+  px y6 88,596,500,1000 124,597,500,1000 160,597,500,1000 397,498,400,1000 712,349,250,1000 1000,200,100,1000*13 868,401,300,1000 771,602,500,1000 807,602,500,1000 843,602,500,1000 879,603,500,1000 915,603,500,1000 951,603,500,1000 987,604,500,1000 0,0,0,0*6
+  px y7 88,662,500,1000 124,662,500,1000 160,663,500,1000 196,663,500,1000 616,432,300,1000 1000,200,100,1000*2 997,202,102,1000 1000,200,100,1000*10 868,434,300,1000 771,667,500,1000 807,668,500,1000 843,668,500,1000 879,668,500,1000 915,669,500,1000 951,669,500,1000 987,669,500,1000 0,0,0,0*6
+  px y8 88,727,500,1000 124,728,500,1000 160,728,500,1000 196,728,500,1000 616,464,300,1000 1000,200,100,1000*13 735,733,500,1000 771,733,500,1000 807,733,500,1000 843,734,500,1000 879,734,500,1000 915,734,500,1000 951,734,500,1000 987,735,500,1000 0,0,0,0*6
+  px y9 88,793,500,1000 124,793,500,1000 160,794,500,1000 196,794,500,1000 424,646,400,1000 863,311,175,1000 1000,200,100,1000*11 944,312,175,1000 735,798,500,1000 771,798,500,1000 807,799,500,1000 843,799,500,1000 879,799,500,1000 915,800,500,1000 951,800,500,1000 987,800,500,1000 0,0,0,0*6
+  px y10 88,859,500,1000 124,859,500,1000 370,694,400,1000 598,530,300,1000 616,530,300,1000 863,324,175,1000 1000,200,100,1000*3 853,365,200,1000 724,531,300,1000 742,531,300,1000 639,697,400,1000 555,862,500,1000 796,531,300,1000 1000,200,100,1000*2 925,366,200,1000 735,864,500,1000 771,864,500,1000 807,864,500,1000 843,865,500,1000 879,865,500,1000 915,865,500,1000 950,865,500,1000 986,866,500,1000 0,0,0,0*6
+  px y11 88,924,500,1000 124,924,500,1000 580,562,300,1000 1000,200,100,1000*5 531,745,400,1000 411,927,500,1000 447,927,500,1000 483,927,500,1000 519,928,500,1000 555,928,500,1000 795,564,300,1000 1000,200,100,1000*2 925,382,200,1000 735,929,500,1000 771,930,500,1000 807,930,500,1000 842,930,500,1000 878,930,500,1000 914,931,500,1000 950,931,500,1000 986,931,500,1000 0,0,0,0*6
+  px y12 87,990,500,1000 123,990,500,1000 580,595,300,1000 1000,200,100,1000*5 648,645,325,1000 411,992,500,1000 447,993,500,1000 483,993,500,1000 519,993,500,1000 555,993,500,1000 591,994,500,1000 627,994,500,1000 663,994,500,1000 699,995,500,1000 734,995,500,1000 770,995,500,1000 806,995,500,1000 842,996,500,1000 878,996,500,1000 914,996,500,1000 950,997,500,1000 986,997,500,1000 0,0,0,0*6
+  px y13 0,0,0,0*2 500,100,50,500 1000,200,100,1000*6 250,50,25,250 0,0,0,0*5 625,125,63,625 750,150,75,750*2 500,100,50,500 250,50,25,250 0,0,0,0*12
+  px y14 0,0,0,0*2 500,100,50,500 1000,200,100,1000*6 250,50,25,250 0,0,0,0*4 250,50,25,250 1000,200,100,1000*4 250,50,25,250 0,0,0,0*12
+  px y15 0,0,0,0*3 250,50,25,250*2 813,163,81,813 1000,200,100,1000*3 250,50,25,250 0,0,0,0*4 250,50,25,250 1000,200,100,1000*4 250,50,25,250 0,0,0,0*12
+  px y16 0,0,0,0*5 750,150,75,750 1000,200,100,1000*3 250,50,25,250 0,0,0,0*4 250,50,25,250 938,188,94,938 1000,200,100,1000*3 250,50,25,250 0,0,0,0*12
+  px y17 0,0,0,0*15 500,100,50,500*4 0,0,0,0*13
+# render half scale
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 107,236,500,1000 179,237,500,1000 579,221,325,1000 1000,200,100,1000*4 977,202,124,1000 1000,200,100,1000*2 826,242,500,1000 898,242,500,1000 970,243,500,1000 0,0,0,0*3
+  px y1 107,367,500,1000 589,284,300,1000 930,216,138,1000 1000,200,100,1000*5 985,208,119,1000 954,232,175,1000 826,373,500,1000 898,373,500,1000 970,374,500,1000 0,0,0,0*3
+  px y2 107,498,500,1000 589,349,300,1000 1000,200,100,1000*7 861,371,325,1000 826,504,500,1000 897,504,500,1000 969,505,500,1000 0,0,0,0*3
+  px y3 106,629,500,1000 178,630,500,1000 906,254,150,1000 1000,200,100,1000*6 815,526,400,1000 825,635,500,1000 897,636,500,1000 969,636,500,1000 0,0,0,0*3
+  px y4 106,760,500,1000 178,761,500,1000 625,481,300,1000 1000,200,100,1000 984,215,111,1000 1000,200,100,1000*3 985,226,119,1000 753,766,500,1000 825,766,500,1000 897,767,500,1000 969,767,500,1000 0,0,0,0*3
+  px y5 106,892,500,1000 589,546,300,1000 906,287,150,1000 936,265,138,1000 659,590,325,1000 599,721,400,1000 537,895,500,1000 902,374,200,1000 1000,200,100,1000 753,897,500,1000 825,897,500,1000 896,898,500,1000 968,898,500,1000 0,0,0,0*3
+  px y6 105,1000,500,1000 794,400,200,1000 1000,200,100,1000*2 659,650,325,1000 465,1000,500,1000 537,1000,500,1000 706,800,400,1000 820,650,325,1000 814,800,400,1000 824,1000,500,1000 896,1000,500,1000 0,0,0,0*4
+  px y7 0,0,0,0 500,100,50,500 875,175,88,875 1000,200,100,1000 500,100,50,500 0,0,0,0*2 813,163,81,813 1000,200,100,1000 750,150,75,750 0,0,0,0*6
+  px y8 0,0,0,0*2 250,50,25,250 500,100,50,500 250,50,25,250 0,0,0,0*2 438,88,44,438 813,163,81,813 500,100,50,500 0,0,0,0*6
+# render disconnected
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraFocalLength 50.25
+  ApiGetValue cameraNear 0.26
+  ApiGetValue cameraFar 1000.25
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Color rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity 1.25
+  ApiGetValue light1Position (0.25 0.25 1.25)
+  ApiGetValue light1Target (0.25 0.25 0.25)
+  ApiGetValue light1Cone 45.25
+  ApiGetValue light1Falloff 0.25
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Color rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity 1.25
+  ApiGetValue light2Position (0.25 0.25 1.25)
+  ApiGetValue light2Target (0.25 0.25 0.25)
+  ApiGetValue light2Cone 45.25
+  ApiGetValue light2Falloff 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraFocalLength 50.25
+  ApiGetValue cameraNear 0.26
+  ApiGetValue cameraFar 1000.25
+  ApiGetValue cameraPosition @-1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @-1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @-1 0.25
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Color rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity 1.25
+  ApiGetValue light1Position (0.25 0.25 1.25)
+  ApiGetValue light1Target (0.25 0.25 0.25)
+  ApiGetValue light1Cone 45.25
+  ApiGetValue light1Falloff 0.25
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Color rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity 1.25
+  ApiGetValue light2Position (0.25 0.25 1.25)
+  ApiGetValue light2Target (0.25 0.25 0.25)
+  ApiGetValue light2Cone 45.25
+  ApiGetValue light2Falloff 0.25
+  < BuildSnapshot
+  RegionOfDefinition @0 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraFocalLength 50.25
+  ApiGetValue cameraNear 0.26
+  ApiGetValue cameraFar 1000.25
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Color rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity 1.25
+  ApiGetValue light1Position (0.25 0.25 1.25)
+  ApiGetValue light1Target (0.25 0.25 0.25)
+  ApiGetValue light1Cone 45.25
+  ApiGetValue light1Falloff 0.25
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Color rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity 1.25
+  ApiGetValue light2Position (0.25 0.25 1.25)
+  ApiGetValue light2Target (0.25 0.25 0.25)
+  ApiGetValue light2Cone 45.25
+  ApiGetValue light2Falloff 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraFocalLength 50.25
+  ApiGetValue cameraNear 0.26
+  ApiGetValue cameraFar 1000.25
+  ApiGetValue cameraPosition @-1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @-1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @-1 0.25
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Color rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity 1.25
+  ApiGetValue light1Position (0.25 0.25 1.25)
+  ApiGetValue light1Target (0.25 0.25 0.25)
+  ApiGetValue light1Cone 45.25
+  ApiGetValue light1Falloff 0.25
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Color rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity 1.25
+  ApiGetValue light2Position (0.25 0.25 1.25)
+  ApiGetValue light2Target (0.25 0.25 0.25)
+  ApiGetValue light2Cone 45.25
+  ApiGetValue light2Falloff 0.25
+  < BuildSnapshot
+  IsIdentity @0 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraFocalLength 50.25
+  ApiGetValue cameraNear 0.26
+  ApiGetValue cameraFar 1000.25
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Color rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity 1.25
+  ApiGetValue light1Position (0.25 0.25 1.25)
+  ApiGetValue light1Target (0.25 0.25 0.25)
+  ApiGetValue light1Cone 45.25
+  ApiGetValue light1Falloff 0.25
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Color rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity 1.25
+  ApiGetValue light2Position (0.25 0.25 1.25)
+  ApiGetValue light2Target (0.25 0.25 0.25)
+  ApiGetValue light2Cone 45.25
+  ApiGetValue light2Falloff 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraFocalLength 50.25
+  ApiGetValue cameraNear 0.26
+  ApiGetValue cameraFar 1000.25
+  ApiGetValue cameraPosition @-1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @-1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @-1 0.25
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Color rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity 1.25
+  ApiGetValue light1Position (0.25 0.25 1.25)
+  ApiGetValue light1Target (0.25 0.25 0.25)
+  ApiGetValue light1Cone 45.25
+  ApiGetValue light1Falloff 0.25
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Color rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity 1.25
+  ApiGetValue light2Position (0.25 0.25 1.25)
+  ApiGetValue light2Target (0.25 0.25 0.25)
+  ApiGetValue light2Cone 45.25
+  ApiGetValue light2Falloff 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK
+# edit bracket
+  host OfxActionBeginInstanceEdit
+  host OfxActionEndInstanceEdit
+  begin OK
+  end OK
+# purge
+  host OfxActionPurgeCaches
+  PurgeCaches
+  purge OK
+# save
+  host OfxActionSyncPrivateData
+  > SyncPrivateData
+  ApiGetFlags light1Color flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Intensity flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Position flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Target flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Cone flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Falloff flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light2Color flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Intensity flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Position flags 2
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Target flags 2
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Cone flags 2
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Falloff flags 2
+  ApiGetValue light2Kind int 1
+  < SyncPrivateData
+  sync OK
+# destroy
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  > DestroyInstance
+# open saved project
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetFlags light1Color flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Intensity flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Position flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Position flags 2
+  ApiSetFlags light1Position flags 2
+  ApiGetFlags light1Target flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Target flags 2
+  ApiSetFlags light1Target flags 2
+  ApiGetFlags light1Cone flags 0
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Cone flags 2
+  ApiSetFlags light1Cone flags 2
+  ApiGetFlags light1Falloff flags 0
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Falloff flags 2
+  ApiSetFlags light1Falloff flags 2
+  ApiGetFlags light2Color flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Intensity flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Position flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Position flags 2
+  ApiSetFlags light2Position flags 2
+  ApiGetFlags light2Target flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Target flags 2
+  ApiSetFlags light2Target flags 2
+  ApiGetFlags light2Cone flags 0
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Cone flags 2
+  ApiSetFlags light2Cone flags 2
+  ApiGetFlags light2Falloff flags 0
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Falloff flags 2
+  ApiSetFlags light2Falloff flags 2
+  < CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  changed light1Cone OfxParamPropSecret: int:0 -> int:1
+  changed light1Falloff OfxParamPropSecret: int:0 -> int:1
+  changed light1Position OfxParamPropSecret: int:0 -> int:1
+  changed light1Target OfxParamPropSecret: int:0 -> int:1
+  changed light2Cone OfxParamPropSecret: int:0 -> int:1
+  changed light2Falloff OfxParamPropSecret: int:0 -> int:1
+  changed light2Position OfxParamPropSecret: int:0 -> int:1
+  changed light2Target OfxParamPropSecret: int:0 -> int:1
+# render opened project
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  > BuildSnapshot
+  ApiGetValue cameraPosition @1 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @1 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @1 0.25
+  ApiGetValue cameraFocalLength @1 50.25
+  ApiGetValue cameraNear @1 0.26
+  ApiGetValue cameraFar @1 1000.25
+  ApiGetValue cameraPosition (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget (0.25 0.25 0.25)
+  ApiGetValue cameraRoll 0.25
+  ApiGetValue cameraPosition @2 (0.25 0.25 2.33333)
+  ApiGetValue cameraTarget @2 (0.25 0.25 0.25)
+  ApiGetValue cameraRoll @2 0.25
+  ApiGetValue light1Kind @1 int 1
+  ApiGetValue light1Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light1Intensity @1 1.25
+  ApiGetValue light1Position @1 (0.25 0.25 1.25)
+  ApiGetValue light1Target @1 (0.25 0.25 0.25)
+  ApiGetValue light1Cone @1 45.25
+  ApiGetValue light1Falloff @1 0.25
+  ApiGetValue light2Kind @1 int 1
+  ApiGetValue light2Color @1 rgb(1.25 1.25 1.25)
+  ApiGetValue light2Intensity @1 1.25
+  ApiGetValue light2Position @1 (0.25 0.25 1.25)
+  ApiGetValue light2Target @1 (0.25 0.25 0.25)
+  ApiGetValue light2Cone @1 45.25
+  ApiGetValue light2Falloff @1 0.25
+  < BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 32 18]
+  px y0 0,0,0,0*5 250,50,25,250 1000,200,100,1000*9 438,88,44,438 1000,200,100,1000*4 250,50,25,250 0,0,0,0*11
+  px y1 0,0,0,0*4 250,50,25,250 813,163,81,813 1000,200,100,1000*9 438,88,44,438 1000,200,100,1000*4 250,50,25,250 0,0,0,0*11
+  px y2 0,0,0,0*3 500,100,50,500 625,125,63,625 1000,200,100,1000*10 895,179,89,895 1000,200,100,1000*4 250,50,25,250 0,0,0,0*11
+  px y3 0,0,0,0*3 1000,200,100,1000*12 991,198,99,991 1000,200,100,1000*2 906,181,91,906 750,150,75,750 250,50,25,250 0,0,0,0*11
+  px y4 0,0,0,0*3 1000,200,100,1000*15 875,175,88,875 250,50,25,250 0,0,0,0*12
+  px y5 0,0,0,0*3 1000,200,100,1000*16 250,50,25,250 0,0,0,0*12
+  px y6 0,0,0,0*3 250,50,25,250 625,125,63,625 1000,200,100,1000*14 250,50,25,250 0,0,0,0*12
+  px y7 0,0,0,0*4 500,100,50,500 1000,200,100,1000*2 996,199,100,996 1000,200,100,1000*10 875,175,88,875 250,50,25,250 0,0,0,0*12
+  px y8 0,0,0,0*4 500,100,50,500 1000,200,100,1000*13 0,0,0,0*14
+  px y9 0,0,0,0*4 250,50,25,250 813,163,81,813 1000,200,100,1000*11 813,163,81,813 0,0,0,0*14
+  px y10 0,0,0,0*2 250,50,25,250 500,100,50,500*2 813,163,81,813 1000,200,100,1000*3 750,150,75,750 500,100,50,500*2 250,50,25,250 0,0,0,0 500,100,50,500 1000,200,100,1000*2 750,150,75,750 0,0,0,0*14
+  px y11 0,0,0,0*2 500,100,50,500 1000,200,100,1000*5 250,50,25,250 0,0,0,0*5 500,100,50,500 1000,200,100,1000*2 750,150,75,750 0,0,0,0*14
+  px y12 0,0,0,0*2 500,100,50,500 1000,200,100,1000*5 438,88,44,438 0,0,0,0*23
+  px y13 0,0,0,0*2 500,100,50,500 1000,200,100,1000*6 250,50,25,250 0,0,0,0*5 625,125,63,625 750,150,75,750*2 500,100,50,500 250,50,25,250 0,0,0,0*12
+  px y14 0,0,0,0*2 500,100,50,500 1000,200,100,1000*6 250,50,25,250 0,0,0,0*4 250,50,25,250 1000,200,100,1000*4 250,50,25,250 0,0,0,0*12
+  px y15 0,0,0,0*3 250,50,25,250*2 813,163,81,813 1000,200,100,1000*3 250,50,25,250 0,0,0,0*4 250,50,25,250 1000,200,100,1000*4 250,50,25,250 0,0,0,0*12
+  px y16 0,0,0,0*5 750,150,75,750 1000,200,100,1000*3 250,50,25,250 0,0,0,0*4 250,50,25,250 938,188,94,938 1000,200,100,1000*3 250,50,25,250 0,0,0,0*12
+  px y17 0,0,0,0*15 500,100,50,500*4 0,0,0,0*13
+# save opened project
+  host OfxActionSyncPrivateData
+  > SyncPrivateData
+  ApiGetFlags light1Color flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Intensity flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Position flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Target flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Cone flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Falloff flags 2
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light2Color flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Intensity flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Position flags 2
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Target flags 2
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Cone flags 2
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Falloff flags 2
+  ApiGetValue light2Kind int 1
+  < SyncPrivateData
+  sync OK
+# close opened project
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  > DestroyInstance
+# unload
+  host OfxActionUnload
+  < Unload
+  > Unload
+  unload OK
+@@ profile resolve21
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order = spec
+# Filter parameter camera = spec
+# Filter parameter cameraPosition = spec
+# Filter parameter cameraTarget = spec
+# Filter parameter cameraRoll = spec
+# Filter parameter cameraFocalLength = spec
+# Filter parameter cameraNear = spec
+# Filter parameter cameraFar = spec
+# Filter parameter light1 = spec
+# Filter parameter light1Kind = spec
+# Filter parameter light1Color = spec
+# Filter parameter light1Intensity = spec
+# Filter parameter light1Position = spec
+# Filter parameter light1Target = spec
+# Filter parameter light1Cone = spec
+# Filter parameter light1Falloff = spec
+# Filter parameter light2 = spec
+# Filter parameter light2Kind = spec
+# Filter parameter light2Color = spec
+# Filter parameter light2Intensity = spec
+# Filter parameter light2Position = spec
+# Filter parameter light2Target = spec
+# Filter parameter light2Cone = spec
+# Filter parameter light2Falloff = spec
+# Filter parameter ofxgrip_state = spec
+# create
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetFlags light1Color flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Color flags 2
+  ApiSetFlags light1Color flags 2
+  ApiGetFlags light1Intensity flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Intensity flags 2
+  ApiSetFlags light1Intensity flags 2
+  ApiGetFlags light1Position flags 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Position flags 2
+  ApiSetFlags light1Position flags 2
+  ApiGetFlags light1Target flags 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Target flags 2
+  ApiSetFlags light1Target flags 2
+  ApiGetFlags light1Cone flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Cone flags 2
+  ApiSetFlags light1Cone flags 2
+  ApiGetFlags light1Falloff flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Falloff flags 2
+  ApiSetFlags light1Falloff flags 2
+  ApiGetFlags light2Color flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Color flags 2
+  ApiSetFlags light2Color flags 2
+  ApiGetFlags light2Intensity flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Intensity flags 2
+  ApiSetFlags light2Intensity flags 2
+  ApiGetFlags light2Position flags 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Position flags 2
+  ApiSetFlags light2Position flags 2
+  ApiGetFlags light2Target flags 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Target flags 2
+  ApiSetFlags light2Target flags 2
+  ApiGetFlags light2Cone flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Cone flags 2
+  ApiSetFlags light2Cone flags 2
+  ApiGetFlags light2Falloff flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Falloff flags 2
+  ApiSetFlags light2Falloff flags 2
+  < CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  changed light1Color OfxParamPropSecret: int:0 -> int:1
+  changed light1Cone OfxParamPropSecret: int:0 -> int:1
+  changed light1Falloff OfxParamPropSecret: int:0 -> int:1
+  changed light1Intensity OfxParamPropSecret: int:0 -> int:1
+  changed light1Position OfxParamPropSecret: int:0 -> int:1
+  changed light1Target OfxParamPropSecret: int:0 -> int:1
+  changed light2Color OfxParamPropSecret: int:0 -> int:1
+  changed light2Cone OfxParamPropSecret: int:0 -> int:1
+  changed light2Falloff OfxParamPropSecret: int:0 -> int:1
+  changed light2Intensity OfxParamPropSecret: int:0 -> int:1
+  changed light2Position OfxParamPropSecret: int:0 -> int:1
+  changed light2Target OfxParamPropSecret: int:0 -> int:1
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (204 bytes) "OGMT\x01\x00\x00\x00\x18\x00\x00\x00\n\x00\x00\x00\x00\x00\x00\x00\x0B\x00\x00\x00\x00\x00\x00\x00\x0C\x00\x00\x00\x00\x00\x00\x00\x0D\x00\x00\x00\x00\x00\x00\x00\x0E\x00\x00\x00\x00\x00\x00\x00\x0F\x00\x00\x00\x00\x00\x00\x00\x10\x00\x00\x00\x00\x00\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x14\x00\x00\x00\x00\x00\x00\x00\x15\x00\x00\x00\x00\x00\x00\x00\x16\x00\x00\x00\x00\x00\x00\x00\x17\x00\x00\x00\x00\x00\x00\x00\x18\x00\x00\x00\x00\x00\x00\x00\x19\x00\x00\x00\x00\x00\x00\x00\x1A\x00\x00\x00\x00\x00\x00\x00\x1B\x00\x00\x00\x00\x00\x00\x00\x1C\x00\x00\x00\x00\x00\x00\x00\x1D\x00\x00\x00\x00\x00\x00\x00\x1E\x00\x00\x00\x00\x00\x00\x00\x1F\x00\x00\x00\x00\x00\x00\x00 \x00\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids = spec
+# extensions = spec
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+  changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x00@@\x00\x00\x00\x00\x00\x002@"
+# edit cameraPosition = spec
+# edit cameraTarget = spec
+# edit cameraRoll = spec
+# edit cameraFocalLength = spec
+# edit cameraNear = spec
+# edit cameraFar = spec
+# edit light1Kind = spec
+# edit light1Color = spec
+# edit light1Intensity = spec
+# edit light1Position = spec
+# edit light1Target = spec
+# edit light1Cone = spec
+# edit light1Falloff = spec
+# edit light2Kind = spec
+# edit light2Color = spec
+# edit light2Intensity = spec
+# edit light2Position = spec
+# edit light2Target = spec
+# edit light2Cone = spec
+# edit light2Falloff = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetFlags light1Color flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Intensity flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Position flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Position flags 2
+  ApiSetFlags light1Position flags 2
+  ApiGetFlags light1Target flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Target flags 2
+  ApiSetFlags light1Target flags 2
+  ApiGetFlags light1Cone flags 0
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Cone flags 2
+  ApiSetFlags light1Cone flags 2
+  ApiGetFlags light1Falloff flags 0
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Falloff flags 2
+  ApiSetFlags light1Falloff flags 2
+  ApiGetFlags light2Color flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Intensity flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Position flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Position flags 2
+  ApiSetFlags light2Position flags 2
+  ApiGetFlags light2Target flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Target flags 2
+  ApiSetFlags light2Target flags 2
+  ApiGetFlags light2Cone flags 0
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Cone flags 2
+  ApiSetFlags light2Cone flags 2
+  ApiGetFlags light2Falloff flags 0
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Falloff flags 2
+  ApiSetFlags light2Falloff flags 2
+  < CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  changed light1Cone OfxParamPropSecret: int:0 -> int:1
+  changed light1Falloff OfxParamPropSecret: int:0 -> int:1
+  changed light1Position OfxParamPropSecret: int:0 -> int:1
+  changed light1Target OfxParamPropSecret: int:0 -> int:1
+  changed light2Cone OfxParamPropSecret: int:0 -> int:1
+  changed light2Falloff OfxParamPropSecret: int:0 -> int:1
+  changed light2Position OfxParamPropSecret: int:0 -> int:1
+  changed light2Target OfxParamPropSecret: int:0 -> int:1
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile nuke
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order
+  camera
+  cameraPosition
+  cameraTarget
+  cameraRoll
+  cameraFocalLength
+  cameraNear
+  cameraFar
+  light1
+  light1Kind
+  light1Color
+  light1Intensity
+  light1Position
+  light1Target
+  light1Cone
+  light1Falloff
+  light2
+  light2Kind
+  light2Color
+  light2Intensity
+  light2Position
+  light2Target
+  light2Cone
+  light2Falloff
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter camera = spec
+# Filter parameter cameraPosition = spec
+# Filter parameter cameraTarget = spec
+# Filter parameter cameraRoll = spec
+# Filter parameter cameraFocalLength = spec
+# Filter parameter cameraNear = spec
+# Filter parameter cameraFar = spec
+# Filter parameter light1 = spec
+# Filter parameter light1Kind = spec
+# Filter parameter light1Color = spec
+# Filter parameter light1Intensity = spec
+# Filter parameter light1Position = spec
+# Filter parameter light1Target = spec
+# Filter parameter light1Cone = spec
+# Filter parameter light1Falloff = spec
+# Filter parameter light2 = spec
+# Filter parameter light2Kind = spec
+# Filter parameter light2Color = spec
+# Filter parameter light2Intensity = spec
+# Filter parameter light2Position = spec
+# Filter parameter light2Target = spec
+# Filter parameter light2Cone = spec
+# Filter parameter light2Falloff = spec
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "camera" "light1" "light2" "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline Space"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetFlags light1Color flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Color flags 4
+  ApiSetFlags light1Color flags 4
+  ApiGetFlags light1Intensity flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Intensity flags 4
+  ApiSetFlags light1Intensity flags 4
+  ApiGetFlags light1Position flags 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Position flags 4
+  ApiSetFlags light1Position flags 4
+  ApiGetFlags light1Target flags 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Target flags 4
+  ApiSetFlags light1Target flags 4
+  ApiGetFlags light1Cone flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Cone flags 4
+  ApiSetFlags light1Cone flags 4
+  ApiGetFlags light1Falloff flags 0
+  ApiGetValue light1Kind int 0
+  ApiSetFlagsPre light1Falloff flags 4
+  ApiSetFlags light1Falloff flags 4
+  ApiGetFlags light2Color flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Color flags 4
+  ApiSetFlags light2Color flags 4
+  ApiGetFlags light2Intensity flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Intensity flags 4
+  ApiSetFlags light2Intensity flags 4
+  ApiGetFlags light2Position flags 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Position flags 4
+  ApiSetFlags light2Position flags 4
+  ApiGetFlags light2Target flags 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Target flags 4
+  ApiSetFlags light2Target flags 4
+  ApiGetFlags light2Cone flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Cone flags 4
+  ApiSetFlags light2Cone flags 4
+  ApiGetFlags light2Falloff flags 0
+  ApiGetValue light2Kind int 0
+  ApiSetFlagsPre light2Falloff flags 4
+  ApiSetFlags light2Falloff flags 4
+  < CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  changed light1Color OfxParamPropEnabled: int:1 -> int:0
+  changed light1Cone OfxParamPropEnabled: int:1 -> int:0
+  changed light1Falloff OfxParamPropEnabled: int:1 -> int:0
+  changed light1Intensity OfxParamPropEnabled: int:1 -> int:0
+  changed light1Position OfxParamPropEnabled: int:1 -> int:0
+  changed light1Target OfxParamPropEnabled: int:1 -> int:0
+  changed light2Color OfxParamPropEnabled: int:1 -> int:0
+  changed light2Cone OfxParamPropEnabled: int:1 -> int:0
+  changed light2Falloff OfxParamPropEnabled: int:1 -> int:0
+  changed light2Intensity OfxParamPropEnabled: int:1 -> int:0
+  changed light2Position OfxParamPropEnabled: int:1 -> int:0
+  changed light2Target OfxParamPropEnabled: int:1 -> int:0
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (204 bytes) "OGMT\x01\x00\x00\x00\x18\x00\x00\x00\n\x00\x00\x00\x00\x00\x00\x00\x0B\x00\x00\x00\x00\x00\x00\x00\x0C\x00\x00\x00\x00\x00\x00\x00\x0D\x00\x00\x00\x00\x00\x00\x00\x0E\x00\x00\x00\x00\x00\x00\x00\x0F\x00\x00\x00\x00\x00\x00\x00\x10\x00\x00\x00\x00\x00\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x14\x00\x00\x00\x00\x00\x00\x00\x15\x00\x00\x00\x00\x00\x00\x00\x16\x00\x00\x00\x00\x00\x00\x00\x17\x00\x00\x00\x00\x00\x00\x00\x18\x00\x00\x00\x00\x00\x00\x00\x19\x00\x00\x00\x00\x00\x00\x00\x1A\x00\x00\x00\x00\x00\x00\x00\x1B\x00\x00\x00\x00\x00\x00\x00\x1C\x00\x00\x00\x00\x00\x00\x00\x1D\x00\x00\x00\x00\x00\x00\x00\x1E\x00\x00\x00\x00\x00\x00\x00\x1F\x00\x00\x00\x00\x00\x00\x00 \x00\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# edit cameraPosition = spec
+# edit cameraTarget = spec
+# edit cameraRoll = spec
+# edit cameraFocalLength = spec
+# edit cameraNear = spec
+# edit cameraFar = spec
+# edit light1Kind
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged light1Kind reason 0 @0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Color flags 4
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Color flags 0
+  ApiSetFlags light1Color flags 0
+  ApiGetFlags light1Intensity flags 4
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Intensity flags 0
+  ApiSetFlags light1Intensity flags 0
+  ApiGetFlags light1Position flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Target flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Cone flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Falloff flags 4
+  ApiGetValue light1Kind int 1
+  < InstanceChanged light1Kind reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light1Color OfxParamPropEnabled: int:0 -> int:1
+  changed light1Intensity OfxParamPropEnabled: int:0 -> int:1
+  changed light1Kind value: 0 -> 1
+# edit light1Color = spec
+# edit light1Intensity = spec
+# edit light1Position = spec
+# edit light1Target = spec
+# edit light1Cone = spec
+# edit light1Falloff = spec
+# edit light2Kind
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged light2Kind reason 0 @0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Color flags 4
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Color flags 0
+  ApiSetFlags light2Color flags 0
+  ApiGetFlags light2Intensity flags 4
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Intensity flags 0
+  ApiSetFlags light2Intensity flags 0
+  ApiGetFlags light2Position flags 4
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Target flags 4
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Cone flags 4
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Falloff flags 4
+  ApiGetValue light2Kind int 1
+  < InstanceChanged light2Kind reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed light2Color OfxParamPropEnabled: int:0 -> int:1
+  changed light2Intensity OfxParamPropEnabled: int:0 -> int:1
+  changed light2Kind value: 0 -> 1
+# edit light2Color = spec
+# edit light2Intensity = spec
+# edit light2Position = spec
+# edit light2Target = spec
+# edit light2Cone = spec
+# edit light2Falloff = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save
+  host OfxActionSyncPrivateData
+  > SyncPrivateData
+  ApiGetFlags light1Color flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Intensity flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Position flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Target flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Cone flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Falloff flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light2Color flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Intensity flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Position flags 4
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Target flags 4
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Cone flags 4
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Falloff flags 4
+  ApiGetValue light2Kind int 1
+  < SyncPrivateData
+  sync OK
+# destroy = spec
+# open saved project
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetFlags light1Color flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Intensity flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Position flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Position flags 4
+  ApiSetFlags light1Position flags 4
+  ApiGetFlags light1Target flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Target flags 4
+  ApiSetFlags light1Target flags 4
+  ApiGetFlags light1Cone flags 0
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Cone flags 4
+  ApiSetFlags light1Cone flags 4
+  ApiGetFlags light1Falloff flags 0
+  ApiGetValue light1Kind int 1
+  ApiSetFlagsPre light1Falloff flags 4
+  ApiSetFlags light1Falloff flags 4
+  ApiGetFlags light2Color flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Intensity flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Position flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Position flags 4
+  ApiSetFlags light2Position flags 4
+  ApiGetFlags light2Target flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Target flags 4
+  ApiSetFlags light2Target flags 4
+  ApiGetFlags light2Cone flags 0
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Cone flags 4
+  ApiSetFlags light2Cone flags 4
+  ApiGetFlags light2Falloff flags 0
+  ApiGetValue light2Kind int 1
+  ApiSetFlagsPre light2Falloff flags 4
+  ApiSetFlags light2Falloff flags 4
+  < CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  changed light1Cone OfxParamPropEnabled: int:1 -> int:0
+  changed light1Falloff OfxParamPropEnabled: int:1 -> int:0
+  changed light1Position OfxParamPropEnabled: int:1 -> int:0
+  changed light1Target OfxParamPropEnabled: int:1 -> int:0
+  changed light2Cone OfxParamPropEnabled: int:1 -> int:0
+  changed light2Falloff OfxParamPropEnabled: int:1 -> int:0
+  changed light2Position OfxParamPropEnabled: int:1 -> int:0
+  changed light2Target OfxParamPropEnabled: int:1 -> int:0
+# render opened project = spec
+# save opened project
+  host OfxActionSyncPrivateData
+  > SyncPrivateData
+  ApiGetFlags light1Color flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Intensity flags 0
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Position flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Target flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Cone flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light1Falloff flags 4
+  ApiGetValue light1Kind int 1
+  ApiGetFlags light2Color flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Intensity flags 0
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Position flags 4
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Target flags 4
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Cone flags 4
+  ApiGetValue light2Kind int 1
+  ApiGetFlags light2Falloff flags 4
+  ApiGetValue light2Kind int 1
+  < SyncPrivateData
+  sync OK
+# close opened project = spec
+# unload = spec
+@@ profile natron
+# plug-in = spec
+# load = spec
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order
+  camera
+  cameraPosition
+  cameraTarget
+  cameraRoll
+  cameraFocalLength
+  cameraNear
+  cameraFar
+  light1
+  light1Kind
+  light1Color
+  light1Intensity
+  light1Position
+  light1Target
+  light1Cone
+  light1Falloff
+  light2
+  light2Kind
+  light2Color
+  light2Intensity
+  light2Position
+  light2Target
+  light2Cone
+  light2Falloff
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter camera = spec
+# Filter parameter cameraPosition = spec
+# Filter parameter cameraTarget = spec
+# Filter parameter cameraRoll = spec
+# Filter parameter cameraFocalLength = spec
+# Filter parameter cameraNear = spec
+# Filter parameter cameraFar = spec
+# Filter parameter light1 = spec
+# Filter parameter light1Kind = spec
+# Filter parameter light1Color = spec
+# Filter parameter light1Intensity = spec
+# Filter parameter light1Position = spec
+# Filter parameter light1Target = spec
+# Filter parameter light1Cone = spec
+# Filter parameter light1Falloff = spec
+# Filter parameter light2 = spec
+# Filter parameter light2Kind = spec
+# Filter parameter light2Color = spec
+# Filter parameter light2Intensity = spec
+# Filter parameter light2Position = spec
+# Filter parameter light2Target = spec
+# Filter parameter light2Cone = spec
+# Filter parameter light2Falloff = spec
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "camera" "light1" "light2" "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline Space"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# edit cameraPosition = spec
+# edit cameraTarget = spec
+# edit cameraRoll = spec
+# edit cameraFocalLength = spec
+# edit cameraNear = spec
+# edit cameraFar = spec
+# edit light1Kind = spec
+# edit light1Color = spec
+# edit light1Intensity = spec
+# edit light1Position = spec
+# edit light1Target = spec
+# edit light1Cone = spec
+# edit light1Falloff = spec
+# edit light2Kind = spec
+# edit light2Color = spec
+# edit light2Intensity = spec
+# edit light2Position = spec
+# edit light2Target = spec
+# edit light2Cone = spec
+# edit light2Falloff = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec

@@ -1,7 +1,7 @@
 # OfxGrip Layering
 
-Date: 2026-12-23. Status: draft for the developer's review. No code follows this document yet.
-`Docs/Architecture.md` describes the code as it is today.
+Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Step 1 of section 9, the baseline,
+is under way. No layer has moved. `Docs/Architecture.md` describes the code as it is today.
 
 ## 1. Purpose
 
@@ -26,40 +26,39 @@ adapter on top of it.
  ─────────────────────────────────────────────────────────────────────
   ofx/   the native framework, and what an OpenFX author uses
     archetypes   filter, generator, transition, retimer, transform,
-                 multi-plane, kernel, inference
-    blocks       mask and mix, premultiply, channels, generator extent,
-                 shutter, transform parameters, license gate
+                 multi-plane, kernel, inference, space
+    features     licensing, scene, physics bake, analysis, versioning,
+                 visibility, localization, About, Debug
+    components   the mechanism features and blocks are built on
     interact     overlays, custom parameter interfaces
     effect       descriptor, contexts, clips, parameters, instance, render
-    ext/<host>   resolve, nuke, natron, vegas
+    ext/<host>   resolve, nuke, natron
     host         profile, quirks
     api          suites, properties, actions
  ─────────────────────────────────────────────────────────────────────
-  core/ · gpu/ · inference/   host-neutral tools (GripTruck candidates)
+  tools   core/ · gpu/ · inference/ · mac/      stores   licensing/
+          host-neutral (GripTruck candidates)            fxfactory, storekit
 ```
 
 Rules:
 
 - A layer includes only the layers below it.
-- `core/`, `gpu/`, and `inference/` include no OpenFX header and hold no FxGrip or After Effects
-  model.
+- The tools include no OpenFX header and hold no FxGrip or After Effects model.
+- A store provider includes only the tools. One registration unit, linked by default, includes the
+  store providers and registers them (D-010).
 - An adapter uses only the public `ofx/` API. An adapter that needs a private path shows a gap in
   `ofx/`, and the gap is fixed there.
 - The two adapters never include each other.
-- An adapter never includes or links the library it is named for. FxGrip is Objective-C for macOS
-  only, and AEGrip builds on Adobe headers marked confidential. OfxGrip 1.x stays self-contained.
 
 Where a type belongs:
 
-| Its documentation cites | Layer |
+| The type | Layer |
 | --- | --- |
-| No host API | `core/`, `gpu/`, `inference/` |
-| The OpenFX specification, a host vendor's extension, or a quirk ID | `ofx/` |
-| FxGrip or FxPlug | `adapters/fxgrip/` |
-| AEGrip, After Effects, or Premiere | `adapters/aegrip/` |
-
-`core/` keeps its name. The FxGrip model moves out of it, so the later GripTruck extraction still
-lifts the folder whole.
+| Works without any host | Tools |
+| Is defined by the OpenFX specification, a host vendor's extension, or a quirk ID | `ofx/` |
+| Is a feature an OpenFX author wants, whichever library had it first | `ofx/features` |
+| Exists to match FxGrip's way of declaring or observing an effect | `adapters/fxgrip` |
+| Exists to match AEGrip's way of declaring or observing an effect | `adapters/aegrip` |
 
 ## 3. The native layer
 
@@ -79,62 +78,138 @@ A rejected property write is recorded, as `LoweringReport` does today.
 
 ### 3.2 `ofx/effect`
 
-- **Identity.** An OpenFX parameter and clip is identified by its name. Native code uses the name
-  or a typed handle that the descriptor returns. Numeric IDs belong to the adapters.
-- **Description per context.** `ContextDescriptor` describes one context. It supplies the clips and
-  parameters the specification requires. Every context also has the `Output` clip:
+**Identity.** The host knows an OpenFX parameter by its name, and native code uses the name or a
+typed handle. The handle carries a `ParameterId`, because the render snapshot, the overlays, and
+the kernel tools are keyed by one.
 
-  | Context | Supplied |
-  | --- | --- |
-  | Filter | `Source` |
-  | Generator | No clip. The author may declare optional ones |
-  | Transition | `SourceFrom`, `SourceTo`, the `Transition` parameter |
-  | Retimer | `Source`, the `SourceTime` parameter |
-  | Paint | `Source`, and `Brush` with the Alpha component only |
-  | General | None. The author declares the clips |
+- The author declares an ID → the framework uses it.
+- The author declares none → the framework assigns one per name when the plug-in is described. The
+  same name has the same ID in every context and instance.
+- Assigned IDs start at 0x80000000. A native effect that declares an ID in that range is rejected,
+  so an ID declared in a later context cannot collide with one already assigned.
+- The native descriptor rejects a duplicate ID, and an ID from 9991 to 9999. The framework holds
+  that range for its own parameters. Only 9991 (channel) and 9995 (meta) belong to the FxGrip
+  adapter.
+- An assigned ID is never written to a project or a file. Native persisted data is keyed by name.
+- The adapters require declared IDs for every parameter, so nothing is assigned and an existing
+  plug-in keeps any ID it has. FxGrip's saved data keeps using them.
 
-  The host controls `Transition` and `SourceTime`, so the framework offers them for reading only.
-  In every context except General, a clip the author adds must be optional, and the descriptor
-  rejects one that is not.
+D-002 stays as written for declared IDs. A snapshot that uses assigned IDs is valid only in the
+process that built it.
 
-- **Clips.** Components, bit depths, and pixel aspects per clip, optional and mask clips, temporal
-  access, planes and views where the host has them.
-- **Parameters.** Every OpenFX type under its OpenFX name: Double, Double2D, Double3D, Integer,
-  Integer2D, Integer3D, RGB, RGBA, Boolean, Choice, StrChoice, String with its modes, Bytes,
-  Custom, Parametric, PushButton, Group, Page. Double types, default coordinate systems, and pages
-  are the author's to set.
-- **Instance.** `ImageEffect` has one hook per action: region of definition, regions of interest,
-  frames needed, identity, clip preferences, time domain, output colourspace, instance edit, and
-  sequence render.
-- **Render.** `RenderContext` and the immutable render snapshot stay native. D-002 and D-003 apply
-  to every effect.
-- **State.** The hidden `ofxgrip_state` parameter and its keyed blobs stay native.
+**Description per context.** `ContextDescriptor` describes one context. It supplies the clips and
+parameters the specification requires. Every context also has the `Output` clip:
 
-### 3.3 `ofx/ext/<host>`
+| Context | Supplied |
+| --- | --- |
+| Filter | `Source` |
+| Generator | No input clip |
+| Transition | `SourceFrom`, `SourceTo`, the `Transition` parameter |
+| Retimer | `Source`, the `SourceTime` parameter |
+| Paint | `Source`, and `Brush` with the Alpha component only |
+| General | None. The author declares the clips |
+
+- The host controls `Transition` and `SourceTime`, so the framework offers them for reading only.
+- In every context except General, a clip the author adds must be optional. The descriptor rejects
+  one that is not.
+
+**Clips.** Components, bit depths, and pixel aspects per clip, optional and mask clips, temporal
+access, field order, and planes and views where the host has them.
+
+**Parameters.** Every OpenFX type under its OpenFX name: Double, Double2D, Double3D, Integer,
+Integer2D, Integer3D, RGB, RGBA, Boolean, Choice, StrChoice, String with its modes, Bytes, Custom,
+Parametric, PushButton, Group, Page. Double types, default coordinate systems, and pages are the
+author's to set.
+
+**Parameter observers.** `ParamSet` accepts observers, and an effect with none pays nothing:
+
+- Before a write of a value, label, flag, option, or range, an observer may change what is written,
+  reject the write, or answer in place of the host.
+- After a write, an observer sees the result.
+- After a read of a value, label, or flag, an observer may replace the result.
+
+The FxGrip adapter posts its API-traffic events from an observer, so a read or write by a native
+feature is still seen on the bus.
+
+**Instance.** `ImageEffect` has one hook per action:
+
+- Lifetime: create, destroy, sync private data, purge caches, instance edit.
+- Change: begin, changed with its reason, end.
+- Geometry and time: region of definition, regions of interest, frames needed, time domain,
+  identity.
+- Format: clip preferences, output colourspace.
+- Render: sequence begin, render, sequence end.
+- Graphics context: OpenGL attached and detached.
+- Resolve's dialog action reaches the effect through the `resolve` module.
+
+**Render.** `RenderContext` and the immutable snapshot stay native, with render scale, tiles, and
+field handled there. D-002 and D-003 apply to every effect. The dispatcher applies the license
+watermark after `render()`.
+
+**State.** The hidden `ofxgrip_state` parameter and its keyed blobs stay native.
+
+### 3.3 `ofx/components`
+
+A component is a part of an effect with its own lifecycle. It replaces the extension bus as the
+way the native layer is built.
+
+- It declares parameters and clips when a context is described.
+- It has hooks for create, destroy, changed, sync, and snapshot building.
+- It reads and writes its own blob in `ofxgrip_state`.
+- It may supply an overlay and a pixel or kernel stage.
+- Each hook runs in a stated order, by priority. The framework's features keep today's priorities.
+- The author's hook has one defined place per action. On create and on change it runs after the
+  components. For the geometry actions and render it runs first, and components may replace its
+  answer.
+
+Features and blocks are both components. A feature is installed by the framework or by a setting. A
+block is installed by the author, and has a typed reader. `MaskMix` comes first: Resolve reports a
+mask clip as always connected (Q-RESOLVE-002), and the block holds that rule in one place. The
+others are premultiply, channels, generator extent, shutter, and transform parameters.
+
+### 3.4 `ofx/features`
+
+| Feature | What is native |
+| --- | --- |
+| Licensing | The `ofxgrip_licensed` and `ofxgrip_licensing` parameters, the menu, the license state in the snapshot, the debug override, and the watermark. The dispatcher applies the watermark, and a frame type with no watermark path fails the render (D-010). An author cannot leave it out |
+| Scene | The camera and light parameters and their capture into the snapshot. On Nuke, the camera extension is a second source |
+| Physics bake | The bake pass and its stored frames |
+| Analysis | The analysis pass, and object tracking over it |
+| Versioning | The stored version record and the migration hook |
+| Visibility | The rules that hide and disable parameters |
+| Localization | The string tables, applied at describe and through a parameter observer that localizes writes and restores keys on reads |
+| About, Debug, instance tracking | The menus and the live-instance list |
+
+Space is not specific to Final Cut Pro. Its parts go where their dependencies put them:
+
+| Part | Layer |
+| --- | --- |
+| Math, motion, particles, fast multipole method, interaction field, simulation store | Tools, `core/` |
+| Scene model, engine interface, CPU engine | Tools, `core/` |
+| Slang scene renderer (`KernelScene`) | Tools, `gpu/` |
+| SceneKit engine | Tools, the Mac module, behind the engine interface |
+| `SceneExtension`, `PhysicsBakeExtension` | `ofx/features` |
+| `SpaceEffect` | `ofx/archetypes` |
+
+### 3.5 `ofx/ext/<host>`
 
 This is OfxGrip's counterpart to FxGrip's FCPXML and workflow extensions. OpenFX defines no
 interchange format and no companion process, so the material is per host.
 
 | Module | In the effect API | Outside the effect API |
 | --- | --- | --- |
-| `resolve` | Page, source path and frame, eye, no spatial awareness, StrChoice, planar images | The nudge script, the stated timeline size, the scripting bridge (D-007) |
+| `resolve` | Page, source path and frame, eye, no spatial awareness, planar images, the dialog action | The nudge script, the stated timeline size, the scripting bridge (D-007) |
 | `nuke` | Planes, views, transform concatenation, layout hints, camera | — |
 | `natron` | Dynamic choices, custom planes, host masking and mixing, native overlay handles | — |
-| `vegas` | Stereo, keyframe and progress suites, BGRA frames, render quality | — |
 
-Each module has its own probe and its own interface. No host extension adds a virtual function to
-`ImageEffect`. A capability absent from the host reads as unavailable.
+- Each module has its own probe and its own interface, and adds no virtual function to
+  `ImageEffect`. A capability absent from the host reads as unavailable.
+- The vendored OpenFX headers hold no vendor constants. Each module declares the ones it uses, as
+  `ResolveExtensions` does today (D-001).
+- A host whose differences are quirks only, such as Fusion or Catalyst, has a profile and no module.
+- Vegas Pro gets a profile and no module in 1.0.
 
-### 3.4 `ofx/blocks` and `ofx/archetypes`
-
-A block is a reusable part of an effect: its parameters, its clips, a typed reader, and optionally
-an overlay and a pixel or kernel stage. An archetype is an effect base that installs blocks and
-asks the author for one narrow hook.
-
-`MaskMix` comes first. Resolve reports a mask clip as always connected (Q-RESOLVE-002), and the
-block holds that rule in one place.
-
-### 3.5 Shape for an author
+### 3.6 Shape for an author
 
 The names below illustrate the target. They are not final.
 
@@ -151,150 +226,214 @@ class Soften final : public ofxgrip::Filter {
 };
 ```
 
-## 4. The FxGrip adapter
+## 4. What an adapter is
 
-`adapters/fxgrip` holds the FxGrip port. An FxGrip author finds the same concepts, and
-`Docs/Parity.md` stays the matrix that measures it. The 1:1 port continues here.
+An adapter is a set of C++ headers in this repository that lets an author who knows a sibling
+library write an OpenFX effect with that library's concepts and names. Its types live in
+`ofxgrip::fxgrip` or `ofxgrip::aegrip`.
+
+- It is implemented on the public `ofx/` API.
+- It never includes or links the sibling library. FxGrip is Objective-C for macOS only, and AEGrip
+  builds on Adobe headers marked confidential. OfxGrip 1.x stays self-contained.
+- It promises the same concepts and the same saved formats. It does not promise that a sibling's
+  source file compiles unchanged.
+- One effect source for every host is OpenGrip's job.
+
+## 5. The FxGrip adapter
+
+`adapters/fxgrip` holds what is FxGrip's own way of declaring and observing an effect:
 
 | Subject | Files today |
 | --- | --- |
-| Effect base | `Effect` with its framework extensions, derived from the native `ImageEffect` |
-| Manifest | `Manifest`, `ManifestJson`, `Flags`, `Rules`, `Divider`, the lowering in `Descriptor` |
-| Extension bus | `Events`, `Extension`, `ParameterExtension` |
-| Services | `HostServices`, the ID-based half of `OfxHostServices` |
-| Parameter model | `Parameters`, `MetaManager`, `MetaExtension`, `VisibilityExtension`, `VersioningExtension` |
-| Presets | `Preset`, `Presets` |
-| Menus and diagnostics | `About`, `Debug`, `I18n`, `InstanceTracker`, `Regression`, `Telemetry` |
-| Analysis | `AnalysisExtension`, `ObjectTrackerAnalysis` |
-| On-screen control options | `OverlayPoint` |
-| Space | `SceneExtension`, `PhysicsBakeExtension`, `SpaceEffect` |
-| Companion presets | `ChannelRelay` |
-| Licensing menu and status parameter | `LicensingExtension` |
+| Effect base | `Effect`, derived from the native `ImageEffect` |
+| Manifest | `Manifest`, `ManifestJson`, `Flags`, `Divider`, `Regression`, and the lowering in `Descriptor` |
+| Event bus | `Events`, `Extension`, `ParameterExtension`, `Telemetry` |
+| ID-based services | `HostServices` and `Parameters`, the ID-based half of `OfxHostServices` |
+| Tags and meta | `MetaManager`, `MetaExtension` |
+| Presets | `Preset`, `Presets`, `ChannelRelay` |
+| Point control options | `OverlayPoint` |
 
-The adapter maps each numeric `ParameterId` to a native parameter name. Its parameter service
-wraps the native one and posts the API-traffic events, so a native effect carries no bus.
+- **Bus.** The adapter registers a native component at each priority its extensions use, and one
+  parameter observer. They post FxGrip's events in today's order, with the adapter's extensions
+  interleaved with the native features. An existing `Extension` runs unchanged.
+- **Manifest and contexts.** An effect has one manifest. The adapter answers
+  `describe(ContextDescriptor&)` by lowering that manifest in each context, as today. The native
+  descriptor adds what the context requires.
+- **Features.** A manifest key such as `scene`, `physicsBake`, or `licensing.provider` installs the
+  native feature. The feature keeps its reserved ID.
 
-## 5. The AEGrip adapter
+The port of FxGrip stays 1:1, and `Docs/Parity.md` stays the matrix that measures it. A ported
+feature goes into the tools or `ofx/features`, and its manifest key and events go into the adapter.
 
-`adapters/aegrip` gives an AEGrip author the same concepts on OpenFX. AEGrip has no code yet, so
-this section fixes the scope and the landing points. The API follows AEGrip's own public headers.
+## 6. The AEGrip adapter
 
-| After Effects concept | Lands on |
-| --- | --- |
-| Command selectors | The typed actions |
-| Parameters with stable disk IDs | Native parameters, with the ID in the name map |
-| Popup, topic, point, 3D point | Choice, Group, Double2D, Double3D |
-| Layer parameter | An optional clip |
-| Arbitrary data | A Custom parameter with the interpolation callback |
-| Parameter checkout at a time | A timed read in the render snapshot |
-| Sequence data, flat and unflat | The keyed blobs in `ofxgrip_state` |
-| Smart pre-render | Regions of interest, frames needed, and region of definition |
-| Smart render | `render` with a `RenderContext` |
-| Multi-frame rendering | The fully-safe thread declaration (D-003) |
-| Parameter interface updates | The Secret and Enabled properties, labels, options |
-| Custom interface drawing | The overlay parts over the draw suite |
-| GPU device setup and render | The GPU paths and the kernel engine |
+AEGrip has no code yet, and the Adobe SDK is not on the development Mac. This section sets the
+scope and the rules. The mapping below is illustrative. It comes from research notes and needs a
+check against the SDK.
+
+| Concept | Host | Likely landing point |
+| --- | --- | --- |
+| Command selectors | AE, Premiere software path | The typed actions |
+| Parameters with disk IDs | Both | Native parameters with declared IDs |
+| Popup | Both | Choice. AE counts from 1 |
+| Point | Both | Double2D. AE measures pixels from the top left |
+| Layer parameter | AE | An optional clip. Resolve's Edit and Color pages cannot connect one |
+| Arbitrary data | AE | Custom holding the flattened bytes as text, with the interpolation callback |
+| Sequence data | Both | Keyed blobs in `ofxgrip_state`. Every blob is flat, and render never writes one |
+| Smart pre-render and render | AE | Region of interest, frames needed, and region of definition, then `render` |
+| Parameter checkout at another time | AE | A timed value captured in the snapshot, declared before render |
+| Drawing in the composition window | AE | The overlay parts |
+| Drawing in the effect controls | AE | A custom parameter interact, where the host has them (Q-RESOLVE-019) |
+| GPU filter entry | Premiere | The kernel engine. Premiere reads its parameters by index only |
+
+Reported at describe as unsupported: comparing, printing, and scanning arbitrary data, flags that
+change per frame, and audio.
 
 Rules:
 
-- The adapter contains no Adobe header, type name, or constant copied from one.
-- A concept without an OpenFX form is reported at describe, as an omitted parameter is today.
-- Work starts when AEGrip publishes its 0.1 API.
+- The adapter contains no Adobe header, and no type name or constant copied from one.
+- Pre-render is one negotiation per request in After Effects and three separate actions in OpenFX.
+  The adapter offers the three-part form.
+- Channel order, pixel ranges, and 16-bit white differ from OpenFX. The adapter presents OpenFX's
+  values.
+- Work starts when AEGrip has a public 0.1 API.
 
-## 6. Where today's code goes
+## 7. Where today's code goes
 
-A script read the direct includes of the 118 public headers and their same-named sources on
-2026-12-23, including the uncommitted licensing files. The assignment is per file, so the splits
-below move some lines from the adapter and native rows to the tools.
+The table sorts the 118 public C++ headers and their same-named sources at commit `69694d1`.
 
 | Layer | Headers | Lines |
 | --- | --- | --- |
-| Tools (`core/`, `gpu/`, `inference/`) | 64 | about 26,800 |
-| Native (`ofx/`) | 21 | about 9,600 |
-| FxGrip adapter | 33 | about 14,800 |
+| Tools | 65 | about 27,900 |
+| Stores | 3 | about 1,500 |
+| Native, `ofx/` without features | 22 | about 9,900 |
+| Native, features | 11 | about 3,400 |
+| FxGrip adapter | 17 | about 8,600 |
 
-40 includes point from a lower layer to a higher one. Six are in five tool files:
+67 direct includes point from a lower layer to a higher one: 9 in the tools, 2 in the stores, 34 in
+the native layer, and 22 in the features. The count is a lower bound. A file that reaches the
+manifest through `Effect.hpp` does not appear in it. The table leaves out about 4,700 lines with no
+same-named public header, mainly the C contract, the Mac module, and the fast multipole sources.
+
+### 7.1 Tools
 
 | File | Reaches up to | Change |
 | --- | --- | --- |
+| `HostServices` (the source of several) | — | Split `ThreadingService`, `LogService`, and `PathService` into a tools header |
+| `KernelEngine` | `HostServices` | Include the new header |
 | `KernelCatalog` | `Capabilities` in `Manifest` | Return a plain set of GPU paths |
-| `KernelMetadata` | `ParameterSpec`, `ManifestJson` | Produce a neutral kernel-parameter record. The native `KernelEffect` and the adapter each lower it |
-| `KernelEngine` | `ThreadingService` in `HostServices` | Move the threading, log, and path services to `core/` |
-| `Scene` | `RenderSnapshot` | Move the read from a snapshot to the adapter |
+| `KernelMetadata` | `ParameterSpec`, `ManifestJson` | Produce a neutral kernel-parameter record. The native kernel archetype and the adapter each lower it. The D-009 contract does not change |
+| `Scene` | `RenderSnapshot` | Move the read from a snapshot to the scene feature |
 | `InstanceChannel` | `Preset` | Carry opaque bytes. The adapter encodes the preset |
+| `Licensing` | `Manifest`, `Extension` | Split the status, entitlement, provider interface, and registry into a tools header |
+| `LicensingProviders` | The two store providers | Move their registration to the store registration unit. Naming a provider in `licensing.provider` keeps working, from C and Rust too |
+| `FxFactoryRuntime`, `StoreKitSignature`, `StoreKitLauncher` in the Mac module | The store headers | Move them to the stores |
 
-The other 34 are in six native files:
+### 7.2 Native
 
-| File | Includes | Change |
-| --- | --- | --- |
-| `Effect` | 20 | Split into the native `ImageEffect` and the adapter's `Effect` |
-| `Descriptor` | 7 | Split into the native descriptors and the adapter's manifest lowering |
-| `OfxHostServices` | 4 | Split into native objects and the adapter's services |
-| `Actions`, `Analysis`, `ChannelNudge` | 1 each | Move the shared type down or the dependent part up |
+| File | Change |
+| --- | --- |
+| `Plugin` | The dispatcher is the largest hidden dependency: about 50 lines name the manifest and about 40 name the bus, an event, or an extension. It calls native hooks and components after the split |
+| `Effect` | Split into the native `ImageEffect` and the adapter's `Effect` |
+| `Descriptor` | Split into the native descriptors and the adapter's manifest lowering |
+| `OfxHostServices` | Split into native objects and the adapter's services |
+| `KernelEffect` | Derive from `ImageEffect`, and take its parameters from the kernel-parameter record |
+| `InferenceEffect`, `InferenceGenerator`, `InferenceVideoEffect` | Derive from `ImageEffect` |
+| `Interact` | Keep the ID-keyed overlay values. Take the IDs from native handles |
+| `RenderWatermark` | Include the render context without `Effect` |
+| `SpaceEffect` | Derive from the native kernel archetype |
+| `Actions`, `Analysis`, `ChannelNudge` | Move one shared type down or the dependent part up |
 
-`Licensing` splits. The status, entitlement, provider interface, registry, and providers contain no
-host concept and go to `core/`. The native `LicenseGate` block applies the watermark. The menu and
-the mirrored parameter stay in the FxGrip adapter.
+### 7.3 Features
 
-## 7. What must not change
+Each of the 11 features is an `Extension` or depends on one today, except object tracking, which
+depends on the services. Each becomes a component. This is the second largest piece of work after
+`Effect` and `Plugin`.
+
+## 8. What must not change
 
 A project saved with an OfxGrip plug-in opens after the change with the same result. These are
 fixed:
 
 - The plug-in identifiers, major versions, and deprecated majors.
 - Every parameter and clip name, including the reserved `ofxgrip_*` names.
-- The codecs of `ofxgrip_state`, the snapshot, and the `.fxpreset` file.
+- The format of `ofxgrip_state` and of each blob in it. The tags and meta blob holds numeric IDs.
+- The `.fxpreset` format, which holds numeric IDs.
+- The text formats of custom parameter values, such as curves, gradients, and paths.
 - The C contract. It describes the manifest-based effect, so it binds to the FxGrip adapter and
   keeps every function. The Rust crate follows it.
 
-`ofxgrip::Effect` and the moved headers keep forwarding names for one minor release.
+The snapshot codec is not in this list. Nothing outside the tests encodes a snapshot today.
 
-## 8. Sequence
+`ofxgrip::Effect` and the moved names stay available for one minor release. A forwarding header
+stays at each old path, because the adapter and feature headers live under `ofxgrip/core/` today. A
+plug-in that forward-declares a moved class must include the header instead.
+
+## 9. Sequence
 
 Each step ends with the Full Check and leaves every sample working.
 
 | # | Step | Done when |
 | --- | --- | --- |
-| 1 | Fix the context gaps in today's code: clips per context, the `Transition` and `SourceTime` parameters, declared clips in the generator context | The mini host renders a transition and a retimer |
-| 2 | Remove the six upward includes from the tools | A build check fails on any include that points up from `core/`, `gpu/`, or `inference/` |
-| 3 | Build `ofx/api` and `ofx/effect` beside the current adapter | A native test plug-in loads and renders in the mini host and in Resolve |
-| 4 | Rebase the current adapter onto the native layer and move it to `adapters/fxgrip` | The descriptors of `Gain`, `Spot`, `Checker`, and `HostDump` match a dump taken before the step, saved state loads, and the include check covers every layer |
-| 5 | Add `ofx/ext`, starting with Resolve | Resolve behavior is reached only through its module |
-| 6 | Add the blocks and archetypes, `MaskMix` first | One sample per archetype |
+| 1 | Record a baseline with a set of test plug-ins that covers every parameter type, every feature, and the kernel, inference, and Space bases. Under every mini-host profile, record the descriptor properties, the event order of a scripted session, and the pixels of rendered frames. Record saved state strings and presets, and one Resolve project with its parameter values and a rendered frame | Tests compare the mini-host records. The Resolve comparison is a written manual check |
+| 2 | Fix the context gaps in today's code: clips per context, the `Transition` and `SourceTime` parameters, declared clips in the generator context. Add the retimer and paint contexts to the mini host | The mini host renders a transition, a retimer, and a paint effect. The baseline changes only where this step says so |
+| 3 | Split the tools and the stores (section 7.1) | A build check fails on any include that points up from the tools or the stores, Mac sources included |
+| 4 | Build `ofx/api`, `ofx/effect`, `ofx/components`, the Resolve module, and a native entry point and dispatcher beside the current code | A native test plug-in loads and renders in the mini host and in Resolve |
+| 5a | Move today's dispatcher onto components, with the event bus as a component | The baseline matches |
+| 5b | Move the features, one per change | The baseline matches after each |
+| 5c | Rebase `Effect` as the FxGrip adapter, move the headers, and remove the old dispatcher | The baseline matches, the Resolve project loads, and the include check covers every layer |
+| 6 | Add the blocks and archetypes, `MaskMix` first, then the Nuke and Natron modules | One sample per archetype |
 | 7 | Add the AEGrip adapter | AEGrip 0.1 has a public API, and one AEGrip example runs on OpenFX |
 
-Step 1 changes behavior and depends on no other step.
+The parity work edits the same files:
 
-The registry records that Resolve 21.1.1 free lacks several of the native features, parametric
-parameters and custom parameter interfaces among them (Q-RESOLVE-018, -019, -022). Those are tested
-in the mini host, then in Natron or Nuke.
+- Steps 1 and 4 can run beside it.
+- Step 2 edits `Descriptor` and `Plugin`. Step 3 edits the licensing files. Each starts when no
+  session has uncommitted work in those files.
+- Steps 5a and 5c each land as one coordinated change while the parity work is paused. Step 5b
+  pauses only work on the feature that moves.
+- Until step 5b, new parity code follows the table in section 2: the feature in one file, its
+  manifest key and events in another.
 
-## 9. Samples
+The registry records that Resolve 21.1.1 free lacks parametric parameters and custom parameter
+interfaces (Q-RESOLVE-022, -019). Those are tested in the mini host, then in Natron or Nuke.
+
+## 10. Samples
 
 Samples move to `OfxGrip-Examples`: `Gain`, `Checker`, `Spot`, and the Rust `gain-rs`. New native
-samples start there. The integration tests load `Gain`, `Checker`, and `Spot` today, so OfxGrip
-keeps small test plug-ins of its own before they move. `HostDump` is a probe and stays.
+samples start there. The integration tests load all four today. The test
+plug-ins from step 1 replace them in the tests before they move. A small Rust test crate replaces
+`gain-rs` in the Rust bundle test. `HostDump` is a probe and stays.
 
-## 10. Relation to the other repositories
+## 11. Relation to the other repositories
 
-- **OpenGrip.** An adapter gives one sibling's vocabulary on this host. OpenGrip is the common
-  contract, and its `opengrip::ofx` adapter builds on the native `ofx/` API.
-- **GripTruck.** It is extracted from `core/`, `gpu/`, and `inference/` once AEGrip has a second
-  implementation (host libraries plan, decision 14).
-- **AEGrip.** It may copy the tools. Its public API starts from After Effects and Premiere, and the
-  FxGrip model reaches it through its own FxGrip adapter.
-- **FxGrip.** Its adapters for OfxGrip and AEGrip are planned in its own repository.
+- **OpenGrip.** Its `opengrip::ofx` adapter builds on the native `ofx/` API. Its C contract is a
+  reason to add a native C interface to OfxGrip later.
+- **GripTruck.** It is extracted from the tools once AEGrip has a second implementation (host
+  libraries plan, decision 14).
+- **AEGrip.** It may copy the tools after step 3. Its public API starts from After Effects and
+  Premiere, and the FxGrip model reaches it through its own FxGrip adapter.
+- **FxGrip.** Its adapters for OfxGrip and AEGrip are vocabulary on FxPlug, in its own repository.
 
-## 11. Questions for the developer
+## 12. Decisions
 
-| # | Question | Recommendation |
-| --- | --- | --- |
-| 1 | Is Space part of the native layer or the FxGrip adapter? | The adapter. Its math and engines are tools |
-| 2 | Does a native effect get licensing without the FxGrip adapter? | Yes, through `LicenseGate` |
-| 3 | Does the native layer get its own C and Rust interface? | Yes, after step 4, as an addition |
-| 4 | Is Vegas in scope for 1.0? | No. Reserve the module and build Resolve, Nuke, and Natron |
+Decided by the developer on 2026-12-24:
 
-## 12. Documents that change on approval
+- Space is not specific to Final Cut Pro, so it is not in the FxGrip adapter.
+- Licensing is native.
+- Native C and Rust interfaces come later.
+- An adapter promises a sibling's concepts and saved formats. It does not promise that a sibling's
+  source compiles unchanged.
+- FxGrip still runs only on FxPlug (decision 3 of the host libraries plan). Its adapters add
+  vocabulary.
+- AEGrip resumes after step 3, so it copies clean tools.
+- Presets and tags stay in the FxGrip adapter as an exception to the feature rule. They depend on
+  FxFactory's format and numeric IDs.
+- Vegas Pro is not in scope for 1.0.
+- Natron is the live host for what Resolve lacks. Step 6 needs it.
 
+## 13. Documents that change with the code
+
+Each changes in the step that changes what it describes:
 `AGENTS.md` (structure and layering rules), `Docs/Architecture.md`, `Docs/Plan.md` (sections 1, 2,
 and 4), and `Docs/Parity.md` (the row that marks the versioned API wrappers as Replaced).

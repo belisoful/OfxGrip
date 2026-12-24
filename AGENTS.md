@@ -158,6 +158,10 @@ paraphrase their code. The official OpenFX headers are a separate case.
 - `tests/core/`, `tests/ofx/`, `tests/gpu/`, `tests/inference/`, `tests/c/`, `tests/integration/` — GoogleTest. Test files mirror
   the header they cover: `ManifestTests.cpp` covers `Manifest.hpp`. `tests/core/FakeServices.hpp`
   holds the in-memory host services the host-free tests share.
+- `tests/baseline/` — the baseline of `Docs/Layering.md` step 1: test plug-ins, their records under
+  every host profile (`records/`), and saved projects (`projects/`). A change in a record is a
+  change in behavior; `Docs/Testing.md` says when to record again. A saved project is never
+  rewritten.
 - `cmake/` — `OfxGripPlugin.cmake` (bundle layout, `Info.plist`), `OfxGripKernels.cmake`
   (`ofxgrip_add_kernels`: checked-in slangc outputs embedded through `KernelAdapter.cpp.in`),
   sanitizer and coverage helpers.

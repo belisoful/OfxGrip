@@ -1,0 +1,8 @@
+doubled numbers 4
+replaced numbers 0.75
+guarded text YWNjZXB0
+identity numbers 0
+center numbers 8.25 4.25
+radius numbers 2.2360679774997898
+ofxgrip_colorspace numbers 0
+ofxgrip_state text T0dTVDE6RHdCdlpuaG5jbWx3TG5abGNuTnBiMjRXQUFBQVQwZFdVZ0VBQVFBQUFBRUFBQUFDQUFBQUF3QUFBQT09

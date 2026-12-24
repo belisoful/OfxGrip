@@ -1,0 +1,478 @@
+@@ profile spec
+# plug-in
+  identifier com.belisoful.ofxgrip.baseline.InferenceVideo
+  version 1.2
+  slots 1
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite OfxDialogSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe
+  host OfxActionDescribe
+  AddParameters 0 parameters
+  Describe filter
+  host OfxImageEffectActionDescribeInContext
+  DescribeInContext filter
+  ApiParameterAddPre ofxgrip_state
+  ApiParameterAdd ofxgrip_state
+  describe OK
+# descriptor
+  OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
+  OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
+  OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
+  OfxImageEffectPropCPURenderSupported "true"
+  OfxImageEffectPropCudaRenderSupported "false"
+  OfxImageEffectPropCudaStreamSupported "false"
+  OfxImageEffectPropMetalRenderSupported "false"
+  OfxImageEffectPropMultipleClipDepths int:0
+  OfxImageEffectPropNoSpatialAwareness "false"
+  OfxImageEffectPropOpenCLRenderSupported "false"
+  OfxImageEffectPropOpenGLRenderSupported "false"
+  OfxImageEffectPropSupportedContexts "OfxImageEffectContextFilter"
+  OfxImageEffectPropSupportedPixelDepths "OfxBitDepthByte" "OfxBitDepthShort" "OfxBitDepthHalf" "OfxBitDepthFloat"
+  OfxImageEffectPropSupportsMultiResolution int:1
+  OfxImageEffectPropSupportsMultipleClipPARs int:0
+  OfxImageEffectPropSupportsTiles int:1
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPluginPropFilePath "<baseline>/Baseline.ofx.bundle"
+  OfxPropLabel "Baseline InferenceVideo"
+  OfxPropLongLabel "Baseline InferenceVideo"
+  OfxPropPluginDescription "A baseline test plug-in  InferenceVideo "
+  OfxPropShortLabel "InferenceVideo"
+  OfxPropType "OfxTypeImageEffect"
+# Filter clip Source
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Source"
+  OfxPropName "Source"
+  OfxPropType "OfxTypeClip"
+# Filter clip Output
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxPropName "Output"
+  OfxPropType "OfxTypeClip"
+# Filter parameter order
+  ofxgrip_state
+# Filter parameter ofxgrip_state
+  type OfxParamTypeString
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:0
+  OfxParamPropDefault ""
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:0
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_state"
+  OfxParamPropSecret int:1
+  OfxParamPropStringMode "OfxParamStringIsSingleLine"
+  OfxParamPropType "OfxParamTypeString"
+  OfxPropLabel "OfxGrip State"
+  OfxPropName "ofxgrip_state"
+  OfxPropType "OfxTypeParameter"
+# create
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (20 bytes) "OGMT\x01\x00\x00\x00\x01\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids
+  ofxgrip_state 9998
+# extensions
+  Versioning CreateInstance:-19
+  Meta CreateInstance:-18 InstanceChanged:-10 Flush:-14
+  Visibility CreateInstance:-17 InstanceChanged:0 SyncPrivateData:0
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+# geometry
+  host OfxImageEffectActionGetRegionOfDefinition
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionGetFramesNeeded
+  BuildSnapshot
+  FramesNeeded @1 default
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionIsIdentity
+  BuildSnapshot
+  IsIdentity @1 renders
+  region of definition OK [0 0 16 9]
+  frames needed ReplyDefault Source:1..1,
+  clip preferences OK
+  not identity
+# render whole frame
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 0,0,500,1000 67,0,500,1000 133,0,500,1000 200,0,500,1000 267,0,500,1000 333,0,500,1000 400,0,500,1000 467,0,500,1000 533,0,500,1000 600,0,500,1000 667,0,500,1000 733,0,500,1000 800,0,500,1000 867,0,500,1000 933,0,500,1000 1000,0,500,1000
+  px y1 0,125,500,1000 67,125,500,1000 133,125,500,1000 200,125,500,1000 267,125,500,1000 333,125,500,1000 400,125,500,1000 467,125,500,1000 533,125,500,1000 600,125,500,1000 667,125,500,1000 733,125,500,1000 800,125,500,1000 867,125,500,1000 933,125,500,1000 1000,125,500,1000
+  px y2 0,250,500,1000 67,250,500,1000 133,250,500,1000 200,250,500,1000 267,250,500,1000 333,250,500,1000 400,250,500,1000 467,250,500,1000 533,250,500,1000 600,250,500,1000 667,250,500,1000 733,250,500,1000 800,250,500,1000 867,250,500,1000 933,250,500,1000 1000,250,500,1000
+  px y3 0,375,500,1000 67,375,500,1000 133,375,500,1000 200,375,500,1000 267,375,500,1000 333,375,500,1000 400,375,500,1000 467,375,500,1000 533,375,500,1000 600,375,500,1000 667,375,500,1000 733,375,500,1000 800,375,500,1000 867,375,500,1000 933,375,500,1000 1000,375,500,1000
+  px y4 0,500,500,1000 67,500,500,1000 133,500,500,1000 200,500,500,1000 267,500,500,1000 333,500,500,1000 400,500,500,1000 467,500,500,1000 533,500,500,1000 600,500,500,1000 667,500,500,1000 733,500,500,1000 800,500,500,1000 867,500,500,1000 933,500,500,1000 1000,500,500,1000
+  px y5 0,625,500,1000 67,625,500,1000 133,625,500,1000 200,625,500,1000 267,625,500,1000 333,625,500,1000 400,625,500,1000 467,625,500,1000 533,625,500,1000 600,625,500,1000 667,625,500,1000 733,625,500,1000 800,625,500,1000 867,625,500,1000 933,625,500,1000 1000,625,500,1000
+  px y6 0,750,500,1000 67,750,500,1000 133,750,500,1000 200,750,500,1000 267,750,500,1000 333,750,500,1000 400,750,500,1000 467,750,500,1000 533,750,500,1000 600,750,500,1000 667,750,500,1000 733,750,500,1000 800,750,500,1000 867,750,500,1000 933,750,500,1000 1000,750,500,1000
+  px y7 0,875,500,1000 67,875,500,1000 133,875,500,1000 200,875,500,1000 267,875,500,1000 333,875,500,1000 400,875,500,1000 467,875,500,1000 533,875,500,1000 600,875,500,1000 667,875,500,1000 733,875,500,1000 800,875,500,1000 867,875,500,1000 933,875,500,1000 1000,875,500,1000
+  px y8 0,1000,500,1000 67,1000,500,1000 133,1000,500,1000 200,1000,500,1000 267,1000,500,1000 333,1000,500,1000 400,1000,500,1000 467,1000,500,1000 533,1000,500,1000 600,1000,500,1000 667,1000,500,1000 733,1000,500,1000 800,1000,500,1000 867,1000,500,1000 933,1000,500,1000 1000,1000,500,1000
+# render tiled
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 4
+  frame 32f rgba [0 0 16 9]
+  px y0 33,8,500,1000 167,8,500,1000 300,8,500,1000 433,8,500,1000 567,8,500,1000 700,8,500,1000 833,8,500,1000 967,8,500,1000 33,8,500,1000 167,8,500,1000 300,8,500,1000 433,8,500,1000 567,8,500,1000 700,8,500,1000 833,8,500,1000 967,8,500,1000
+  px y1 33,148,500,1000 167,148,500,1000 300,148,500,1000 433,148,500,1000 567,148,500,1000 700,148,500,1000 833,148,500,1000 967,148,500,1000 33,148,500,1000 167,148,500,1000 300,148,500,1000 433,148,500,1000 567,148,500,1000 700,148,500,1000 833,148,500,1000 967,148,500,1000
+  px y2 33,289,500,1000 167,289,500,1000 300,289,500,1000 433,289,500,1000 567,289,500,1000 700,289,500,1000 833,289,500,1000 967,289,500,1000 33,289,500,1000 167,289,500,1000 300,289,500,1000 433,289,500,1000 567,289,500,1000 700,289,500,1000 833,289,500,1000 967,289,500,1000
+  px y3 33,430,500,1000 167,430,500,1000 300,430,500,1000 433,430,500,1000 567,430,500,1000 700,430,500,1000 833,430,500,1000 967,430,500,1000 33,430,500,1000 167,430,500,1000 300,430,500,1000 433,430,500,1000 567,430,500,1000 700,430,500,1000 833,430,500,1000 967,430,500,1000
+  px y4 33,570,500,1000 167,570,500,1000 300,570,500,1000 433,570,500,1000 567,570,500,1000 700,570,500,1000 833,570,500,1000 967,570,500,1000 33,570,500,1000 167,570,500,1000 300,570,500,1000 433,570,500,1000 567,570,500,1000 700,570,500,1000 833,570,500,1000 967,570,500,1000
+  px y5 33,711,500,1000 167,711,500,1000 300,711,500,1000 433,711,500,1000 567,711,500,1000 700,711,500,1000 833,711,500,1000 967,711,500,1000 33,711,500,1000 167,711,500,1000 300,711,500,1000 433,711,500,1000 567,711,500,1000 700,711,500,1000 833,711,500,1000 967,711,500,1000
+  px y6 33,852,500,1000 167,852,500,1000 300,852,500,1000 433,852,500,1000 567,852,500,1000 700,852,500,1000 833,852,500,1000 967,852,500,1000 33,852,500,1000 167,852,500,1000 300,852,500,1000 433,852,500,1000 567,852,500,1000 700,852,500,1000 833,852,500,1000 967,852,500,1000
+  px y7 33,992,500,1000 167,992,500,1000 300,992,500,1000 433,992,500,1000 567,992,500,1000 700,992,500,1000 833,992,500,1000 967,992,500,1000 33,992,500,1000 167,992,500,1000 300,992,500,1000 433,992,500,1000 567,992,500,1000 700,992,500,1000 833,992,500,1000 967,992,500,1000
+  px y8 33,500,500,1000 167,500,500,1000 300,500,500,1000 433,500,500,1000 567,500,500,1000 700,500,500,1000 833,500,500,1000 967,500,500,1000 33,500,500,1000 167,500,500,1000 300,500,500,1000 433,500,500,1000 567,500,500,1000 700,500,500,1000 833,500,500,1000 967,500,500,1000
+# render half scale
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 8 5]
+  px y0 33,50,500,1000 167,50,500,1000 300,50,500,1000 433,50,500,1000 567,50,500,1000 700,50,500,1000 833,50,500,1000 967,50,500,1000
+  px y1 33,275,500,1000 167,275,500,1000 300,275,500,1000 433,275,500,1000 567,275,500,1000 700,275,500,1000 833,275,500,1000 967,275,500,1000
+  px y2 33,500,500,1000 167,500,500,1000 300,500,500,1000 433,500,500,1000 567,500,500,1000 700,500,500,1000 833,500,500,1000 967,500,500,1000
+  px y3 33,725,500,1000 167,725,500,1000 300,725,500,1000 433,725,500,1000 567,725,500,1000 700,725,500,1000 833,725,500,1000 967,725,500,1000
+  px y4 33,950,500,1000 167,950,500,1000 300,950,500,1000 433,950,500,1000 567,950,500,1000 700,950,500,1000 833,950,500,1000 967,950,500,1000
+# render disconnected
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  BuildSnapshot
+  RegionOfDefinition @0 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  BuildSnapshot
+  IsIdentity @0 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK
+# edit bracket
+  host OfxActionBeginInstanceEdit
+  host OfxActionEndInstanceEdit
+  begin OK
+  end OK
+# purge
+  host OfxActionPurgeCaches
+  PurgeCaches
+  purge OK
+# save
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  sync OK
+# destroy
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  > DestroyInstance
+# open saved project
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+# render opened project
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 0,0,0,0*16
+  px y1 0,0,0,0*16
+  px y2 0,0,0,0*16
+  px y3 0,0,0,0*16
+  px y4 0,0,0,0*16
+  px y5 0,0,0,0*16
+  px y6 0,0,0,0*16
+  px y7 0,0,0,0*16
+  px y8 0,0,0,0*16
+# save opened project
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  sync OK
+# close opened project
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  > DestroyInstance
+# unload
+  host OfxActionUnload
+  < Unload
+  > Unload
+  unload OK
+@@ profile resolve21
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order = spec
+# Filter parameter ofxgrip_state = spec
+# create
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (20 bytes) "OGMT\x01\x00\x00\x00\x01\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids = spec
+# extensions = spec
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+  changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x000@\x00\x00\x00\x00\x00\x00\"@"
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile nuke
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline InferenceVideo"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile natron
+# plug-in = spec
+# load = spec
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline InferenceVideo"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec

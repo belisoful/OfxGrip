@@ -308,6 +308,8 @@ public:
 	const ParamSet* contextParams(const std::string& context) const;
 	/*! The clips a context described, in order. */
 	std::vector<std::string> contextClips(const std::string& context) const;
+	/*! The properties a context described for a clip, or null. */
+	PropSet* contextClipProps(const std::string& context, const std::string& clip) const;
 
 	/*! Creates an instance: instantiates the context's parameters, runs `restore` over them so a
 	    test can imitate a host restoring a saved document, then dispatches the create action. */

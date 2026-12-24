@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>FxFactoryPresetCreatedByParameterID</key>
+	<integer>0</integer>
+	<key>FxFactoryPresetParameterValues</key>
+	<dict>
+		<key>200</key>
+		<real>0.125</real>
+		<key>201</key>
+		<integer>0</integer>
+	</dict>
+	<key>FxFactoryPresetPlugInAuthor</key>
+	<string>Belisoful</string>
+	<key>FxFactoryPresetPlugInLocalizedName</key>
+	<string>Baseline Features</string>
+	<key>FxFactoryPresetPlugInUUID</key>
+	<string>BA5E0000-0000-0000-0000-000000000002</string>
+	<key>FxFactoryPresetPlugInVersion</key>
+	<string>1.2.3</string>
+	<key>FxFactoryPresetProductID</key>
+	<string>baseline</string>
+	<key>FxGripPresetFramework</key>
+	<string>OfxGrip</string>
+	<key>FxGripPresetUUID</key>
+	<string>BA5E0000-0000-0000-0000-00000000DDDD</string>
+	<key>FxGripPresetDisplayName</key>
+	<string>Stored</string>
+	<key>FxGripPresetTag</key>
+	<string>look</string>
+	<key>FxGripPresetCreatedTime</key>
+	<string>2026-12-24T00:00:00Z</string>
+</dict>
+</plist>

@@ -1112,6 +1112,20 @@ std::vector<std::string> MiniHost::contextClips(const std::string& context) cons
 	return out;
 }
 
+PropSet* MiniHost::contextClipProps(const std::string& context, const std::string& name) const
+{
+	auto it = contextDescriptors_.find(context);
+	if (it == contextDescriptors_.end()) {
+		return nullptr;
+	}
+	for (const auto& clip : it->second->clips()) {
+		if (clip->name() == name) {
+			return &clip->props();
+		}
+	}
+	return nullptr;
+}
+
 std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, const Project& project, const std::string& resolvePage, const std::function<void(ParamSet&)>& restore)
 {
 	auto it = contextDescriptors_.find(context);

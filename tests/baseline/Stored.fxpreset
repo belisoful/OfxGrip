@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>FxFactoryPresetCreatedByParameterID</key>
+	<integer>0</integer>
+	<key>FxFactoryPresetParameterValues</key>
+	<dict>
+		<key>100</key>
+		<real>2.5</real>
+		<key>101</key>
+		<integer>12</integer>
+		<key>108</key>
+		<dict>
+			<key>alpha</key>
+			<real>0.8</real>
+			<key>blue</key>
+			<real>0.2</real>
+			<key>green</key>
+			<real>0.4</real>
+			<key>red</key>
+			<real>0.6</real>
+		</dict>
+		<key>109</key>
+		<string>stored text</string>
+		<key>111</key>
+		<integer>1</integer>
+		<key>9999</key>
+		<real>1.0</real>
+	</dict>
+	<key>FxFactoryPresetPlugInAuthor</key>
+	<string>Belisoful</string>
+	<key>FxFactoryPresetPlugInLocalizedName</key>
+	<string>Baseline Parameters</string>
+	<key>FxFactoryPresetPlugInUUID</key>
+	<string>BA5E0000-0000-0000-0000-000000000001</string>
+	<key>FxFactoryPresetPlugInVersion</key>
+	<string>1.2.3</string>
+	<key>FxFactoryPresetProductID</key>
+	<string>baseline</string>
+	<key>FxGripPresetFramework</key>
+	<string>OfxGrip</string>
+	<key>FxGripPresetUUID</key>
+	<string>BA5E0000-0000-0000-0000-00000000EEEE</string>
+	<key>FxGripPresetDisplayName</key>
+	<string>Stored</string>
+	<key>FxGripPresetTag</key>
+	<string>look</string>
+	<key>FxGripPresetCreatedTime</key>
+	<string>2026-12-24T00:00:00Z</string>
+	<key>FxGripPresetParameterTags</key>
+	<dict>
+		<key>100</key>
+		<array>
+			<string>look</string>
+			<string>stored</string>
+		</array>
+	</dict>
+	<key>FxGripPresetParameterMeta</key>
+	<dict>
+		<key>100</key>
+		<dict>
+			<key>unit</key>
+			<string>stored</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

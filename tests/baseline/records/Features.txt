@@ -1,0 +1,1505 @@
+@@ profile spec
+# plug-in
+  identifier com.belisoful.ofxgrip.baseline.Features
+  version 1.2
+  slots 1
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite OfxDialogSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe
+  host OfxActionDescribe
+  AddParameters 8 parameters
+  Describe filter
+  host OfxImageEffectActionDescribeInContext
+  DescribeInContext filter
+  ApiParameterAddPre amount
+  ApiParameterAdd amount
+  ApiParameterAddPre mode
+  ApiParameterAdd mode
+  ApiParameterAddPre oldAmount
+  ApiParameterAdd oldAmount
+  ApiParameterAddPre presets
+  ApiParameterAdd presets
+  ApiParameterAddPre analyze
+  ApiParameterAdd analyze
+  ApiParameterAddPre debugOnly
+  ApiParameterAdd debugOnly
+  ApiParameterAddPre bypass
+  ApiParameterAdd bypass
+  ApiParameterAddPre notes
+  ApiParameterAdd notes
+  ApiParameterAddPre ofxgrip_about
+  ApiParameterAdd ofxgrip_about
+  ApiParameterAddPre ofxgrip_debug
+  ApiParameterAdd ofxgrip_debug
+  ApiParameterAddPre ofxgrip_channel
+  ApiParameterAdd ofxgrip_channel
+  ApiParameterAddPre ofxgrip_state
+  ApiParameterAdd ofxgrip_state
+  describe OK
+# descriptor
+  OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
+  OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
+  OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
+  OfxImageEffectPropCPURenderSupported "true"
+  OfxImageEffectPropCudaRenderSupported "false"
+  OfxImageEffectPropCudaStreamSupported "false"
+  OfxImageEffectPropMetalRenderSupported "false"
+  OfxImageEffectPropMultipleClipDepths int:0
+  OfxImageEffectPropNoSpatialAwareness "false"
+  OfxImageEffectPropOpenCLRenderSupported "false"
+  OfxImageEffectPropOpenGLRenderSupported "false"
+  OfxImageEffectPropSupportedContexts "OfxImageEffectContextFilter"
+  OfxImageEffectPropSupportedPixelDepths "OfxBitDepthByte" "OfxBitDepthShort" "OfxBitDepthHalf" "OfxBitDepthFloat"
+  OfxImageEffectPropSupportsMultiResolution int:1
+  OfxImageEffectPropSupportsMultipleClipPARs int:0
+  OfxImageEffectPropSupportsTiles int:1
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPluginPropFilePath "<baseline>/Baseline.ofx.bundle"
+  OfxPropLabel "Baseline Features"
+  OfxPropLongLabel "Baseline Features"
+  OfxPropPluginDescription "A baseline test plug-in  Features "
+  OfxPropShortLabel "Features"
+  OfxPropType "OfxTypeImageEffect"
+# Filter clip Source
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Source"
+  OfxPropName "Source"
+  OfxPropType "OfxTypeClip"
+# Filter clip Output
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxPropName "Output"
+  OfxPropType "OfxTypeClip"
+# Filter parameter order
+  amount
+  mode
+  oldAmount
+  presets
+  analyze
+  debugOnly
+  bypass
+  notes
+  ofxgrip_about
+  ofxgrip_debug
+  ofxgrip_channel
+  ofxgrip_state
+# Filter parameter amount
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0.5
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:1
+  OfxParamPropDisplayMin double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropHint "How much."
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1
+  OfxParamPropMin double:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "amount"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Menge"
+  OfxPropName "amount"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter mode
+  type OfxParamTypeChoice
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropChoiceOption "Weich" "Hard"
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "mode"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeChoice"
+  OfxPropLabel "Modus"
+  OfxPropName "mode"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter oldAmount
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0.5
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:1
+  OfxParamPropDisplayMin double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1
+  OfxParamPropMin double:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "oldAmount"
+  OfxParamPropSecret int:1
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Old Amount"
+  OfxPropName "oldAmount"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter presets
+  type OfxParamTypeChoice
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropChoiceOption "Default" "????????????" "Warm" "Stored" "????????????" "Reveal User Presets..." "Save Preset"
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "presets"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeChoice"
+  OfxPropLabel "Presets"
+  OfxPropName "presets"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter analyze
+  type OfxParamTypePushButton
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "analyze"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePushButton"
+  OfxPropLabel "The analyze"
+  OfxPropName "analyze"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter debugOnly
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0.5
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:1
+  OfxParamPropDisplayMin double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1
+  OfxParamPropMin double:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "debugOnly"
+  OfxParamPropSecret int:1
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Debug Only"
+  OfxPropName "debugOnly"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter bypass
+  type OfxParamTypeBoolean
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "bypass"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeBoolean"
+  OfxPropLabel "Bypass"
+  OfxPropName "bypass"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter notes
+  type OfxParamTypeCustom
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault "none"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "notes"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeCustom"
+  OfxPropLabel "Notes"
+  OfxPropName "notes"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_about
+  type OfxParamTypeChoice
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:0
+  OfxParamPropChoiceOption "Baseline" "Credits..."
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:0
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:0
+  OfxParamPropScriptName "ofxgrip_about"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeChoice"
+  OfxPropLabel "About"
+  OfxPropName "ofxgrip_about"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_debug
+  type OfxParamTypeChoice
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:0
+  OfxParamPropChoiceOption "Debug" "Reveal hidden parameters" "Hide parameters again" "Reset the full project size"
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:0
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:0
+  OfxParamPropScriptName "ofxgrip_debug"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeChoice"
+  OfxPropLabel "Debug"
+  OfxPropName "ofxgrip_debug"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_channel
+  type OfxParamTypeInteger
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:0
+  OfxParamPropDefault int:0
+  OfxParamPropDisplayMax int:999999
+  OfxParamPropDisplayMin int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:0
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax int:999999
+  OfxParamPropMin int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_channel"
+  OfxParamPropSecret int:1
+  OfxParamPropType "OfxParamTypeInteger"
+  OfxPropLabel "OfxGrip Channel"
+  OfxPropName "ofxgrip_channel"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_state
+  type OfxParamTypeString
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:0
+  OfxParamPropDefault ""
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:0
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_state"
+  OfxParamPropSecret int:1
+  OfxParamPropStringMode "OfxParamStringIsSingleLine"
+  OfxParamPropType "OfxParamTypeString"
+  OfxPropLabel "OfxGrip State"
+  OfxPropName "ofxgrip_state"
+  OfxPropType "OfxTypeParameter"
+# create
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetValue presets int 0
+  < CreateInstance
+  > FinishSetup
+  telemetry BASELINE-1 FinishSetup Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < FinishSetup
+  > AddedToDocument
+  telemetry BASELINE-1 AddedToDocument Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < AddedToDocument
+  Flush
+  changed ofxgrip_state value blob ofxgrip.analysis: none -> (66 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (190 bytes) "OGMT\x01\x00\x00\x00\x0C\x00\x00\x00\xC8\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xC9\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xCA\x00\x00\x00\x00\x00\x00\x00\xCB\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xCC\x00\x00\x00\x00\x00\x00\x00\xCD\x00\x00\x00\x00\x00\x00\x00\xDC\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:ToggleExtension\x00\x00\xDD\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:CustomExtension\x00\x00\x07'\x00\x00\x00\x00\x00\x00\x09'\x00\x00\x00\x00\x00\x00\n'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.physicsBake: none -> (66 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x03\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids
+  amount 200
+  mode 201
+  oldAmount 202
+  presets 203
+  analyze 204
+  debugOnly 205
+  bypass 220
+  notes 221
+  ofxgrip_about 9993
+  ofxgrip_debug 9994
+  ofxgrip_channel 9991
+  ofxgrip_state 9998
+# extensions
+  Versioning CreateInstance:-19
+  Meta CreateInstance:-18 InstanceChanged:-10 Flush:-14
+  Visibility CreateInstance:-17 InstanceChanged:0 SyncPrivateData:0
+  Presets CreateInstance:-16 InstanceChanged:-12
+  About InstanceChanged:-12
+  Debug InstanceChanged:-12
+  Analysis CreateInstance:-18 Flush:-14
+  PhysicsBake CreateInstance:-18 SyncPrivateData:-14 Flush:-14
+  Scene BuildSnapshot:10
+  I18n ApiSetLabelPre:10 ApiGetLabel:10 ApiSetValuePre:10 ApiGetValue:10 ApiSetOptionsPre:10
+  InstanceTracker DestroyInstance:10
+  ChannelRelay InstanceChanged:20 SyncPrivateData:10 DestroyInstance:10
+  Telemetry Load:20 Describe:20 DescribeInContext:20 CreateInstance:20 AddParameters:20 FinishSetup:20 AddedToDocument:20 BeginInstanceChanged:20 InstanceChanged:20 EndInstanceChanged:20 ParameterClicked:20 Flush:20 SyncPrivateData:20 BuildSnapshot:20 RegionOfDefinition:20 RegionsOfInterest:20 FramesNeeded:20 ClipPreferences:20 IsIdentity:20 BeginSequenceRender:20 Render:20 EndSequenceRender:20 PurgeCaches:20 DestroyInstance:20 Unload:20 ApiParameterAddPre:20 ApiParameterAdd:20 ApiGetValue:20 ApiSetValuePre:20 ApiSetValue:20 ApiGetLabel:20 ApiSetLabelPre:20 ApiSetLabel:20 ApiGetFlags:20 ApiSetFlagsPre:20 ApiSetFlags:20 ApiSetOptionsPre:20 ApiSetOptions:20 ApiSetRangePre:20 ApiSetRange:20
+  Regression
+  ToggleExtension
+  CustomExtension
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+# edit amount
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged amount reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed amount value: 0.5 -> 0.75
+# edit mode
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged mode reason 0 @0
+  ApiGetValue mode int 1
+  < InstanceChanged mode reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed mode value: 0 -> 1
+# edit oldAmount
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged oldAmount reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed oldAmount value: 0.5 -> 0.75
+# edit analyze
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged analyze reason 0 @0
+  effect analyzes 0 @0 16 wide
+  effect analyzes 1 @1 16 wide
+  effect analyzes 2 @2 16 wide
+  effect analyzes 3 @3 16 wide
+  effect analyzes 4 @4 16 wide
+  ParameterClicked analyze reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed ofxgrip_state value blob ofxgrip.analysis: (66 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00" -> (106 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x01\x00\x00\x00\x00\x01\x00\x00\x00\x01\x03\x00\x00\x00\x00\x01\x00\x00\x00\x03\x04\x00\x00\x00\x00\x01\x00\x00\x00\x04"
+# edit debugOnly
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged debugOnly reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed debugOnly value: 0.5 -> 0.75
+# edit bypass
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged bypass reason 0 @0
+  ApiGetValue bypass true
+  < InstanceChanged bypass reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed bypass value: 0 -> 1
+# edit presets
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged presets reason 0 @0
+  ApiGetValue presets int 2
+  ApiSetValuePre amount 0.9
+  ApiSetValue amount 0.9
+  ApiSetValuePre mode int 1
+  ApiSetValue mode int 1
+  ApiGetValue presets int 2
+  < InstanceChanged presets reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed amount value: 0.75 -> 0.9
+  changed ofxgrip_state value blob ofxgrip.meta: (190 bytes) "OGMT\x01\x00\x00\x00\x0C\x00\x00\x00\xC8\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xC9\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xCA\x00\x00\x00\x00\x00\x00\x00\xCB\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xCC\x00\x00\x00\x00\x00\x00\x00\xCD\x00\x00\x00\x00\x00\x00\x00\xDC\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:ToggleExtension\x00\x00\xDD\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:CustomExtension\x00\x00\x07'\x00\x00\x00\x00\x00\x00\x09'\x00\x00\x00\x00\x00\x00\n'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00" -> (252 bytes) "OGMT\x01\x00\x00\x00\x0C\x00\x00\x00\xC8\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x06\x00\x00\x00source\x08\x04\x00\x00\x00warm\xC9\x00\x00\x00\x02\x00\x04\x00\x00\x00look\x04\x00\x00\x00warm\x00\x00\xCA\x00\x00\x00\x00\x00\x00\x00\xCB\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x16\x00\x00\x00ofxgrip.selectedPreset\x08\x04\x00\x00\x00Warm\xCC\x00\x00\x00\x00\x00\x00\x00\xCD\x00\x00\x00\x00\x00\x00\x00\xDC\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:ToggleExtension\x00\x00\xDD\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:CustomExtension\x00\x00\x07'\x00\x00\x00\x00\x00\x00\x09'\x00\x00\x00\x00\x00\x00\n'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed presets value: 0 -> 2
+# edit presets (2)
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged presets reason 0 @0
+  ApiGetValue presets int 3
+  ApiSetValuePre amount 0.125
+  ApiSetValue amount 0.125
+  ApiSetValuePre mode int 0
+  ApiSetValue mode int 0
+  ApiGetValue presets int 3
+  < InstanceChanged presets reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed amount value: 0.9 -> 0.125
+  changed mode value: 1 -> 0
+  changed ofxgrip_state value blob ofxgrip.meta: (252 bytes) "OGMT\x01\x00\x00\x00\x0C\x00\x00\x00\xC8\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x06\x00\x00\x00source\x08\x04\x00\x00\x00warm\xC9\x00\x00\x00\x02\x00\x04\x00\x00\x00look\x04\x00\x00\x00warm\x00\x00\xCA\x00\x00\x00\x00\x00\x00\x00\xCB\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x16\x00\x00\x00ofxgrip.selectedPreset\x08\x04\x00\x00\x00Warm\xCC\x00\x00\x00\x00\x00\x00\x00\xCD\x00\x00\x00\x00\x00\x00\x00\xDC\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:ToggleExtension\x00\x00\xDD\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:CustomExtension\x00\x00\x07'\x00\x00\x00\x00\x00\x00\x09'\x00\x00\x00\x00\x00\x00\n'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00" -> (254 bytes) "OGMT\x01\x00\x00\x00\x0C\x00\x00\x00\xC8\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x06\x00\x00\x00source\x08\x04\x00\x00\x00warm\xC9\x00\x00\x00\x02\x00\x04\x00\x00\x00look\x04\x00\x00\x00warm\x00\x00\xCA\x00\x00\x00\x00\x00\x00\x00\xCB\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x16\x00\x00\x00ofxgrip.selectedPreset\x08\x06\x00\x00\x00Stored\xCC\x00\x00\x00\x00\x00\x00\x00\xCD\x00\x00\x00\x00\x00\x00\x00\xDC\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:ToggleExtension\x00\x00\xDD\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:CustomExtension\x00\x00\x07'\x00\x00\x00\x00\x00\x00\x09'\x00\x00\x00\x00\x00\x00\n'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed presets value: 2 -> 3
+# edit ofxgrip_about
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged ofxgrip_about reason 0 @0
+  ApiGetValue ofxgrip_about int 1
+  ApiSetValuePre ofxgrip_about int 0
+  ApiSetValue ofxgrip_about int 0
+  ApiGetValue ofxgrip_about int 0
+  < InstanceChanged ofxgrip_about reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  message "OfxMessageMessage|ofxgrip.about.dialog|Made with OfxGrip"
+# edit ofxgrip_debug
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged ofxgrip_debug reason 0 @0
+  ApiGetValue ofxgrip_debug int 1
+  ApiGetFlags amount flags 0
+  ApiGetFlags mode flags 0
+  ApiGetFlags oldAmount flags 2
+  ApiSetFlagsPre oldAmount flags 0
+  ApiSetFlags oldAmount flags 0
+  ApiGetFlags presets flags 0
+  ApiGetFlags analyze flags 0
+  ApiGetFlags debugOnly flags 2
+  ApiSetFlagsPre debugOnly flags 0
+  ApiSetFlags debugOnly flags 0
+  ApiGetFlags bypass flags 0
+  ApiGetFlags notes flags 0
+  ApiSetValuePre ofxgrip_debug int 0
+  ApiSetValue ofxgrip_debug int 0
+  ApiGetValue ofxgrip_debug int 0
+  < InstanceChanged ofxgrip_debug reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed debugOnly OfxParamPropSecret: int:1 -> int:0
+  changed oldAmount OfxParamPropSecret: int:1 -> int:0
+# edit ofxgrip_debug (2)
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged ofxgrip_debug reason 0 @0
+  ApiGetValue ofxgrip_debug int 2
+  ApiGetFlags oldAmount flags 0
+  ApiSetFlagsPre oldAmount flags 2
+  ApiSetFlags oldAmount flags 2
+  ApiGetFlags debugOnly flags 0
+  ApiSetFlagsPre debugOnly flags 2
+  ApiSetFlags debugOnly flags 2
+  ApiSetValuePre ofxgrip_debug int 0
+  ApiSetValue ofxgrip_debug int 0
+  ApiGetValue ofxgrip_debug int 0
+  < InstanceChanged ofxgrip_debug reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed debugOnly OfxParamPropSecret: int:0 -> int:1
+  changed oldAmount OfxParamPropSecret: int:0 -> int:1
+# a sibling comes and goes
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetValue presets int 0
+  < CreateInstance
+  > FinishSetup
+  telemetry BASELINE-1 FinishSetup Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < FinishSetup
+  > AddedToDocument
+  telemetry BASELINE-1 AddedToDocument Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < AddedToDocument
+  Flush
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  telemetry BASELINE-1 DestroyInstance Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  > DestroyInstance
+  siblings 2
+  siblings 1
+# a project from schema 1
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetValue presets int 0
+  < CreateInstance
+  > FinishSetup
+  telemetry BASELINE-1 FinishSetup Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < FinishSetup
+  > AddedToDocument
+  telemetry BASELINE-1 AddedToDocument Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < AddedToDocument
+  Flush
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  telemetry BASELINE-1 DestroyInstance Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  > DestroyInstance
+  the older project opens
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetValue oldAmount 0.25
+  ApiSetValuePre amount 0.25
+  ApiSetValue amount 0.25
+  effect migrates 1 to 3 from 1.0.0
+  ApiGetValue presets int 0
+  < CreateInstance
+  > FinishSetup
+  telemetry BASELINE-1 FinishSetup Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < FinishSetup
+  > AddedToDocument
+  telemetry BASELINE-1 AddedToDocument Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < AddedToDocument
+  Flush
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  telemetry BASELINE-1 DestroyInstance Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  > DestroyInstance
+  store ok
+  amount 0.25
+# physics bake
+# regression
+  report "hint: Parameter mode has no hint."
+  report "hint: Parameter presets has no hint."
+  report "hint: Parameter debugOnly has no hint."
+  report "hint: Parameter bypass has no hint."
+  report "hint: Parameter notes has no hint."
+# geometry
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionGetFramesNeeded
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  FramesNeeded @1 default
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  IsIdentity @1 renders
+  region of definition OK [0 0 16 9]
+  frames needed ReplyDefault Source:1..1,
+  clip preferences OK
+  not identity
+# render whole frame
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 125,125,625,1000 192,125,625,1000 258,125,625,1000 325,125,625,1000 392,125,625,1000 458,125,625,1000 525,125,625,1000 592,125,625,1000 658,125,625,1000 725,125,625,1000 792,125,625,1000 858,125,625,1000 925,125,625,1000 992,125,625,1000 1058,125,625,1000 1125,125,625,1000
+  px y1 125,250,625,1000 192,250,625,1000 258,250,625,1000 325,250,625,1000 392,250,625,1000 458,250,625,1000 525,250,625,1000 592,250,625,1000 658,250,625,1000 725,250,625,1000 792,250,625,1000 858,250,625,1000 925,250,625,1000 992,250,625,1000 1058,250,625,1000 1125,250,625,1000
+  px y2 125,375,625,1000 192,375,625,1000 258,375,625,1000 325,375,625,1000 392,375,625,1000 458,375,625,1000 525,375,625,1000 592,375,625,1000 658,375,625,1000 725,375,625,1000 792,375,625,1000 858,375,625,1000 925,375,625,1000 992,375,625,1000 1058,375,625,1000 1125,375,625,1000
+  px y3 125,500,625,1000 192,500,625,1000 258,500,625,1000 325,500,625,1000 392,500,625,1000 458,500,625,1000 525,500,625,1000 592,500,625,1000 658,500,625,1000 725,500,625,1000 792,500,625,1000 858,500,625,1000 925,500,625,1000 992,500,625,1000 1058,500,625,1000 1125,500,625,1000
+  px y4 125,625,625,1000 192,625,625,1000 258,625,625,1000 325,625,625,1000 392,625,625,1000 458,625,625,1000 525,625,625,1000 592,625,625,1000 658,625,625,1000 725,625,625,1000 792,625,625,1000 858,625,625,1000 925,625,625,1000 992,625,625,1000 1058,625,625,1000 1125,625,625,1000
+  px y5 125,750,625,1000 192,750,625,1000 258,750,625,1000 325,750,625,1000 392,750,625,1000 458,750,625,1000 525,750,625,1000 592,750,625,1000 658,750,625,1000 725,750,625,1000 792,750,625,1000 858,750,625,1000 925,750,625,1000 992,750,625,1000 1058,750,625,1000 1125,750,625,1000
+  px y6 125,875,625,1000 192,875,625,1000 258,875,625,1000 325,875,625,1000 392,875,625,1000 458,875,625,1000 525,875,625,1000 592,875,625,1000 658,875,625,1000 725,875,625,1000 792,875,625,1000 858,875,625,1000 925,875,625,1000 992,875,625,1000 1058,875,625,1000 1125,875,625,1000
+  px y7 125,1000,625,1000 192,1000,625,1000 258,1000,625,1000 325,1000,625,1000 392,1000,625,1000 458,1000,625,1000 525,1000,625,1000 592,1000,625,1000 658,1000,625,1000 725,1000,625,1000 792,1000,625,1000 858,1000,625,1000 925,1000,625,1000 992,1000,625,1000 1058,1000,625,1000 1125,1000,625,1000
+  px y8 125,1125,625,1000 192,1125,625,1000 258,1125,625,1000 325,1125,625,1000 392,1125,625,1000 458,1125,625,1000 525,1125,625,1000 592,1125,625,1000 658,1125,625,1000 725,1125,625,1000 792,1125,625,1000 858,1125,625,1000 925,1125,625,1000 992,1125,625,1000 1058,1125,625,1000 1125,1125,625,1000
+# render tiled
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 4
+  frame 32f rgba [0 0 16 9]
+  px y0 125,125,625,1000 192,125,625,1000 258,125,625,1000 325,125,625,1000 392,125,625,1000 458,125,625,1000 525,125,625,1000 592,125,625,1000 658,125,625,1000 725,125,625,1000 792,125,625,1000 858,125,625,1000 925,125,625,1000 992,125,625,1000 1058,125,625,1000 1125,125,625,1000
+  px y1 125,250,625,1000 192,250,625,1000 258,250,625,1000 325,250,625,1000 392,250,625,1000 458,250,625,1000 525,250,625,1000 592,250,625,1000 658,250,625,1000 725,250,625,1000 792,250,625,1000 858,250,625,1000 925,250,625,1000 992,250,625,1000 1058,250,625,1000 1125,250,625,1000
+  px y2 125,375,625,1000 192,375,625,1000 258,375,625,1000 325,375,625,1000 392,375,625,1000 458,375,625,1000 525,375,625,1000 592,375,625,1000 658,375,625,1000 725,375,625,1000 792,375,625,1000 858,375,625,1000 925,375,625,1000 992,375,625,1000 1058,375,625,1000 1125,375,625,1000
+  px y3 125,500,625,1000 192,500,625,1000 258,500,625,1000 325,500,625,1000 392,500,625,1000 458,500,625,1000 525,500,625,1000 592,500,625,1000 658,500,625,1000 725,500,625,1000 792,500,625,1000 858,500,625,1000 925,500,625,1000 992,500,625,1000 1058,500,625,1000 1125,500,625,1000
+  px y4 125,625,625,1000 192,625,625,1000 258,625,625,1000 325,625,625,1000 392,625,625,1000 458,625,625,1000 525,625,625,1000 592,625,625,1000 658,625,625,1000 725,625,625,1000 792,625,625,1000 858,625,625,1000 925,625,625,1000 992,625,625,1000 1058,625,625,1000 1125,625,625,1000
+  px y5 125,750,625,1000 192,750,625,1000 258,750,625,1000 325,750,625,1000 392,750,625,1000 458,750,625,1000 525,750,625,1000 592,750,625,1000 658,750,625,1000 725,750,625,1000 792,750,625,1000 858,750,625,1000 925,750,625,1000 992,750,625,1000 1058,750,625,1000 1125,750,625,1000
+  px y6 125,875,625,1000 192,875,625,1000 258,875,625,1000 325,875,625,1000 392,875,625,1000 458,875,625,1000 525,875,625,1000 592,875,625,1000 658,875,625,1000 725,875,625,1000 792,875,625,1000 858,875,625,1000 925,875,625,1000 992,875,625,1000 1058,875,625,1000 1125,875,625,1000
+  px y7 125,1000,625,1000 192,1000,625,1000 258,1000,625,1000 325,1000,625,1000 392,1000,625,1000 458,1000,625,1000 525,1000,625,1000 592,1000,625,1000 658,1000,625,1000 725,1000,625,1000 792,1000,625,1000 858,1000,625,1000 925,1000,625,1000 992,1000,625,1000 1058,1000,625,1000 1125,1000,625,1000
+  px y8 125,1125,625,1000 192,1125,625,1000 258,1125,625,1000 325,1125,625,1000 392,1125,625,1000 458,1125,625,1000 525,1125,625,1000 592,1125,625,1000 658,1125,625,1000 725,1125,625,1000 792,1125,625,1000 858,1125,625,1000 925,1125,625,1000 992,1125,625,1000 1058,1125,625,1000 1125,1125,625,1000
+# render half scale
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 8 5]
+  px y0 125,125,625,1000 192,125,625,1000 258,125,625,1000 325,125,625,1000 392,125,625,1000 458,125,625,1000 525,125,625,1000 592,125,625,1000
+  px y1 125,250,625,1000 192,250,625,1000 258,250,625,1000 325,250,625,1000 392,250,625,1000 458,250,625,1000 525,250,625,1000 592,250,625,1000
+  px y2 125,375,625,1000 192,375,625,1000 258,375,625,1000 325,375,625,1000 392,375,625,1000 458,375,625,1000 525,375,625,1000 592,375,625,1000
+  px y3 125,500,625,1000 192,500,625,1000 258,500,625,1000 325,500,625,1000 392,500,625,1000 458,500,625,1000 525,500,625,1000 592,500,625,1000
+  px y4 125,625,625,1000 192,625,625,1000 258,625,625,1000 325,625,625,1000 392,625,625,1000 458,625,625,1000 525,625,625,1000 592,625,625,1000
+# render disconnected
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue amount 0.125
+  ApiGetValue mode int 0
+  ApiGetValue presets int 3
+  ApiGetValue debugOnly 0.75
+  ApiGetValue bypass true
+  ApiGetValue notes "none"
+  ApiGetValue ofxgrip_channel int 0
+  BuildSnapshot
+  RegionOfDefinition @0 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue amount 0.125
+  ApiGetValue mode int 0
+  ApiGetValue presets int 3
+  ApiGetValue debugOnly 0.75
+  ApiGetValue bypass true
+  ApiGetValue notes "none"
+  ApiGetValue ofxgrip_channel int 0
+  BuildSnapshot
+  IsIdentity @0 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue amount 0.125
+  ApiGetValue mode int 0
+  ApiGetValue presets int 3
+  ApiGetValue debugOnly 0.75
+  ApiGetValue bypass true
+  ApiGetValue notes "none"
+  ApiGetValue ofxgrip_channel int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK
+# edit bracket
+  host OfxActionBeginInstanceEdit
+  host OfxActionEndInstanceEdit
+  begin OK
+  end OK
+# purge
+  host OfxActionPurgeCaches
+  PurgeCaches
+  purge OK
+# save
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  sync OK
+  changed ofxgrip_state value blob ofxgrip.physicsBake: (66 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00" -> (175 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x80\x00\x08\x00\x00\x00bodies 1\x04\x00\x00\x00\x00S\x00\x00\x00OGBT\x01\x00\x00\x00\x01\x00\x00\x00\x03\x00\x00\x00box\x00\x00\x80?\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80?\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80?\x00\x00\x00\x00\x00\x00\x80?\x00\x00\x00@\x00\x00@@\x00\x00\x80?"
+# destroy
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  telemetry BASELINE-1 DestroyInstance Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  > DestroyInstance
+# open saved project
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetValue presets int 3
+  < CreateInstance
+  > FinishSetup
+  telemetry BASELINE-1 FinishSetup Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < FinishSetup
+  > AddedToDocument
+  telemetry BASELINE-1 AddedToDocument Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < AddedToDocument
+  Flush
+# render opened project
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue amount @1 0.125
+  ApiGetValue mode @1 int 0
+  ApiGetValue presets @1 int 3
+  ApiGetValue debugOnly @1 0.75
+  ApiGetValue bypass @1 true
+  ApiGetValue notes @1 "none"
+  ApiGetValue ofxgrip_channel @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 125,125,125,1000*16
+  px y1 125,125,125,1000*16
+  px y2 125,125,125,1000*16
+  px y3 125,125,125,1000*16
+  px y4 125,125,125,1000*16
+  px y5 125,125,125,1000*16
+  px y6 125,125,125,1000*16
+  px y7 125,125,125,1000*16
+  px y8 125,125,125,1000*16
+# save opened project
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  sync OK
+# close opened project
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  telemetry BASELINE-1 DestroyInstance Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  > DestroyInstance
+# unload
+  host OfxActionUnload
+  < Unload
+  > Unload
+  unload OK
+@@ profile resolve21
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order = spec
+# Filter parameter amount = spec
+# Filter parameter mode = spec
+# Filter parameter oldAmount = spec
+# Filter parameter presets = spec
+# Filter parameter analyze = spec
+# Filter parameter debugOnly = spec
+# Filter parameter bypass = spec
+# Filter parameter notes = spec
+# Filter parameter ofxgrip_about = spec
+# Filter parameter ofxgrip_debug = spec
+# Filter parameter ofxgrip_channel = spec
+# Filter parameter ofxgrip_state = spec
+# create
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetValue presets int 0
+  < CreateInstance
+  > FinishSetup
+  telemetry BASELINE-1 FinishSetup Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < FinishSetup
+  > AddedToDocument
+  telemetry BASELINE-1 AddedToDocument Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  changed ofxgrip_state value blob ofxgrip.analysis: none -> (66 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (190 bytes) "OGMT\x01\x00\x00\x00\x0C\x00\x00\x00\xC8\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xC9\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xCA\x00\x00\x00\x00\x00\x00\x00\xCB\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xCC\x00\x00\x00\x00\x00\x00\x00\xCD\x00\x00\x00\x00\x00\x00\x00\xDC\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:ToggleExtension\x00\x00\xDD\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:CustomExtension\x00\x00\x07'\x00\x00\x00\x00\x00\x00\x09'\x00\x00\x00\x00\x00\x00\n'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.physicsBake: none -> (66 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x03\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids = spec
+# extensions = spec
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+  changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x000@\x00\x00\x00\x00\x00\x00\"@"
+# edit amount = spec
+# edit mode = spec
+# edit oldAmount = spec
+# edit analyze
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged analyze reason 0 @0
+  effect analyzes 0 @0 16 wide
+  effect analyzes 1 @1 16 wide
+  effect analyzes 2 @2 16 wide
+  effect analyzes 3 @3 16 wide
+  effect analyzes 4 @4 16 wide
+  ParameterClicked analyze reason 0 @0
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed ofxgrip_state value blob ofxgrip.analysis: (66 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00" -> (106 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x01\x00\x00\x00\x00\x01\x00\x00\x00\x01\x03\x00\x00\x00\x00\x01\x00\x00\x00\x03\x04\x00\x00\x00\x00\x01\x00\x00\x00\x04"
+# edit debugOnly = spec
+# edit bypass = spec
+# edit presets
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged presets reason 0 @0
+  ApiGetValue presets int 2
+  ApiSetValuePre amount 0.9
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue amount 0.9
+  ApiSetValuePre mode int 1
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue mode int 1
+  ApiGetValue presets int 2
+  < InstanceChanged presets reason 0 @0
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed amount value: 0.75 -> 0.9
+  changed ofxgrip_state value blob ofxgrip.meta: (190 bytes) "OGMT\x01\x00\x00\x00\x0C\x00\x00\x00\xC8\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xC9\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xCA\x00\x00\x00\x00\x00\x00\x00\xCB\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x00\x00\xCC\x00\x00\x00\x00\x00\x00\x00\xCD\x00\x00\x00\x00\x00\x00\x00\xDC\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:ToggleExtension\x00\x00\xDD\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:CustomExtension\x00\x00\x07'\x00\x00\x00\x00\x00\x00\x09'\x00\x00\x00\x00\x00\x00\n'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00" -> (252 bytes) "OGMT\x01\x00\x00\x00\x0C\x00\x00\x00\xC8\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x06\x00\x00\x00source\x08\x04\x00\x00\x00warm\xC9\x00\x00\x00\x02\x00\x04\x00\x00\x00look\x04\x00\x00\x00warm\x00\x00\xCA\x00\x00\x00\x00\x00\x00\x00\xCB\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x16\x00\x00\x00ofxgrip.selectedPreset\x08\x04\x00\x00\x00Warm\xCC\x00\x00\x00\x00\x00\x00\x00\xCD\x00\x00\x00\x00\x00\x00\x00\xDC\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:ToggleExtension\x00\x00\xDD\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:CustomExtension\x00\x00\x07'\x00\x00\x00\x00\x00\x00\x09'\x00\x00\x00\x00\x00\x00\n'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed presets value: 0 -> 2
+# edit presets (2)
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged presets reason 0 @0
+  ApiGetValue presets int 3
+  ApiSetValuePre amount 0.125
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue amount 0.125
+  ApiSetValuePre mode int 0
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue mode int 0
+  ApiGetValue presets int 3
+  < InstanceChanged presets reason 0 @0
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed amount value: 0.9 -> 0.125
+  changed mode value: 1 -> 0
+  changed ofxgrip_state value blob ofxgrip.meta: (252 bytes) "OGMT\x01\x00\x00\x00\x0C\x00\x00\x00\xC8\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x06\x00\x00\x00source\x08\x04\x00\x00\x00warm\xC9\x00\x00\x00\x02\x00\x04\x00\x00\x00look\x04\x00\x00\x00warm\x00\x00\xCA\x00\x00\x00\x00\x00\x00\x00\xCB\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x16\x00\x00\x00ofxgrip.selectedPreset\x08\x04\x00\x00\x00Warm\xCC\x00\x00\x00\x00\x00\x00\x00\xCD\x00\x00\x00\x00\x00\x00\x00\xDC\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:ToggleExtension\x00\x00\xDD\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:CustomExtension\x00\x00\x07'\x00\x00\x00\x00\x00\x00\x09'\x00\x00\x00\x00\x00\x00\n'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00" -> (254 bytes) "OGMT\x01\x00\x00\x00\x0C\x00\x00\x00\xC8\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x06\x00\x00\x00source\x08\x04\x00\x00\x00warm\xC9\x00\x00\x00\x02\x00\x04\x00\x00\x00look\x04\x00\x00\x00warm\x00\x00\xCA\x00\x00\x00\x00\x00\x00\x00\xCB\x00\x00\x00\x01\x00\x04\x00\x00\x00look\x01\x00\x16\x00\x00\x00ofxgrip.selectedPreset\x08\x06\x00\x00\x00Stored\xCC\x00\x00\x00\x00\x00\x00\x00\xCD\x00\x00\x00\x00\x00\x00\x00\xDC\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:ToggleExtension\x00\x00\xDD\x00\x00\x00\x01\x00\x19\x00\x00\x00extension:CustomExtension\x00\x00\x07'\x00\x00\x00\x00\x00\x00\x09'\x00\x00\x00\x00\x00\x00\n'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed presets value: 2 -> 3
+# edit ofxgrip_about
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged ofxgrip_about reason 0 @0
+  ApiGetValue ofxgrip_about int 1
+  ApiSetValuePre ofxgrip_about int 0
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue ofxgrip_about int 0
+  ApiGetValue ofxgrip_about int 0
+  < InstanceChanged ofxgrip_about reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  message "OfxMessageMessage|ofxgrip.about.dialog|Made with OfxGrip"
+# edit ofxgrip_debug
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged ofxgrip_debug reason 0 @0
+  ApiGetValue ofxgrip_debug int 1
+  ApiGetFlags amount flags 0
+  ApiGetFlags mode flags 0
+  ApiGetFlags oldAmount flags 2
+  ApiSetFlagsPre oldAmount flags 0
+  ApiSetFlags oldAmount flags 0
+  ApiGetFlags presets flags 0
+  ApiGetFlags analyze flags 0
+  ApiGetFlags debugOnly flags 2
+  ApiSetFlagsPre debugOnly flags 0
+  ApiSetFlags debugOnly flags 0
+  ApiGetFlags bypass flags 0
+  ApiGetFlags notes flags 0
+  ApiSetValuePre ofxgrip_debug int 0
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue ofxgrip_debug int 0
+  ApiGetValue ofxgrip_debug int 0
+  < InstanceChanged ofxgrip_debug reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed debugOnly OfxParamPropSecret: int:1 -> int:0
+  changed oldAmount OfxParamPropSecret: int:1 -> int:0
+# edit ofxgrip_debug (2)
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged ofxgrip_debug reason 0 @0
+  ApiGetValue ofxgrip_debug int 2
+  ApiGetFlags oldAmount flags 0
+  ApiSetFlagsPre oldAmount flags 2
+  ApiSetFlags oldAmount flags 2
+  ApiGetFlags debugOnly flags 0
+  ApiSetFlagsPre debugOnly flags 2
+  ApiSetFlags debugOnly flags 2
+  ApiSetValuePre ofxgrip_debug int 0
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue ofxgrip_debug int 0
+  ApiGetValue ofxgrip_debug int 0
+  < InstanceChanged ofxgrip_debug reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed debugOnly OfxParamPropSecret: int:0 -> int:1
+  changed oldAmount OfxParamPropSecret: int:0 -> int:1
+# a sibling comes and goes
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetValue presets int 0
+  < CreateInstance
+  > FinishSetup
+  telemetry BASELINE-1 FinishSetup Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < FinishSetup
+  > AddedToDocument
+  telemetry BASELINE-1 AddedToDocument Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  telemetry BASELINE-1 DestroyInstance Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  > DestroyInstance
+  siblings 2
+  siblings 1
+# a project from schema 1
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetValue presets int 0
+  < CreateInstance
+  > FinishSetup
+  telemetry BASELINE-1 FinishSetup Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < FinishSetup
+  > AddedToDocument
+  telemetry BASELINE-1 AddedToDocument Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  telemetry BASELINE-1 DestroyInstance Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  > DestroyInstance
+  the older project opens
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetValue oldAmount 0.25
+  ApiSetValuePre amount 0.25
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue amount 0.25
+  effect migrates 1 to 3 from 1.0.0
+  ApiGetValue presets int 0
+  < CreateInstance
+  > FinishSetup
+  telemetry BASELINE-1 FinishSetup Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < FinishSetup
+  > AddedToDocument
+  telemetry BASELINE-1 AddedToDocument Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  telemetry BASELINE-1 DestroyInstance Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  > DestroyInstance
+  store ok
+  amount 0.25
+# physics bake = spec
+# regression = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  sync OK
+  changed ofxgrip_state value blob ofxgrip.physicsBake: (66 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00" -> (175 bytes) "OGFD\x01\x00\x00\x00UUUUUU\xA5?$\x00\x00\x00<uuid>\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x80\x00\x08\x00\x00\x00bodies 1\x04\x00\x00\x00\x00S\x00\x00\x00OGBT\x01\x00\x00\x00\x01\x00\x00\x00\x03\x00\x00\x00box\x00\x00\x80?\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80?\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80?\x00\x00\x00\x00\x00\x00\x80?\x00\x00\x00@\x00\x00@@\x00\x00\x80?"
+# destroy = spec
+# open saved project
+  host OfxActionCreateInstance
+  > CreateInstance
+  ApiGetValue presets int 3
+  < CreateInstance
+  > FinishSetup
+  telemetry BASELINE-1 FinishSetup Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < FinishSetup
+  > AddedToDocument
+  telemetry BASELINE-1 AddedToDocument Plugin Name="Baseline Features" Plugin UUID="BA5E0000-0000-0000-0000-000000000002"
+  < AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile nuke
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order
+  amount
+  mode
+  oldAmount
+  presets
+  analyze
+  debugOnly
+  bypass
+  notes
+  ofxgrip_about
+  ofxgrip_debug
+  ofxgrip_channel
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter amount = spec
+# Filter parameter mode = spec
+# Filter parameter oldAmount = spec
+# Filter parameter presets = spec
+# Filter parameter analyze = spec
+# Filter parameter debugOnly = spec
+# Filter parameter bypass = spec
+# Filter parameter notes
+  type OfxParamTypeCustom
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropCustomCallbackV1 pointer:set
+  OfxParamPropDefault "none"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "notes"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeCustom"
+  OfxPropLabel "Notes"
+  OfxPropName "notes"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_about = spec
+# Filter parameter ofxgrip_debug = spec
+# Filter parameter ofxgrip_channel = spec
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "amount" "mode" "oldAmount" "presets" "analyze" "debugOnly" "bypass" "notes" "ofxgrip_about" "ofxgrip_debug" "ofxgrip_channel" "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline Features"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# edit amount = spec
+# edit mode = spec
+# edit oldAmount = spec
+# edit analyze = spec
+# edit debugOnly = spec
+# edit bypass = spec
+# edit presets = spec
+# edit presets (2) = spec
+# edit ofxgrip_about = spec
+# edit ofxgrip_debug = spec
+# edit ofxgrip_debug (2) = spec
+# a sibling comes and goes = spec
+# a project from schema 1 = spec
+# physics bake = spec
+# regression = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile natron
+# plug-in = spec
+# load = spec
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order
+  amount
+  mode
+  oldAmount
+  presets
+  analyze
+  debugOnly
+  bypass
+  notes
+  ofxgrip_about
+  ofxgrip_debug
+  ofxgrip_channel
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter amount = spec
+# Filter parameter mode = spec
+# Filter parameter oldAmount = spec
+# Filter parameter presets = spec
+# Filter parameter analyze = spec
+# Filter parameter debugOnly = spec
+# Filter parameter bypass = spec
+# Filter parameter notes
+  type OfxParamTypeCustom
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropCustomCallbackV1 pointer:set
+  OfxParamPropDefault "none"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "notes"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeCustom"
+  OfxPropLabel "Notes"
+  OfxPropName "notes"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_about = spec
+# Filter parameter ofxgrip_debug = spec
+# Filter parameter ofxgrip_channel = spec
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "amount" "mode" "oldAmount" "presets" "analyze" "debugOnly" "bypass" "notes" "ofxgrip_about" "ofxgrip_debug" "ofxgrip_channel" "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline Features"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# edit amount = spec
+# edit mode = spec
+# edit oldAmount = spec
+# edit analyze = spec
+# edit debugOnly = spec
+# edit bypass = spec
+# edit presets = spec
+# edit presets (2) = spec
+# edit ofxgrip_about = spec
+# edit ofxgrip_debug = spec
+# edit ofxgrip_debug (2) = spec
+# a sibling comes and goes = spec
+# a project from schema 1 = spec
+# physics bake = spec
+# regression = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec

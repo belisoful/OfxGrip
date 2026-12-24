@@ -12,6 +12,7 @@ Four layers, as `Research/Comparison.md` §3.16 and D-004 lay out.
 | GPU backend tests | `tests/gpu/` | The Metal backend on the system default device: compile, cache, dispatch, blit copy and fill, the scratch pool, error paths (macOS). The kernel engine (`ofxgrip_kernel_tests`): the CPU backend over the embedded fixture kernels, every binding mode of `GripInspect`, and the Metal backend compared against the CPU backend per depth and mode (the conformance suite). The Vulkan backend and the CUDA backend in the same binary: the Vulkan device, jobs, and conformance against the CPU backend; the CUDA backend against a fake driver. The OpenCL backend (`ofxgrip_opencl_tests`): the run-time library probe, programs, buffers, fills, dispatch. Each is skipped without a device. A machine without OpenCL (`ofxgrip_opencl_absent_tests`): the program names a missing library through `OFXGRIP_OPENCL_LIBRARY`, the backend reports itself unavailable, and the Gain bundle declares no OpenCL render to an OpenCL host and renders CPU frames |
 | Inference tests | `tests/core/InferenceTests.cpp`, `tests/core/InferenceDiskCacheTests.cpp`, `tests/ofx/InferenceEffectTests.cpp`, `tests/inference/` | The seam (passthrough, cache, runner, conversion), the disk tier (keys, the file codec, damaged files, the byte limit, an unwritable folder), the effect template through the mini host with and without the disk tier, and the InferKit adapter against a stand-in library |
 | Adapter contract tests | `tests/ofx/` | Action decoding, property sets, descriptor lowering, and the whole adapter driven in process: a test effect registered with the `PluginRegistry` and run through the mini host (lifecycle events, parameter service and phases, persistence, snapshots, tiled and threaded render, identity, the Resolve profile's quirk paths, the overlay interact through the draw suite and the OpenGL fallback, the OpenGL kit's calls against a recording `GlFunctions` table, licensing through the framework parameters and the watermark on CPU, Metal, and OpenCL frames) |
+| Baseline | `tests/baseline/` (`ofxgrip_baseline_tests`) | What thirteen test plug-ins declare, do, save, and render under every host profile, compared with checked-in records |
 | Artifact and bundle tests | `tests/integration/`, `scripts/validate-bundle.py` | The built `OfxGripGain`, `OfxGripChecker`, `OfxGripHostDump`, and `OfxGripSpot` bundles loaded with `dlopen`, described, and rendered across depths, tiles, threads, and profiles, on CPU frames and on Metal and OpenCL frames (compared per pixel); the Rust `OfxGripGainRs` bundle when `OFXGRIP_BUILD_RUST` is on; bundle layout, `Info.plist`, exports, architectures, and on Linux no GPU runtime among the load-time dependencies |
 | Live probes | `plugins/HostDump`, `scripts/install-bundle.sh` | Run in DaVinci Resolve; results go into `Research/Host Quirks Registry.md` with host version, OS, and date |
 
@@ -86,6 +87,43 @@ build/debug/minihost/ofxgrip-minihost --bundle build/debug/plugins/Gain/OfxGripG
     --profile resolve21 --width 128 --height 64 --tile 32 --threads 4 --set gain=2 --out /tmp/gain.ppm --dump
 ```
 
+## The baseline
+
+`ofxgrip_baseline_tests` compares today's behavior with a checked-in record, so the layers of
+`Docs/Layering.md` can move without a change that nobody sees. Thirteen test plug-ins
+(`tests/baseline/BaselinePlugins.cpp`) cover every parameter type, every framework extension, the
+three licensing states, the overlay, observers that change and refuse parameter traffic, and the
+kernel, inference, and Space bases. Each runs one scripted session under the `spec`, `resolve21`,
+`nuke`, and `natron` profiles.
+
+`records/<plug-in>.txt` holds, per profile:
+
+- the plug-in, context, clip, and parameter descriptor properties
+- the host actions and the bus events in one order, with the values they carry
+- what each step changed in the host's parameters, with the saved state decoded into its blobs
+- captured and applied presets
+- the pixels of each rendered frame
+- the opening, render, and save of a saved project
+
+A section equal to the same section under `spec` is written as `= spec`. Pixels are in thousandths
+and match within 3, because compilers and processors round differently. Every other line matches
+exactly. A random UUID is written as `<uuid>`. The GPU support properties of the kernel and Space
+plug-ins are left out, because the machine decides them.
+
+A mismatch prints the first differences and writes the actual record to `baseline/` in the build
+folder. When a change in behavior is intended, record again and read the diff of the records:
+
+```bash
+build/debug/tests/ofxgrip_baseline_tests --record
+```
+
+`projects/` holds the projects this version saved. `--record` writes a project only when the file
+is missing. A later version must open these files, so they are never edited or recorded again.
+`--folder <path>` runs against another copy of the folder, for a trial.
+
+The baseline does not cover SceneKit frames, whose pixels depend on the macOS version, or GPU
+frames, which `tests/gpu/` compares with the CPU backend.
+
 ## Sanitizers and coverage
 
 The `asan-ubsan` and `tsan` presets build everything with the sanitizers on and run the same
@@ -159,3 +197,31 @@ of a clean unload.
    scrub, then repeat on the Color and Fusion pages.
 3. Read `~/Library/Logs/OfxGrip/com.belisoful.ofxgrip.hostdump.log` and record the results in the
    registry (`Verified on: 21.1.1 free, macOS <version>, <date>`).
+
+### The Resolve baseline
+
+This is the manual half of the baseline. It checks that a project saved in Resolve by the current
+plug-ins opens unchanged after the layers move. Record it once, before step 5a, and compare after
+steps 5a, 5b, and 5c.
+
+Status: not recorded yet.
+
+To record:
+
+1. Install the Gain, Spot, and Checker bundles from a debug build of the recorded commit.
+2. Create the project `OfxGrip Baseline` at 1920 x 1080, 24 frames per second. Add one Resolve
+   generator clip, and add Gain and Spot to it. Add the Checker generator as a second clip.
+3. Set every parameter to a value other than its default. Key one Gain parameter at two frames.
+4. Save. Quit Resolve and open the project again, so the values come from the saved file.
+5. Write every parameter's value at the first and the last frame to
+   `tests/baseline/resolve/values.txt`, with the commit, the Resolve version, and the macOS version.
+6. Export a still of one frame of each clip as a 16-bit TIFF, and the project as a `.drp` file,
+   into `tests/baseline/resolve/`.
+
+To compare:
+
+1. Install the same three bundles from the new build. Bump the plug-in version or delete Resolve's
+   descriptor cache (Q-RESOLVE-026).
+2. Import the `.drp` file. Compare every value with `values.txt`.
+3. Export the same stills. Each component matches the recorded one within 0.003.
+4. Save, quit, open again, and compare the values once more.

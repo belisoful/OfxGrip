@@ -1,0 +1,851 @@
+@@ profile spec
+# plug-in
+  identifier com.belisoful.ofxgrip.baseline.Kernel
+  version 1.2
+  slots 1
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite OfxDialogSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe
+  host OfxActionDescribe
+  AddParameters 5 parameters
+  Describe filter
+  host OfxImageEffectActionDescribeInContext
+  DescribeInContext filter
+  ApiParameterAddPre radius
+  ApiParameterAdd radius
+  ApiParameterAddPre TAPS
+  ApiParameterAdd TAPS
+  ApiParameterAddPre INVERT
+  ApiParameterAdd INVERT
+  ApiParameterAddPre Tint
+  ApiParameterAdd Tint
+  ApiParameterAddPre tint
+  ApiParameterAdd tint
+  ApiParameterAddPre ofxgrip_colorspace
+  ApiParameterAdd ofxgrip_colorspace
+  ApiParameterAddPre ofxgrip_state
+  ApiParameterAdd ofxgrip_state
+  describe OK
+# descriptor
+  OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
+  OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
+  OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
+  OfxImageEffectPropCPURenderSupported "true"
+  OfxImageEffectPropCudaRenderSupported decided by the machine
+  OfxImageEffectPropCudaStreamSupported decided by the machine
+  OfxImageEffectPropMetalRenderSupported decided by the machine
+  OfxImageEffectPropMultipleClipDepths int:0
+  OfxImageEffectPropNoSpatialAwareness "false"
+  OfxImageEffectPropOpenCLRenderSupported decided by the machine
+  OfxImageEffectPropOpenGLRenderSupported "false"
+  OfxImageEffectPropSupportedContexts "OfxImageEffectContextFilter"
+  OfxImageEffectPropSupportedPixelDepths "OfxBitDepthByte" "OfxBitDepthShort" "OfxBitDepthHalf" "OfxBitDepthFloat"
+  OfxImageEffectPropSupportsMultiResolution int:1
+  OfxImageEffectPropSupportsMultipleClipPARs int:0
+  OfxImageEffectPropSupportsTiles int:1
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPluginPropFilePath "<baseline>/Baseline.ofx.bundle"
+  OfxPropLabel "Baseline Kernel"
+  OfxPropLongLabel "Baseline Kernel"
+  OfxPropPluginDescription "A baseline test plug-in  Kernel "
+  OfxPropShortLabel "Kernel"
+  OfxPropType "OfxTypeImageEffect"
+# Filter clip Source
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Source"
+  OfxPropName "Source"
+  OfxPropType "OfxTypeClip"
+# Filter clip matte
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:1
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Matte"
+  OfxPropName "matte"
+  OfxPropType "OfxTypeClip"
+# Filter clip Output
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxPropName "Output"
+  OfxPropType "OfxTypeClip"
+# Filter parameter order
+  radius
+  TAPS
+  INVERT
+  Tint
+  tint
+  ofxgrip_colorspace
+  ofxgrip_state
+# Filter parameter radius
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:8
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:100
+  OfxParamPropDisplayMin double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:100
+  OfxParamPropMin double:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "radius"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Radius"
+  OfxPropName "radius"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter TAPS
+  type OfxParamTypeInteger
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault int:9
+  OfxParamPropDisplayMax int:33
+  OfxParamPropDisplayMin int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax int:33
+  OfxParamPropMin int:1
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "TAPS"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeInteger"
+  OfxPropLabel "Taps"
+  OfxPropName "TAPS"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter INVERT
+  type OfxParamTypeBoolean
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "INVERT"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeBoolean"
+  OfxPropLabel "Invert"
+  OfxPropName "INVERT"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter Tint
+  type OfxParamTypeGroup
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropGroupOpen int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "Tint"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeGroup"
+  OfxPropLabel "Tint"
+  OfxPropName "Tint"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter tint
+  type OfxParamTypeRGB
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:1 double:1 double:1
+  OfxParamPropDisplayMax double:1 double:1 double:1
+  OfxParamPropDisplayMin double:0 double:0 double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+06 double:1e+06 double:1e+06
+  OfxParamPropMin double:-1e+06 double:-1e+06 double:-1e+06
+  OfxParamPropParent "Tint"
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "tint"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeRGB"
+  OfxPropLabel "Color"
+  OfxPropName "tint"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_colorspace
+  type OfxParamTypeChoice
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropChoiceOption "Automatic" "sRGB" "Rec. 709" "Rec. 709 Linear" "Rec. 2020" "Rec. 2020 Linear" "Rec. 2100 PQ" "Rec. 2100 HLG" "Display P3" "P3-D65 Linear" "ACEScg" "ACES2065-1"
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_colorspace"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeChoice"
+  OfxPropLabel "Color Space"
+  OfxPropName "ofxgrip_colorspace"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_state
+  type OfxParamTypeString
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:0
+  OfxParamPropDefault ""
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:0
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_state"
+  OfxParamPropSecret int:1
+  OfxParamPropStringMode "OfxParamStringIsSingleLine"
+  OfxParamPropType "OfxParamTypeString"
+  OfxPropLabel "OfxGrip State"
+  OfxPropName "ofxgrip_state"
+  OfxPropType "OfxTypeParameter"
+# create
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (152 bytes) "OGMT\x01\x00\x00\x00\x07\x00\x00\x00\x01\x00\x00\x00\x00\x00\x01\x00\x10\x00\x00\x00kernelPixelUnits\x01\x01\x02\x00\x00\x00\x00\x00\x01\x00\x0E\x00\x00\x00kernelConstant\x01\x01\x03\x00\x00\x00\x00\x00\x01\x00\x0E\x00\x00\x00kernelConstant\x01\x01\n\x00\x00\x00\x00\x00\x01\x00\x10\x00\x00\x00kernelDerivedKey\x01\x01\x0B\x00\x00\x00\x00\x00\x00\x00\x08'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids
+  radius 1
+  TAPS 2
+  INVERT 3
+  Tint 10
+  tint 11
+  matte 12
+  ofxgrip_colorspace 9992
+  ofxgrip_state 9998
+# extensions
+  Versioning CreateInstance:-19
+  Meta CreateInstance:-18 InstanceChanged:-10 Flush:-14
+  Visibility CreateInstance:-17 InstanceChanged:0 SyncPrivateData:0
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged matte reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+  clip changed matte OK
+# edit radius
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged radius reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed radius value: 8 -> 8.25
+# edit TAPS
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged TAPS reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed TAPS value: 9 -> 10
+# edit INVERT
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  > InstanceChanged INVERT reason 0 @0
+  ApiGetValue INVERT true
+  < InstanceChanged INVERT reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed INVERT value: 0 -> 1
+# edit tint
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged tint reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed tint value: 1 1 1 -> 1.25 1.25 1.25
+# geometry
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionGetFramesNeeded
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  FramesNeeded @1 default
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  IsIdentity @1 renders
+  region of definition OK [0 0 16 9]
+  frames needed ReplyDefault Source:1..1, matte:1..1,
+  clip preferences OK
+  not identity
+# render whole frame
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 809,1000,375,1000 767,1000,375,1000 717,1000,375,1000 665,1000,375,1000 606,1000,375,1000 544,1000,375,1000 478,1000,375,1000 408,1000,375,1000 342,1000,375,1000 272,1000,375,1000 206,1000,375,1000 144,1000,375,1000 85,1000,375,1000 33,1000,375,1000 -17,1000,375,1000 -59,1000,375,1000
+  px y1 809,844,375,1000 767,844,375,1000 717,844,375,1000 665,844,375,1000 606,844,375,1000 544,844,375,1000 478,844,375,1000 408,844,375,1000 342,844,375,1000 272,844,375,1000 206,844,375,1000 144,844,375,1000 85,844,375,1000 33,844,375,1000 -17,844,375,1000 -59,844,375,1000
+  px y2 809,688,375,1000 767,688,375,1000 717,688,375,1000 665,688,375,1000 606,688,375,1000 544,688,375,1000 478,688,375,1000 408,688,375,1000 342,688,375,1000 272,688,375,1000 206,688,375,1000 144,688,375,1000 85,688,375,1000 33,688,375,1000 -17,688,375,1000 -59,688,375,1000
+  px y3 809,531,375,1000 767,531,375,1000 717,531,375,1000 665,531,375,1000 606,531,375,1000 544,531,375,1000 478,531,375,1000 408,531,375,1000 342,531,375,1000 272,531,375,1000 206,531,375,1000 144,531,375,1000 85,531,375,1000 33,531,375,1000 -17,531,375,1000 -59,531,375,1000
+  px y4 809,375,375,1000 767,375,375,1000 717,375,375,1000 665,375,375,1000 606,375,375,1000 544,375,375,1000 478,375,375,1000 408,375,375,1000 342,375,375,1000 272,375,375,1000 206,375,375,1000 144,375,375,1000 85,375,375,1000 33,375,375,1000 -17,375,375,1000 -59,375,375,1000
+  px y5 809,219,375,1000 767,219,375,1000 717,219,375,1000 665,219,375,1000 606,219,375,1000 544,219,375,1000 478,219,375,1000 408,219,375,1000 342,219,375,1000 272,219,375,1000 206,219,375,1000 144,219,375,1000 85,219,375,1000 33,219,375,1000 -17,219,375,1000 -59,219,375,1000
+  px y6 809,63,375,1000 767,63,375,1000 717,63,375,1000 665,63,375,1000 606,63,375,1000 544,63,375,1000 478,63,375,1000 408,63,375,1000 342,63,375,1000 272,63,375,1000 206,63,375,1000 144,63,375,1000 85,63,375,1000 33,63,375,1000 -17,63,375,1000 -59,63,375,1000
+  px y7 809,-94,375,1000 767,-94,375,1000 717,-94,375,1000 665,-94,375,1000 606,-94,375,1000 544,-94,375,1000 478,-94,375,1000 408,-94,375,1000 342,-94,375,1000 272,-94,375,1000 206,-94,375,1000 144,-94,375,1000 85,-94,375,1000 33,-94,375,1000 -17,-94,375,1000 -59,-94,375,1000
+  px y8 809,-250,375,1000 767,-250,375,1000 717,-250,375,1000 665,-250,375,1000 606,-250,375,1000 544,-250,375,1000 478,-250,375,1000 408,-250,375,1000 342,-250,375,1000 272,-250,375,1000 206,-250,375,1000 144,-250,375,1000 85,-250,375,1000 33,-250,375,1000 -17,-250,375,1000 -59,-250,375,1000
+# render tiled
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 4
+  frame 32f rgba [0 0 16 9]
+  px y0 809,1000,375,1000 767,1000,375,1000 717,1000,375,1000 665,1000,375,1000 606,1000,375,1000 544,1000,375,1000 478,1000,375,1000 408,1000,375,1000 342,1000,375,1000 272,1000,375,1000 206,1000,375,1000 144,1000,375,1000 85,1000,375,1000 33,1000,375,1000 -17,1000,375,1000 -59,1000,375,1000
+  px y1 809,844,375,1000 767,844,375,1000 717,844,375,1000 665,844,375,1000 606,844,375,1000 544,844,375,1000 478,844,375,1000 408,844,375,1000 342,844,375,1000 272,844,375,1000 206,844,375,1000 144,844,375,1000 85,844,375,1000 33,844,375,1000 -17,844,375,1000 -59,844,375,1000
+  px y2 809,688,375,1000 767,688,375,1000 717,688,375,1000 665,688,375,1000 606,688,375,1000 544,688,375,1000 478,688,375,1000 408,688,375,1000 342,688,375,1000 272,688,375,1000 206,688,375,1000 144,688,375,1000 85,688,375,1000 33,688,375,1000 -17,688,375,1000 -59,688,375,1000
+  px y3 809,531,375,1000 767,531,375,1000 717,531,375,1000 665,531,375,1000 606,531,375,1000 544,531,375,1000 478,531,375,1000 408,531,375,1000 342,531,375,1000 272,531,375,1000 206,531,375,1000 144,531,375,1000 85,531,375,1000 33,531,375,1000 -17,531,375,1000 -59,531,375,1000
+  px y4 809,375,375,1000 767,375,375,1000 717,375,375,1000 665,375,375,1000 606,375,375,1000 544,375,375,1000 478,375,375,1000 408,375,375,1000 342,375,375,1000 272,375,375,1000 206,375,375,1000 144,375,375,1000 85,375,375,1000 33,375,375,1000 -17,375,375,1000 -59,375,375,1000
+  px y5 809,219,375,1000 767,219,375,1000 717,219,375,1000 665,219,375,1000 606,219,375,1000 544,219,375,1000 478,219,375,1000 408,219,375,1000 342,219,375,1000 272,219,375,1000 206,219,375,1000 144,219,375,1000 85,219,375,1000 33,219,375,1000 -17,219,375,1000 -59,219,375,1000
+  px y6 809,63,375,1000 767,63,375,1000 717,63,375,1000 665,63,375,1000 606,63,375,1000 544,63,375,1000 478,63,375,1000 408,63,375,1000 342,63,375,1000 272,63,375,1000 206,63,375,1000 144,63,375,1000 85,63,375,1000 33,63,375,1000 -17,63,375,1000 -59,63,375,1000
+  px y7 809,-94,375,1000 767,-94,375,1000 717,-94,375,1000 665,-94,375,1000 606,-94,375,1000 544,-94,375,1000 478,-94,375,1000 408,-94,375,1000 342,-94,375,1000 272,-94,375,1000 206,-94,375,1000 144,-94,375,1000 85,-94,375,1000 33,-94,375,1000 -17,-94,375,1000 -59,-94,375,1000
+  px y8 809,-250,375,1000 767,-250,375,1000 717,-250,375,1000 665,-250,375,1000 606,-250,375,1000 544,-250,375,1000 478,-250,375,1000 408,-250,375,1000 342,-250,375,1000 272,-250,375,1000 206,-250,375,1000 144,-250,375,1000 85,-250,375,1000 33,-250,375,1000 -17,-250,375,1000 -59,-250,375,1000
+# render half scale
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 8 5]
+  px y0 905,1000,375,1000 858,1000,375,1000 803,1000,375,1000 739,1000,375,1000 666,1000,375,1000 583,1000,375,1000 500,1000,375,1000 417,1000,375,1000
+  px y1 905,844,375,1000 858,844,375,1000 803,844,375,1000 739,844,375,1000 666,844,375,1000 583,844,375,1000 500,844,375,1000 417,844,375,1000
+  px y2 905,688,375,1000 858,688,375,1000 803,688,375,1000 739,688,375,1000 666,688,375,1000 583,688,375,1000 500,688,375,1000 417,688,375,1000
+  px y3 905,531,375,1000 858,531,375,1000 803,531,375,1000 739,531,375,1000 666,531,375,1000 583,531,375,1000 500,531,375,1000 417,531,375,1000
+  px y4 905,375,375,1000 858,375,375,1000 803,375,375,1000 739,375,375,1000 666,375,375,1000 583,375,375,1000 500,375,375,1000 417,375,375,1000
+# render disconnected
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue radius 8.25
+  ApiGetValue TAPS int 10
+  ApiGetValue INVERT true
+  ApiGetValue tint rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace int 0
+  BuildSnapshot
+  RegionOfDefinition @0 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue radius 8.25
+  ApiGetValue TAPS int 10
+  ApiGetValue INVERT true
+  ApiGetValue tint rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace int 0
+  BuildSnapshot
+  IsIdentity @0 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue radius 8.25
+  ApiGetValue TAPS int 10
+  ApiGetValue INVERT true
+  ApiGetValue tint rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK
+# edit bracket
+  host OfxActionBeginInstanceEdit
+  host OfxActionEndInstanceEdit
+  begin OK
+  end OK
+# purge
+  host OfxActionPurgeCaches
+  PurgeCaches
+  purge OK
+# save
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  sync OK
+# destroy
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  > DestroyInstance
+# open saved project
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+# render opened project
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences default
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  RegionOfDefinition @1 default [0 0 0 0]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue radius @1 8.25
+  ApiGetValue TAPS @1 int 10
+  ApiGetValue INVERT @1 true
+  ApiGetValue tint @1 rgb(1.25 1.25 1.25)
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  BuildSnapshot
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 0,0,0,0*16
+  px y1 0,0,0,0*16
+  px y2 0,0,0,0*16
+  px y3 0,0,0,0*16
+  px y4 0,0,0,0*16
+  px y5 0,0,0,0*16
+  px y6 0,0,0,0*16
+  px y7 0,0,0,0*16
+  px y8 0,0,0,0*16
+# save opened project
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  sync OK
+# close opened project
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  > DestroyInstance
+# unload
+  host OfxActionUnload
+  < Unload
+  > Unload
+  unload OK
+@@ profile resolve21
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip matte = spec
+# Filter clip Output = spec
+# Filter parameter order = spec
+# Filter parameter radius = spec
+# Filter parameter TAPS = spec
+# Filter parameter INVERT = spec
+# Filter parameter Tint = spec
+# Filter parameter tint = spec
+# Filter parameter ofxgrip_colorspace = spec
+# Filter parameter ofxgrip_state = spec
+# create
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  changed ofxgrip_state value blob ofxgrip.meta: none -> (152 bytes) "OGMT\x01\x00\x00\x00\x07\x00\x00\x00\x01\x00\x00\x00\x00\x00\x01\x00\x10\x00\x00\x00kernelPixelUnits\x01\x01\x02\x00\x00\x00\x00\x00\x01\x00\x0E\x00\x00\x00kernelConstant\x01\x01\x03\x00\x00\x00\x00\x00\x01\x00\x0E\x00\x00\x00kernelConstant\x01\x01\n\x00\x00\x00\x00\x00\x01\x00\x10\x00\x00\x00kernelDerivedKey\x01\x01\x0B\x00\x00\x00\x00\x00\x00\x00\x08'\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids = spec
+# extensions = spec
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged matte reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+  clip changed matte OK
+  changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x000@\x00\x00\x00\x00\x00\x00\"@"
+# edit radius = spec
+# edit TAPS = spec
+# edit INVERT = spec
+# edit tint = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project
+  host OfxActionCreateInstance
+  CreateInstance
+  FinishSetup
+  AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile nuke
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip matte = spec
+# Filter clip Output = spec
+# Filter parameter order
+  radius
+  TAPS
+  INVERT
+  Tint
+  tint
+  ofxgrip_colorspace
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter radius = spec
+# Filter parameter TAPS = spec
+# Filter parameter INVERT = spec
+# Filter parameter Tint = spec
+# Filter parameter tint = spec
+# Filter parameter ofxgrip_colorspace = spec
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "radius" "TAPS" "INVERT" "Tint" "ofxgrip_colorspace" "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline Kernel"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# edit radius = spec
+# edit TAPS = spec
+# edit INVERT = spec
+# edit tint = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile natron
+# plug-in = spec
+# load = spec
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip matte = spec
+# Filter clip Output = spec
+# Filter parameter order
+  radius
+  TAPS
+  INVERT
+  Tint
+  tint
+  ofxgrip_colorspace
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter radius = spec
+# Filter parameter TAPS = spec
+# Filter parameter INVERT = spec
+# Filter parameter Tint = spec
+# Filter parameter tint = spec
+# Filter parameter ofxgrip_colorspace = spec
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "radius" "TAPS" "INVERT" "Tint" "ofxgrip_colorspace" "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline Kernel"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# edit radius = spec
+# edit TAPS = spec
+# edit INVERT = spec
+# edit tint = spec
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec

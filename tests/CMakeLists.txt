@@ -169,6 +169,19 @@ endif()
 # plug-in's log), so `ctest -j` runs them one at a time.
 gtest_discover_tests(ofxgrip_integration_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
 
+# The baseline (Docs/Testing.md): the test plug-ins against the records under tests/baseline.
+add_executable(ofxgrip_baseline_tests
+  baseline/BaselineTests.cpp
+  baseline/BaselineRecord.cpp
+  baseline/BaselineSession.cpp
+  baseline/BaselinePlugins.cpp)
+target_link_libraries(ofxgrip_baseline_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost GTest::gtest)
+target_compile_definitions(ofxgrip_baseline_tests PRIVATE
+  OFXGRIP_TEST_ROOT="${CMAKE_BINARY_DIR}"
+  OFXGRIP_BASELINE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/baseline")
+ofxgrip_add_kernels(TARGET ofxgrip_baseline_tests KERNELS fixtures/kernels/GripBlur.slang)
+gtest_discover_tests(ofxgrip_baseline_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
+
 if(APPLE)
   add_executable(ofxgrip_gpu_tests gpu/MetalBackendTests.cpp)
   target_link_libraries(ofxgrip_gpu_tests PRIVATE OfxGrip::gpu_metal ofxgrip_test_main)

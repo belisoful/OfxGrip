@@ -1,0 +1,2279 @@
+@@ profile spec
+# plug-in
+  identifier com.belisoful.ofxgrip.baseline.Answers
+  version 1.2
+  slots 1
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite OfxDialogSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe
+  host OfxActionDescribe
+  AddParameters 6 parameters
+  Describe filter
+  host interact:describe
+  host OfxImageEffectActionDescribeInContext
+  DescribeInContext filter
+  ApiParameterAddPre doubled
+  ApiParameterAdd doubled
+  ApiParameterAddPre replaced
+  ApiParameterAdd replaced
+  ApiParameterAddPre guarded
+  ApiParameterAdd guarded
+  ApiParameterAddPre identity
+  ApiParameterAdd identity
+  ApiParameterAddPre center
+  ApiParameterAdd center
+  ApiParameterAddPre radius
+  ApiParameterAdd radius
+  ApiParameterAddPre ofxgrip_colorspace
+  ApiParameterAdd ofxgrip_colorspace
+  ApiParameterAddPre ofxgrip_state
+  ApiParameterAdd ofxgrip_state
+  describe OK
+# descriptor
+  OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
+  OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
+  OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginPropOverlayInteractV2 pointer:set
+  OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
+  OfxImageEffectPropCPURenderSupported "true"
+  OfxImageEffectPropCudaRenderSupported "false"
+  OfxImageEffectPropCudaStreamSupported "false"
+  OfxImageEffectPropMetalRenderSupported "false"
+  OfxImageEffectPropMultipleClipDepths int:0
+  OfxImageEffectPropNoSpatialAwareness "false"
+  OfxImageEffectPropOpenCLRenderSupported "false"
+  OfxImageEffectPropOpenGLRenderSupported "false"
+  OfxImageEffectPropSupportedContexts "OfxImageEffectContextFilter"
+  OfxImageEffectPropSupportedPixelDepths "OfxBitDepthByte" "OfxBitDepthShort" "OfxBitDepthHalf" "OfxBitDepthFloat"
+  OfxImageEffectPropSupportsMultiResolution int:1
+  OfxImageEffectPropSupportsMultipleClipPARs int:0
+  OfxImageEffectPropSupportsTiles int:1
+  OfxImageEffectPropTemporalClipAccess int:1
+  OfxPluginPropFilePath "<baseline>/Baseline.ofx.bundle"
+  OfxPropLabel "Baseline Answers"
+  OfxPropLongLabel "Baseline Answers"
+  OfxPropPluginDescription "A baseline test plug-in  Answers "
+  OfxPropShortLabel "Answers"
+  OfxPropType "OfxTypeImageEffect"
+# Filter clip Source
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA"
+  OfxImageEffectPropTemporalClipAccess int:1
+  OfxPropLabel "Source"
+  OfxPropName "Source"
+  OfxPropType "OfxTypeClip"
+# Filter clip Output
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxPropName "Output"
+  OfxPropType "OfxTypeClip"
+# Filter parameter order
+  doubled
+  replaced
+  guarded
+  identity
+  center
+  radius
+  ofxgrip_colorspace
+  ofxgrip_state
+# Filter parameter doubled
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0.5
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:10
+  OfxParamPropDisplayMin double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:10
+  OfxParamPropMin double:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "doubled"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Doubled"
+  OfxPropName "doubled"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter replaced
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:0.5
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:1
+  OfxParamPropDisplayMin double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1
+  OfxParamPropMin double:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "replaced"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Replaced"
+  OfxPropName "replaced"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter guarded
+  type OfxParamTypeString
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault "start"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "guarded"
+  OfxParamPropSecret int:0
+  OfxParamPropStringMode "OfxParamStringIsSingleLine"
+  OfxParamPropType "OfxParamTypeString"
+  OfxPropLabel "Guarded"
+  OfxPropName "guarded"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter identity
+  type OfxParamTypeBoolean
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "identity"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeBoolean"
+  OfxPropLabel "Identity"
+  OfxPropName "identity"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter center
+  type OfxParamTypeDouble2D
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:8 double:4
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:4096 double:4096
+  OfxParamPropDisplayMin double:-4096 double:-4096
+  OfxParamPropDoubleType "OfxParamDoubleTypeXYAbsolute"
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:1e+06 double:1e+06
+  OfxParamPropMin double:-1e+06 double:-1e+06
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "center"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble2D"
+  OfxPropLabel "Center"
+  OfxPropName "center"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter radius
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropDefault double:3
+  OfxParamPropDigits int:2
+  OfxParamPropDisplayMax double:100
+  OfxParamPropDisplayMin double:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropMax double:100
+  OfxParamPropMin double:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "radius"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropLabel "Radius"
+  OfxPropName "radius"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_colorspace
+  type OfxParamTypeChoice
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropChoiceOption "Automatic" "sRGB" "Rec. 709" "Rec. 709 Linear" "Rec. 2020" "Rec. 2020 Linear" "Rec. 2100 PQ" "Rec. 2100 HLG" "Display P3" "P3-D65 Linear" "ACEScg" "ACES2065-1"
+  OfxParamPropDefault int:0
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_colorspace"
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeChoice"
+  OfxPropLabel "Color Space"
+  OfxPropName "ofxgrip_colorspace"
+  OfxPropType "OfxTypeParameter"
+# Filter parameter ofxgrip_state
+  type OfxParamTypeString
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:0
+  OfxParamPropDefault ""
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:0
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_state"
+  OfxParamPropSecret int:1
+  OfxParamPropStringMode "OfxParamStringIsSingleLine"
+  OfxParamPropType "OfxParamTypeString"
+  OfxPropLabel "OfxGrip State"
+  OfxPropName "ofxgrip_state"
+  OfxPropType "OfxTypeParameter"
+# create
+  host OfxActionCreateInstance
+  CreateInstance
+  effect creates
+  FinishSetup
+  AddedToDocument
+  Flush
+  host interact:createInstance
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids
+  doubled 300
+  replaced 301
+  guarded 302
+  identity 303
+  center 304
+  radius 305
+  ofxgrip_colorspace 9992
+  ofxgrip_state 9998
+# extensions
+  Versioning CreateInstance:-19
+  Meddler ApiGetValue:20 ApiSetValuePre:-20 ApiSetLabelPre:-20 ApiGetLabel:-20 ApiSetRangePre:-20 RegionsOfInterest:-20 BuildSnapshot:-20
+  Meddler1 ApiGetValue:20 ApiSetValuePre:-20 ApiSetLabelPre:-20 ApiGetLabel:-20 ApiSetRangePre:-20 RegionsOfInterest:-20 BuildSnapshot:-20
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+# edit doubled
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged doubled reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed doubled value: 0.5 -> 0.75
+# edit replaced
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged replaced reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed replaced value: 0.5 -> 0.75
+# edit guarded
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged guarded reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed guarded value: "start" -> "start edited"
+# edit identity
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged identity reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed identity value: 0 -> 1
+# edit center
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged center reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed center value: 8 4 -> 8.25 4.25
+# edit radius
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged radius reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed radius value: 3 -> 3.25
+# observers change, answer, and refuse writes
+  > ApiSetValuePre doubled 1
+  < ApiSetValuePre doubled 4
+  ApiSetValue doubled 4
+  > ApiSetValuePre guarded "refuse"
+  > ApiSetValuePre guarded "swallow"
+  < ApiSetValuePre guarded "swallow" result "swallowed"
+  ApiSetValuePre guarded "accept"
+  ApiSetValue guarded "accept"
+  > ApiSetLabelPre doubled label "Label"
+  < ApiSetLabelPre doubled label "Label (meddled) (meddled)"
+  ApiSetLabel doubled label "Label (meddled) (meddled)"
+  > ApiSetRangePre doubled min 0 max 9
+  < ApiSetRangePre doubled min 0 max 4
+  ApiSetRange doubled min 0 max 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  > ApiGetLabel doubled label "Label (meddled) (meddled)"
+  < ApiGetLabel doubled label "read read Label (meddled) (meddled)"
+  Flush
+  doubled ok
+  refused Value: refused
+  swallowed ok
+  accepted ok
+  label ok
+  range ok
+  read ok
+  reads 0.625
+  read label ok
+  reads "read read Label (meddled) (meddled)"
+  changed doubled OfxParamPropMax: double:10 -> double:4
+  changed doubled OfxPropLabel: "Doubled" -> "Label (meddled) (meddled)"
+  changed doubled value: 0.75 -> 4
+  changed guarded value: "start edited" -> "accept"
+# render while identity
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 true
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 true
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 identity Source @2
+  render OK tiles 0 identity Source @2
+  frame 32f rgba [0 0 16 9]
+  px y0 0,0,500,1000 67,0,500,1000 133,0,500,1000 200,0,500,1000 267,0,500,1000 333,0,500,1000 400,0,500,1000 467,0,500,1000 533,0,500,1000 600,0,500,1000 667,0,500,1000 733,0,500,1000 800,0,500,1000 867,0,500,1000 933,0,500,1000 1000,0,500,1000
+  px y1 0,125,500,1000 67,125,500,1000 133,125,500,1000 200,125,500,1000 267,125,500,1000 333,125,500,1000 400,125,500,1000 467,125,500,1000 533,125,500,1000 600,125,500,1000 667,125,500,1000 733,125,500,1000 800,125,500,1000 867,125,500,1000 933,125,500,1000 1000,125,500,1000
+  px y2 0,250,500,1000 67,250,500,1000 133,250,500,1000 200,250,500,1000 267,250,500,1000 333,250,500,1000 400,250,500,1000 467,250,500,1000 533,250,500,1000 600,250,500,1000 667,250,500,1000 733,250,500,1000 800,250,500,1000 867,250,500,1000 933,250,500,1000 1000,250,500,1000
+  px y3 0,375,500,1000 67,375,500,1000 133,375,500,1000 200,375,500,1000 267,375,500,1000 333,375,500,1000 400,375,500,1000 467,375,500,1000 533,375,500,1000 600,375,500,1000 667,375,500,1000 733,375,500,1000 800,375,500,1000 867,375,500,1000 933,375,500,1000 1000,375,500,1000
+  px y4 0,500,500,1000 67,500,500,1000 133,500,500,1000 200,500,500,1000 267,500,500,1000 333,500,500,1000 400,500,500,1000 467,500,500,1000 533,500,500,1000 600,500,500,1000 667,500,500,1000 733,500,500,1000 800,500,500,1000 867,500,500,1000 933,500,500,1000 1000,500,500,1000
+  px y5 0,625,500,1000 67,625,500,1000 133,625,500,1000 200,625,500,1000 267,625,500,1000 333,625,500,1000 400,625,500,1000 467,625,500,1000 533,625,500,1000 600,625,500,1000 667,625,500,1000 733,625,500,1000 800,625,500,1000 867,625,500,1000 933,625,500,1000 1000,625,500,1000
+  px y6 0,750,500,1000 67,750,500,1000 133,750,500,1000 200,750,500,1000 267,750,500,1000 333,750,500,1000 400,750,500,1000 467,750,500,1000 533,750,500,1000 600,750,500,1000 667,750,500,1000 733,750,500,1000 800,750,500,1000 867,750,500,1000 933,750,500,1000 1000,750,500,1000
+  px y7 0,875,500,1000 67,875,500,1000 133,875,500,1000 200,875,500,1000 267,875,500,1000 333,875,500,1000 400,875,500,1000 467,875,500,1000 533,875,500,1000 600,875,500,1000 667,875,500,1000 733,875,500,1000 800,875,500,1000 867,875,500,1000 933,875,500,1000 1000,875,500,1000
+  px y8 0,1000,500,1000 67,1000,500,1000 133,1000,500,1000 200,1000,500,1000 267,1000,500,1000 333,1000,500,1000 400,1000,500,1000 467,1000,500,1000 533,1000,500,1000 600,1000,500,1000 667,1000,500,1000 733,1000,500,1000 800,1000,500,1000 867,1000,500,1000 933,1000,500,1000 1000,1000,500,1000
+# edit identity (2)
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged identity reason 0 @0
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed identity value: 1 -> 0
+# overlay draw
+  host interact:OfxInteractActionDraw
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  draw 0
+  draw call width of 0
+  draw call stipple of 0
+  draw call colour of 0
+  draw call polygon (11.5 4.25) (11.4376 4.88404) (11.2526 5.49372) (10.9523 6.0556) of 32
+  draw call colour of 0
+  draw call loop (11.5 4.25) (11.4376 4.88404) (11.2526 5.49372) (10.9523 6.0556) of 32
+  draw call width of 0
+  draw call stipple of 0
+  draw call colour of 0
+  draw call colour of 0
+  draw call loop (7.5 0.25) (15.5 0.25) (15.5 8.25) (7.5 8.25) of 4
+# overlay drag
+  host interact:OfxInteractActionGainFocus
+  host interact:OfxInteractActionPenDown
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  host interact:OfxInteractActionPenMotion
+  ApiGetValue center (8.25 4.25)
+  ApiSetValuePre radius 2.23607
+  ApiSetValue radius 2.23607
+  host interact:OfxInteractActionPenUp
+  Flush
+  host interact:OfxInteractActionLoseFocus
+  host interact:OfxInteractActionDraw
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 2.23607
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 2.23607
+  focus 0
+  down 0
+  motion 0
+  up 0
+  focus 0
+  draw 0
+  draw call width of 0
+  draw call stipple of 0
+  draw call colour of 0
+  draw call polygon (10.4861 4.25) (10.4431 4.68624) (10.3159 5.10571) (10.1092 5.49229) of 32
+  draw call colour of 0
+  draw call loop (10.4861 4.25) (10.4431 4.68624) (10.3159 5.10571) (10.1092 5.49229) of 32
+  draw call width of 0
+  draw call stipple of 0
+  draw call colour of 0
+  draw call colour of 0
+  draw call loop (6.48607 0.25) (14.4861 0.25) (14.4861 8.25) (6.48607 8.25) of 4
+  changed radius value: 3.25 -> 2.23607
+# geometry
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionGetFramesNeeded
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  FramesNeeded @1 handled Source:0..2,
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  region of definition OK [0 0 16 9]
+  frames needed OK Source:0..2,
+  clip preferences OK
+  not identity
+# render whole frame
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 2.23607
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 400,400,900,1000 467,400,900,1000 533,400,900,1000 600,400,900,1000 667,400,900,1000 733,400,900,1000 800,400,900,1000 867,400,900,1000 933,400,900,1000 1000,400,900,1000 1067,400,900,1000 1133,400,900,1000 1200,400,900,1000 1267,400,900,1000 1333,400,900,1000 1400,400,900,1000
+  px y1 400,525,900,1000 467,525,900,1000 533,525,900,1000 600,525,900,1000 667,525,900,1000 733,525,900,1000 800,525,900,1000 867,525,900,1000 933,525,900,1000 1000,525,900,1000 1067,525,900,1000 1133,525,900,1000 1200,525,900,1000 1267,525,900,1000 1333,525,900,1000 1400,525,900,1000
+  px y2 400,650,900,1000 467,650,900,1000 533,650,900,1000 600,650,900,1000 667,650,900,1000 733,650,900,1000 800,650,900,1000 867,650,900,1000 933,650,900,1000 1000,650,900,1000 1067,650,900,1000 1133,650,900,1000 1200,650,900,1000 1267,650,900,1000 1333,650,900,1000 1400,650,900,1000
+  px y3 400,775,900,1000 467,775,900,1000 533,775,900,1000 600,775,900,1000 667,775,900,1000 733,775,900,1000 800,775,900,1000 867,775,900,1000 933,775,900,1000 1000,775,900,1000 1067,775,900,1000 1133,775,900,1000 1200,775,900,1000 1267,775,900,1000 1333,775,900,1000 1400,775,900,1000
+  px y4 400,900,900,1000 467,900,900,1000 533,900,900,1000 600,900,900,1000 667,900,900,1000 733,900,900,1000 800,900,900,1000 867,900,900,1000 933,900,900,1000 1000,900,900,1000 1067,900,900,1000 1133,900,900,1000 1200,900,900,1000 1267,900,900,1000 1333,900,900,1000 1400,900,900,1000
+  px y5 400,1025,900,1000 467,1025,900,1000 533,1025,900,1000 600,1025,900,1000 667,1025,900,1000 733,1025,900,1000 800,1025,900,1000 867,1025,900,1000 933,1025,900,1000 1000,1025,900,1000 1067,1025,900,1000 1133,1025,900,1000 1200,1025,900,1000 1267,1025,900,1000 1333,1025,900,1000 1400,1025,900,1000
+  px y6 400,1150,900,1000 467,1150,900,1000 533,1150,900,1000 600,1150,900,1000 667,1150,900,1000 733,1150,900,1000 800,1150,900,1000 867,1150,900,1000 933,1150,900,1000 1000,1150,900,1000 1067,1150,900,1000 1133,1150,900,1000 1200,1150,900,1000 1267,1150,900,1000 1333,1150,900,1000 1400,1150,900,1000
+  px y7 400,1275,900,1000 467,1275,900,1000 533,1275,900,1000 600,1275,900,1000 667,1275,900,1000 733,1275,900,1000 800,1275,900,1000 867,1275,900,1000 933,1275,900,1000 1000,1275,900,1000 1067,1275,900,1000 1133,1275,900,1000 1200,1275,900,1000 1267,1275,900,1000 1333,1275,900,1000 1400,1275,900,1000
+  px y8 400,1400,900,1000 467,1400,900,1000 533,1400,900,1000 600,1400,900,1000 667,1400,900,1000 733,1400,900,1000 800,1400,900,1000 867,1400,900,1000 933,1400,900,1000 1000,1400,900,1000 1067,1400,900,1000 1133,1400,900,1000 1200,1400,900,1000 1267,1400,900,1000 1333,1400,900,1000 1400,1400,900,1000
+# render tiled
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 2.23607
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 2.23607
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 2.23607
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 2.23607
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 4
+  frame 32f rgba [0 0 16 9]
+  px y0 400,400,900,1000 467,400,900,1000 533,400,900,1000 600,400,900,1000 667,400,900,1000 733,400,900,1000 800,400,900,1000 867,400,900,1000 933,400,900,1000 1000,400,900,1000 1067,400,900,1000 1133,400,900,1000 1200,400,900,1000 1267,400,900,1000 1333,400,900,1000 1400,400,900,1000
+  px y1 400,525,900,1000 467,525,900,1000 533,525,900,1000 600,525,900,1000 667,525,900,1000 733,525,900,1000 800,525,900,1000 867,525,900,1000 933,525,900,1000 1000,525,900,1000 1067,525,900,1000 1133,525,900,1000 1200,525,900,1000 1267,525,900,1000 1333,525,900,1000 1400,525,900,1000
+  px y2 400,650,900,1000 467,650,900,1000 533,650,900,1000 600,650,900,1000 667,650,900,1000 733,650,900,1000 800,650,900,1000 867,650,900,1000 933,650,900,1000 1000,650,900,1000 1067,650,900,1000 1133,650,900,1000 1200,650,900,1000 1267,650,900,1000 1333,650,900,1000 1400,650,900,1000
+  px y3 400,775,900,1000 467,775,900,1000 533,775,900,1000 600,775,900,1000 667,775,900,1000 733,775,900,1000 800,775,900,1000 867,775,900,1000 933,775,900,1000 1000,775,900,1000 1067,775,900,1000 1133,775,900,1000 1200,775,900,1000 1267,775,900,1000 1333,775,900,1000 1400,775,900,1000
+  px y4 400,900,900,1000 467,900,900,1000 533,900,900,1000 600,900,900,1000 667,900,900,1000 733,900,900,1000 800,900,900,1000 867,900,900,1000 933,900,900,1000 1000,900,900,1000 1067,900,900,1000 1133,900,900,1000 1200,900,900,1000 1267,900,900,1000 1333,900,900,1000 1400,900,900,1000
+  px y5 400,1025,900,1000 467,1025,900,1000 533,1025,900,1000 600,1025,900,1000 667,1025,900,1000 733,1025,900,1000 800,1025,900,1000 867,1025,900,1000 933,1025,900,1000 1000,1025,900,1000 1067,1025,900,1000 1133,1025,900,1000 1200,1025,900,1000 1267,1025,900,1000 1333,1025,900,1000 1400,1025,900,1000
+  px y6 400,1150,900,1000 467,1150,900,1000 533,1150,900,1000 600,1150,900,1000 667,1150,900,1000 733,1150,900,1000 800,1150,900,1000 867,1150,900,1000 933,1150,900,1000 1000,1150,900,1000 1067,1150,900,1000 1133,1150,900,1000 1200,1150,900,1000 1267,1150,900,1000 1333,1150,900,1000 1400,1150,900,1000
+  px y7 400,1275,900,1000 467,1275,900,1000 533,1275,900,1000 600,1275,900,1000 667,1275,900,1000 733,1275,900,1000 800,1275,900,1000 867,1275,900,1000 933,1275,900,1000 1000,1275,900,1000 1067,1275,900,1000 1133,1275,900,1000 1200,1275,900,1000 1267,1275,900,1000 1333,1275,900,1000 1400,1275,900,1000
+  px y8 400,1400,900,1000 467,1400,900,1000 533,1400,900,1000 600,1400,900,1000 667,1400,900,1000 733,1400,900,1000 800,1400,900,1000 867,1400,900,1000 933,1400,900,1000 1000,1400,900,1000 1067,1400,900,1000 1133,1400,900,1000 1200,1400,900,1000 1267,1400,900,1000 1333,1400,900,1000 1400,1400,900,1000
+# render half scale
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 0.5 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 2.23607
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 8 5]
+  px y0 400,400,900,1000 467,400,900,1000 533,400,900,1000 600,400,900,1000 667,400,900,1000 733,400,900,1000 800,400,900,1000 867,400,900,1000
+  px y1 400,525,900,1000 467,525,900,1000 533,525,900,1000 600,525,900,1000 667,525,900,1000 733,525,900,1000 800,525,900,1000 867,525,900,1000
+  px y2 400,650,900,1000 467,650,900,1000 533,650,900,1000 600,650,900,1000 667,650,900,1000 733,650,900,1000 800,650,900,1000 867,650,900,1000
+  px y3 400,775,900,1000 467,775,900,1000 533,775,900,1000 600,775,900,1000 667,775,900,1000 733,775,900,1000 800,775,900,1000 867,775,900,1000
+  px y4 400,900,900,1000 467,900,900,1000 533,900,900,1000 600,900,900,1000 667,900,900,1000 733,900,900,1000 800,900,900,1000 867,900,900,1000
+# render disconnected
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue doubled 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  ApiGetValue guarded "accept"
+  ApiGetValue identity false
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 2.23607
+  ApiGetValue ofxgrip_colorspace int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @0 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue doubled 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  ApiGetValue guarded "accept"
+  ApiGetValue identity false
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 2.23607
+  ApiGetValue ofxgrip_colorspace int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @0 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue doubled 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  ApiGetValue guarded "accept"
+  ApiGetValue identity false
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 2.23607
+  ApiGetValue ofxgrip_colorspace int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @0 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 2.23607
+  snapshot #9992 int 0
+  effect reads the earlier frame: no
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK
+# edit bracket
+  host OfxActionBeginInstanceEdit
+  host OfxActionEndInstanceEdit
+  begin OK
+  end OK
+# purge
+  host OfxActionPurgeCaches
+  PurgeCaches
+  purge OK
+# save
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  sync OK
+# destroy
+  host interact:destroyInstance
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  > DestroyInstance
+# open saved project
+  host OfxActionCreateInstance
+  CreateInstance
+  effect creates
+  FinishSetup
+  AddedToDocument
+  Flush
+  host interact:createInstance
+# render opened project
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 2.23607
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 2.23607
+  snapshot #9992 int 0
+  effect reads the earlier frame: no
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 400,400,400,1000*16
+  px y1 400,400,400,1000*16
+  px y2 400,400,400,1000*16
+  px y3 400,400,400,1000*16
+  px y4 400,400,400,1000*16
+  px y5 400,400,400,1000*16
+  px y6 400,400,400,1000*16
+  px y7 400,400,400,1000*16
+  px y8 400,400,400,1000*16
+# save opened project
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  sync OK
+# close opened project
+  host interact:destroyInstance
+  host OfxActionDestroyInstance
+  < DestroyInstance
+  > DestroyInstance
+# unload
+  host OfxActionUnload
+  < Unload
+  > Unload
+  unload OK
+@@ profile resolve21
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor = spec
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order = spec
+# Filter parameter doubled = spec
+# Filter parameter replaced = spec
+# Filter parameter guarded = spec
+# Filter parameter identity = spec
+# Filter parameter center = spec
+# Filter parameter radius = spec
+# Filter parameter ofxgrip_colorspace = spec
+# Filter parameter ofxgrip_state = spec
+# create
+  host OfxActionCreateInstance
+  CreateInstance
+  effect creates
+  FinishSetup
+  AddedToDocument
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host interact:createInstance
+  changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
+  changed ofxgrip_state value prefix OGST1:: none -> present
+# parameter ids = spec
+# extensions = spec
+# connect
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged Source reason 0 @0
+  Flush
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  clip changed Source OK
+  changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x000@\x00\x00\x00\x00\x00\x00\"@"
+# edit doubled = spec
+# edit replaced = spec
+# edit guarded = spec
+# edit identity = spec
+# edit center = spec
+# edit radius = spec
+# observers change, answer, and refuse writes
+  > ApiSetValuePre doubled 1
+  < ApiSetValuePre doubled 4
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue doubled 4
+  > ApiSetValuePre guarded "refuse"
+  > ApiSetValuePre guarded "swallow"
+  < ApiSetValuePre guarded "swallow" result "swallowed"
+  ApiSetValuePre guarded "accept"
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue guarded "accept"
+  > ApiSetLabelPre doubled label "Label"
+  < ApiSetLabelPre doubled label "Label (meddled) (meddled)"
+  ApiSetLabel doubled label "Label (meddled) (meddled)"
+  > ApiSetRangePre doubled min 0 max 9
+  < ApiSetRangePre doubled min 0 max 4
+  ApiSetRange doubled min 0 max 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  > ApiGetLabel doubled label "Label (meddled) (meddled)"
+  < ApiGetLabel doubled label "read read Label (meddled) (meddled)"
+  Flush
+  doubled ok
+  refused Value: refused
+  swallowed ok
+  accepted ok
+  label ok
+  range ok
+  read ok
+  reads 0.625
+  read label ok
+  reads "read read Label (meddled) (meddled)"
+  changed doubled OfxParamPropMax: double:10 -> double:4
+  changed doubled OfxPropLabel: "Doubled" -> "Label (meddled) (meddled)"
+  changed doubled value: 0.75 -> 4
+  changed guarded value: "start edited" -> "accept"
+# render while identity
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 true
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 true
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 identity Source @2
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 true
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 true
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 400,400,900,1000 467,400,900,1000 533,400,900,1000 600,400,900,1000 667,400,900,1000 733,400,900,1000 800,400,900,1000 867,400,900,1000 933,400,900,1000 1000,400,900,1000 1067,400,900,1000 1133,400,900,1000 1200,400,900,1000 1267,400,900,1000 1333,400,900,1000 1400,400,900,1000
+  px y1 400,525,900,1000 467,525,900,1000 533,525,900,1000 600,525,900,1000 667,525,900,1000 733,525,900,1000 800,525,900,1000 867,525,900,1000 933,525,900,1000 1000,525,900,1000 1067,525,900,1000 1133,525,900,1000 1200,525,900,1000 1267,525,900,1000 1333,525,900,1000 1400,525,900,1000
+  px y2 400,650,900,1000 467,650,900,1000 533,650,900,1000 600,650,900,1000 667,650,900,1000 733,650,900,1000 800,650,900,1000 867,650,900,1000 933,650,900,1000 1000,650,900,1000 1067,650,900,1000 1133,650,900,1000 1200,650,900,1000 1267,650,900,1000 1333,650,900,1000 1400,650,900,1000
+  px y3 400,775,900,1000 467,775,900,1000 533,775,900,1000 600,775,900,1000 667,775,900,1000 733,775,900,1000 800,775,900,1000 867,775,900,1000 933,775,900,1000 1000,775,900,1000 1067,775,900,1000 1133,775,900,1000 1200,775,900,1000 1267,775,900,1000 1333,775,900,1000 1400,775,900,1000
+  px y4 400,900,900,1000 467,900,900,1000 533,900,900,1000 600,900,900,1000 667,900,900,1000 733,900,900,1000 800,900,900,1000 867,900,900,1000 933,900,900,1000 1000,900,900,1000 1067,900,900,1000 1133,900,900,1000 1200,900,900,1000 1267,900,900,1000 1333,900,900,1000 1400,900,900,1000
+  px y5 400,1025,900,1000 467,1025,900,1000 533,1025,900,1000 600,1025,900,1000 667,1025,900,1000 733,1025,900,1000 800,1025,900,1000 867,1025,900,1000 933,1025,900,1000 1000,1025,900,1000 1067,1025,900,1000 1133,1025,900,1000 1200,1025,900,1000 1267,1025,900,1000 1333,1025,900,1000 1400,1025,900,1000
+  px y6 400,1150,900,1000 467,1150,900,1000 533,1150,900,1000 600,1150,900,1000 667,1150,900,1000 733,1150,900,1000 800,1150,900,1000 867,1150,900,1000 933,1150,900,1000 1000,1150,900,1000 1067,1150,900,1000 1133,1150,900,1000 1200,1150,900,1000 1267,1150,900,1000 1333,1150,900,1000 1400,1150,900,1000
+  px y7 400,1275,900,1000 467,1275,900,1000 533,1275,900,1000 600,1275,900,1000 667,1275,900,1000 733,1275,900,1000 800,1275,900,1000 867,1275,900,1000 933,1275,900,1000 1000,1275,900,1000 1067,1275,900,1000 1133,1275,900,1000 1200,1275,900,1000 1267,1275,900,1000 1333,1275,900,1000 1400,1275,900,1000
+  px y8 400,1400,900,1000 467,1400,900,1000 533,1400,900,1000 600,1400,900,1000 667,1400,900,1000 733,1400,900,1000 800,1400,900,1000 867,1400,900,1000 933,1400,900,1000 1000,1400,900,1000 1067,1400,900,1000 1133,1400,900,1000 1200,1400,900,1000 1267,1400,900,1000 1333,1400,900,1000 1400,1400,900,1000
+# edit identity (2) = spec
+# overlay draw = spec
+# overlay drag
+  host interact:OfxInteractActionGainFocus
+  host interact:OfxInteractActionPenDown
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  host interact:OfxInteractActionPenMotion
+  ApiGetValue center (8.25 4.25)
+  ApiSetValuePre radius 2.23607
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  ApiSetValue radius 2.23607
+  host interact:OfxInteractActionPenUp
+  Flush
+  host interact:OfxInteractActionLoseFocus
+  host interact:OfxInteractActionDraw
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 2.23607
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 2.23607
+  focus 0
+  down 0
+  motion 0
+  up 0
+  focus 0
+  draw 0
+  draw call width of 0
+  draw call stipple of 0
+  draw call colour of 0
+  draw call polygon (10.4861 4.25) (10.4431 4.68624) (10.3159 5.10571) (10.1092 5.49229) of 32
+  draw call colour of 0
+  draw call loop (10.4861 4.25) (10.4431 4.68624) (10.3159 5.10571) (10.1092 5.49229) of 32
+  draw call width of 0
+  draw call stipple of 0
+  draw call colour of 0
+  draw call colour of 0
+  draw call loop (6.48607 0.25) (14.4861 0.25) (14.4861 8.25) (6.48607 8.25) of 4
+  changed radius value: 3.25 -> 2.23607
+# geometry = spec
+# render whole frame = spec
+# render tiled = spec
+# render half scale = spec
+# render disconnected = spec
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project = spec
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile nuke
+# plug-in = spec
+# load
+  host setHost
+  host OfxActionLoad
+  host fetchSuite OfxPropertySuite:1
+  host fetchSuite OfxImageEffectSuite:1
+  host fetchSuite OfxParameterSuite:1
+  host fetchSuite OfxMemorySuite:1
+  host fetchSuite OfxMultiThreadSuite:1
+  host fetchSuite OfxMessageSuite:1
+  host fetchSuite OfxMessageSuite:2
+  host fetchSuite OfxProgressSuite:1
+  host fetchSuite OfxProgressSuite:2
+  host fetchSuite OfxTimeLineSuite:1
+  host fetchSuite OfxParametricParameterSuite:1
+  host fetchSuite OfxImageEffectOpenGLRenderSuite:1
+  host fetchSuite OfxDrawSuite:1
+  host fetchSuite OfxInteractSuite:1
+  host fetchSuite NukeOfxCameraSuite:1
+  Load
+  load OK
+# describe = spec
+# descriptor
+  OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
+  OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
+  OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginPropOverlayInteractV1 pointer:set
+  OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
+  OfxImageEffectPropCPURenderSupported "true"
+  OfxImageEffectPropCudaRenderSupported "false"
+  OfxImageEffectPropCudaStreamSupported "false"
+  OfxImageEffectPropMetalRenderSupported "false"
+  OfxImageEffectPropMultipleClipDepths int:0
+  OfxImageEffectPropNoSpatialAwareness "false"
+  OfxImageEffectPropOpenCLRenderSupported "false"
+  OfxImageEffectPropOpenGLRenderSupported "false"
+  OfxImageEffectPropSupportedContexts "OfxImageEffectContextFilter"
+  OfxImageEffectPropSupportedPixelDepths "OfxBitDepthByte" "OfxBitDepthShort" "OfxBitDepthHalf" "OfxBitDepthFloat"
+  OfxImageEffectPropSupportsMultiResolution int:1
+  OfxImageEffectPropSupportsMultipleClipPARs int:0
+  OfxImageEffectPropSupportsTiles int:1
+  OfxImageEffectPropTemporalClipAccess int:1
+  OfxPluginPropFilePath "<baseline>/Baseline.ofx.bundle"
+  OfxPropLabel "Baseline Answers"
+  OfxPropLongLabel "Baseline Answers"
+  OfxPropPluginDescription "A baseline test plug-in  Answers "
+  OfxPropShortLabel "Answers"
+  OfxPropType "OfxTypeImageEffect"
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order
+  doubled
+  replaced
+  guarded
+  identity
+  center
+  radius
+  ofxgrip_colorspace
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter doubled = spec
+# Filter parameter replaced = spec
+# Filter parameter guarded = spec
+# Filter parameter identity = spec
+# Filter parameter center = spec
+# Filter parameter radius = spec
+# Filter parameter ofxgrip_colorspace = spec
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "doubled" "replaced" "guarded" "identity" "center" "radius" "ofxgrip_colorspace" "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline Answers"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# edit doubled = spec
+# edit replaced = spec
+# edit guarded = spec
+# edit identity = spec
+# edit center = spec
+# edit radius = spec
+# observers change, answer, and refuse writes = spec
+# render while identity = spec
+# edit identity (2) = spec
+# overlay
+  version 1
+# geometry
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionGetFramesNeeded
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  FramesNeeded @1 handled Source:0..2,
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  region of definition OK [0 0 16 9]
+  frames needed OK Source:0..2,
+  clip preferences OK
+  not identity
+# render whole frame
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 400,400,900,1000 467,400,900,1000 533,400,900,1000 600,400,900,1000 667,400,900,1000 733,400,900,1000 800,400,900,1000 867,400,900,1000 933,400,900,1000 1000,400,900,1000 1067,400,900,1000 1133,400,900,1000 1200,400,900,1000 1267,400,900,1000 1333,400,900,1000 1400,400,900,1000
+  px y1 400,525,900,1000 467,525,900,1000 533,525,900,1000 600,525,900,1000 667,525,900,1000 733,525,900,1000 800,525,900,1000 867,525,900,1000 933,525,900,1000 1000,525,900,1000 1067,525,900,1000 1133,525,900,1000 1200,525,900,1000 1267,525,900,1000 1333,525,900,1000 1400,525,900,1000
+  px y2 400,650,900,1000 467,650,900,1000 533,650,900,1000 600,650,900,1000 667,650,900,1000 733,650,900,1000 800,650,900,1000 867,650,900,1000 933,650,900,1000 1000,650,900,1000 1067,650,900,1000 1133,650,900,1000 1200,650,900,1000 1267,650,900,1000 1333,650,900,1000 1400,650,900,1000
+  px y3 400,775,900,1000 467,775,900,1000 533,775,900,1000 600,775,900,1000 667,775,900,1000 733,775,900,1000 800,775,900,1000 867,775,900,1000 933,775,900,1000 1000,775,900,1000 1067,775,900,1000 1133,775,900,1000 1200,775,900,1000 1267,775,900,1000 1333,775,900,1000 1400,775,900,1000
+  px y4 400,900,900,1000 467,900,900,1000 533,900,900,1000 600,900,900,1000 667,900,900,1000 733,900,900,1000 800,900,900,1000 867,900,900,1000 933,900,900,1000 1000,900,900,1000 1067,900,900,1000 1133,900,900,1000 1200,900,900,1000 1267,900,900,1000 1333,900,900,1000 1400,900,900,1000
+  px y5 400,1025,900,1000 467,1025,900,1000 533,1025,900,1000 600,1025,900,1000 667,1025,900,1000 733,1025,900,1000 800,1025,900,1000 867,1025,900,1000 933,1025,900,1000 1000,1025,900,1000 1067,1025,900,1000 1133,1025,900,1000 1200,1025,900,1000 1267,1025,900,1000 1333,1025,900,1000 1400,1025,900,1000
+  px y6 400,1150,900,1000 467,1150,900,1000 533,1150,900,1000 600,1150,900,1000 667,1150,900,1000 733,1150,900,1000 800,1150,900,1000 867,1150,900,1000 933,1150,900,1000 1000,1150,900,1000 1067,1150,900,1000 1133,1150,900,1000 1200,1150,900,1000 1267,1150,900,1000 1333,1150,900,1000 1400,1150,900,1000
+  px y7 400,1275,900,1000 467,1275,900,1000 533,1275,900,1000 600,1275,900,1000 667,1275,900,1000 733,1275,900,1000 800,1275,900,1000 867,1275,900,1000 933,1275,900,1000 1000,1275,900,1000 1067,1275,900,1000 1133,1275,900,1000 1200,1275,900,1000 1267,1275,900,1000 1333,1275,900,1000 1400,1275,900,1000
+  px y8 400,1400,900,1000 467,1400,900,1000 533,1400,900,1000 600,1400,900,1000 667,1400,900,1000 733,1400,900,1000 800,1400,900,1000 867,1400,900,1000 933,1400,900,1000 1000,1400,900,1000 1067,1400,900,1000 1133,1400,900,1000 1200,1400,900,1000 1267,1400,900,1000 1333,1400,900,1000 1400,1400,900,1000
+# render tiled
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 4
+  frame 32f rgba [0 0 16 9]
+  px y0 400,400,900,1000 467,400,900,1000 533,400,900,1000 600,400,900,1000 667,400,900,1000 733,400,900,1000 800,400,900,1000 867,400,900,1000 933,400,900,1000 1000,400,900,1000 1067,400,900,1000 1133,400,900,1000 1200,400,900,1000 1267,400,900,1000 1333,400,900,1000 1400,400,900,1000
+  px y1 400,525,900,1000 467,525,900,1000 533,525,900,1000 600,525,900,1000 667,525,900,1000 733,525,900,1000 800,525,900,1000 867,525,900,1000 933,525,900,1000 1000,525,900,1000 1067,525,900,1000 1133,525,900,1000 1200,525,900,1000 1267,525,900,1000 1333,525,900,1000 1400,525,900,1000
+  px y2 400,650,900,1000 467,650,900,1000 533,650,900,1000 600,650,900,1000 667,650,900,1000 733,650,900,1000 800,650,900,1000 867,650,900,1000 933,650,900,1000 1000,650,900,1000 1067,650,900,1000 1133,650,900,1000 1200,650,900,1000 1267,650,900,1000 1333,650,900,1000 1400,650,900,1000
+  px y3 400,775,900,1000 467,775,900,1000 533,775,900,1000 600,775,900,1000 667,775,900,1000 733,775,900,1000 800,775,900,1000 867,775,900,1000 933,775,900,1000 1000,775,900,1000 1067,775,900,1000 1133,775,900,1000 1200,775,900,1000 1267,775,900,1000 1333,775,900,1000 1400,775,900,1000
+  px y4 400,900,900,1000 467,900,900,1000 533,900,900,1000 600,900,900,1000 667,900,900,1000 733,900,900,1000 800,900,900,1000 867,900,900,1000 933,900,900,1000 1000,900,900,1000 1067,900,900,1000 1133,900,900,1000 1200,900,900,1000 1267,900,900,1000 1333,900,900,1000 1400,900,900,1000
+  px y5 400,1025,900,1000 467,1025,900,1000 533,1025,900,1000 600,1025,900,1000 667,1025,900,1000 733,1025,900,1000 800,1025,900,1000 867,1025,900,1000 933,1025,900,1000 1000,1025,900,1000 1067,1025,900,1000 1133,1025,900,1000 1200,1025,900,1000 1267,1025,900,1000 1333,1025,900,1000 1400,1025,900,1000
+  px y6 400,1150,900,1000 467,1150,900,1000 533,1150,900,1000 600,1150,900,1000 667,1150,900,1000 733,1150,900,1000 800,1150,900,1000 867,1150,900,1000 933,1150,900,1000 1000,1150,900,1000 1067,1150,900,1000 1133,1150,900,1000 1200,1150,900,1000 1267,1150,900,1000 1333,1150,900,1000 1400,1150,900,1000
+  px y7 400,1275,900,1000 467,1275,900,1000 533,1275,900,1000 600,1275,900,1000 667,1275,900,1000 733,1275,900,1000 800,1275,900,1000 867,1275,900,1000 933,1275,900,1000 1000,1275,900,1000 1067,1275,900,1000 1133,1275,900,1000 1200,1275,900,1000 1267,1275,900,1000 1333,1275,900,1000 1400,1275,900,1000
+  px y8 400,1400,900,1000 467,1400,900,1000 533,1400,900,1000 600,1400,900,1000 667,1400,900,1000 733,1400,900,1000 800,1400,900,1000 867,1400,900,1000 933,1400,900,1000 1000,1400,900,1000 1067,1400,900,1000 1133,1400,900,1000 1200,1400,900,1000 1267,1400,900,1000 1333,1400,900,1000 1400,1400,900,1000
+# render half scale
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 0.5 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 8 5]
+  px y0 400,400,900,1000 467,400,900,1000 533,400,900,1000 600,400,900,1000 667,400,900,1000 733,400,900,1000 800,400,900,1000 867,400,900,1000
+  px y1 400,525,900,1000 467,525,900,1000 533,525,900,1000 600,525,900,1000 667,525,900,1000 733,525,900,1000 800,525,900,1000 867,525,900,1000
+  px y2 400,650,900,1000 467,650,900,1000 533,650,900,1000 600,650,900,1000 667,650,900,1000 733,650,900,1000 800,650,900,1000 867,650,900,1000
+  px y3 400,775,900,1000 467,775,900,1000 533,775,900,1000 600,775,900,1000 667,775,900,1000 733,775,900,1000 800,775,900,1000 867,775,900,1000
+  px y4 400,900,900,1000 467,900,900,1000 533,900,900,1000 600,900,900,1000 667,900,900,1000 733,900,900,1000 800,900,900,1000 867,900,900,1000
+# render disconnected
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue doubled 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  ApiGetValue guarded "accept"
+  ApiGetValue identity false
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  ApiGetValue ofxgrip_colorspace int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @0 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue doubled 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  ApiGetValue guarded "accept"
+  ApiGetValue identity false
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  ApiGetValue ofxgrip_colorspace int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @0 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue doubled 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  ApiGetValue guarded "accept"
+  ApiGetValue identity false
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  ApiGetValue ofxgrip_colorspace int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @0 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: no
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: no
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 400,400,400,1000*16
+  px y1 400,400,400,1000*16
+  px y2 400,400,400,1000*16
+  px y3 400,400,400,1000*16
+  px y4 400,400,400,1000*16
+  px y5 400,400,400,1000*16
+  px y6 400,400,400,1000*16
+  px y7 400,400,400,1000*16
+  px y8 400,400,400,1000*16
+# save opened project = spec
+# close opened project = spec
+# unload = spec
+@@ profile natron
+# plug-in = spec
+# load = spec
+# describe = spec
+# descriptor
+  OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
+  OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
+  OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginPropOverlayInteractV1 pointer:set
+  OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
+  OfxImageEffectPropCPURenderSupported "true"
+  OfxImageEffectPropCudaRenderSupported "false"
+  OfxImageEffectPropCudaStreamSupported "false"
+  OfxImageEffectPropMetalRenderSupported "false"
+  OfxImageEffectPropMultipleClipDepths int:0
+  OfxImageEffectPropNoSpatialAwareness "false"
+  OfxImageEffectPropOpenCLRenderSupported "false"
+  OfxImageEffectPropOpenGLRenderSupported "false"
+  OfxImageEffectPropSupportedContexts "OfxImageEffectContextFilter"
+  OfxImageEffectPropSupportedPixelDepths "OfxBitDepthByte" "OfxBitDepthShort" "OfxBitDepthHalf" "OfxBitDepthFloat"
+  OfxImageEffectPropSupportsMultiResolution int:1
+  OfxImageEffectPropSupportsMultipleClipPARs int:0
+  OfxImageEffectPropSupportsTiles int:1
+  OfxImageEffectPropTemporalClipAccess int:1
+  OfxPluginPropFilePath "<baseline>/Baseline.ofx.bundle"
+  OfxPropLabel "Baseline Answers"
+  OfxPropLongLabel "Baseline Answers"
+  OfxPropPluginDescription "A baseline test plug-in  Answers "
+  OfxPropShortLabel "Answers"
+  OfxPropType "OfxTypeImageEffect"
+# Filter clip Source = spec
+# Filter clip Output = spec
+# Filter parameter order
+  doubled
+  replaced
+  guarded
+  identity
+  center
+  radius
+  ofxgrip_colorspace
+  ofxgrip_state
+  ofxgrip_page
+# Filter parameter doubled = spec
+# Filter parameter replaced = spec
+# Filter parameter guarded = spec
+# Filter parameter identity = spec
+# Filter parameter center = spec
+# Filter parameter radius = spec
+# Filter parameter ofxgrip_colorspace = spec
+# Filter parameter ofxgrip_state = spec
+# Filter parameter ofxgrip_page
+  type OfxParamTypePage
+  OfxParamPropAnimates int:0
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPageChild "doubled" "replaced" "guarded" "identity" "center" "radius" "ofxgrip_colorspace" "ofxgrip_state"
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypePage"
+  OfxPropLabel "Baseline Answers"
+  OfxPropName "ofxgrip_page"
+  OfxPropType "OfxTypeParameter"
+# create = spec
+# parameter ids = spec
+# extensions = spec
+# connect = spec
+# edit doubled = spec
+# edit replaced = spec
+# edit guarded = spec
+# edit identity = spec
+# edit center = spec
+# edit radius = spec
+# observers change, answer, and refuse writes = spec
+# render while identity = spec
+# edit identity (2) = spec
+# overlay
+  version 1
+# geometry
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionGetFramesNeeded
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  FramesNeeded @1 handled Source:0..2,
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  region of definition OK [0 0 16 9]
+  frames needed OK Source:0..2,
+  clip preferences OK
+  not identity
+# render whole frame
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 400,400,900,1000 467,400,900,1000 533,400,900,1000 600,400,900,1000 667,400,900,1000 733,400,900,1000 800,400,900,1000 867,400,900,1000 933,400,900,1000 1000,400,900,1000 1067,400,900,1000 1133,400,900,1000 1200,400,900,1000 1267,400,900,1000 1333,400,900,1000 1400,400,900,1000
+  px y1 400,525,900,1000 467,525,900,1000 533,525,900,1000 600,525,900,1000 667,525,900,1000 733,525,900,1000 800,525,900,1000 867,525,900,1000 933,525,900,1000 1000,525,900,1000 1067,525,900,1000 1133,525,900,1000 1200,525,900,1000 1267,525,900,1000 1333,525,900,1000 1400,525,900,1000
+  px y2 400,650,900,1000 467,650,900,1000 533,650,900,1000 600,650,900,1000 667,650,900,1000 733,650,900,1000 800,650,900,1000 867,650,900,1000 933,650,900,1000 1000,650,900,1000 1067,650,900,1000 1133,650,900,1000 1200,650,900,1000 1267,650,900,1000 1333,650,900,1000 1400,650,900,1000
+  px y3 400,775,900,1000 467,775,900,1000 533,775,900,1000 600,775,900,1000 667,775,900,1000 733,775,900,1000 800,775,900,1000 867,775,900,1000 933,775,900,1000 1000,775,900,1000 1067,775,900,1000 1133,775,900,1000 1200,775,900,1000 1267,775,900,1000 1333,775,900,1000 1400,775,900,1000
+  px y4 400,900,900,1000 467,900,900,1000 533,900,900,1000 600,900,900,1000 667,900,900,1000 733,900,900,1000 800,900,900,1000 867,900,900,1000 933,900,900,1000 1000,900,900,1000 1067,900,900,1000 1133,900,900,1000 1200,900,900,1000 1267,900,900,1000 1333,900,900,1000 1400,900,900,1000
+  px y5 400,1025,900,1000 467,1025,900,1000 533,1025,900,1000 600,1025,900,1000 667,1025,900,1000 733,1025,900,1000 800,1025,900,1000 867,1025,900,1000 933,1025,900,1000 1000,1025,900,1000 1067,1025,900,1000 1133,1025,900,1000 1200,1025,900,1000 1267,1025,900,1000 1333,1025,900,1000 1400,1025,900,1000
+  px y6 400,1150,900,1000 467,1150,900,1000 533,1150,900,1000 600,1150,900,1000 667,1150,900,1000 733,1150,900,1000 800,1150,900,1000 867,1150,900,1000 933,1150,900,1000 1000,1150,900,1000 1067,1150,900,1000 1133,1150,900,1000 1200,1150,900,1000 1267,1150,900,1000 1333,1150,900,1000 1400,1150,900,1000
+  px y7 400,1275,900,1000 467,1275,900,1000 533,1275,900,1000 600,1275,900,1000 667,1275,900,1000 733,1275,900,1000 800,1275,900,1000 867,1275,900,1000 933,1275,900,1000 1000,1275,900,1000 1067,1275,900,1000 1133,1275,900,1000 1200,1275,900,1000 1267,1275,900,1000 1333,1275,900,1000 1400,1275,900,1000
+  px y8 400,1400,900,1000 467,1400,900,1000 533,1400,900,1000 600,1400,900,1000 667,1400,900,1000 733,1400,900,1000 800,1400,900,1000 867,1400,900,1000 933,1400,900,1000 1000,1400,900,1000 1067,1400,900,1000 1133,1400,900,1000 1200,1400,900,1000 1267,1400,900,1000 1333,1400,900,1000 1400,1400,900,1000
+# render tiled
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 4
+  frame 32f rgba [0 0 16 9]
+  px y0 400,400,900,1000 467,400,900,1000 533,400,900,1000 600,400,900,1000 667,400,900,1000 733,400,900,1000 800,400,900,1000 867,400,900,1000 933,400,900,1000 1000,400,900,1000 1067,400,900,1000 1133,400,900,1000 1200,400,900,1000 1267,400,900,1000 1333,400,900,1000 1400,400,900,1000
+  px y1 400,525,900,1000 467,525,900,1000 533,525,900,1000 600,525,900,1000 667,525,900,1000 733,525,900,1000 800,525,900,1000 867,525,900,1000 933,525,900,1000 1000,525,900,1000 1067,525,900,1000 1133,525,900,1000 1200,525,900,1000 1267,525,900,1000 1333,525,900,1000 1400,525,900,1000
+  px y2 400,650,900,1000 467,650,900,1000 533,650,900,1000 600,650,900,1000 667,650,900,1000 733,650,900,1000 800,650,900,1000 867,650,900,1000 933,650,900,1000 1000,650,900,1000 1067,650,900,1000 1133,650,900,1000 1200,650,900,1000 1267,650,900,1000 1333,650,900,1000 1400,650,900,1000
+  px y3 400,775,900,1000 467,775,900,1000 533,775,900,1000 600,775,900,1000 667,775,900,1000 733,775,900,1000 800,775,900,1000 867,775,900,1000 933,775,900,1000 1000,775,900,1000 1067,775,900,1000 1133,775,900,1000 1200,775,900,1000 1267,775,900,1000 1333,775,900,1000 1400,775,900,1000
+  px y4 400,900,900,1000 467,900,900,1000 533,900,900,1000 600,900,900,1000 667,900,900,1000 733,900,900,1000 800,900,900,1000 867,900,900,1000 933,900,900,1000 1000,900,900,1000 1067,900,900,1000 1133,900,900,1000 1200,900,900,1000 1267,900,900,1000 1333,900,900,1000 1400,900,900,1000
+  px y5 400,1025,900,1000 467,1025,900,1000 533,1025,900,1000 600,1025,900,1000 667,1025,900,1000 733,1025,900,1000 800,1025,900,1000 867,1025,900,1000 933,1025,900,1000 1000,1025,900,1000 1067,1025,900,1000 1133,1025,900,1000 1200,1025,900,1000 1267,1025,900,1000 1333,1025,900,1000 1400,1025,900,1000
+  px y6 400,1150,900,1000 467,1150,900,1000 533,1150,900,1000 600,1150,900,1000 667,1150,900,1000 733,1150,900,1000 800,1150,900,1000 867,1150,900,1000 933,1150,900,1000 1000,1150,900,1000 1067,1150,900,1000 1133,1150,900,1000 1200,1150,900,1000 1267,1150,900,1000 1333,1150,900,1000 1400,1150,900,1000
+  px y7 400,1275,900,1000 467,1275,900,1000 533,1275,900,1000 600,1275,900,1000 667,1275,900,1000 733,1275,900,1000 800,1275,900,1000 867,1275,900,1000 933,1275,900,1000 1000,1275,900,1000 1067,1275,900,1000 1133,1275,900,1000 1200,1275,900,1000 1267,1275,900,1000 1333,1275,900,1000 1400,1275,900,1000
+  px y8 400,1400,900,1000 467,1400,900,1000 533,1400,900,1000 600,1400,900,1000 667,1400,900,1000 733,1400,900,1000 800,1400,900,1000 867,1400,900,1000 933,1400,900,1000 1000,1400,900,1000 1067,1400,900,1000 1133,1400,900,1000 1200,1400,900,1000 1267,1400,900,1000 1333,1400,900,1000 1400,1400,900,1000
+# render half scale
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 0.5 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: yes
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 8 5]
+  px y0 400,400,900,1000 467,400,900,1000 533,400,900,1000 600,400,900,1000 667,400,900,1000 733,400,900,1000 800,400,900,1000 867,400,900,1000
+  px y1 400,525,900,1000 467,525,900,1000 533,525,900,1000 600,525,900,1000 667,525,900,1000 733,525,900,1000 800,525,900,1000 867,525,900,1000
+  px y2 400,650,900,1000 467,650,900,1000 533,650,900,1000 600,650,900,1000 667,650,900,1000 733,650,900,1000 800,650,900,1000 867,650,900,1000
+  px y3 400,775,900,1000 467,775,900,1000 533,775,900,1000 600,775,900,1000 667,775,900,1000 733,775,900,1000 800,775,900,1000 867,775,900,1000
+  px y4 400,900,900,1000 467,900,900,1000 533,900,900,1000 600,900,900,1000 667,900,900,1000 733,900,900,1000 800,900,900,1000 867,900,900,1000
+# render disconnected
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue doubled 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  ApiGetValue guarded "accept"
+  ApiGetValue identity false
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  ApiGetValue ofxgrip_colorspace int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @0 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue doubled 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  ApiGetValue guarded "accept"
+  ApiGetValue identity false
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  ApiGetValue ofxgrip_colorspace int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @0 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace int 0
+  ApiGetValue doubled 4
+  > ApiGetValue replaced 0.75
+  < ApiGetValue replaced 0.625
+  ApiGetValue guarded "accept"
+  ApiGetValue identity false
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  ApiGetValue ofxgrip_colorspace int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @0 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: no
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK
+# edit bracket = spec
+# purge = spec
+# save = spec
+# destroy = spec
+# open saved project = spec
+# render opened project
+  host OfxImageEffectActionGetClipPreferences
+  ClipPreferences handled
+  host OfxImageEffectActionGetRegionOfDefinition
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  effect answers the region of definition
+  RegionOfDefinition @1 handled [0 0 16 9]
+  host OfxImageEffectActionIsIdentity
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  IsIdentity @1 renders
+  host OfxImageEffectActionBeginSequenceRender
+  effect begins a sequence
+  BeginSequenceRender
+  host OfxImageEffectActionRender
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  ApiGetValue doubled @1 4
+  > ApiGetValue replaced @1 0.75
+  < ApiGetValue replaced @1 0.625
+  ApiGetValue guarded @1 "accept"
+  ApiGetValue identity @1 false
+  ApiGetValue center @1 (8.25 4.25)
+  ApiGetValue radius @1 3.25
+  ApiGetValue ofxgrip_colorspace @1 int 0
+  effect builds a snapshot
+  BuildSnapshot
+  snapshot @1 scale 1 rate 24 duration 5 license 0
+  snapshot #300 4
+  snapshot #301 0.625
+  snapshot #302 "accept"
+  snapshot #303 false
+  snapshot #304 (8.25 4.25)
+  snapshot #305 3.25
+  snapshot #9992 int 0
+  effect reads the earlier frame: no
+  Render
+  host OfxImageEffectActionEndSequenceRender
+  effect ends a sequence
+  EndSequenceRender
+  render OK tiles 1
+  frame 32f rgba [0 0 16 9]
+  px y0 400,400,400,1000*16
+  px y1 400,400,400,1000*16
+  px y2 400,400,400,1000*16
+  px y3 400,400,400,1000*16
+  px y4 400,400,400,1000*16
+  px y5 400,400,400,1000*16
+  px y6 400,400,400,1000*16
+  px y7 400,400,400,1000*16
+  px y8 400,400,400,1000*16
+# save opened project = spec
+# close opened project = spec
+# unload = spec
