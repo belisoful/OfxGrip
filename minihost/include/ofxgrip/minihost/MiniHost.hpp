@@ -56,7 +56,8 @@ struct HostOptions {
 	bool supportsParametric{false};
 	int maxParameters{-1};
 	int maxPages{0};
-	std::vector<std::string> contexts{"OfxImageEffectContextFilter", "OfxImageEffectContextGeneral", "OfxImageEffectContextGenerator", "OfxImageEffectContextTransition"};
+	std::vector<std::string> contexts{"OfxImageEffectContextFilter", "OfxImageEffectContextGeneral", "OfxImageEffectContextGenerator", "OfxImageEffectContextTransition",
+	                                  "OfxImageEffectContextRetimer", "OfxImageEffectContextPaint"};
 	std::vector<std::string> components{"OfxImageComponentRGBA", "OfxImageComponentAlpha"};
 	std::vector<std::string> depths{"OfxBitDepthByte", "OfxBitDepthShort", "OfxBitDepthHalf", "OfxBitDepthFloat"};
 	std::string nativeOrigin{"kOfxImageEffectHostPropNativeOriginBottomLeft"};  /*!< Empty withholds the property. */
@@ -310,6 +311,12 @@ public:
 	std::vector<std::string> contextClips(const std::string& context) const;
 	/*! The properties a context described for a clip, or null. */
 	PropSet* contextClipProps(const std::string& context, const std::string& clip) const;
+
+	/*! What each described context lacks or breaks of the specification's rules: a required
+	    clip that is missing or optional, a further clip that is not optional outside the General
+	    context, a paint brush that takes more than alpha, or a missing `Transition` or
+	    `SourceTime` double. Empty for a conforming plug-in. */
+	std::vector<std::string> contextProblems() const;
 
 	/*! Creates an instance: instantiates the context's parameters, runs `restore` over them so a
 	    test can imitate a host restoring a saved document, then dispatches the create action. */

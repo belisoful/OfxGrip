@@ -138,6 +138,10 @@ CreateInstanceArgs readCreateInstanceArgs(const PropertySet& instance);
 /*! The OpenFX names of the enums, and their parsers. */
 const char* ofxContextName(EffectKind kind) noexcept;
 bool parseOfxContext(std::string_view name, EffectKind& out) noexcept;
+/*! The name of the double parameter OpenFX requires in a context, or null: `Transition` in a
+    transition and `SourceTime` in a retimer. The host controls it and it has no controls of its
+    own. Introduced in OfxGrip 0.5.0. */
+const char* requiredParameterName(EffectKind context) noexcept;
 const char* ofxBitDepthName(BitDepth depth) noexcept;
 bool parseOfxBitDepth(std::string_view name, BitDepth& out) noexcept;
 const char* ofxComponentsName(Components components) noexcept;

@@ -25,8 +25,9 @@ const InputImage* RenderContext::input(std::string_view clip) const noexcept
 
 const InputImage* RenderContext::inputAt(std::string_view clip, Time time)
 {
-	if (time == args.time) {
-		return input(clip);
+	const InputImage* rendered = input(clip);
+	if (rendered == nullptr ? time == args.time : rendered->time == time) {
+		return rendered;
 	}
 	std::lock_guard<std::mutex> lock(fetchMutex_);
 	for (const InputImage& image : fetched_) {

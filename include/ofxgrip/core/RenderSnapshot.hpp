@@ -20,6 +20,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -48,9 +49,17 @@ struct RenderInfo {
 	std::string colourspace;
 	std::string resolvePage;           /*!< `Edit`, `Color`, or `Fusion` on Resolve; else empty. */
 	Time effectDuration{0};            /*!< The effect's duration in frames. Introduced in OfxGrip 0.5.0. */
-	/*! The timing of each manifest clip and of the output clip, in that order. Introduced in
+	/*! The timing of each input clip of the context and of the output clip, in that order. Introduced in
 	    OfxGrip 0.5.0. */
 	std::vector<ClipTiming> clips;
+	/*! How far a transition has run at `time`, from 0 (all of `SourceFrom`) to 1 (all of
+	    `SourceTo`). The host controls it. Set in the Transition context only. Introduced in
+	    OfxGrip 0.5.0. */
+	std::optional<double> transition;
+	/*! The time of the `Source` frame a retimer shows at `time`. A fractional time lies between
+	    two frames. The host controls it. Set in the Retimer context only. Introduced in OfxGrip
+	    0.5.0. */
+	std::optional<Time> sourceTime;
 
 	/*! The timing of a clip by name, or null. Introduced in OfxGrip 0.5.0. */
 	const ClipTiming* clip(std::string_view name) const noexcept

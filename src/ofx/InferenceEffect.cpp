@@ -68,6 +68,12 @@ std::string InferenceEffect::cacheSignature(const RenderSnapshot& snapshot, cons
 {
 	std::string signature = backend.identifier();
 	signature += "|" + std::to_string(snapshot.info().renderScale.x) + "x" + std::to_string(snapshot.info().renderScale.y);
+	if (snapshot.info().transition) {
+		signature += "|transition=" + std::to_string(*snapshot.info().transition);
+	}
+	if (snapshot.info().sourceTime) {
+		signature += "|sourceTime=" + std::to_string(*snapshot.info().sourceTime);
+	}
 	for (const auto& [key, value] : inferenceParameters(snapshot)) {
 		signature += "|" + key + "=" + value.toString();
 	}

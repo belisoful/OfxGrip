@@ -25,6 +25,8 @@ pub const OFXGRIP_KIND_FILTER: i32 = 0;
 pub const OFXGRIP_KIND_GENERATOR: i32 = 1;
 pub const OFXGRIP_KIND_TRANSITION: i32 = 2;
 pub const OFXGRIP_KIND_GENERAL: i32 = 3;
+pub const OFXGRIP_KIND_RETIMER: i32 = 4;
+pub const OFXGRIP_KIND_PAINT: i32 = 5;
 
 pub const OFXGRIP_DEPTH_NONE: i32 = 0;
 pub const OFXGRIP_DEPTH_UINT8: i32 = 1;

@@ -111,6 +111,10 @@ pub enum Kind {
     Generator,
     Transition,
     General,
+    /// Introduced in OfxGrip 0.5.0.
+    Retimer,
+    /// Introduced in OfxGrip 0.5.0.
+    Paint,
 }
 
 /// A pixel component's storage type.
@@ -312,6 +316,8 @@ impl Manifest {
             Kind::Generator => sys::OFXGRIP_KIND_GENERATOR,
             Kind::Transition => sys::OFXGRIP_KIND_TRANSITION,
             Kind::General => sys::OFXGRIP_KIND_GENERAL,
+            Kind::Retimer => sys::OFXGRIP_KIND_RETIMER,
+            Kind::Paint => sys::OFXGRIP_KIND_PAINT,
         };
         let status = unsafe { sys::ofxgrip_manifest_set_identity(self.raw, u.as_ptr(), g.as_ptr(), d.as_ptr(), k) };
         self.apply(status)

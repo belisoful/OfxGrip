@@ -385,12 +385,28 @@ struct EffectManifest {
 	const ParameterSpec* find(std::string_view key) const noexcept;
 	/*! The clip with a name, or null. */
 	const ClipSpec* findClip(std::string_view name) const noexcept;
-	/*! The declared clips, or the standard clips of the effect kind when `clips` is empty:
-	    `Source` for a filter, `SourceFrom` and `SourceTo` for a transition, none for a
-	    generator. Each ImageRef parameter adds an optional clip named by its key and labeled
-	    with its label, unless a clip already has the name, so `RenderContext::input(key)` reads
-	    the image it refers to (FxGrip's image well). A generator takes none. */
+	/*! The input clips of the effect's own kind: `clipsFor(identity.kind)`. */
 	std::vector<ClipSpec> effectiveClips() const;
+	/*! The input clips the effect has in a context.
+	    @discussion OpenFX requires certain clips in each context: `Source` in a filter and a
+	    retimer, `SourceFrom` and `SourceTo` in a transition, `Source` and an alpha `Brush` in a
+	    paint effect. A required clip the manifest does not declare is added, and the required
+	    clips then come first in the order above. A clip that another
+	    supported context requires, and this one does not, belongs to that context and is left
+	    out. Every other declared clip is optional, as OpenFX requires outside the General
+	    context. A General context has the declared clips as they are, or the standard clips of
+	    the effect's kind when `clips` is empty.
+
+	    Each ImageRef parameter adds an optional clip named by its key and labeled with its
+	    label, unless a clip already has the name, so `RenderContext::input(key)` reads the image
+	    it refers to (FxGrip's image well).
+
+	    A retimer reads its source at other times, so its `Source` has temporal access.
+	    Introduced in OfxGrip 0.5.0. */
+	std::vector<ClipSpec> clipsFor(EffectKind context) const;
+	/*! Whether the effect declares a context, as its kind or among `identity.extraContexts`.
+	    Introduced in OfxGrip 0.5.0. */
+	bool supportsContext(EffectKind context) const noexcept;
 };
 
 OFXGRIP_NAMESPACE_END

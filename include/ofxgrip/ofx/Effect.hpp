@@ -55,7 +55,9 @@ OFXGRIP_NAMESPACE_BEGIN
     disconnected or returned no image (Q-RESOLVE-002). */
 struct InputImage {
 	std::string clip;
-	Time time{0};             /*!< The frame the image holds. Introduced in OfxGrip 0.5.0. */
+	/*! The frame the image holds: the render time, or the frame at or before
+	    `RenderInfo::sourceTime` for a retimer's `Source`. Introduced in OfxGrip 0.5.0. */
+	Time time{0};
 	bool connected{false};
 	ImageView view;
 	GpuImage gpu;
@@ -87,7 +89,8 @@ public:
 	    abort between bands. */
 	Error forEachBand(const std::function<void(const RectI& band)>& work, unsigned bandCount = 0);
 	/*! The input for a clip at a frame. Introduced in OfxGrip 0.5.0.
-	    @discussion At the render time this is `input(clip)`. At another time the context asks
+	    @discussion At the time `input(clip)` holds, which is the render time outside a
+	    retimer's `Source`, this is `input(clip)`. At another time the context asks
 	    the host on the first call and holds the image until the render returns. Null when the
 	    manifest declares no temporal access for the clip, the clip is unconnected, or the host
 	    has no image. Safe on the bands of `forEachBand`. The effect names the frames it reads
@@ -217,10 +220,13 @@ public:
 	/*! Sets `handled` to answer per-clip regions of interest. */
 	virtual Error onRegionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot, std::map<std::string, RectD>& regions, bool& handled);
 	/*! Names the frames a render at `time` reads from each input clip, for a temporal effect.
-	    A clip left out reads the render time only. Set `handled` to answer. Introduced in
+	    A clip left out reads the render time only. Set `handled` to answer. A retimer that does
+	    not answer reads the frames on both sides of `RenderInfo::sourceTime`. Introduced in
 	    OfxGrip 0.5.0. */
 	virtual Error onFramesNeeded(Time time, const RenderSnapshot& snapshot, std::map<std::string, std::vector<FrameRange>>& frames, bool& handled);
-	/*! Sets `identity` to pass a clip through. `clip` and `time` name the source. */
+	/*! Sets `identity` to pass a clip through. `clip` and `time` name the source. An empty
+	    `clip` means `Source`, or the context's first clip where it has no `Source`. `time`
+	    starts as the render time, or as `RenderInfo::sourceTime` in a retimer. */
 	virtual Error onIsIdentity(const IsIdentityArgs& args, const RenderSnapshot& snapshot, std::string& clip, Time& time, bool& identity);
 	virtual Error onClipPreferences(ClipPreferences& preferences, bool& handled);
 	virtual Error onBeginSequenceRender(const SequenceRenderArgs& args);

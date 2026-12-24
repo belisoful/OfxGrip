@@ -133,6 +133,27 @@ TEST(RenderSnapshot, CodecRoundTrip)
 	EXPECT_EQ(decoded.encode(), bytes);
 }
 
+TEST(RenderSnapshot, TheCodecKeepsTheContextsHostValues)
+{
+	RenderInfo info;
+	const Bytes without = RenderSnapshotBuilder().setInfo(info).build().encode();
+	info.transition = 0.25;
+	const RenderSnapshot transition = RenderSnapshotBuilder().setInfo(info).build();
+	info.transition.reset();
+	info.sourceTime = 8.5;
+	const RenderSnapshot retimer = RenderSnapshotBuilder().setInfo(info).build();
+	for (const RenderSnapshot& s : {transition, retimer}) {
+		const Bytes bytes = s.encode();
+		EXPECT_GT(bytes.size(), without.size());
+		RenderSnapshot decoded;
+		ASSERT_TRUE(RenderSnapshot::decode(bytes, decoded).ok());
+		EXPECT_EQ(decoded, s);
+		for (std::size_t cut = 0; cut < bytes.size(); ++cut) {
+			EXPECT_FALSE(RenderSnapshot::decode(Bytes(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(cut)), decoded).ok()) << "cut at " << cut;
+		}
+	}
+}
+
 TEST(RenderSnapshot, TruncatedStreamsFailCleanly)
 {
 	const Bytes bytes = sample().encode();

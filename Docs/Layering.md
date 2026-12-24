@@ -1,7 +1,8 @@
 # OfxGrip Layering
 
-Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Step 1 of section 9, the baseline,
-is under way. No layer has moved. `Docs/Architecture.md` describes the code as it is today.
+Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
+the automated half of step 1 and all of step 2 are done. The Resolve recording of step 1 waits until
+before step 5a. No layer has moved. `Docs/Architecture.md` describes the code as it is today.
 
 ## 1. Purpose
 
@@ -384,6 +385,11 @@ Each step ends with the Full Check and leaves every sample working.
 | 5c | Rebase `Effect` as the FxGrip adapter, move the headers, and remove the old dispatcher | The baseline matches, the Resolve project loads, and the include check covers every layer |
 | 6 | Add the blocks and archetypes, `MaskMix` first, then the Nuke and Natron modules | One sample per archetype |
 | 7 | Add the AEGrip adapter | AEGrip 0.1 has a public API, and one AEGrip example runs on OpenFX |
+
+Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's
+manifest declares one clip list for every context, so a clip marked as required is made optional
+outside the General context, and the describe report warns about it. The native `ContextDescriptor`
+rejects it.
 
 The parity work edits the same files:
 

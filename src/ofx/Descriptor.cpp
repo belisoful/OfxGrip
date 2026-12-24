@@ -461,8 +461,13 @@ Error lowerEffectDescriptor(const EffectManifest& manifest, const HostProfile& p
 	props.trySetInt(kOfxImageEffectPropSupportsMultipleClipDepths, 0, &report.rejectedProperties);
 	props.trySetInt(kOfxImageEffectPropSupportsMultipleClipPARs, 0, &report.rejectedProperties);
 	// A host calls frames-needed only for an effect that declares temporal access itself.
-	const std::vector<ClipSpec> clips = manifest.effectiveClips();
-	const bool temporal = cap.temporalClipAccess || std::any_of(clips.begin(), clips.end(), [](const ClipSpec& c) { return c.temporalAccess; });
+	bool temporal = cap.temporalClipAccess;
+	for (EffectKind context : {EffectKind::Filter, EffectKind::Generator, EffectKind::Transition, EffectKind::General, EffectKind::Retimer, EffectKind::Paint}) {
+		if (manifest.supportsContext(context)) {
+			const std::vector<ClipSpec> clips = manifest.clipsFor(context);
+			temporal = temporal || std::any_of(clips.begin(), clips.end(), [](const ClipSpec& c) { return c.temporalAccess; });
+		}
+	}
 	props.trySetInt(kOfxImageEffectPropTemporalClipAccess, temporal ? 1 : 0, &report.rejectedProperties);
 	props.trySetInt(kOfxImageEffectPluginPropFieldRenderTwiceAlways, cap.fieldRenderTwiceAlways ? 1 : 0, &report.rejectedProperties);
 	props.trySetString(kOfxImageEffectPropOpenGLRenderSupported, cap.openGLRender ? "true" : "false", &report.rejectedProperties);
@@ -500,9 +505,11 @@ Error lowerEffectDescriptor(const EffectManifest& manifest, const HostProfile& p
 
 Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& profile, const Suites& suites, OfxImageEffectHandle descriptor, EffectKind context, LoweringReport& report, const LoweringContext& lowering)
 {
-	const bool generator = context == EffectKind::Generator;
-	std::vector<ClipSpec> clips = generator ? std::vector<ClipSpec>{} : manifest.effectiveClips();
-	for (const ClipSpec& clip : clips) {
+	for (const ClipSpec& clip : manifest.clipsFor(context)) {
+		const ClipSpec* declared = manifest.findClip(clip.name);
+		if (declared != nullptr && !declared->optional && clip.optional) {
+			report.warnings.push_back("Clip " + clip.name + " is optional in the " + std::string(toString(context)) + " context; only a general effect can require it");
+		}
 		OfxPropertySetHandle clipHandle = nullptr;
 		if (suites.imageEffect->clipDefine(descriptor, clip.name.c_str(), &clipHandle) != kOfxStatOK || clipHandle == nullptr) {
 			return Error::make(ErrorCode::HostCall, "Clip definition failed").with("clip", clip.name);
@@ -539,6 +546,7 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 		return Error::make(ErrorCode::BadHandle, "The descriptor has no parameter set");
 	}
 
+	const char* required = requiredParameterName(context);
 	std::vector<ParameterSpec> flat = manifest.flattenedParameters();
 	for (ParameterSpec& extra : frameworkParameters(manifest, lowering.debugAllowed)) {
 		flat.push_back(std::move(extra));
@@ -577,6 +585,20 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 				vetoed.insert(spec.id);
 				continue;
 			}
+		}
+		if (required != nullptr && spec.key == required) {
+			// An effect may declare the parameter itself, to read it by ID.
+			if (std::string_view(ofxType) != kOfxParamTypeDouble) {
+				return Error::make(ErrorCode::InvalidManifest, "The parameter OpenFX requires in this context must be a double").with("parameter", spec.key);
+			}
+			// The host labels, places, and controls it: only its name and type are stated below.
+			report.declaredNames[spec.id] = spec.key;
+			if (lowering.bus != nullptr) {
+				ApiEvent added(EventId::ApiParameterAdd, spec.id);
+				added.spec = &spec;
+				lowering.bus->post(added);
+			}
+			continue;
 		}
 		OfxPropertySetHandle paramHandle = nullptr;
 		if (suites.parameter->paramDefine(paramSet, ofxType, spec.key.c_str(), &paramHandle) != kOfxStatOK || paramHandle == nullptr) {
@@ -684,6 +706,13 @@ Error lowerContextDescriptor(const EffectManifest& manifest, const HostProfile& 
 			ApiEvent added(EventId::ApiParameterAdd, spec.id);
 			added.spec = &spec;
 			lowering.bus->post(added);
+		}
+	}
+
+	if (required != nullptr) {
+		OfxPropertySetHandle handle = nullptr;
+		if (suites.parameter->paramDefine(paramSet, kOfxParamTypeDouble, required, &handle) != kOfxStatOK || handle == nullptr) {
+			return Error::make(ErrorCode::HostCall, "Parameter definition failed").with("parameter", required).with("type", kOfxParamTypeDouble);
 		}
 	}
 

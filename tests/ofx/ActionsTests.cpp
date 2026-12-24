@@ -99,7 +99,12 @@ TEST(Actions, OfxNameTablesRoundTrip)
 	EffectKind kind{};
 	EXPECT_TRUE(parseOfxContext(kOfxImageEffectContextGenerator, kind));
 	EXPECT_EQ(kind, EffectKind::Generator);
+	EXPECT_TRUE(parseOfxContext(kOfxImageEffectContextPaint, kind));
+	EXPECT_EQ(kind, EffectKind::Paint);
 	EXPECT_FALSE(parseOfxContext("nope", kind));
+	EXPECT_STREQ(requiredParameterName(EffectKind::Transition), "Transition");
+	EXPECT_STREQ(requiredParameterName(EffectKind::Retimer), "SourceTime");
+	EXPECT_EQ(requiredParameterName(EffectKind::Paint), nullptr);
 	BitDepth depth{};
 	EXPECT_TRUE(parseOfxBitDepth(kOfxBitDepthHalf, depth));
 	EXPECT_EQ(depth, BitDepth::Half);

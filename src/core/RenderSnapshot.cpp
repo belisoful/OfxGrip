@@ -24,7 +24,7 @@ namespace {
 //                 unmapped frame rate, u8 field order
 //     End(0)
 constexpr char kMagic[4] = {'O', 'G', 'S', 'N'};
-enum Tag : std::uint8_t { TagEnd = 0, TagInfo = 1, TagLicense = 2, TagValue = 3, TagExtra = 4, TagTiming = 5 };
+enum Tag : std::uint8_t { TagEnd = 0, TagInfo = 1, TagLicense = 2, TagValue = 3, TagExtra = 4, TagTiming = 5, TagContext = 6 };
 
 }  // namespace
 
@@ -160,6 +160,13 @@ Bytes RenderSnapshot::encode() const
 		w.u8(static_cast<std::uint8_t>(clip.fieldOrder));
 	}
 
+	if (info_.transition || info_.sourceTime) {
+		w.u8(TagContext);
+		w.u8(static_cast<std::uint8_t>((info_.transition ? 1 : 0) | (info_.sourceTime ? 2 : 0)));
+		w.f64(info_.transition.value_or(0.0));
+		w.f64(info_.sourceTime.value_or(0.0));
+	}
+
 	w.u8(TagLicense);
 	w.u8(static_cast<std::uint8_t>(license_));
 
@@ -245,6 +252,21 @@ Error RenderSnapshot::decode(std::span<const std::uint8_t> bytes, RenderSnapshot
 				clip.connected = connected != 0;
 				clip.fieldOrder = static_cast<Field>(fieldOrder);
 				i.clips.push_back(std::move(clip));
+			}
+			break;
+		}
+		case TagContext: {
+			std::uint8_t present = 0;
+			double transition = 0;
+			double sourceTime = 0;
+			if (!r.u8(present) || !r.f64(transition) || !r.f64(sourceTime)) {
+				return fail("truncated context");
+			}
+			if ((present & 1) != 0) {
+				result.info_.transition = transition;
+			}
+			if ((present & 2) != 0) {
+				result.info_.sourceTime = sourceTime;
 			}
 			break;
 		}

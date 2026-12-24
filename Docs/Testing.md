@@ -38,6 +38,18 @@ description says, which suites are withheld, and which deviations it imitates:
 Presets: `HostOptions::spec()`, `resolve21()`, `nuke()`, `natron()`. The Resolve preset carries
 what the registry reports today; the live probes refine it.
 
+`spec()` supports all six contexts. `resolve21()`, `nuke()`, and `natron()` support Filter,
+General, Generator, and Transition. The host controls the parameter a context requires:
+
+- `Transition` runs from 0 to 1 over the project's frame range.
+- `SourceTime` equals the output time, which is normal speed.
+- `Instance::setParam` gives either one another value.
+
+`MiniHost::contextProblems` lists what each described context lacks of the specification's rules: a
+required clip that is missing or optional, a further clip that is not optional, a paint brush that
+takes more than alpha, and a missing `Transition` or `SourceTime` double. The command-line host
+prints each one. `tests/ofx/ContextTests.cpp` renders a transition, a retimer, and a paint effect.
+
 A render through the mini host runs clip preferences, region of definition, is-identity, begin
 sequence render, one render action per tile on the requested number of threads, and end sequence
 render. Tiles really tile: the output image handed to each render covers only that tile.

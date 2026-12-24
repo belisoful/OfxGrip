@@ -84,7 +84,7 @@ module (section 5).
 | FontMenu | `fontParam`: a string-valued choice where the host has one, otherwise a choice, over the `FontCatalog` families. Beside a plain choice, a hidden string (`fontFamilyParameterName`) keeps the family name, and a new instance selects that family by name in this machine's list | Parity | A family missing from the list leaves the menu where it is and keeps the stored name. |
 | Gradient | `GradientData` (stops, sampling, blending, codec); `gradientParam` lowers to Custom; a kernel binds a 256-texel ramp on the CPU, Vulkan, Metal, and CUDA | Partial | The CUDA upload is tested on the fake driver only. No host shows an editor; the window view is the likely carrier. |
 | Histogram | `HistogramLevels` (per-channel levels, codec, blending); `histogramParam` lowers to Custom | Partial | No host shows an editor; the window view is the likely carrier. |
-| ImageRef | An optional input clip named by the parameter's key (`EffectManifest::effectiveClips`), read with `RenderContext::input(key)` | Partial | A generator takes no input clip, so its image well has no OpenFX form. |
+| ImageRef | An optional input clip named by the parameter's key (`EffectManifest::effectiveClips`), read with `RenderContext::input(key)` | Partial | A generator's image well is an optional clip too. No host has been checked for connecting one: Resolve is reported to return no image for a generator's `Source` clip (Q-RESOLVE-009). |
 | PathID, `FxGripPathData`, `FxGripPathGeometry` | `Path`: the vertex list, its edits, cubic segments, and a codec. `pathParam` lowers to Custom, and the `PathPart` overlay edits it (section 3.5) | Parity | — |
 
 ### 3.3 Inspector controls

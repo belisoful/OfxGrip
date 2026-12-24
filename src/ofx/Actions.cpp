@@ -207,19 +207,33 @@ const char* ofxContextName(EffectKind kind) noexcept
 	case EffectKind::Transition: return kOfxImageEffectContextTransition;
 	case EffectKind::General: return kOfxImageEffectContextGeneral;
 	case EffectKind::Retimer: return kOfxImageEffectContextRetimer;
+	case EffectKind::Paint: return kOfxImageEffectContextPaint;
 	}
 	return kOfxImageEffectContextFilter;
 }
 
 bool parseOfxContext(std::string_view name, EffectKind& out) noexcept
 {
-	for (EffectKind k : {EffectKind::Filter, EffectKind::Generator, EffectKind::Transition, EffectKind::General, EffectKind::Retimer}) {
+	for (EffectKind k : {EffectKind::Filter, EffectKind::Generator, EffectKind::Transition, EffectKind::General, EffectKind::Retimer, EffectKind::Paint}) {
 		if (name == ofxContextName(k)) {
 			out = k;
 			return true;
 		}
 	}
 	return false;
+}
+
+const char* requiredParameterName(EffectKind context) noexcept
+{
+	switch (context) {
+	case EffectKind::Transition: return kOfxImageEffectTransitionParamName;
+	case EffectKind::Retimer: return kOfxImageEffectRetimerParamName;
+	case EffectKind::Filter:
+	case EffectKind::Generator:
+	case EffectKind::General:
+	case EffectKind::Paint: break;
+	}
+	return nullptr;
 }
 
 const char* ofxBitDepthName(BitDepth depth) noexcept

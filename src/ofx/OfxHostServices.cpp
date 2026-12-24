@@ -441,6 +441,9 @@ struct OfxHostServices::Impl {
 			if (b == nullptr) {
 				return notFound(id);
 			}
+			if (outer_.isContextParameter(b->handle)) {
+				return hostControlled(b->spec);
+			}
 			if (!canWrite()) {
 				return wrongPhase();
 			}
@@ -602,6 +605,11 @@ struct OfxHostServices::Impl {
 			return Error::none();
 		}
 
+		static Error hostControlled(const ParameterSpec& spec)
+		{
+			return Error::make(ErrorCode::Unsupported, "The host controls this parameter; an effect only reads it").with("parameter", spec.key);
+		}
+
 		Error write(ParameterId id, Time time, bool timed, const Value& value)
 		{
 			const ParameterBinding* b = outer_.binding(id);
@@ -610,6 +618,9 @@ struct OfxHostServices::Impl {
 			}
 			if (!canWrite()) {
 				return wrongPhase().with("parameter", b->spec.key);
+			}
+			if (outer_.isContextParameter(b->handle)) {
+				return hostControlled(b->spec);
 			}
 			ApiEvent pre(EventId::ApiSetValuePre, id);
 			pre.spec = &b->spec;
@@ -1279,8 +1290,21 @@ Error OfxHostServices::bind()
 		orderedIds_.push_back(spec.id);
 		bindings_[spec.id] = std::move(binding);
 	}
+	context_ = manifest_.identity.kind;
+	EffectKind stated = context_;
+	if (parseOfxContext(instanceProperties().getString(kOfxImageEffectPropContext, std::string(), 0), stated) && manifest_.supportsContext(stated)) {
+		context_ = stated;
+	}
+	contextParameter_ = nullptr;
+	if (const char* required = requiredParameterName(context_)) {
+		if (suites_.parameter->paramGetHandle(paramSet_, required, &contextParameter_, nullptr) != kOfxStatOK || contextParameter_ == nullptr) {
+			contextParameter_ = nullptr;
+			logger_.warning("The host has no " + std::string(required) + " parameter in this context");
+		}
+	}
+	inputClips_ = manifest_.clipsFor(context_);
 	clips_.clear();
-	std::vector<ClipSpec> clips = manifest_.effectiveClips();
+	std::vector<ClipSpec> clips = inputClips_;
 	clips.push_back(ClipSpec{kOfxImageEffectOutputClipName, "Output", false, false, false, {}});
 	for (const ClipSpec& clip : clips) {
 		OfxImageClipHandle handle = nullptr;
@@ -1402,6 +1426,15 @@ double OfxHostServices::canonicalScale()
 		impl_->persist.store(kProjectReferenceKey, data);
 	}
 	return reference.x / size.x;
+}
+
+std::optional<double> OfxHostServices::contextParameter(Time time) const
+{
+	double value = 0;
+	if (contextParameter_ == nullptr || suites_.parameter->paramGetValueAtTime(contextParameter_, time, &value) != kOfxStatOK) {
+		return std::nullopt;
+	}
+	return value;
 }
 
 OfxImageClipHandle OfxHostServices::clipHandle(std::string_view name) const noexcept

@@ -886,6 +886,7 @@ HostOptions HostOptions::nuke()
 	o.maxPages = 8;
 	o.withheldSuites = {"OfxDialogSuite"};
 	o.drawSuite = false;
+	o.contexts = {"OfxImageEffectContextFilter", "OfxImageEffectContextGeneral", "OfxImageEffectContextGenerator", "OfxImageEffectContextTransition"};
 	return o;
 }
 
@@ -908,6 +909,7 @@ HostOptions HostOptions::natron()
 	o.supportsParametric = true;
 	o.maxPages = 16;
 	o.drawSuite = false;
+	o.contexts = {"OfxImageEffectContextFilter", "OfxImageEffectContextGeneral", "OfxImageEffectContextGenerator", "OfxImageEffectContextTransition"};
 	return o;
 }
 
@@ -1126,6 +1128,63 @@ PropSet* MiniHost::contextClipProps(const std::string& context, const std::strin
 	return nullptr;
 }
 
+namespace {
+
+struct ContextRule {
+	const char* context;
+	std::vector<const char*> clips;
+	const char* parameter;
+};
+
+const std::vector<ContextRule>& contextRules()
+{
+	static const std::vector<ContextRule> rules{
+	    {kOfxImageEffectContextFilter, {kOfxImageEffectSimpleSourceClipName}, nullptr},
+	    {kOfxImageEffectContextGenerator, {}, nullptr},
+	    {kOfxImageEffectContextTransition, {kOfxImageEffectTransitionSourceFromClipName, kOfxImageEffectTransitionSourceToClipName}, kOfxImageEffectTransitionParamName},
+	    {kOfxImageEffectContextRetimer, {kOfxImageEffectSimpleSourceClipName}, kOfxImageEffectRetimerParamName},
+	    {kOfxImageEffectContextPaint, {kOfxImageEffectSimpleSourceClipName, "Brush"}, nullptr},
+	};
+	return rules;
+}
+
+}  // namespace
+
+std::vector<std::string> MiniHost::contextProblems() const
+{
+	std::vector<std::string> out;
+	for (const ContextRule& rule : contextRules()) {
+		const auto described = contextDescriptors_.find(rule.context);
+		if (described == contextDescriptors_.end()) {
+			continue;
+		}
+		const std::string where = std::string(rule.context) + ": ";
+		for (const char* name : rule.clips) {
+			PropSet* clip = contextClipProps(rule.context, name);
+			if (clip == nullptr) {
+				out.push_back(where + "clip " + name + " is missing");
+			} else if (clip->getInt(kOfxImageClipPropOptional, 0) != 0) {
+				out.push_back(where + "clip " + name + " is optional");
+			} else if (std::string_view(name) == "Brush" && clip->getStrings(kOfxImageEffectPropSupportedComponents) != std::vector<std::string>{kOfxImageComponentAlpha}) {
+				out.push_back(where + "clip Brush takes more than alpha");
+			}
+		}
+		for (const auto& clip : described->second->clips()) {
+			const bool required = std::any_of(rule.clips.begin(), rule.clips.end(), [&clip](const char* name) { return clip->name() == name; });
+			if (!clip->isOutput() && !required && clip->props().getInt(kOfxImageClipPropOptional, 0) == 0) {
+				out.push_back(where + "clip " + clip->name() + " is not optional");
+			}
+		}
+		if (rule.parameter != nullptr) {
+			const Param* param = described->second->params().find(rule.parameter);
+			if (param == nullptr || param->type() != kOfxParamTypeDouble) {
+				out.push_back(where + "the double " + rule.parameter + " is missing");
+			}
+		}
+	}
+	return out;
+}
+
 std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, const Project& project, const std::string& resolvePage, const std::function<void(ParamSet&)>& restore)
 {
 	auto it = contextDescriptors_.find(context);
@@ -1155,6 +1214,22 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 	object->setParams(contextDescriptor.params().instantiate());
 	if (restore) {
 		restore(object->params());
+	}
+	// The host controls these two: a transition runs over the whole range, and a retimer plays its
+	// source at normal speed until a test says otherwise.
+	if (Param* progress = context == kOfxImageEffectContextTransition ? object->params().find(kOfxImageEffectTransitionParamName) : nullptr) {
+		progress->setNumericValue({0.0});
+		progress->setNumericValueAt(project.firstFrame, {0.0});
+		if (project.lastFrame > project.firstFrame) {
+			progress->setNumericValueAt(project.lastFrame, {1.0});
+		}
+	}
+	if (Param* sourceTime = context == kOfxImageEffectContextRetimer ? object->params().find(kOfxImageEffectRetimerParamName) : nullptr) {
+		sourceTime->setNumericValue({project.firstFrame});
+		sourceTime->setNumericValueAt(project.firstFrame, {project.firstFrame});
+		if (project.lastFrame > project.firstFrame) {
+			sourceTime->setNumericValueAt(project.lastFrame, {project.lastFrame});
+		}
 	}
 	for (const auto& clip : contextDescriptor.clips()) {
 		Clip* instanceClip = object->defineClip(clip->name());
@@ -1591,15 +1666,21 @@ OfxStatus Instance::regionOfDefinition(Time time, Point2D renderScale, RectD& ou
 	}
 	RectD rod;
 	bool any = false;
+	const Param* sourceTime = context_ == kOfxImageEffectContextRetimer ? object_->params().find(kOfxImageEffectRetimerParamName) : nullptr;
 	for (const auto& clip : object_->clips()) {
 		if (clip->isOutput()) {
 			continue;
 		}
-		if (std::shared_ptr<const ImageBuffer> image = clip->image()) {
-			const RectI b = image->desc().bounds;
-			const RectD canonical = toCanonical(b, image->desc().renderScale, image->desc().pixelAspect);
-			rod = any ? rod.unite(canonical) : canonical;
-			any = true;
+		// A retimer's default covers its source on both sides of the source time.
+		const bool retimed = sourceTime != nullptr && clip->name() == kOfxImageEffectSimpleSourceClipName;
+		const Time at = retimed ? sourceTime->numericValueAt(time).front() : time;
+		for (const Time frame : {std::floor(at), std::ceil(at)}) {
+			bool timed = false;
+			if (std::shared_ptr<const ImageBuffer> image = retimed ? clip->imageAt(frame, timed) : clip->image()) {
+				const RectD canonical = toCanonical(image->desc().bounds, image->desc().renderScale, image->desc().pixelAspect);
+				rod = any ? rod.unite(canonical) : canonical;
+				any = true;
+			}
 		}
 	}
 	if (!any) {
@@ -1664,7 +1745,8 @@ RenderResult Instance::render(const RenderRequest& request)
 		result.identityClip = identityClip;
 		result.identityTime = identityTime;
 		Clip* clip = object_->clip(identityClip);
-		if (std::shared_ptr<const ImageBuffer> image = clip ? clip->image() : nullptr) {
+		bool timed = false;
+		if (std::shared_ptr<const ImageBuffer> image = clip ? clip->imageAt(identityTime, timed) : nullptr) {
 			result.image.view().copyFrom(image->view());
 		}
 		return result;

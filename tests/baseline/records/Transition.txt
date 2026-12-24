@@ -83,6 +83,7 @@
 # Transition parameter order
   softness
   ofxgrip_state
+  Transition
 # Transition parameter softness
   type OfxParamTypeDouble
   OfxParamPropAnimates int:1
@@ -121,12 +122,26 @@
   OfxPropLabel "OfxGrip State"
   OfxPropName "ofxgrip_state"
   OfxPropType "OfxTypeParameter"
+# Transition parameter Transition
+  type OfxParamTypeDouble
+  OfxParamPropAnimates int:1
+  OfxParamPropCanUndo int:1
+  OfxParamPropEnabled int:1
+  OfxParamPropEvaluateOnChange int:1
+  OfxParamPropIsAnimating int:0
+  OfxParamPropIsAutoKeying int:0
+  OfxParamPropPersistant int:1
+  OfxParamPropSecret int:0
+  OfxParamPropType "OfxParamTypeDouble"
+  OfxPropName "Transition"
+  OfxPropType "OfxTypeParameter"
 # create
   host OfxActionCreateInstance
   CreateInstance
   FinishSetup
   AddedToDocument
   Flush
+  changed Transition value: 0 -> keys {0: 0, 4: 1}
   changed ofxgrip_state value blob ofxgrip.meta: none -> (28 bytes) "OGMT\x01\x00\x00\x00\x02\x00\x00\x00\xBC\x02\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
   changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
   changed ofxgrip_state value prefix OGST1:: none -> present
@@ -164,6 +179,14 @@
   EndInstanceChanged
   instance changed OK
   changed softness value: 0.5 -> 0.75
+# edit Transition
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  changed Transition value: keys {0: 0, 4: 1} -> 0.25
 # geometry
   host OfxImageEffectActionGetRegionOfDefinition
   ApiGetValue softness @1 0.75
@@ -331,6 +354,7 @@
   FinishSetup
   AddedToDocument
   Flush
+  changed Transition value: 0 -> keys {0: 0, 4: 1}
 # render opened project
   host OfxImageEffectActionGetClipPreferences
   ClipPreferences default
@@ -402,6 +426,7 @@
 # Transition parameter order = spec
 # Transition parameter softness = spec
 # Transition parameter ofxgrip_state = spec
+# Transition parameter Transition = spec
 # create
   host OfxActionCreateInstance
   CreateInstance
@@ -411,6 +436,7 @@
   host OfxActionBeginInstanceChanged
   host OfxActionInstanceChanged
   host OfxActionEndInstanceChanged
+  changed Transition value: 0 -> keys {0: 0, 4: 1}
   changed ofxgrip_state value blob ofxgrip.meta: none -> (28 bytes) "OGMT\x01\x00\x00\x00\x02\x00\x00\x00\xBC\x02\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
   changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
   changed ofxgrip_state value prefix OGST1:: none -> present
@@ -438,6 +464,7 @@
   clip changed SourceTo OK
   changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x000@\x00\x00\x00\x00\x00\x00\"@"
 # edit softness = spec
+# edit Transition = spec
 # geometry = spec
 # render whole frame = spec
 # render tiled = spec
@@ -456,6 +483,7 @@
   host OfxActionBeginInstanceChanged
   host OfxActionInstanceChanged
   host OfxActionEndInstanceChanged
+  changed Transition value: 0 -> keys {0: 0, 4: 1}
 # render opened project = spec
 # save opened project = spec
 # close opened project = spec
@@ -490,9 +518,11 @@
 # Transition parameter order
   softness
   ofxgrip_state
+  Transition
   ofxgrip_page
 # Transition parameter softness = spec
 # Transition parameter ofxgrip_state = spec
+# Transition parameter Transition = spec
 # Transition parameter ofxgrip_page
   type OfxParamTypePage
   OfxParamPropAnimates int:0
@@ -513,6 +543,7 @@
 # extensions = spec
 # connect = spec
 # edit softness = spec
+# edit Transition = spec
 # geometry = spec
 # render whole frame = spec
 # render tiled = spec
@@ -538,9 +569,11 @@
 # Transition parameter order
   softness
   ofxgrip_state
+  Transition
   ofxgrip_page
 # Transition parameter softness = spec
 # Transition parameter ofxgrip_state = spec
+# Transition parameter Transition = spec
 # Transition parameter ofxgrip_page
   type OfxParamTypePage
   OfxParamPropAnimates int:0
@@ -561,6 +594,7 @@
 # extensions = spec
 # connect = spec
 # edit softness = spec
+# edit Transition = spec
 # geometry = spec
 # render whole frame = spec
 # render tiled = spec

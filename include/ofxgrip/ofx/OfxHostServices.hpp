@@ -26,6 +26,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -155,6 +156,19 @@ public:
 	OfxImageEffectHandle instanceHandle() const noexcept { return instance_; }
 	PropertySet instanceProperties() const;
 	OfxParamSetHandle paramSet() const noexcept { return paramSet_; }
+	/*! The context the host created the instance for, or the effect's kind when the host does
+	    not say. Known after `bind`. Introduced in OfxGrip 0.5.0. */
+	EffectKind context() const noexcept { return context_; }
+	/*! The input clips of the instance's context: `EffectManifest::clipsFor(context())`. Known
+	    after `bind`. Introduced in OfxGrip 0.5.0. */
+	const std::vector<ClipSpec>& inputClips() const noexcept { return inputClips_; }
+	/*! The value of the parameter OpenFX requires in the instance's context, which the host
+	    controls: `Transition` in a transition and `SourceTime` in a retimer. Empty in any other
+	    context, or when the host has no such parameter. Introduced in OfxGrip 0.5.0. */
+	std::optional<double> contextParameter(Time time) const;
+	/*! Whether a handle is the parameter `contextParameter` reads. An effect that declares it
+	    cannot write it. Introduced in OfxGrip 0.5.0. */
+	bool isContextParameter(OfxParamHandle handle) const noexcept { return handle != nullptr && handle == contextParameter_; }
 	OfxImageClipHandle clipHandle(std::string_view name) const noexcept;
 	PropertySet clipProperties(std::string_view name) const;
 	const ParameterBinding* binding(ParameterId id) const noexcept;
@@ -227,6 +241,9 @@ private:
 	std::vector<ParameterId> orderedIds_;
 	std::map<std::string, ParameterId> idsByKey_;
 	std::map<std::string, OfxImageClipHandle> clips_;
+	EffectKind context_{EffectKind::Filter};
+	std::vector<ClipSpec> inputClips_;
+	OfxParamHandle contextParameter_{nullptr};
 	std::string resolvePage_;
 	bool debugAllowed_{true};
 	std::shared_ptr<LicensingProvider> licensingProvider_;

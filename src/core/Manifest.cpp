@@ -786,10 +786,24 @@ std::vector<ClipSpec> standardClips(EffectKind kind)
 	case EffectKind::Transition:
 		return {ClipSpec{"SourceFrom", "From", false, false, false, {Components::RGBA}},
 		        ClipSpec{"SourceTo", "To", false, false, false, {Components::RGBA}}};
+	case EffectKind::Paint:
+		return {ClipSpec{"Source", "Source", false, false, false, {Components::RGBA}},
+		        ClipSpec{"Brush", "Brush", false, true, false, {Components::Alpha}}};
 	case EffectKind::Generator:
 		return {};
 	}
 	return {};
+}
+
+/*! The clips OpenFX requires in a context. General requires none. */
+std::vector<ClipSpec> requiredClips(EffectKind context)
+{
+	return context == EffectKind::General ? std::vector<ClipSpec>{} : standardClips(context);
+}
+
+bool hasClip(const std::vector<ClipSpec>& clips, const std::string& name)
+{
+	return std::any_of(clips.begin(), clips.end(), [&name](const ClipSpec& clip) { return clip.name == name; });
 }
 
 void addImageRefClips(const std::vector<ParameterSpec>& parameters, std::vector<ClipSpec>& out)
@@ -799,8 +813,7 @@ void addImageRefClips(const std::vector<ParameterSpec>& parameters, std::vector<
 		if (spec.type != ParameterType::ImageRef || spec.key.empty()) {
 			continue;
 		}
-		const bool named = std::any_of(out.begin(), out.end(), [&spec](const ClipSpec& clip) { return clip.name == spec.key; });
-		if (!named) {
+		if (!hasClip(out, spec.key)) {
 			out.push_back(ClipSpec{spec.key, spec.label.empty() ? spec.key : spec.label, true, false, false, {Components::RGBA}});
 		}
 	}
@@ -810,10 +823,57 @@ void addImageRefClips(const std::vector<ParameterSpec>& parameters, std::vector<
 
 std::vector<ClipSpec> EffectManifest::effectiveClips() const
 {
-	if (identity.kind == EffectKind::Generator && clips.empty()) {
-		return {};
+	return clipsFor(identity.kind);
+}
+
+bool EffectManifest::supportsContext(EffectKind context) const noexcept
+{
+	return identity.kind == context || std::find(identity.extraContexts.begin(), identity.extraContexts.end(), context) != identity.extraContexts.end();
+}
+
+std::vector<ClipSpec> EffectManifest::clipsFor(EffectKind context) const
+{
+	const std::vector<ClipSpec> required = requiredClips(context);
+	std::vector<ClipSpec> out;
+	if (context == EffectKind::General) {
+		out = clips.empty() ? standardClips(identity.kind) : clips;
+	} else {
+		const auto belongsElsewhere = [&](const std::string& name) {
+			for (EffectKind other : {EffectKind::Filter, EffectKind::Transition, EffectKind::Retimer, EffectKind::Paint}) {
+				if (supportsContext(other) && hasClip(requiredClips(other), name)) {
+					return true;
+				}
+			}
+			return false;
+		};
+		// A manifest that declares every required clip keeps its own order. Otherwise the
+		// required clips come first, so an added one never displaces the source.
+		const bool complete = std::all_of(required.begin(), required.end(), [this](const ClipSpec& clip) { return hasClip(clips, clip.name); });
+		if (!complete) {
+			for (const ClipSpec& standard : required) {
+				const ClipSpec* declared = findClip(standard.name);
+				out.push_back(declared != nullptr ? *declared : standard);
+				out.back().optional = false;
+			}
+		}
+		for (const ClipSpec& declared : clips) {
+			const bool isRequired = hasClip(required, declared.name);
+			if (isRequired ? !complete : belongsElsewhere(declared.name)) {
+				continue;
+			}
+			ClipSpec clip = declared;
+			clip.optional = !isRequired;
+			out.push_back(std::move(clip));
+		}
 	}
-	std::vector<ClipSpec> out = clips.empty() ? standardClips(identity.kind) : clips;
+	for (ClipSpec& clip : out) {
+		if (context == EffectKind::Paint && clip.name == "Brush") {
+			clip.components = {Components::Alpha};
+		}
+		if (context == EffectKind::Retimer && clip.name == "Source") {
+			clip.temporalAccess = true;
+		}
+	}
 	addImageRefClips(parameters, out);
 	return out;
 }

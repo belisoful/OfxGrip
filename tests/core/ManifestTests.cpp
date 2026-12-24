@@ -171,7 +171,45 @@ TEST(Manifest, AnImageRefParameterAddsAnOptionalClip)
 	EXPECT_EQ(clips[1].label, "Matte Image");
 	EXPECT_TRUE(clips[1].optional);
 	m.identity.kind = EffectKind::Generator;
-	EXPECT_TRUE(m.effectiveClips().empty()) << "a generator takes no input clip";
+	EXPECT_EQ(m.effectiveClips().size(), 2u) << "a generator requires no clip and takes optional ones";
+}
+
+TEST(Manifest, EachContextHasItsRequiredClips)
+{
+	const auto names = [](const std::vector<ClipSpec>& clips) {
+		std::vector<std::string> out;
+		for (const ClipSpec& clip : clips) {
+			out.push_back(clip.name + (clip.optional ? "?" : ""));
+		}
+		return out;
+	};
+	using Names = std::vector<std::string>;
+	EffectManifest m = validManifest();
+	m.identity.extraContexts = {EffectKind::Transition, EffectKind::Retimer, EffectKind::Paint, EffectKind::Generator, EffectKind::General};
+	EXPECT_TRUE(m.supportsContext(EffectKind::Filter));
+	EXPECT_TRUE(m.supportsContext(EffectKind::Paint));
+	EXPECT_EQ(names(m.clipsFor(EffectKind::Filter)), Names{"Source"});
+	EXPECT_EQ(names(m.clipsFor(EffectKind::Transition)), (Names{"SourceFrom", "SourceTo"}));
+	EXPECT_EQ(names(m.clipsFor(EffectKind::Retimer)), Names{"Source"});
+	EXPECT_EQ(names(m.clipsFor(EffectKind::Paint)), (Names{"Source", "Brush"}));
+	EXPECT_EQ(names(m.clipsFor(EffectKind::Generator)), Names{});
+	EXPECT_EQ(names(m.clipsFor(EffectKind::General)), Names{"Source"});
+	EXPECT_TRUE(m.clipsFor(EffectKind::Retimer)[0].temporalAccess) << "a retimer reads its source at other times";
+	EXPECT_FALSE(m.clipsFor(EffectKind::Filter)[0].temporalAccess);
+
+	m.clips = {ClipSpec{"Mask", "Mask", false, true, false, {Components::Alpha}}, ClipSpec{"Source", "Plate", true, false, false, {Components::RGBA}},
+	           ClipSpec{"SourceTo", "Next", false, false, false, {Components::RGBA}}, ClipSpec{"Brush", "Pen", false, false, false, {Components::RGBA}}};
+	EXPECT_EQ(names(m.clipsFor(EffectKind::Filter)), (Names{"Mask?", "Source"})) << "only the required clip is required";
+	EXPECT_EQ(names(m.clipsFor(EffectKind::Transition)), (Names{"SourceFrom", "SourceTo", "Mask?"})) << "an added clip brings the required clips to the front";
+	EXPECT_EQ(m.clipsFor(EffectKind::Transition)[1].label, "Next");
+	EXPECT_EQ(names(m.clipsFor(EffectKind::Paint)), (Names{"Mask?", "Source", "Brush"}));
+	EXPECT_EQ(m.clipsFor(EffectKind::Paint)[2].components, std::vector<Components>{Components::Alpha}) << "a brush is alpha only";
+	EXPECT_EQ(names(m.clipsFor(EffectKind::Generator)), Names{"Mask?"}) << "a source belongs to the contexts that require one";
+	EXPECT_EQ(names(m.clipsFor(EffectKind::General)), (Names{"Mask", "Source?", "SourceTo", "Brush"})) << "a general effect has its clips as declared";
+
+	m.identity.kind = EffectKind::Generator;
+	m.identity.extraContexts.clear();
+	EXPECT_EQ(names(m.clipsFor(EffectKind::Generator)), (Names{"Mask?", "Source?", "SourceTo?", "Brush?"})) << "a generator's own clips are its own, whatever their names";
 }
 
 TEST(Manifest, ClipValidation)

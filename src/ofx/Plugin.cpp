@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <deque>
 #include <map>
@@ -755,7 +756,7 @@ private:
 		if (!name.empty()) {
 			return name;
 		}
-		for (const ClipSpec& clip : manifest_.effectiveClips()) {
+		for (const ClipSpec& clip : services.inputClips()) {
 			name = named(clip.name);
 			if (!name.empty() && name.rfind(kReference, 0) != 0) {
 				return name;
@@ -781,10 +782,15 @@ private:
 		info.pixelAspect = services.time().projectPixelAspect();
 		info.resolvePage = services.resolvePage();
 		info.effectDuration = services.time().effectDuration();
-		for (const ClipSpec& clip : manifest_.effectiveClips()) {
+		for (const ClipSpec& clip : services.inputClips()) {
 			info.clips.push_back(services.time().clipTiming(clip.name));
 		}
 		info.clips.push_back(services.time().clipTiming(kOfxImageEffectOutputClipName));
+		if (services.context() == EffectKind::Transition) {
+			info.transition = services.contextParameter(time);
+		} else if (services.context() == EffectKind::Retimer) {
+			info.sourceTime = services.contextParameter(time);
+		}
 		if (manifest_.capabilities.colorManagement && profile_.capabilities.colourManagement) {
 			info.colourspace = hostColourspace(services);
 		}
@@ -903,6 +909,12 @@ private:
 		if (Error e = effect.onFramesNeeded(time, snapshot, frames, handled)) {
 			return statusOf(e);
 		}
+		if (!handled && snapshot.info().sourceTime) {
+			// The host's default is the output time, which a retimer does not read.
+			const Time sourceTime = *snapshot.info().sourceTime;
+			frames[kOfxImageEffectSimpleSourceClipName] = {{std::floor(sourceTime), std::ceil(sourceTime)}};
+			handled = true;
+		}
 		FramesEvent event(time);
 		event.handled = handled;
 		event.frames = std::move(frames);
@@ -946,7 +958,8 @@ private:
 		args.renderScale = toEffectScale(args.renderScale, effect.ofxServices().canonicalScale());
 		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, args.time, args.renderScale, args.field, args.renderWindow, false, false, false));
 		std::string clip;
-		Time time = args.time;
+		// A retimer that passes its source through shows the frame the host names.
+		Time time = snapshot.info().sourceTime.value_or(args.time);
 		bool identity = false;
 		if (Error e = effect.onIsIdentity(args, snapshot, clip, time, identity)) {
 			return statusOf(e);
@@ -964,7 +977,12 @@ private:
 		if (!identity) {
 			return kOfxStatReplyDefault;
 		}
-		out.setString(kOfxPropName, clip.empty() ? std::string(kOfxImageEffectSimpleSourceClipName) : clip);
+		if (clip.empty()) {
+			const std::vector<ClipSpec>& inputs = effect.ofxServices().inputClips();
+			const bool hasSource = std::any_of(inputs.begin(), inputs.end(), [](const ClipSpec& c) { return c.name == kOfxImageEffectSimpleSourceClipName; });
+			clip = hasSource || inputs.empty() ? std::string(kOfxImageEffectSimpleSourceClipName) : inputs.front().name;
+		}
+		out.setString(kOfxPropName, clip);
 		out.setDouble(kOfxPropTime, time);
 		return kOfxStatOK;
 	}
@@ -1047,17 +1065,18 @@ private:
 		}
 
 		std::vector<ImageHolder> inputHolders;
-		inputHolders.reserve(manifest_.effectiveClips().size());
-		for (const ClipSpec& clip : manifest_.effectiveClips()) {
+		inputHolders.reserve(services.inputClips().size());
+		for (const ClipSpec& clip : services.inputClips()) {
 			InputImage input;
 			input.clip = clip.name;
-			input.time = args.time;
+			// A retimer's source is read at the frame the host names, not at the output time.
+			input.time = snapshot.info().sourceTime && clip.name == kOfxImageEffectSimpleSourceClipName ? std::floor(*snapshot.info().sourceTime) : args.time;
 			OfxImageClipHandle handle = services.clipHandle(clip.name);
 			const bool reportsConnected = handle != nullptr && services.clipProperties(clip.name).getInt(kOfxImageClipPropConnected, 1, 0) != 0;
 			if (handle != nullptr && reportsConnected) {
 				inputHolders.push_back(ImageHolder{&suites_, nullptr});
 				ImageHolder& holder = inputHolders.back();
-				if (suites_.imageEffect->clipGetImage(handle, args.time, nullptr, &holder.handle) == kOfxStatOK && holder.handle != nullptr) {
+				if (suites_.imageEffect->clipGetImage(handle, input.time, nullptr, &holder.handle) == kOfxStatOK && holder.handle != nullptr) {
 					// Q-RESOLVE-002: a connected clip may still return no data; that means unconnected.
 					input.connected = readImage(holder.handle, args, services.resolvePage(), input, input.view, input.gpu);
 				}
@@ -1066,7 +1085,7 @@ private:
 		}
 
 		context.setFetcher([&](std::string_view clipName, Time time, InputImage& image) {
-			const std::vector<ClipSpec> clips = manifest_.effectiveClips();
+			const std::vector<ClipSpec>& clips = services.inputClips();
 			const auto spec = std::find_if(clips.begin(), clips.end(), [&](const ClipSpec& c) { return c.name == clipName; });
 			if (spec == clips.end() || !(spec->temporalAccess || manifest_.capabilities.temporalClipAccess)) {
 				return false;

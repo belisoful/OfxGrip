@@ -63,8 +63,8 @@ OFXGRIP_C_API const char* ofxgrip_last_error_message(void);
 
 /* ---- enums ---------------------------------------------------------------------------------- */
 
-/*! `ofxgrip::EffectKind`. */
-enum ofxgrip_effect_kind { OFXGRIP_KIND_FILTER = 0, OFXGRIP_KIND_GENERATOR = 1, OFXGRIP_KIND_TRANSITION = 2, OFXGRIP_KIND_GENERAL = 3 };
+/*! `ofxgrip::EffectKind`. The retimer and paint kinds were introduced in OfxGrip 0.5.0. */
+enum ofxgrip_effect_kind { OFXGRIP_KIND_FILTER = 0, OFXGRIP_KIND_GENERATOR = 1, OFXGRIP_KIND_TRANSITION = 2, OFXGRIP_KIND_GENERAL = 3, OFXGRIP_KIND_RETIMER = 4, OFXGRIP_KIND_PAINT = 5 };
 /*! `ofxgrip::BitDepth`. */
 enum ofxgrip_bit_depth { OFXGRIP_DEPTH_NONE = 0, OFXGRIP_DEPTH_UINT8 = 1, OFXGRIP_DEPTH_UINT16 = 2, OFXGRIP_DEPTH_HALF = 3, OFXGRIP_DEPTH_FLOAT = 4 };
 /*! `ofxgrip::Components`. */

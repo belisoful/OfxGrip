@@ -85,7 +85,7 @@ TEST(Types, PixelFormatSizes)
 
 TEST(Types, EnumNamesRoundTrip)
 {
-	for (EffectKind k : {EffectKind::Filter, EffectKind::Generator, EffectKind::Transition, EffectKind::General, EffectKind::Retimer}) {
+	for (EffectKind k : {EffectKind::Filter, EffectKind::Generator, EffectKind::Transition, EffectKind::General, EffectKind::Retimer, EffectKind::Paint}) {
 		EffectKind parsed{};
 		ASSERT_TRUE(parseEffectKind(toString(k), parsed));
 		EXPECT_EQ(parsed, k);

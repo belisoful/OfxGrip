@@ -2010,6 +2010,22 @@
   OfxPropLabel "OfxGrip State"
   OfxPropName "ofxgrip_state"
   OfxPropType "OfxTypeParameter"
+# Generator clip Matte
+  OfxImageClipPropIsMask int:1
+  OfxImageClipPropOptional int:1
+  OfxImageEffectPropSupportedComponents "OfxImageComponentAlpha" "OfxImageComponentRGBA"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "The Matte"
+  OfxPropName "Matte"
+  OfxPropType "OfxTypeClip"
+# Generator clip image
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:1
+  OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "The image"
+  OfxPropName "image"
+  OfxPropType "OfxTypeClip"
 # Generator clip Output
   OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
   OfxPropName "Output"
@@ -5554,6 +5570,8 @@
 # General parameter debugOnly = spec
 # General parameter unranged = spec
 # General parameter ofxgrip_state = spec
+# Generator clip Matte = spec
+# Generator clip image = spec
 # Generator clip Output = spec
 # Generator parameter order
   amount
@@ -7821,6 +7839,8 @@
   OfxPropLabel "Baseline Parameters"
   OfxPropName "ofxgrip_page"
   OfxPropType "OfxTypeParameter"
+# Generator clip Matte = spec
+# Generator clip image = spec
 # Generator clip Output = spec
 # Generator parameter order
   amount
@@ -8516,6 +8536,8 @@
   OfxPropLabel "Baseline Parameters"
   OfxPropName "ofxgrip_page"
   OfxPropType "OfxTypeParameter"
+# Generator clip Matte = spec
+# Generator clip image = spec
 # Generator clip Output = spec
 # Generator parameter order
   amount

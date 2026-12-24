@@ -67,7 +67,7 @@ struct ofxgrip_effect final : Effect {
 		int32_t flag = 0;
 		const Error e = fromStatus(callbacks_.is_identity(this, callbacks_.user, instance_, &wrapper, args.time, &flag));
 		identity = flag != 0;
-		clip = "Source";
+		clip.clear();
 		return e;
 	}
 	Error render(RenderContext& context) override
@@ -268,7 +268,7 @@ ofxgrip_status ofxgrip_manifest_set_identity(ofxgrip_manifest* manifest, const c
 	if (description != nullptr) {
 		manifest->manifest.identity.description = description;
 	}
-	if (kind < 0 || kind > OFXGRIP_KIND_GENERAL) {
+	if (kind < 0 || kind > OFXGRIP_KIND_PAINT) {
 		return fail(OFXGRIP_VALUE, "unknown effect kind");
 	}
 	manifest->manifest.identity.kind = static_cast<EffectKind>(kind);

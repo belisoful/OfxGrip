@@ -84,6 +84,8 @@ std::string_view toString(EffectKind kind) noexcept
 		return "general";
 	case EffectKind::Retimer:
 		return "retimer";
+	case EffectKind::Paint:
+		return "paint";
 	}
 	return "filter";
 }
@@ -141,7 +143,7 @@ std::string_view toString(Field field) noexcept
 
 bool parseEffectKind(std::string_view text, EffectKind& out) noexcept
 {
-	for (EffectKind k : {EffectKind::Filter, EffectKind::Generator, EffectKind::Transition, EffectKind::General, EffectKind::Retimer}) {
+	for (EffectKind k : {EffectKind::Filter, EffectKind::Generator, EffectKind::Transition, EffectKind::General, EffectKind::Retimer, EffectKind::Paint}) {
 		if (toString(k) == text) {
 			out = k;
 			return true;

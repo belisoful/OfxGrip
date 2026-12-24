@@ -85,12 +85,12 @@ the host libraries plan happens. `ofxgrip` is the OpenFX adapter and contains no
 | --- | --- | --- |
 | `setHost`, Load | Fetch and validate suites, build the `HostProfile`, log it, `EffectFactory::onLoad` | Load (describe bus) |
 | Describe | Once per slot let observers edit the parameter list and apply the default selections' target presets, validate the manifest, lower the effect-level properties | AddParameters, Describe (describe bus) |
-| DescribeInContext | Lower clips and parameters for the context, append the hidden state parameter; a vetoed parameter is left out | DescribeInContext, ApiParameterAddPre, ApiParameterAdd (describe bus) |
+| DescribeInContext | Lower the context's clips (`EffectManifest::clipsFor`) and the parameters, append the hidden state parameter and the `Transition` or `SourceTime` double the context requires; a vetoed parameter is left out | DescribeInContext, ApiParameterAddPre, ApiParameterAdd (describe bus) |
 | CreateInstance | Create the `Effect`, bind parameters and clips, load persistence, build the parameter model, load the framework extensions (versioning, meta, visibility), load the author's extensions, `onCreate`, flush | CreateInstance (versioning checks and migrates at −19, meta loads at −18, rules apply at −17), FinishSetup, AddedToDocument, Flush |
 | InstanceChanged | Map the name to an ID (unknown names ignored), `onInstanceChanged`, button clicks, flush | BeginInstanceChanged, InstanceChanged (target presets at −10, rules at 0), ParameterClicked, Flush (meta saves at −14), EndInstanceChanged |
 | SyncPrivateData | Re-apply the rules, commit the persistence blobs into the hidden state parameter | SyncPrivateData |
 | RoD, RoI, IsIdentity, ClipPreferences | Build a snapshot at the action time, call the hook, post the event with the hook's answer, answer or reply default | RegionOfDefinition, RegionsOfInterest, IsIdentity, ClipPreferences |
-| GetFramesNeeded | Build a snapshot at the action time, call `onFramesNeeded`, post the event with its answer, write each clip's ranges, skip a range the host does not state (Q-RESOLVE-037) | FramesNeeded |
+| GetFramesNeeded | Build a snapshot at the action time, call `onFramesNeeded`, answer a retimer's source with the frames on both sides of `SourceTime` when the hook does not, post the event with its answer, write each clip's ranges, skip a range the host does not state (Q-RESOLVE-037) | FramesNeeded |
 | Begin/EndSequenceRender | Hooks | BeginSequenceRender, EndSequenceRender |
 | Render | Build the snapshot (timed reads + `onBuildSnapshot` + `BuildSnapshot`), fetch output and inputs (RAII; `MTLBuffer` handles when the host enabled Metal), validate depth, install the other-time fetcher, `render(RenderContext&)` | BuildSnapshot, Render |
 | DestroyInstance | Unload extensions, delete the effect | DestroyInstance (reverse order) |
@@ -123,6 +123,13 @@ answer and may change it.
   marks temporal (or for every clip when the capability is set). The context holds each image
   until the render returns. The effect declares temporal access to the host when any clip is
   temporal, because a host calls frames-needed only then.
+- An instance has the clips of the context the host created it for
+  (`OfxHostServices::inputClips`). A context's required clips are always present, and every other
+  clip is optional outside the General context.
+- The host controls `Transition` and `SourceTime`. The effect reads them from
+  `RenderInfo::transition` and `RenderInfo::sourceTime`. An effect that declares the parameter
+  itself reads it by ID and cannot write it. A retimer's `Source` input holds the frame at or
+  before `sourceTime`, and `inputAt` fetches the next one.
 - Every parameter read and write goes through `ParameterService`, so the `Api…` events fire.
 - Parameter writes outside `CreateInstance`, `InstanceChanged`, `SyncPrivateData`, an interact, or
   an `EditScope` fail with `WrongPhase`.

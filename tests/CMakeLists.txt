@@ -101,6 +101,7 @@ gtest_discover_tests(ofxgrip_core_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOU
 
 add_executable(ofxgrip_ofx_tests
   ofx/ActionsTests.cpp
+  ofx/ContextTests.cpp
   ofx/PropertySetTests.cpp
   ofx/DescriptorTests.cpp
   ofx/PluginTests.cpp

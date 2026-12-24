@@ -207,6 +207,9 @@ int main(int argc, char** argv)
 		std::cout << " " << c;
 	}
 	std::cout << "\n";
+	for (const std::string& problem : host.contextProblems()) {
+		std::cout << "problem: " << problem << "\n";
+	}
 	if (contexts.empty()) {
 		std::cerr << "the plug-in described no context this host supports\n";
 		return 1;
@@ -256,7 +259,8 @@ int main(int argc, char** argv)
 	if (!noInput) {
 		for (const std::string& clipName : host.contextClips(context)) {
 			if (clipName != kOfxImageEffectOutputClipName) {
-				instance->setInput(clipName, makeRampImage(static_cast<int>(width * scale), static_cast<int>(height * scale), depth));
+				const bool alpha = host.contextClipProps(context, clipName)->getStrings(kOfxImageEffectPropSupportedComponents) == std::vector<std::string>{kOfxImageComponentAlpha};
+				instance->setInput(clipName, makeRampImage(static_cast<int>(width * scale), static_cast<int>(height * scale), depth, alpha ? Components::Alpha : Components::RGBA));
 			}
 		}
 	}

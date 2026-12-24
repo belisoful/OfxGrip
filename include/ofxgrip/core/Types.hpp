@@ -279,6 +279,7 @@ enum class EffectKind : std::uint8_t {
 	Transition,
 	General,
 	Retimer,
+	Paint,  /*!< Introduced in OfxGrip 0.5.0. */
 };
 
 /*! The concurrency an effect's render paths support. Every OfxGrip render path is thread-safe
