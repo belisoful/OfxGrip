@@ -3,6 +3,8 @@
 #include <ofxgrip/core/LicensingProviders.hpp>
 
 #include <ofxgrip/core/Digest.hpp>
+#include <ofxgrip/core/FxFactoryLicensing.hpp>
+#include <ofxgrip/core/StoreKitLicensing.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -441,6 +443,8 @@ void registerBuiltInLicensingProviders()
 	LicensingProviders::registerProvider("static", [](const LicensingSettings& settings) { return std::make_shared<StaticLicensingProvider>(settings); });
 	LicensingProviders::registerProvider("trial", [](const LicensingSettings& settings) { return std::make_shared<TrialLicensingProvider>(settings); });
 	LicensingProviders::registerProvider("file", [](const LicensingSettings& settings) { return std::make_shared<FileLicensingProvider>(settings); });
+	LicensingProviders::registerProvider(kFxFactoryProviderName, [](const LicensingSettings&) { return std::make_shared<FxFactoryLicensingProvider>(); });
+	LicensingProviders::registerProvider(kStoreKitProviderName, [](const LicensingSettings& settings) { return std::make_shared<StoreKitLicensingProvider>(settings); });
 }
 
 OFXGRIP_NAMESPACE_END

@@ -11,9 +11,10 @@
 	one provider, caches the status so a render never waits on a store, puts the license state
 	in every render snapshot, watermarks a frame by status after the render, and presents the
 	store's actions through one momentary menu. Providers register by name; a plug-in selects
-	one in its manifest's `licensing` declaration. Store-specific providers are a separate
-	decision; the built-ins are `static` (a status set in code), `trial` (a timed trial in the
-	support folder), and `file` (a signed license file).
+	one in its manifest's `licensing` declaration. The built-ins are `static` (a status set in
+	code), `trial` (a timed trial in the support folder), `file` (a signed license file),
+	`fxfactory` (FxFactory, `FxFactoryLicensing.hpp`), and `storekit` (the Mac App Store through
+	a wrapper app, `StoreKitLicensing.hpp`).
 */
 #pragma once
 
@@ -224,6 +225,9 @@ public:
 	/*! `debugMenuParameter` names the debug menu whose licensing rows force a status, or
 	    `kParameterIdNone` when a release build offers none. */
 	LicensingExtension(std::shared_ptr<LicensingProvider> provider, LicensingSpec spec, ParameterId statusParameter, ParameterId menuParameter, ParameterId debugMenuParameter = kParameterIdNone);
+	~LicensingExtension() override;
+	LicensingExtension(const LicensingExtension&) = delete;
+	LicensingExtension& operator=(const LicensingExtension&) = delete;
 	std::string name() const override { return "Licensing"; }
 	std::vector<EventId> interests() const override;
 	int priority(EventId id) const override;
@@ -257,6 +261,20 @@ public:
 	bool showLicenseEntry();
 	void deactivate();
 	void checkForUpdates(bool force = false);
+	/*! Checks for updates and passes the provider's answer to the handler, which may run on any
+	    thread and does not run once the instance is gone. Introduced in OfxGrip 0.5.0. */
+	void checkForUpdates(bool force, LicenseUpdateInfoHandler handler);
+	/*! Shows the store's support form, prefilled. Introduced in OfxGrip 0.5.0. */
+	bool showSupportForm(std::string_view subject = {}, std::string_view message = {});
+	/*! Fetches the store's product information. The handler may run on any thread and does not
+	    run once the instance is gone. Introduced in OfxGrip 0.5.0. */
+	void fetchProductInfo(LicenseProductInfoHandler handler);
+	/*! Whether the store checks for updates of the product. Introduced in OfxGrip 0.5.0. */
+	bool updateCheckingEnabled() const;
+	void setUpdateCheckingEnabled(bool enabled);
+	/*! The bundle configuration problems that would keep the store from working, for the
+	    plug-in's own bundle. Introduced in OfxGrip 0.5.0. */
+	std::vector<std::string> hostConfigurationProblems() const;
 	/*! Runs the action of a menu row by key. */
 	void activate(std::string_view rowKey);
 
@@ -268,7 +286,18 @@ private:
 	LicenseStatus gatedStatus(LicenseStatus raw) const;
 	void writeToggle();
 
+	/*! What a callback from the provider's thread reaches the extension through; the destructor
+	    clears it, so a late callback does nothing. */
+	struct Liveness {
+		std::mutex mutex;
+		LicensingExtension* extension{nullptr};
+	};
+
+	void stopObserving();
+
 	std::shared_ptr<LicensingProvider> provider_;
+	std::shared_ptr<Liveness> liveness_;
+	std::uint64_t observation_{0};
 	LicensingSpec spec_;
 	ParameterId statusParameter_;
 	ParameterId menuParameter_;
@@ -284,7 +313,6 @@ private:
 	std::optional<LicenseEntitlement> entitlement_;
 	bool upgrade_{false};
 	int changes_{0};
-	bool observing_{false};
 };
 
 OFXGRIP_NAMESPACE_END

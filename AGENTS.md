@@ -88,7 +88,7 @@ bundle there (a copy, never a symlink: Q-RESOLVE-025). Resolve caches descriptor
 - No host SDK beyond the headers. Metal is reached through metal-cpp, and exactly one
   translation unit (`src/gpu/MetalCppImpl.cpp`) defines its private implementation. The only
   Objective-C is the Mac module (`src/mac/`, the `ofxgrip_mac` library): Objective-C++ under
-  ARC that calls Apple frameworks (Vision, SceneKit) for core's Mac seams and defines no Objective-C
+  ARC that calls Apple frameworks (Vision, SceneKit, AppKit, Security) for core's Mac seams and defines no Objective-C
   class, because every OpenFX bundle in a host shares one class table. An Objective-C class
   compiles into each bundle under the bundle's prefix (`ofxgrip_add_plugin` `MAC_CLASSES`,
   `OfxGripClassNames.h`, `MacClassNames.hpp`). Windows links the
@@ -96,8 +96,8 @@ bundle there (a copy, never a symlink: Q-RESOLVE-025). Resolve caches descriptor
 - Optional: the Vulkan headers on the build machine build the Vulkan backend
   (`OFXGRIP_VULKAN_INCLUDE_DIR`, `VULKAN_SDK`, or a system package), and the OpenCL headers
   build the OpenCL backend on Linux and Windows (`OFXGRIP_OPENCL_INCLUDE_DIR` or a system
-  package). The OpenCL library, the Vulkan loader, the CUDA driver, and InferKit are opened at
-  run time and are never linked. So is OpenGL on Linux, through `GlFunctions`, with no OpenGL
+  package). The OpenCL library, the Vulkan loader, the CUDA driver, InferKit, and
+  `FxFactory.framework` on macOS are opened at run time and are never linked. So is OpenGL on Linux, through `GlFunctions`, with no OpenGL
   header, and so are fontconfig, zlib, and liblzma on Linux, with their interfaces declared in
   the source. The CUDA backend declares the driver's interface itself (`CudaDriver.hpp`) and
   includes no NVIDIA header.
@@ -117,7 +117,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `Fmm`, `InteractionField`, `Scene`, `SceneExtension`, `SceneEngine`, `ParticleEmitter`, `PhysicsBakeExtension`),
   `Regression`, the kernel contract (`KernelLayout`, `KernelMetadata`, `KernelTile`,
   `KernelValues`, `KernelCatalog`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`Licensing`,
-  `LicensingProviders`, `Watermark`, `Digest`), the inference seam (`Inference`,
+  `LicensingProviders`, `FxFactoryLicensing`, `StoreKitLicensing`, `StoreKitTransaction`, `Watermark`, `Digest`), the inference seam (`Inference`,
   `InferenceDiskCache`), the value and math modules ported from FxGrip (`ColorGamut`,
   `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`, `CustomInterpolation`), the compressed image
   (`ImageCompression`, `CompressedImage`), the instance channel (`InstanceChannel`,

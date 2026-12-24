@@ -397,9 +397,109 @@ ParameterSpec licensingMenuParameter(const LicensingSpec& spec, const LicensingP
 
 // ---- extension ----------------------------------------------------------------------------------
 
+namespace {
+
+/*! Fans one provider's status reports out to every instance observing a product. The instances
+    of a plug-in share their factory's provider, and a provider keeps one observer per product,
+    so the first subscriber starts the provider's observation and the last one stops it. */
+class LicensingObservers {
+public:
+	static LicensingObservers& shared()
+	{
+		// Never destroyed: a provider's thread may report while the binary unloads.
+		static auto* observers = new LicensingObservers();
+		return *observers;
+	}
+
+	std::uint64_t subscribe(LicensingProvider& provider, const std::string& productId, LicenseStatusHandler handler)
+	{
+		std::lock_guard<std::mutex> control(control_);
+		const Key key{&provider, productId};
+		bool first = false;
+		std::uint64_t token = 0;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			token = ++next_;
+			auto& handlers = subscribers_[key];
+			first = handlers.empty();
+			handlers.emplace(token, std::move(handler));
+		}
+		if (first) {
+			// Outside the data lock: a provider may report the current status at once.
+			provider.startObserving(productId, [key](LicenseStatus status) { shared().deliver(key, status); });
+		}
+		return token;
+	}
+
+	void unsubscribe(LicensingProvider& provider, const std::string& productId, std::uint64_t token)
+	{
+		std::lock_guard<std::mutex> control(control_);
+		const Key key{&provider, productId};
+		bool last = false;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			auto found = subscribers_.find(key);
+			if (found == subscribers_.end() || found->second.erase(token) == 0) {
+				return;
+			}
+			last = found->second.empty();
+			if (last) {
+				subscribers_.erase(found);
+			}
+		}
+		if (last) {
+			provider.stopObserving(productId);
+		}
+	}
+
+private:
+	using Key = std::pair<const LicensingProvider*, std::string>;
+
+	void deliver(const Key& key, LicenseStatus status)
+	{
+		std::vector<LicenseStatusHandler> handlers;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			auto found = subscribers_.find(key);
+			if (found == subscribers_.end()) {
+				return;
+			}
+			for (const auto& [token, handler] : found->second) {
+				handlers.push_back(handler);
+			}
+		}
+		for (const LicenseStatusHandler& handler : handlers) {
+			handler(status);
+		}
+	}
+
+	std::mutex control_;
+	std::mutex mutex_;
+	std::uint64_t next_{0};
+	std::map<Key, std::map<std::uint64_t, LicenseStatusHandler>> subscribers_;
+};
+
+}  // namespace
+
 LicensingExtension::LicensingExtension(std::shared_ptr<LicensingProvider> provider, LicensingSpec spec, ParameterId statusParameter, ParameterId menuParameter, ParameterId debugMenuParameter)
-: provider_(std::move(provider)), spec_(std::move(spec)), statusParameter_(statusParameter), menuParameter_(menuParameter), debugMenuParameter_(debugMenuParameter)
+: provider_(std::move(provider)), liveness_(std::make_shared<Liveness>()), spec_(std::move(spec)), statusParameter_(statusParameter), menuParameter_(menuParameter), debugMenuParameter_(debugMenuParameter)
 {
+	liveness_->extension = this;
+}
+
+LicensingExtension::~LicensingExtension()
+{
+	stopObserving();
+	std::lock_guard<std::mutex> lock(liveness_->mutex);
+	liveness_->extension = nullptr;
+}
+
+void LicensingExtension::stopObserving()
+{
+	if (provider_ && observation_ != 0) {
+		LicensingObservers::shared().unsubscribe(*provider_, productId_, observation_);
+		observation_ = 0;
+	}
 }
 
 std::vector<EventId> LicensingExtension::interests() const
@@ -453,9 +553,13 @@ void LicensingExtension::handle(Event& event)
 			}
 		}
 		refresh();
-		if (provider_ && !observing_) {
-			observing_ = true;
-			provider_->startObserving(productId_, [this](LicenseStatus status) { applyStatus(status, true); });
+		if (provider_ && observation_ == 0) {
+			observation_ = LicensingObservers::shared().subscribe(*provider_, productId_, [liveness = liveness_](LicenseStatus status) {
+				std::lock_guard<std::mutex> lock(liveness->mutex);
+				if (liveness->extension != nullptr) {
+					liveness->extension->applyStatus(status, true);
+				}
+			});
 		}
 		break;
 	}
@@ -503,10 +607,7 @@ void LicensingExtension::handle(Event& event)
 		break;
 	}
 	case EventId::DestroyInstance:
-		if (provider_ && observing_) {
-			provider_->stopObserving(productId_);
-			observing_ = false;
-		}
+		stopObserving();
 		break;
 	default:
 		break;
@@ -695,19 +796,79 @@ void LicensingExtension::deactivate()
 
 void LicensingExtension::checkForUpdates(bool force)
 {
-	if (!provider_ || !provider_->has(LicensingCapability::UpdateChecking)) {
-		return;
-	}
-	provider_->checkForUpdates(productId_, productVersion_, force, [this](const LicenseUpdateInfo& info) {
-		if (host() == nullptr) {
+	checkForUpdates(force, [liveness = liveness_](const LicenseUpdateInfo& info) {
+		std::lock_guard<std::mutex> lock(liveness->mutex);
+		LicensingExtension* self = liveness->extension;
+		if (self == nullptr || self->host() == nullptr) {
 			return;
 		}
 		if (info.error) {
-			host()->services().log().warning("Update check failed: " + info.error.describe());
+			self->host()->services().log().warning("Update check failed: " + info.error.describe());
 		} else if (info.newVersionFound) {
-			host()->services().feedback().message(MessageKind::Message, "ofxgrip.licensing.update", "A newer version is available" + (info.product && !info.product->latestVersion.empty() ? ": " + info.product->latestVersion : std::string()));
+			self->host()->services().feedback().message(MessageKind::Message, "ofxgrip.licensing.update", "A newer version is available" + (info.product && !info.product->latestVersion.empty() ? ": " + info.product->latestVersion : std::string()));
 		}
 	});
+}
+
+void LicensingExtension::checkForUpdates(bool force, LicenseUpdateInfoHandler handler)
+{
+	if (!provider_ || !provider_->has(LicensingCapability::UpdateChecking) || !handler) {
+		return;
+	}
+	provider_->checkForUpdates(productId_, productVersion_, force, [liveness = liveness_, handler = std::move(handler)](const LicenseUpdateInfo& info) {
+		{
+			std::lock_guard<std::mutex> lock(liveness->mutex);
+			if (liveness->extension == nullptr) {
+				return;
+			}
+		}
+		handler(info);
+	});
+}
+
+bool LicensingExtension::showSupportForm(std::string_view subject, std::string_view message)
+{
+	return provider_ && provider_->has(LicensingCapability::Support) && provider_->showSupportForm(subject, message);
+}
+
+void LicensingExtension::fetchProductInfo(LicenseProductInfoHandler handler)
+{
+	if (!handler) {
+		return;
+	}
+	if (!provider_ || !provider_->has(LicensingCapability::ProductInfo)) {
+		handler(std::nullopt, Error::make(ErrorCode::Unsupported, "The provider fetches no product information"));
+		return;
+	}
+	provider_->fetchProductInfo(productId_, [liveness = liveness_, handler = std::move(handler)](const std::optional<LicenseProductInfo>& info, const Error& error) {
+		{
+			std::lock_guard<std::mutex> lock(liveness->mutex);
+			if (liveness->extension == nullptr) {
+				return;
+			}
+		}
+		handler(info, error);
+	});
+}
+
+bool LicensingExtension::updateCheckingEnabled() const
+{
+	return provider_ && provider_->has(LicensingCapability::UpdateChecking) && provider_->updateCheckingEnabled(productId_);
+}
+
+void LicensingExtension::setUpdateCheckingEnabled(bool enabled)
+{
+	if (provider_ && provider_->has(LicensingCapability::UpdateChecking)) {
+		provider_->setUpdateCheckingEnabled(productId_, enabled);
+	}
+}
+
+std::vector<std::string> LicensingExtension::hostConfigurationProblems() const
+{
+	if (!provider_ || host() == nullptr) {
+		return {};
+	}
+	return provider_->hostConfigurationProblems(host()->services().identity().bundlePath);
 }
 
 void LicensingExtension::activate(std::string_view rowKey)

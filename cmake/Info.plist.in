@@ -28,5 +28,5 @@
 	<string>@OFXGRIP_PLUGIN_MIN_OS@</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 Belisoful. MIT License.</string>
-</dict>
+@OFXGRIP_PLUGIN_EXTRA_INFO@</dict>
 </plist>

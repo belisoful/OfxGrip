@@ -5,9 +5,10 @@
 	@brief The built-in licensing providers: a status set in code, a timed trial kept in the
 	       support folder, and a signed license file.
 
-	Introduced in OfxGrip 0.4.0. None of them talks to a store; they are the seam's reference
-	implementations and the fallback for a product sold without a store runtime. A store's
-	provider (FxFactory, the App Store, a key server) registers beside them under its own name.
+	Introduced in OfxGrip 0.4.0. These three talk to no store. They are the seam's reference
+	implementations and the fallback for a product sold without a store runtime. The store
+	providers `fxfactory` (`FxFactoryLicensing.hpp`) and `storekit` (`StoreKitLicensing.hpp`)
+	register beside them. Another store's provider registers under its own name.
 */
 #pragma once
 
@@ -136,7 +137,8 @@ private:
 	std::map<std::string, LicenseStatus> lastStatus_;
 };
 
-/*! Registers the three built-in providers. `LicensingProviders::create` calls it once. */
+/*! Registers the built-in providers: these three, `fxfactory` (`FxFactoryLicensing.hpp`), and
+    `storekit` (`StoreKitLicensing.hpp`). `LicensingProviders::create` calls it once. */
 void registerBuiltInLicensingProviders();
 
 OFXGRIP_NAMESPACE_END

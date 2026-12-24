@@ -157,9 +157,9 @@ native window that hosts the real view on macOS.
 | `FxGripInstanceTracker` | `InstanceTracker` | Parity | — |
 | `FxGripRegression` | `Regression` | Parity | — |
 | `FxGripGoogleAnalytics` (446 lines) | `TelemetryExtension`: the priority-ordered capture rules with deny by default, the idle latch per event and parameter, the `googleanalytics` property; `TelemetrySink`, the transport seam | Partial | No sink ships: the transport needs a decision (decisions log item 11). |
-| Licensing extension, provider protocol, entitlement | `Licensing`, `LicensingProviders` (`static`, `trial`, `file`) | Parity | — |
-| `FxGripFxFactoryProvider` (694 lines) | None | Companion | Depends on the store decision (D-010) and on FxFactory's support for OpenFX products. |
-| `FxGripStoreKit` (864 lines, Swift) | None | Companion | Assumes an app wrapper and an App Group. An OpenFX bundle has neither. Needs a design. |
+| Licensing extension, provider protocol, entitlement | `Licensing`, `LicensingProviders` (`static`, `trial`, `file`, `fxfactory`, `storekit`) | Parity | — |
+| `FxGripFxFactoryProvider` (694 lines) | `FxFactoryLicensingProvider` over `FxFactoryRuntime`; the Mac runtime opens `FxFactory.framework` at run time; `ofxgrip_add_plugin` `FXFACTORY` writes the update policy | Parity | Untested inside Resolve with a registered FxFactory product: that needs a product UUID from FxFactory. |
+| `FxGripStoreKit` (864 lines, Swift) | `StoreKitLicensingProvider`: reads the records FxGrip's wrapper app writes into its App Group container, checks each transaction's App Store signature (`StoreKitTransaction`), and opens the app by URL | Parity | The wrapper app stays FxGrip's Swift app. StoreKit sells Final Cut Pro products; an OpenFX product sells through FxFactory or the file provider. |
 
 ### 3.8 Inference, tracking, Space
 
@@ -205,17 +205,18 @@ for the licensing menu. Only 9995 and 9998 mean the same in both.
 
 | Group | FxGrip lines (about) |
 | --- | --- |
-| Parity, Replaced, or Partial | 53,000 |
+| Parity, Replaced, or Partial | 55,000 |
 | Missing, host-neutral C++ | 13,000 |
-| Companion (Mac only) | 13,000 |
+| Companion (Mac only) | 11,000 |
 | Excluded | 8,000 |
 
 FxGrip is 88,556 source lines with its three companion frameworks (counted on 2026-12-05).
-OfxGrip is about 32,000 lines of product code. The three lower rows are summed from the files named in section 3. The
+OfxGrip is about 59,000 lines of product code (`include`, `src`, `minihost`, counted on 2026-12-23). The three lower rows are summed from the files named in section 3. The
 first row is the remainder. The 2026-11-26 ports (color gamut, timecode, curves, path, URL
 whitelist, dictionary) moved about 4,000 lines from the second row to the first. The 2026-12-05
 check found about 2,400 lines that the first row counted and that section 3 now lists as Missing,
-Partial, or no port planned. The rows are not yet summed again.
+Partial, or no port planned. The 2026-12-23 FxFactory and StoreKit providers moved about 1,600
+lines from the third row to the first. The rows are not yet summed again.
 
 ## 5. The platform modules
 
@@ -235,8 +236,8 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 | Inspector window and its views (`FxGripWindow`) | Window host | AppKit | Win32 | none |
 | Object tracking (Vision) | Tracker (`ObjectTracker`, `TrackerEngine`; Mac done) | Vision | a model through the inference seam | a model through the inference seam |
 | Space (SceneKit, RealityKit) | Scene engine | SceneKit, RealityKit | section 6 | section 6 |
-| Store licensing (StoreKit) | `LicensingProvider` | StoreKit 2 | Microsoft Store (`Windows.Services.Store`) | none |
-| FxFactory licensing | `LicensingProvider` | FxFactory | none | none |
+| Store licensing (StoreKit) | `LicensingProvider` (`StoreKitLicensingProvider`, Mac done) | StoreKit 2 through FxGrip's wrapper app | Microsoft Store (`Windows.Services.Store`) | none |
+| FxFactory licensing | `LicensingProvider` (`FxFactoryLicensingProvider`, done) | FxFactory, opened at run time | none | none |
 
 The Mac module is the `ofxgrip_mac` static library: Objective-C++ under ARC, in `src/mac/`. It
 defines no Objective-C class. Core's Mac seams call into it, and it reads core headers without

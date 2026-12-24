@@ -47,6 +47,13 @@ class SpotBundle : public ::testing::Test {
 protected:
 	void SetUp() override
 	{
+		// Spot ships a 30-day trial that starts on its first run in the support folder. A folder
+		// of the test's own starts the trial fresh on every run.
+		const std::filesystem::path support = std::filesystem::temp_directory_path() / ("ofxgrip-spot-support-" + ofxgrip::testing::currentTestTag());
+		std::error_code ec;
+		std::filesystem::remove_all(support, ec);
+		std::filesystem::create_directories(support, ec);
+		ofxgrip::testing::setTestEnv("OFXGRIP_SUPPORT_DIR", support.string().c_str());
 		Error e = bundle_.open(OFXGRIP_SPOT_BUNDLE);
 		ASSERT_TRUE(e.ok()) << e.describe();
 		ASSERT_EQ(bundle_.pluginCount(), 1);

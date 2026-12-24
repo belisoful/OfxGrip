@@ -374,3 +374,26 @@ TEST(LicensingManifest, JsonRoundTripsTheDeclaration)
 	EXPECT_TRUE(frameworkParameters(plain).size() == 1u);
 	EXPECT_EQ(frameworkParameters(licensedManifest("licensed", false)).size(), 3u);
 }
+
+TEST_F(LicensingEffect, EveryInstanceHearsAStatusChangeWhileAnotherComesAndGoes)
+{
+	start("unlicensed");
+	auto* first = dynamic_cast<LevelEffect*>(static_cast<Effect*>(instance_->props().getPointer(kOfxPropInstanceData)));
+	ASSERT_NE(first, nullptr);
+	auto* provider = dynamic_cast<StaticLicensingProvider*>(first->licensingExtension()->provider());
+	ASSERT_NE(provider, nullptr);
+	Project project;
+	std::unique_ptr<Instance> second = host_->createInstance(kOfxImageEffectContextFilter, project);
+	ASSERT_NE(second, nullptr);
+	std::unique_ptr<Instance> third = host_->createInstance(kOfxImageEffectContextFilter, project);
+	ASSERT_NE(third, nullptr);
+	auto* other = dynamic_cast<LevelEffect*>(static_cast<Effect*>(second->props().getPointer(kOfxPropInstanceData)));
+	ASSERT_NE(other, nullptr);
+	third.reset();
+	provider->setStatus(LicenseStatus::Licensed);
+	EXPECT_EQ(first->licensingExtension()->status(), LicenseStatus::Licensed);
+	EXPECT_EQ(other->licensingExtension()->status(), LicenseStatus::Licensed);
+	second.reset();
+	provider->setStatus(LicenseStatus::Unlicensed);
+	EXPECT_EQ(first->licensingExtension()->status(), LicenseStatus::Unlicensed);
+}

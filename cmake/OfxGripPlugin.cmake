@@ -3,7 +3,11 @@
 #   ofxgrip_add_plugin(NAME Gain
 #                      IDENTIFIER com.belisoful.ofxgrip.gain
 #                      SOURCES Gain.cpp
-#                      [LIBRARIES ...])
+#                      [LIBRARIES ...]
+#                      [FXFACTORY])
+#
+# FXFACTORY adds the NSUpdateSecurityPolicy FxFactory needs to update the bundle in place
+# (FxFactoryLicensingProvider::hostConfigurationProblems checks it).
 #
 # The target is a MODULE library named <NAME>.ofx placed in the OpenFX bundle layout:
 #   <build>/plugins/<NAME>/<NAME>.ofx.bundle/Contents/<Arch>/<NAME>.ofx
@@ -49,7 +53,7 @@ function(ofxgrip_bundle_arch_dir out_var)
 endfunction()
 
 function(ofxgrip_add_plugin)
-  set(options)
+  set(options FXFACTORY)
   set(oneValueArgs NAME IDENTIFIER)
   set(multiValueArgs SOURCES LIBRARIES MAC_CLASSES)
   cmake_parse_arguments(OGP "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
@@ -128,6 +132,25 @@ function(ofxgrip_add_plugin)
     set(OFXGRIP_PLUGIN_IDENTIFIER "${OGP_IDENTIFIER}")
     set(OFXGRIP_PLUGIN_VERSION "${PROJECT_VERSION}")
     set(OFXGRIP_PLUGIN_MIN_OS "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    set(OFXGRIP_PLUGIN_EXTRA_INFO "")
+    if(OGP_FXFACTORY)
+      string(CONCAT OFXGRIP_PLUGIN_EXTRA_INFO
+        "\t<key>NSUpdateSecurityPolicy</key>\n"
+        "\t<dict>\n"
+        "\t\t<key>AllowPackages</key>\n"
+        "\t\t<array>\n"
+        "\t\t\t<string>AZLNLGPTT3</string>\n"
+        "\t\t</array>\n"
+        "\t\t<key>AllowProcesses</key>\n"
+        "\t\t<dict>\n"
+        "\t\t\t<key>AZLNLGPTT3</key>\n"
+        "\t\t\t<array>\n"
+        "\t\t\t\t<string>com.fxfactory.FxFactory</string>\n"
+        "\t\t\t\t<string>com.fxfactory.FxFactory.helper</string>\n"
+        "\t\t\t</array>\n"
+        "\t\t</dict>\n"
+        "\t</dict>\n")
+    endif()
     configure_file("${PROJECT_SOURCE_DIR}/cmake/Info.plist.in" "${_bundle_dir}/Contents/Info.plist" @ONLY)
     # The signature seals the Info.plist. A configure that rewrites it (a version change) must
     # relink, so the POST_BUILD step below signs the bundle again.
