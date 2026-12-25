@@ -124,6 +124,7 @@ public:
 
 private:
 	friend class NativeSlot;
+	friend class InstanceActions;
 	struct Instance;
 	Instance& instance() const;
 	std::unique_ptr<Instance> instance_;

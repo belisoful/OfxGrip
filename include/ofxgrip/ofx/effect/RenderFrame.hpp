@@ -58,6 +58,13 @@ public:
 	using Fetcher = std::function<bool(std::string_view clip, Time time, InputImage& image)>;
 	void setFetcher(Fetcher fetcher) { fetcher_ = std::move(fetcher); }
 
+protected:
+	/*! Another view of a frame's images. The frame outlives it. */
+	RenderFrame(const RenderFrame& frame, ThreadingService& threading, FeedbackService& feedback)
+	: snapshot(frame.snapshot), args(frame.args), output(frame.output), outputGpu(frame.outputGpu), inputs(frame.inputs), threading_(threading), feedback_(feedback), fetcher_(frame.fetcher_)
+	{
+	}
+
 private:
 	ThreadingService& threading_;
 	FeedbackService& feedback_;

@@ -4,17 +4,14 @@
 
 #include <ofxgrip/core/CustomInterpolation.hpp>
 
-#include <ofxgrip/ofx/RenderWatermark.hpp>
-
 #include <ofxgrip/ofx/Descriptor.hpp>
 #include <ofxgrip/ofx/Interact.hpp>
 #include <ofxgrip/ofx/ResolveExtensions.hpp>
 
 #include <ofxgrip/ofx/api/HostProbe.hpp>
-#include <ofxgrip/ofx/effect/FrameImages.hpp>
-#include <ofxgrip/ofx/effect/Replies.hpp>
 
 #include "effect/BinaryState.hpp"
+#include "effect/InstanceActions.hpp"
 #include "effect/LiveInstances.hpp"
 
 #include "ofxColour.h"
@@ -23,14 +20,8 @@
 #include "ofxInteract.h"
 #include "ofxParam.h"
 
-#include <algorithm>
-#include <array>
 #include <atomic>
-#include <cmath>
 #include <cstring>
-#include <deque>
-#include <map>
-#include <sstream>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -263,9 +254,8 @@ private:
 			logger_.warning(std::string("Action ") + actionString(action) + " arrived without an instance");
 			return kOfxStatErrBadHandle;
 		}
-		OfxHostServices& services = effect->ofxServices();
 		if (action != Action::DestroyInstance) {
-			services.host().requestPendingSync(action);
+			effect->ofxServices().host().requestPendingSync(action);
 		}
 
 		switch (action) {
@@ -274,48 +264,18 @@ private:
 		case Action::InstanceChanged:
 			return instanceChanged(*effect, in);
 		case Action::BeginInstanceChanged:
-		case Action::EndInstanceChanged: {
-			if (services.isWriting()) {
-				// Q-RESOLVE-039: the bracket around the report of the plug-in's own write.
-				return kOfxStatOK;
-			}
-			OfxHostServices::PhaseScope scope(services, Phase::InstanceChanged);
-			PlainEvent event(action == Action::BeginInstanceChanged ? EventId::BeginInstanceChanged : EventId::EndInstanceChanged);
-			return statusOf(effect->bus().post(event));
-		}
-		case Action::SyncPrivateData: {
-			OfxHostServices::PhaseScope scope(services, Phase::SyncPrivateData);
-			PlainEvent event(EventId::SyncPrivateData);
-			effect->bus().post(event);
-			return statusOf(services.persistence().commit());
-		}
-		case Action::PurgeCaches: {
-			PlainEvent event(EventId::PurgeCaches);
-			return statusOf(effect->bus().post(event));
-		}
+		case Action::EndInstanceChanged:
+		case Action::SyncPrivateData:
+		case Action::PurgeCaches:
 		case Action::GetRegionOfDefinition:
-			return regionOfDefinition(*effect, in, out);
 		case Action::GetRegionsOfInterest:
-			return regionsOfInterest(*effect, in, out);
 		case Action::GetClipPreferences:
-			return clipPreferences(*effect, out);
-		case Action::IsIdentity:
-			return isIdentity(*effect, in, out);
-		case Action::BeginSequenceRender:
-		case Action::EndSequenceRender: {
-			OfxHostServices::PhaseScope scope(services, Phase::Render);
-			SequenceRenderArgs args = readSequenceRenderArgs(in);
-			args.renderScale = toEffectScale(args.renderScale, services.canonicalScale());
-			const bool begin = action == Action::BeginSequenceRender;
-			Error e = begin ? effect->onBeginSequenceRender(args) : effect->onEndSequenceRender(args);
-			PlainEvent event(begin ? EventId::BeginSequenceRender : EventId::EndSequenceRender);
-			effect->bus().post(event);
-			return statusOf(e);
-		}
-		case Action::Render:
-			return render(*effect, in);
 		case Action::GetFramesNeeded:
-			return framesNeeded(*effect, in, out);
+		case Action::IsIdentity:
+		case Action::BeginSequenceRender:
+		case Action::EndSequenceRender:
+		case Action::Render:
+			return actions_.dispatch(action, effect->nativeEffect(), in, out);
 		case Action::GetTimeDomain:
 		case Action::BeginInstanceEdit:
 		case Action::EndInstanceEdit:
@@ -488,7 +448,7 @@ private:
 		auto services = std::make_unique<OfxHostServices>(suites_, profile_, manifest_, identity, effect->bus(), logger_, handle);
 		services->setDebugFeaturesAllowed(factory_->allowsDebugFeatures());
 		services->setLicensingProvider(factory_->licensingProvider());
-		services->setPhase(Phase::CreateInstance);
+		const HostInstance::PhaseScope scope(Phase::CreateInstance);
 		if (Error e = services->bind()) {
 			logger_.error("Create instance failed: " + e.describe());
 			return errorToStatus(e);
@@ -509,51 +469,55 @@ private:
 		if (suites_.imageEffect->getParamSet(handle, &paramSet) == kOfxStatOK && paramSet != nullptr) {
 			effects_.add(paramSet, raw);
 		}
-		raw->loadExtensions(raw->extensions());
-		PlainEvent created(EventId::CreateInstance);
-		raw->bus().post(created);
-		Error e = raw->onCreate();
-		PlainEvent finished(EventId::FinishSetup);
-		raw->bus().post(finished);
-		PlainEvent added(EventId::AddedToDocument);
-		raw->bus().post(added);
-		// Q-RESOLVE-041: the size the instance starts with enters the state while writes are
-		// allowed. The call stores it.
-		raw->ofxServices().canonicalScale();
-		raw->flush();
-		raw->ofxServices().setPhase(Phase::None);
-		if (e) {
-			logger_.error("onCreate failed: " + e.describe());
+		struct Rollback {
+			PluginSlot& slot;
+			Effect* effect;
+			~Rollback()
+			{
+				if (effect != nullptr) {
+					slot.release(effect);
+				}
+			}
+		} rollback{*this, raw};
+		if (Error e = actions_.create(raw->nativeEffect())) {
+			logger_.error("Create instance failed: " + e.describe());
+			return errorToStatus(e);
 		}
-		return statusOf(e);
+		rollback.effect = nullptr;
+		if (raw->creationError()) {
+			logger_.error("onCreate failed: " + raw->creationError().describe());
+		}
+		return statusOf(raw->creationError());
 	}
 
 	OfxStatus destroyInstance(Effect* effect)
 	{
 		{
-			OfxHostServices::PhaseScope scope(effect->ofxServices(), Phase::Destroy);
-			PlainEvent event(EventId::DestroyInstance);
-			effect->bus().post(event, true);
-			effect->extensions().unloadAll();
+			const HostInstance::PhaseScope scope(Phase::Destroy);
+			InstanceActions::destroy(effect->nativeEffect());
 		}
+		release(effect);
+		return kOfxStatOK;
+	}
+
+	/*! Ends the host's ways to reach an instance, and deletes it. */
+	void release(Effect* effect)
+	{
 		OfxPropertySetHandle props = nullptr;
 		if (suites_.imageEffect->getPropertySet(effect->ofxServices().instanceHandle(), &props) == kOfxStatOK) {
 			PropertySet(suites_.property, props).setPointer(kOfxPropInstanceData, nullptr);
 		}
 		effects_.remove(effect);
 		delete effect;
-		return kOfxStatOK;
 	}
 
 	OfxStatus instanceChanged(Effect& effect, const PropertySet& in)
 	{
 		OfxHostServices& services = effect.ofxServices();
-		OfxHostServices::PhaseScope scope(services, Phase::InstanceChanged);
+		const HostInstance::PhaseScope scope(Phase::InstanceChanged);
 		const InstanceChangedArgs args = readInstanceChangedArgs(in);
-		ParameterId id = kParameterIdNone;
-		const ParameterSpec* spec = nullptr;
 		if (!args.isClip) {
-			id = services.parameters().idForKey(args.name);
+			const ParameterId id = services.parameters().idForKey(args.name);
 			if (id == kParameterIdNone) {
 				// Q-RESOLVE-035: hosts report names the plug-in never declared.
 				logger_.debug("Change for an unknown name ignored: " + args.name);
@@ -564,242 +528,12 @@ private:
 				// Other hosts send nothing, so the effect hears nothing here either.
 				return kOfxStatOK;
 			}
-			spec = services.parameters().spec(id);
+			const ParameterSpec* spec = services.parameters().spec(id);
 			if (spec != nullptr && spec->type == ParameterType::FontMenu) {
 				services.recordFontFamily(id);
 			}
 		}
-		ChangeEvent event(EventId::InstanceChanged, id, args.name, args.time, args.reason);
-		event.renderScale = toEffectScale(args.renderScale, services.canonicalScale());
-		Error e = effect.bus().post(event);
-		if (!e) {
-			e = effect.onInstanceChanged(event);
-		}
-		if (!e && spec != nullptr && (spec->type == ParameterType::PushButton || spec->type == ParameterType::Analyzer || spec->type == ParameterType::Help)) {
-			// A selector that names a registered action replaces the button's default action.
-			const Effect::ClickAction* action = spec->selector.empty() ? nullptr : effect.clickAction(spec->selector);
-			if (action == nullptr && spec->type == ParameterType::Analyzer) {
-				// An analyzer control starts the pass over the source clip, as FxGrip's does.
-				const AnalysisResult result = effect.runAnalysis(AnalysisRequest{});
-				if (result.error) {
-					logger_.warning("Analysis stopped: " + result.error.describe());
-				}
-			}
-			if (const auto link = spec->meta.find("reroll"); action == nullptr && link != spec->meta.end() && link->second.is<std::string>()) {
-				if (Error rolled = effect.rerollRandom(link->second.as<std::string>(), args.time)) {
-					logger_.warning("Reroll failed: " + rolled.describe());
-				}
-			}
-			ChangeEvent clicked(EventId::ParameterClicked, id, args.name, args.time, args.reason);
-			e = effect.bus().post(clicked);
-			if (!e) {
-				e = effect.onParameterClicked(id);
-			}
-			if (!e && action != nullptr) {
-				e = (*action)(id, args.time);
-			}
-		}
-		Error flushed = effect.flush();
-		return statusOf(e ? e : flushed);
-	}
-
-	static std::vector<std::string> clipNames(const std::vector<ClipSpec>& clips)
-	{
-		std::vector<std::string> names;
-		for (const ClipSpec& clip : clips) {
-			names.push_back(clip.name);
-		}
-		return names;
-	}
-
-	RenderInfo renderInfo(Effect& effect, Time time, Point2D renderScale, Field field, const RectI& window, bool draft, bool interactive, bool sequential)
-	{
-		OfxHostServices& services = effect.ofxServices();
-		const std::vector<std::string> inputs = clipNames(services.inputClips());
-		RenderInfo info = services.host().renderInfo({time, renderScale, field, window, draft, interactive, sequential}, services.context(), inputs);
-		if (manifest_.capabilities.colorManagement && profile_.capabilities.colourManagement) {
-			info.colourspace = services.host().colourspace(inputs);
-		}
-		return info;
-	}
-
-	OfxStatus regionOfDefinition(Effect& effect, const PropertySet& in, const PropertySet& out)
-	{
-		OfxHostServices::PhaseScope scope(effect.ofxServices(), Phase::Geometry);
-		RegionArgs args = readRegionArgs(in, false);
-		const double k = effect.ofxServices().canonicalScale();
-		args.renderScale = toEffectScale(args.renderScale, k);
-		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, args.time, args.renderScale, Field::None, {}, false, false, false));
-		RectD rod;
-		bool handled = false;
-		if (Error e = effect.onRegionOfDefinition(args, snapshot, rod, handled)) {
-			return statusOf(e);
-		}
-		RegionEvent event(EventId::RegionOfDefinition, args.time, args.renderScale);
-		event.handled = handled;
-		event.regionOfDefinition = rod;
-		if (Error e = effect.bus().post(event)) {
-			return statusOf(e);
-		}
-		handled = event.handled;
-		rod = event.regionOfDefinition;
-		if (!handled) {
-			return kOfxStatReplyDefault;
-		}
-		if (Error e = writeRegionOfDefinition(rod, k, out)) {
-			return statusOf(e);
-		}
-		return kOfxStatOK;
-	}
-
-	OfxStatus regionsOfInterest(Effect& effect, const PropertySet& in, const PropertySet& out)
-	{
-		OfxHostServices::PhaseScope scope(effect.ofxServices(), Phase::Geometry);
-		RegionArgs args = readRegionArgs(in, true);
-		const double k = effect.ofxServices().canonicalScale();
-		args.renderScale = toEffectScale(args.renderScale, k);
-		args.regionOfInterest = {args.regionOfInterest.x1 * k, args.regionOfInterest.y1 * k, args.regionOfInterest.x2 * k, args.regionOfInterest.y2 * k};
-		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, args.time, args.renderScale, Field::None, {}, false, false, false));
-		std::map<std::string, RectD> regions;
-		bool handled = false;
-		if (Error e = effect.onRegionsOfInterest(args, snapshot, regions, handled)) {
-			return statusOf(e);
-		}
-		RegionEvent event(EventId::RegionsOfInterest, args.time, args.renderScale);
-		event.regionOfInterest = args.regionOfInterest;
-		event.handled = handled;
-		event.regions = std::move(regions);
-		if (Error e = effect.bus().post(event)) {
-			return statusOf(e);
-		}
-		handled = event.handled;
-		regions = std::move(event.regions);
-		if (!handled) {
-			return kOfxStatReplyDefault;
-		}
-		writeRegionsOfInterest(regions, k, out);
-		return kOfxStatOK;
-	}
-
-	OfxStatus clipPreferences(Effect& effect, const PropertySet& out)
-	{
-		OfxHostServices::PhaseScope scope(effect.ofxServices(), Phase::ClipPreferences);
-		ClipPreferences prefs;
-		bool handled = false;
-		if (Error e = effect.onClipPreferences(prefs, handled)) {
-			return statusOf(e);
-		}
-		ClipPreferencesEvent event(prefs);
-		event.handled = handled;
-		if (Error e = effect.bus().post(event)) {
-			return statusOf(e);
-		}
-		handled = event.handled;
-		if (!handled) {
-			return kOfxStatReplyDefault;
-		}
-		writeClipPreferences(prefs, out);
-		return kOfxStatOK;
-	}
-
-	OfxStatus framesNeeded(Effect& effect, const PropertySet& in, const PropertySet& out)
-	{
-		OfxHostServices& services = effect.ofxServices();
-		OfxHostServices::PhaseScope scope(services, Phase::Geometry);
-		const Time time = in.getDouble(kOfxPropTime, 0.0, 0);
-		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, time, toEffectScale({1, 1}, services.canonicalScale()), Field::None, {}, false, false, false));
-		std::map<std::string, std::vector<FrameRange>> frames;
-		bool handled = false;
-		if (Error e = effect.onFramesNeeded(time, snapshot, frames, handled)) {
-			return statusOf(e);
-		}
-		if (!handled && snapshot.info().sourceTime) {
-			// The host's default is the output time, which a retimer does not read.
-			const Time sourceTime = *snapshot.info().sourceTime;
-			frames[kOfxImageEffectSimpleSourceClipName] = {{std::floor(sourceTime), std::ceil(sourceTime)}};
-			handled = true;
-		}
-		FramesEvent event(time);
-		event.handled = handled;
-		event.frames = std::move(frames);
-		if (Error e = effect.bus().post(event)) {
-			return statusOf(e);
-		}
-		handled = event.handled;
-		frames = std::move(event.frames);
-		if (!handled) {
-			return kOfxStatReplyDefault;
-		}
-		writeFramesNeeded(services.host(), frames, out);
-		return kOfxStatOK;
-	}
-
-	OfxStatus isIdentity(Effect& effect, const PropertySet& in, const PropertySet& out)
-	{
-		OfxHostServices::PhaseScope scope(effect.ofxServices(), Phase::Geometry);
-		IsIdentityArgs args = readIsIdentityArgs(in);
-		args.renderScale = toEffectScale(args.renderScale, effect.ofxServices().canonicalScale());
-		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, args.time, args.renderScale, args.field, args.renderWindow, false, false, false));
-		std::string clip;
-		// A retimer that passes its source through shows the frame the host names.
-		Time time = snapshot.info().sourceTime.value_or(args.time);
-		bool identity = false;
-		if (Error e = effect.onIsIdentity(args, snapshot, clip, time, identity)) {
-			return statusOf(e);
-		}
-		IdentityEvent event(args.time, args.renderScale);
-		event.identity = identity;
-		event.clip = clip;
-		event.sourceTime = time;
-		if (Error e = effect.bus().post(event)) {
-			return statusOf(e);
-		}
-		identity = event.identity;
-		clip = event.clip;
-		time = event.sourceTime;
-		if (!identity) {
-			return kOfxStatReplyDefault;
-		}
-		writeIdentity(clip, time, clipNames(effect.ofxServices().inputClips()), out);
-		return kOfxStatOK;
-	}
-
-	OfxStatus render(Effect& effect, const PropertySet& in)
-	{
-		OfxHostServices& services = effect.ofxServices();
-		OfxHostServices::PhaseScope scope(services, Phase::Render);
-		RenderArgs args = readRenderArgs(in);
-		args.renderScale = toEffectScale(args.renderScale, services.canonicalScale());
-		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, args.time, args.renderScale, args.field, args.renderWindow, args.draft, args.interactive, args.sequentialStatus));
-
-		FrameImages images(services.host(), args);
-		RenderContext context(snapshot, args, services);
-		if (Error e = images.fetchOutput(context, manifest_.capabilities.depths)) {
-			logger_.error(e.message());
-			return errorToStatus(e);
-		}
-		std::vector<FrameInput> inputs;
-		for (const ClipSpec& clip : services.inputClips()) {
-			inputs.push_back({clip.name, clip.temporalAccess || manifest_.capabilities.temporalClipAccess});
-		}
-		images.fetchInputs(context, inputs);
-
-		Error e = effect.render(context);
-		if (e && !e.isCancellation()) {
-			logger_.error("Render failed: " + e.describe());
-			return errorToStatus(e);
-		}
-		if (LicensingExtension* licensing = effect.licensingExtension(); licensing != nullptr && !e) {
-			if (std::optional<WatermarkConfiguration> mark = licensing->watermarkFor(snapshot.license())) {
-				if (Error w = applyRenderWatermark(context, *mark)) {
-					logger_.error("Watermark failed: " + w.describe());
-					return errorToStatus(w);
-				}
-			}
-		}
-		PlainEvent event(EventId::Render);
-		effect.bus().post(event);
-		return kOfxStatOK;
+		return actions_.changed(effect.nativeEffect(), args);
 	}
 
 	/*! The manifest the host sees at describe: the authored one, or its localized copy. */
@@ -810,6 +544,7 @@ private:
 	std::unique_ptr<EffectManifest> localized_;
 	std::string identifier_;
 	FileLogger logger_;
+	InstanceActions actions_{logger_};
 	OfxPlugin plugin_{};
 	OfxPluginEntryPoint* interactEntry_{nullptr};
 	OfxCustomParamInterpFuncV1* customInterpolation_{nullptr};

@@ -1,9 +1,9 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-the automated half of step 1, step 2, step 3, and step 4 are done. The native test plug-in loads and
+steps 1 to 4 and step 5a are done. The native test plug-in loads and
 renders in Resolve 21.2.0 on Windows, on the Edit, Color, and Fusion pages (2026-12-24). The Resolve
-recording of step 1 waits until before step 5a. The tools and the stores are separate libraries. Their files keep their old paths
+project of step 1 is recorded (`Docs/Testing.md`). The tools and the stores are separate libraries. Their files keep their old paths
 until step 5c. `Docs/Architecture.md` describes the code as it is today.
 
 ## 1. Purpose
@@ -416,10 +416,25 @@ Step 4 built the layer as section 3 describes. The code settled these points:
 - `render` takes a `RenderFrame`. An OpenGL render gets a frame without images.
 - A parameter that the host lacks (`StrChoice`, `Bytes`, `Parametric`) is left out and reads as its
   default. A curve reaches the snapshot as samples.
-- `ParamObserver` covers the reads and writes of values. The other calls the FxGrip adapter reports
-  (label, flag, option, range) come with step 5a.
+- `ParamObserver` covers the reads and writes of values, and the changes of a label, a flag, the
+  entries of a choice, and a range.
 - `resolve` is the only host module. `requestDialog` is in `ofx/effect`, because the dialog suite is
   part of OpenFX. No live host has run it.
+
+Step 5a gave both dispatchers one implementation of the instance actions, `InstanceActions`:
+
+- An `Effect` has a native side, `ManifestEffect`, on the same `HostInstance`. It answers the native
+  hooks with the hooks of the `Effect`. Its parameter set is empty, because the manifest still binds
+  the parameters.
+- `EventBusComponent` is its one component. It posts the instance events. The features still
+  subscribe to the bus, so one component keeps their order. Step 5b adds components as it moves
+  features.
+- `ManifestEffect` posts `FinishSetup`, `AddedToDocument`, and `ParameterClicked`, which fall between
+  the hooks of an `Effect`. It draws the license watermark before the `Render` event.
+- `OfxHostServices` still posts the `Api…` events. They move to a `ParamObserver` in step 5c, when the
+  parameters of an `Effect` move to `ParamSet`.
+- `Component` gained `changesBegan`, `changesEnded`, `flush`, `sequenceBegan`, and `sequenceEnded`. A
+  component adds to a snapshot after the effect.
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's
 manifest declares one clip list for every context, so a clip marked as required is made optional

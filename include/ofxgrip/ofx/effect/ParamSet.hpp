@@ -35,6 +35,20 @@ struct PlacedDefault {
 /*! By parameter name. */
 using PlacedDefaults = std::map<std::string, PlacedDefault>;
 
+/*! A change of a parameter's control. The members the call changes are set. */
+struct ParamControlChange {
+	struct Range {
+		std::vector<double> low;   /*!< One number per dimension. */
+		std::vector<double> high;
+		bool display{false};       /*!< The range of the slider. */
+	};
+	std::optional<std::string> label;
+	std::optional<bool> secret;
+	std::optional<bool> enabled;
+	std::optional<std::vector<ChoiceEntry>> options;
+	std::optional<Range> range;
+};
+
 /*! Sees the parameter traffic of an instance. A render thread reads parameters, so `afterRead`
     may run on any thread. */
 class ParamObserver {
@@ -46,6 +60,10 @@ public:
 	virtual void afterWrite(const ParamDeclaration& param, std::optional<Time> time, const Value& value) { (void)param; (void)time; (void)value; }
 	/*! Runs after a read. It may replace the value the caller gets. */
 	virtual void afterRead(const ParamDeclaration& param, std::optional<Time> time, Value& value) { (void)param; (void)time; (void)value; }
+	/*! `beforeWrite` for a label, a visibility or enabled flag, the entries of a choice, or a
+	    range. It may change the members that are set. */
+	virtual Error beforeControlChange(const ParamDeclaration& param, ParamControlChange& change, bool& answered) { (void)param; (void)change; (void)answered; return Error::none(); }
+	virtual void afterControlChange(const ParamDeclaration& param, const ParamControlChange& change) { (void)param; (void)change; }
 };
 
 class ParamSet {
@@ -153,7 +171,11 @@ private:
 	Error fetch(const Entry& entry, std::optional<Time> time, Value& out) const;
 	Error store(const Entry& entry, std::optional<Time> time, const Value& value) const;
 	void followProject(const Entry& entry, Value& value) const;
-	Error writeRange(ParameterId id, bool display, const std::vector<double>& low, const std::vector<double>& high);
+	Error writeRange(ParameterId id, bool display, std::vector<double> low, std::vector<double> high);
+	Error changeControl(ParameterId id, ParamControlChange change);
+	Error applyControl(const Entry& entry, const ParamControlChange& change) const;
+	Error applyOptions(const Entry& entry, const std::vector<ChoiceEntry>& options) const;
+	Error applyRange(const Entry& entry, const ParamControlChange::Range& range) const;
 
 	HostInstance& host_;
 	std::deque<Entry> entries_;

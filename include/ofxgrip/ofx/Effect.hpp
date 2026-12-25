@@ -61,6 +61,8 @@ public:
 	: RenderFrame(snapshotRef, argsRef, servicesRef.threading(), servicesRef.feedback()), services(servicesRef)
 	{
 	}
+	/*! Another view of a frame's images. The frame outlives it. Introduced in OfxGrip 0.5.0. */
+	RenderContext(const RenderFrame& frame, HostServices& servicesRef) : RenderFrame(frame, servicesRef.threading(), servicesRef.feedback()), services(servicesRef) {}
 
 	HostServices& services;
 };
@@ -72,6 +74,8 @@ struct ClipPreferencesEvent : Event {
 	ClipPreferences& preferences;
 	bool handled{false};
 };
+
+class ImageEffect;
 
 /*! The effect base. */
 class Effect : public EffectHost {
@@ -194,6 +198,15 @@ public:
 
 	/*! Adapter entry points. */
 	void attach(std::unique_ptr<OfxHostServices> services, const CreateInstanceArgs& args);
+	/*! The effect as the native dispatcher runs it, with the event bus as a component. Valid once
+	    attached. Introduced in OfxGrip 0.5.0. */
+	ImageEffect& nativeEffect() { return *native_; }
+	/*! What `onCreate` returned. Introduced in OfxGrip 0.5.0. */
+	const Error& creationError() const noexcept { return creationError_; }
+	void setCreationError(Error error) { creationError_ = std::move(error); }
+	/*! Fills a snapshot whose render information is set: timed reads of every state parameter,
+	    then the subclass hook. Introduced in OfxGrip 0.5.0. */
+	void fillSnapshot(RenderSnapshotBuilder& builder);
 	/*! Builds the snapshot for a render: timed reads of every state parameter, the subclass hook,
 	    then the `BuildSnapshot` event. */
 	RenderSnapshot buildSnapshot(const RenderInfo& info);
@@ -206,6 +219,8 @@ private:
 	std::unique_ptr<EventBus> bus_;
 	std::unique_ptr<OfxHostServices> services_;
 	std::unique_ptr<ExtensionSystem> extensions_;
+	std::unique_ptr<ImageEffect> native_;
+	Error creationError_;
 	std::unique_ptr<ParameterModel> parameters_;
 	std::unique_ptr<PresetManager> presets_;
 	MetaExtension* metaExtension_{nullptr};

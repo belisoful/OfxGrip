@@ -304,6 +304,7 @@ add_library(ofxgrip STATIC
   ofx/effect/HostThreading.cpp
   ofx/effect/ImageEffect.cpp
   ofx/effect/InputImage.cpp
+  ofx/effect/InstanceActions.cpp
   ofx/effect/InstanceStateCodec.cpp
   ofx/effect/Lowering.cpp
   ofx/effect/NativeSlot.cpp
@@ -332,6 +333,7 @@ add_library(ofxgrip STATIC
   ofx/InferenceEffect.cpp
   ofx/InferenceGenerator.cpp
   ofx/InferenceVideoEffect.cpp
+  ofx/ManifestEffect.cpp
   ofx/Plugin.cpp)
 add_library(OfxGrip::ofxgrip ALIAS ofxgrip)
 target_link_libraries(ofxgrip PUBLIC OfxGrip::core OfxGrip::openfx_headers OfxGrip::kernels)

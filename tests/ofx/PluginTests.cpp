@@ -965,6 +965,43 @@ TEST(AnsweringEffect, HandledGeometryClipPreferencesAndRenderOutcomes)
 	PluginRegistry::instance().clear();
 }
 
+namespace {
+
+/*! Throws from its creation hook, and counts the instance events. */
+class ThrowingEffect final : public Effect {
+public:
+	~ThrowingEffect() override { ++deleted; }
+	Error onCreate() override
+	{
+		tokens_.push_back(bus().subscribe(EventId::DestroyInstance, kPriorityDefault, [](Event&) { ++destroyed; return Error::none(); }));
+		throw std::runtime_error("no");
+	}
+	Error render(RenderContext&) override { return Error::none(); }
+	static inline int destroyed{0};
+	static inline int deleted{0};
+
+private:
+	std::vector<Subscription> tokens_;
+};
+
+}  // namespace
+
+TEST_F(Fixture, ACreationThatThrowsLeavesNoInstance)
+{
+	instance_.reset();
+	host_.reset();
+	PluginRegistry::instance().clear();
+	const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<ThrowingEffect>>(testManifest()));
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index)), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	EXPECT_EQ(host.createInstance(kOfxImageEffectContextFilter, Project{}), nullptr);
+	EXPECT_EQ(ThrowingEffect::destroyed, 1);
+	EXPECT_EQ(ThrowingEffect::deleted, 1);
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
 TEST_F(Fixture, UnsupportedDepthIsRefusedAtRender)
 {
 	// A manifest that declares only float, rendered at 8 bits: the adapter refuses before the

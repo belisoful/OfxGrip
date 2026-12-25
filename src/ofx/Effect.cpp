@@ -6,6 +6,9 @@
 #include <ofxgrip/core/LicensingProviders.hpp>
 #include <ofxgrip/ofx/Descriptor.hpp>
 
+#include "ManifestEffect.hpp"
+#include "effect/InstanceActions.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -151,6 +154,7 @@ void Effect::attach(std::unique_ptr<OfxHostServices> services, const CreateInsta
 	services_ = std::move(services);
 	services_->setResolvePage(args.resolvePage);
 	parameters_ = std::make_unique<ParameterModel>(services_->parameters());
+	native_ = attachNativeEffect(*this);
 	loadFrameworkExtensions();
 }
 
@@ -331,13 +335,23 @@ MetaManager* Effect::meta()
 RenderSnapshot Effect::buildSnapshot(const RenderInfo& info)
 {
 	RenderSnapshotBuilder builder;
-	RenderInfo full = info;
+	builder.setInfo(info);
+	fillSnapshot(builder);
+	SnapshotEvent event(builder);
+	bus_->post(event);
+	return builder.build();
+}
+
+void Effect::fillSnapshot(RenderSnapshotBuilder& builder)
+{
+	RenderInfo full = builder.info();
+	const Time time = full.time;
 	full.resolvePage = services_->resolvePage();
 	ParameterService& params = services_->parameters();
 	if (services_->binding(kParameterIdColorSpace) != nullptr) {
 		// A choice other than Automatic names the colourspace itself (Q-RESOLVE-028).
 		Value choice;
-		if (params.get(kParameterIdColorSpace, info.time, choice).ok()) {
+		if (params.get(kParameterIdColorSpace, time, choice).ok()) {
 			const std::span<const ColorSpaceChoice> choices = colorSpaceChoices();
 			const int index = choice.toInt(0);
 			if (index >= 1 && static_cast<std::size_t>(index) <= choices.size()) {
@@ -351,14 +365,14 @@ RenderSnapshot Effect::buildSnapshot(const RenderInfo& info)
 			continue;
 		}
 		Value value;
-		if (!params.get(id, info.time, value).ok()) {
+		if (!params.get(id, time, value).ok()) {
 			continue;
 		}
 		const ParameterSpec& spec = binding.spec;
 		if (const RGB* color = value.tryAs<RGB>(); color != nullptr && (spec.alphaParameter != kParameterIdNone || spec.alpha != 1.0)) {
 			double alpha = spec.alpha;
 			Value source;
-			if (spec.alphaParameter != kParameterIdNone && params.get(spec.alphaParameter, info.time, source).ok()) {
+			if (spec.alphaParameter != kParameterIdNone && params.get(spec.alphaParameter, time, source).ok()) {
 				alpha = source.toDouble(alpha);
 			}
 			value = RGBA{color->r, color->g, color->b, alpha};
@@ -367,17 +381,11 @@ RenderSnapshot Effect::buildSnapshot(const RenderInfo& info)
 	}
 	builder.setLicense(LicenseState::Unknown);
 	onBuildSnapshot(builder, full);
-	SnapshotEvent event(builder);
-	bus_->post(event);
-	return builder.build();
 }
 
 Error Effect::flush()
 {
-	PlainEvent event(EventId::Flush);
-	Error e = bus_->post(event);
-	Error commit = services_->persistence().commit();
-	return e ? e : commit;
+	return InstanceActions::flush(*native_);
 }
 
 OFXGRIP_NAMESPACE_END

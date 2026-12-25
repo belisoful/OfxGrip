@@ -605,75 +605,121 @@ Error ParamSet::deleteCurvePoints(const ParametricParam& param, int curve)
 	return ParametricApiV1(host_.suites()).deleteAllPoints(entry->handle, curve);
 }
 
-Error ParamSet::setLabel(const ParamHandle& param, const std::string& label)
+Error ParamSet::changeControl(ParameterId id, ParamControlChange change)
 {
 	const Entry* entry = nullptr;
-	if (Error e = present(param.id, entry)) {
+	if (Error e = present(id, entry)) {
 		return e;
 	}
-	return Properties<ParamOwner>(entry->properties).set(prop::param::kLabel, sanitizeLabel(label, true));
+	if (change.options && (host_.profile().has(Quirk::NoDynamicChoices) || host_.profile().has(Quirk::ChoiceOptionsFrozenAfterDescribe))) {
+		return Error::make(ErrorCode::Unsupported, "This host cannot change choice options after describe").with("parameter", entry->declaration.name);
+	}
+	for (ParamObserver* observer : observers_) {
+		bool answered = false;
+		if (Error e = observer->beforeControlChange(entry->declaration, change, answered)) {
+			return e;
+		}
+		if (answered) {
+			return Error::none();
+		}
+	}
+	if (Error e = applyControl(*entry, change)) {
+		return e;
+	}
+	for (ParamObserver* observer : observers_) {
+		observer->afterControlChange(entry->declaration, change);
+	}
+	return Error::none();
 }
 
-Error ParamSet::setSecret(const ParamHandle& param, bool secret)
+Error ParamSet::applyControl(const Entry& entry, const ParamControlChange& change) const
 {
-	const Entry* entry = nullptr;
-	if (Error e = present(param.id, entry)) {
-		return e;
+	const Properties<ParamOwner> props(entry.properties);
+	Error e;
+	if (change.label) {
+		e = props.set(prop::param::kLabel, sanitizeLabel(*change.label, true));
 	}
-	return Properties<ParamOwner>(entry->properties).set(prop::param::kSecret, secret);
+	if (!e && change.secret) {
+		e = props.set(prop::param::kSecret, *change.secret);
+	}
+	if (!e && change.enabled) {
+		e = props.set(prop::param::kEnabled, *change.enabled);
+	}
+	if (!e && change.options) {
+		e = applyOptions(entry, *change.options);
+	}
+	if (!e && change.range) {
+		e = applyRange(entry, *change.range);
+	}
+	return e;
 }
 
-Error ParamSet::setEnabled(const ParamHandle& param, bool enabled)
+Error ParamSet::applyOptions(const Entry& entry, const std::vector<ChoiceEntry>& options) const
 {
-	const Entry* entry = nullptr;
-	if (Error e = present(param.id, entry)) {
-		return e;
-	}
-	return Properties<ParamOwner>(entry->properties).set(prop::param::kEnabled, enabled);
-}
-
-Error ParamSet::setOptions(const ParamHandle& param, const std::vector<ChoiceEntry>& options)
-{
-	const Entry* entry = nullptr;
-	if (Error e = present(param.id, entry)) {
-		return e;
-	}
-	if (host_.profile().has(Quirk::NoDynamicChoices) || host_.profile().has(Quirk::ChoiceOptionsFrozenAfterDescribe)) {
-		return Error::make(ErrorCode::Unsupported, "This host cannot change choice options after describe").with("parameter", param.name);
-	}
 	std::vector<std::string> labels;
 	std::vector<std::string> values;
 	for (const ChoiceEntry& option : options) {
 		labels.push_back(sanitizeLabel(option.label.empty() ? option.value : option.label, true));
 		values.push_back(option.value);
 	}
-	const Properties<ParamOwner> props(entry->properties);
+	const Properties<ParamOwner> props(entry.properties);
 	if (Error e = props.set(prop::param::kChoiceOptions, labels)) {
 		return e;
 	}
-	return entry->hostType == ParamType::StrChoice ? props.set(prop::param::kChoiceEnum, values) : Error::none();
+	return entry.hostType == ParamType::StrChoice ? props.set(prop::param::kChoiceEnum, values) : Error::none();
 }
 
-Error ParamSet::writeRange(ParameterId id, bool display, const std::vector<double>& low, const std::vector<double>& high)
+Error ParamSet::applyRange(const Entry& entry, const ParamControlChange::Range& range) const
 {
-	const Entry* entry = nullptr;
-	if (Error e = present(id, entry)) {
-		return e;
-	}
-	const auto number = [&](const char* name, double value, int index) { return paramIsInteger(entry->hostType) ? entry->properties.setInt(name, whole(value), index) : entry->properties.setDouble(name, value, index); };
-	for (int i = 0; i < paramDimensions(entry->hostType); ++i) {
+	const auto number = [&](const char* name, double value, int index) { return paramIsInteger(entry.hostType) ? entry.properties.setInt(name, whole(value), index) : entry.properties.setDouble(name, value, index); };
+	for (int i = 0; i < paramDimensions(entry.hostType); ++i) {
 		const auto n = static_cast<std::size_t>(i);
-		if (n >= low.size() || n >= high.size()) {
-			return Error::make(ErrorCode::Value, "The range does not fit the parameter's type").with("parameter", entry->declaration.name);
+		if (n >= range.low.size() || n >= range.high.size()) {
+			return Error::make(ErrorCode::Value, "The range does not fit the parameter's type").with("parameter", entry.declaration.name);
 		}
-		if (Error e = number(display ? kOfxParamPropDisplayMin : kOfxParamPropMin, low[n], i)) {
+		if (Error e = number(range.display ? kOfxParamPropDisplayMin : kOfxParamPropMin, range.low[n], i)) {
 			return e;
 		}
-		if (Error e = number(display ? kOfxParamPropDisplayMax : kOfxParamPropMax, high[n], i)) {
+		if (Error e = number(range.display ? kOfxParamPropDisplayMax : kOfxParamPropMax, range.high[n], i)) {
 			return e;
 		}
 	}
 	return Error::none();
+}
+
+Error ParamSet::setLabel(const ParamHandle& param, const std::string& label)
+{
+	ParamControlChange change;
+	change.label = label;
+	return changeControl(param.id, std::move(change));
+}
+
+Error ParamSet::setSecret(const ParamHandle& param, bool secret)
+{
+	ParamControlChange change;
+	change.secret = secret;
+	return changeControl(param.id, std::move(change));
+}
+
+Error ParamSet::setEnabled(const ParamHandle& param, bool enabled)
+{
+	ParamControlChange change;
+	change.enabled = enabled;
+	return changeControl(param.id, std::move(change));
+}
+
+Error ParamSet::setOptions(const ParamHandle& param, const std::vector<ChoiceEntry>& options)
+{
+	ParamControlChange change;
+	change.options = options;
+	return changeControl(param.id, std::move(change));
+}
+
+Error ParamSet::writeRange(ParameterId id, bool display, std::vector<double> low, std::vector<double> high)
+{
+	ParamControlChange change;
+	change.range = ParamControlChange::Range{std::move(low), std::move(high), display};
+	return changeControl(id, std::move(change));
 }
 
 void ParamSet::readInto(RenderSnapshotBuilder& builder, Time time) const

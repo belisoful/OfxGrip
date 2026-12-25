@@ -59,10 +59,10 @@ RenderSnapshot ImageEffect::snapshotAt(const RenderMoment& moment)
 	RenderSnapshotBuilder builder;
 	builder.setInfo(std::move(info));
 	self.params->readInto(builder, moment.time);
+	buildSnapshot(builder);
 	for (const std::unique_ptr<Component>& component : self.components) {
 		component->buildSnapshot(*this, builder);
 	}
-	buildSnapshot(builder);
 	return builder.build();
 }
 

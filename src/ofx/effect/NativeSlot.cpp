@@ -4,24 +4,21 @@
 
 #include "BinaryState.hpp"
 #include "EffectInstance.hpp"
+#include "InstanceActions.hpp"
 #include "LiveInstances.hpp"
 
 #include <ofxgrip/core/Codec.hpp>
 #include <ofxgrip/core/CustomInterpolation.hpp>
 #include <ofxgrip/core/Plist.hpp>
-#include <ofxgrip/ofx/RenderWatermark.hpp>
 #include <ofxgrip/ofx/api/HostProbe.hpp>
 #include <ofxgrip/ofx/api/SuiteApi.hpp>
 #include <ofxgrip/ofx/effect/DialogRequest.hpp>
 #include <ofxgrip/ofx/effect/FileLogger.hpp>
-#include <ofxgrip/ofx/effect/FrameImages.hpp>
 #include <ofxgrip/ofx/effect/Lowering.hpp>
 #include <ofxgrip/ofx/effect/OverlayInteract.hpp>
-#include <ofxgrip/ofx/effect/Replies.hpp>
 
 #include <algorithm>
 #include <atomic>
-#include <cmath>
 #include <cstring>
 #include <exception>
 #include <map>
@@ -231,16 +228,8 @@ private:
 		return kOfxStatFailed;
 	}
 
-	static OfxStatus statusOf(const Error& e) noexcept { return e.ok() || e.isCancellation() ? kOfxStatOK : errorToStatus(e); }
-
-	/*! Logs a failed hook and gives its status. */
-	OfxStatus finish(const char* what, const Error& e)
-	{
-		if (e && !e.isCancellation()) {
-			logger_.error(std::string(what) + " failed: " + e.describe());
-		}
-		return statusOf(e);
-	}
+	static OfxStatus statusOf(const Error& e) noexcept { return InstanceActions::statusOf(e); }
+	OfxStatus finish(const char* what, const Error& e) { return actions_.finish(what, e); }
 
 	PropertySet effectProperties(const void* handle) const
 	{
@@ -291,84 +280,14 @@ private:
 			return destroyInstance(effect);
 		}
 		effect->host().requestPendingSync(action);
-		return dispatchToInstance(action, *effect, in, out);
-	}
-
-	OfxStatus dispatchToInstance(Action action, ImageEffect& effect, const PropertySet& in, const PropertySet& out)
-	{
-		using Scope = HostInstance::PhaseScope;
-		switch (action) {
-		case Action::InstanceChanged:
-			return changed(effect, in);
-		case Action::BeginInstanceChanged:
-		case Action::EndInstanceChanged: {
-			if (effect.host().isWriting()) {
-				// Q-RESOLVE-039: the bracket around the report of the plug-in's own write.
-				return kOfxStatOK;
-			}
-			const Scope scope(Phase::InstanceChanged);
-			const Error e = action == Action::BeginInstanceChanged ? effect.changesBegan() : effect.changesEnded();
-			return finish("The change", e ? e : effect.host().state().commit());
+		if (action == Action::InstanceChanged) {
+			return changed(*effect, in);
 		}
-		case Action::BeginInstanceEdit:
-			return finish("Opening the controls", effect.editBegan());
-		case Action::EndInstanceEdit:
-			return finish("Closing the controls", effect.editEnded());
-		case Action::SyncPrivateData:
-			return sync(effect);
-		case Action::PurgeCaches:
-			for (const std::unique_ptr<Component>& component : effect.instance_->components) {
-				component->purgeCaches(effect);
-			}
-			effect.purgeCaches();
-			return kOfxStatOK;
-		case Action::GetRegionOfDefinition:
-			return regionOfDefinition(effect, in, out);
-		case Action::GetRegionsOfInterest:
-			return regionsOfInterest(effect, in, out);
-		case Action::GetTimeDomain: {
-			const Scope scope(Phase::Geometry);
-			const std::optional<FrameRange> range = effect.timeDomain();
-			return range ? finish("The time domain", writeTimeDomain(*range, out)) : kOfxStatReplyDefault;
+		if (action == Action::SyncPrivateData) {
+			const HostInstance::PhaseScope scope(Phase::SyncPrivateData);
+			followProjectSize(*effect);
 		}
-		case Action::GetFramesNeeded:
-			return framesNeeded(effect, in, out);
-		case Action::GetClipPreferences: {
-			const Scope scope(Phase::ClipPreferences);
-			std::optional<ClipPreferences> answer = effect.clipPreferences();
-			for (const std::unique_ptr<Component>& component : effect.instance_->components) {
-				component->clipPreferences(effect, answer);
-			}
-			if (!answer) {
-				return kOfxStatReplyDefault;
-			}
-			writeClipPreferences(*answer, out);
-			return kOfxStatOK;
-		}
-		case Action::GetOutputColourspace: {
-			const Scope scope(Phase::ClipPreferences);
-			const std::optional<std::string> name = effect.outputColourspace(in.getStrings(kOfxImageClipPropPreferredColourspaces));
-			return name ? finish("The output colourspace", writeOutputColourspace(*name, out)) : kOfxStatReplyDefault;
-		}
-		case Action::IsIdentity:
-			return identity(effect, in, out);
-		case Action::BeginSequenceRender:
-		case Action::EndSequenceRender: {
-			const Scope scope(Phase::Render);
-			SequenceRenderArgs args = readSequenceRenderArgs(in);
-			args.renderScale = toEffectScale(args.renderScale, effect.host().canonicalScale());
-			return finish("The sequence", action == Action::BeginSequenceRender ? effect.sequenceBegan(args) : effect.sequenceEnded(args));
-		}
-		case Action::Render:
-			return render(effect, in);
-		case Action::OpenGLContextAttached:
-		case Action::OpenGLContextDetached: {
-			const Scope scope(Phase::Render);
-			return finish("The OpenGL context", action == Action::OpenGLContextAttached ? effect.openGLAttached() : effect.openGLDetached());
-		}
-		default:
-			return kOfxStatReplyDefault;
-		}
+		return actions_.dispatch(action, *effect, in, out);
 	}
 
 	// ---- the plug-in ------------------------------------------------------------------------------
@@ -603,6 +522,29 @@ private:
 		return changed ? effect.host().state().store(kPlacedDefaultsKey, encodePlacedDefaults(placed)) : Error::none();
 	}
 
+	/*! Leaves a converted default alone from now on, because the user set the parameter. The user
+	    can type the converted value itself. */
+	void keepEdited(ImageEffect& effect, const std::string& name)
+	{
+		const ParamDeclaration* declaration = effect.params().declaration(std::string_view(name));
+		if (declaration == nullptr || effect.host().isWriting(declaration->id)) {
+			return;
+		}
+		Bytes data;
+		if (effect.host().state().load(kPlacedDefaultsKey, data)) {
+			return;
+		}
+		PlacedDefaults placed = decodePlacedDefaults(data);
+		const auto entry = placed.find(name);
+		if (entry == placed.end() || entry->second.values.empty()) {
+			return;
+		}
+		entry->second.values.clear();
+		if (Error e = effect.host().state().store(kPlacedDefaultsKey, encodePlacedDefaults(placed))) {
+			logger_.warning("An edited position was not marked as the user's: " + e.describe());
+		}
+	}
+
 	void followProjectSize(ImageEffect& effect)
 	{
 		if (Error e = placeDefaults(effect)) {
@@ -612,38 +554,10 @@ private:
 
 	Error runCreation(ImageEffect& effect)
 	{
-		ImageEffect::Instance& self = *effect.instance_;
 		if (Error e = placeDefaults(effect)) {
 			return e;
 		}
-		// The components that were created are destroyed when a later step fails.
-		struct Rollback {
-			ImageEffect& effect;
-			std::size_t created{0};
-			~Rollback()
-			{
-				while (created > 0) {
-					effect.instance_->components[--created]->destroyed(effect);
-				}
-			}
-		} rollback{effect};
-		for (const std::unique_ptr<Component>& component : self.components) {
-			if (Error e = component->created(effect); e && !e.isCancellation()) {
-				return e;
-			}
-			++rollback.created;
-		}
-		if (Error e = effect.created(); e && !e.isCancellation()) {
-			return e;
-		}
-		rollback.created = 0;
-		// Q-RESOLVE-041: the size the instance starts with enters the state while writes are
-		// allowed. The call stores it.
-		self.host.canonicalScale();
-		if (Error e = self.host.state().commit()) {
-			logger_.warning("The instance state was not saved: " + e.describe());
-		}
-		return Error::none();
+		return actions_.create(effect);
 	}
 
 	/*! Ends the host's ways to reach the object. */
@@ -660,18 +574,14 @@ private:
 	{
 		const std::unique_ptr<ImageEffect> owned(effect);
 		const HostInstance::PhaseScope scope(Phase::Destroy);
-		effect->destroyed();
-		auto& components = effect->instance_->components;
-		for (auto it = components.rbegin(); it != components.rend(); ++it) {
-			(*it)->destroyed(*effect);
-		}
+		InstanceActions::destroy(*effect);
 		release(*effect, effect->host().properties());
 		return kOfxStatOK;
 	}
 
 	OfxStatus changed(ImageEffect& effect, const PropertySet& in)
 	{
-		InstanceChangedArgs args = readInstanceChangedArgs(in);
+		const InstanceChangedArgs args = readInstanceChangedArgs(in);
 		if (!args.isClip) {
 			const ParamDeclaration* declaration = effect.params().declaration(std::string_view(args.name));
 			if (declaration == nullptr) {
@@ -684,154 +594,14 @@ private:
 			}
 		}
 		const HostInstance::PhaseScope scope(Phase::InstanceChanged);
-		args.renderScale = toEffectScale(args.renderScale, effect.host().canonicalScale());
+		if (!args.isClip && args.reason == ChangeReason::UserEdited) {
+			keepEdited(effect, args.name);
+		}
 		followProjectSize(effect);
-		Error e;
-		for (const std::unique_ptr<Component>& component : effect.instance_->components) {
-			if (!e) {
-				e = component->changed(effect, args);
-			}
-		}
-		if (!e) {
-			e = effect.changed(args);
-		}
-		const Error saved = effect.host().state().commit();
-		return finish("The change", e ? e : saved);
+		return actions_.changed(effect, args);
 	}
 
-	OfxStatus sync(ImageEffect& effect)
-	{
-		const HostInstance::PhaseScope scope(Phase::SyncPrivateData);
-		followProjectSize(effect);
-		// The host may not ask again before it saves, so the state is committed whatever fails.
-		Error e;
-		for (const std::unique_ptr<Component>& component : effect.instance_->components) {
-			const Error failed = component->syncPrivateData(effect);
-			e = e ? e : failed;
-		}
-		const Error failed = effect.syncPrivateData();
-		e = e ? e : failed;
-		const Error saved = effect.host().state().commit();
-		return finish("The sync", e ? e : saved);
-	}
-
-	// ---- questions --------------------------------------------------------------------------------
-
-	OfxStatus regionOfDefinition(ImageEffect& effect, const PropertySet& in, const PropertySet& out)
-	{
-		const HostInstance::PhaseScope scope(Phase::Geometry);
-		RegionArgs args = readRegionArgs(in, false);
-		const double k = effect.host().canonicalScale();
-		args.renderScale = toEffectScale(args.renderScale, k);
-		const RenderSnapshot snapshot = effect.snapshotAt({.time = args.time, .renderScale = args.renderScale});
-		std::optional<RectD> answer = effect.regionOfDefinition(args, snapshot);
-		for (const std::unique_ptr<Component>& component : effect.instance_->components) {
-			component->regionOfDefinition(effect, args, snapshot, answer);
-		}
-		return answer ? finish("The region of definition", writeRegionOfDefinition(*answer, k, out)) : kOfxStatReplyDefault;
-	}
-
-	OfxStatus regionsOfInterest(ImageEffect& effect, const PropertySet& in, const PropertySet& out)
-	{
-		const HostInstance::PhaseScope scope(Phase::Geometry);
-		RegionArgs args = readRegionArgs(in, true);
-		const double k = effect.host().canonicalScale();
-		args.renderScale = toEffectScale(args.renderScale, k);
-		RectD& roi = args.regionOfInterest;
-		roi = {roi.x1 * k, roi.y1 * k, roi.x2 * k, roi.y2 * k};
-		const RenderSnapshot snapshot = effect.snapshotAt({.time = args.time, .renderScale = args.renderScale});
-		std::optional<ClipRegions> answer = effect.regionsOfInterest(args, snapshot);
-		for (const std::unique_ptr<Component>& component : effect.instance_->components) {
-			component->regionsOfInterest(effect, args, snapshot, answer);
-		}
-		if (!answer) {
-			return kOfxStatReplyDefault;
-		}
-		writeRegionsOfInterest(*answer, k, out);
-		return kOfxStatOK;
-	}
-
-	OfxStatus framesNeeded(ImageEffect& effect, const PropertySet& in, const PropertySet& out)
-	{
-		const HostInstance::PhaseScope scope(Phase::Geometry);
-		const Time time = in.getDouble(kOfxPropTime, 0.0, 0);
-		const RenderSnapshot snapshot = effect.snapshotAt({.time = time, .renderScale = toEffectScale({1, 1}, effect.host().canonicalScale())});
-		std::optional<ClipFrames> answer = effect.framesNeeded(time, snapshot);
-		if (const std::optional<Time> source = snapshot.info().sourceTime; !answer && source) {
-			// The host's default is the output time, which a retimer does not read.
-			answer = ClipFrames{{kClipSource, {{std::floor(*source), std::ceil(*source)}}}};
-		}
-		for (const std::unique_ptr<Component>& component : effect.instance_->components) {
-			component->framesNeeded(effect, time, snapshot, answer);
-		}
-		if (!answer) {
-			return kOfxStatReplyDefault;
-		}
-		writeFramesNeeded(effect.host(), *answer, out);
-		return kOfxStatOK;
-	}
-
-	OfxStatus identity(ImageEffect& effect, const PropertySet& in, const PropertySet& out)
-	{
-		const HostInstance::PhaseScope scope(Phase::Geometry);
-		IsIdentityArgs args = readIsIdentityArgs(in);
-		args.renderScale = toEffectScale(args.renderScale, effect.host().canonicalScale());
-		const RenderSnapshot snapshot = effect.snapshotAt({.time = args.time, .renderScale = args.renderScale, .field = args.field, .window = args.renderWindow});
-		std::optional<Identical> answer = effect.identity(args, snapshot);
-		for (const std::unique_ptr<Component>& component : effect.instance_->components) {
-			component->identity(effect, args, snapshot, answer);
-		}
-		if (!answer) {
-			return kOfxStatReplyDefault;
-		}
-		// A retimer that passes its source through shows the frame the host names.
-		const Time time = answer->time.value_or(snapshot.info().sourceTime.value_or(args.time));
-		writeIdentity(answer->clip, time, effect.instance_->clipNames, out);
-		return kOfxStatOK;
-	}
-
-	OfxStatus render(ImageEffect& effect, const PropertySet& in)
-	{
-		const HostInstance::PhaseScope scope(Phase::Render);
-		HostInstance& host = effect.host();
-		RenderArgs args = readRenderArgs(in);
-		args.renderScale = toEffectScale(args.renderScale, host.canonicalScale());
-		const RenderSnapshot snapshot = effect.snapshotAt({args.time, args.renderScale, args.field, args.renderWindow, args.draft, args.interactive, args.sequentialStatus});
-
-		FrameImages images(host, args);
-		RenderFrame frame(snapshot, args, host.threading(), host.feedback());
-		if (!args.openGLEnabled) {
-			if (Error e = images.fetchOutput(frame, effect.instance_->depths)) {
-				return finish("Render", e);
-			}
-			std::vector<FrameInput> inputs;
-			for (const ClipDeclaration& clip : effect.clips()) {
-				inputs.push_back({clip.name, clip.temporalAccess || effect.instance_->temporalAccess});
-			}
-			images.fetchInputs(frame, inputs);
-		}
-		if (Error e = effect.render(frame)) {
-			return finish("Render", e);
-		}
-		for (const std::unique_ptr<Component>& component : effect.instance_->components) {
-			if (Error e = component->rendered(effect, frame)) {
-				return finish("Render", e);
-			}
-		}
-		for (const std::unique_ptr<Component>& component : effect.instance_->components) {
-			const std::optional<WatermarkConfiguration> mark = component->watermark(effect, snapshot);
-			if (!mark) {
-				continue;
-			}
-			if (args.openGLEnabled) {
-				return finish("The watermark", Error::make(ErrorCode::Unsupported, "An OpenGL render has no output image to mark"));
-			}
-			if (Error e = applyRenderWatermark(frame, *mark)) {
-				return finish("The watermark", e);
-			}
-		}
-		return kOfxStatOK;
-	}
+	// ---- the entries beside the actions -------------------------------------------------------------
 
 	OfxStatus interpolate(OfxParamSetHandle paramSet, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs)
 	{
@@ -869,7 +639,7 @@ private:
 			}
 			return control;
 		}
-		void flush() override { effect_.host().state().commit(); }
+		void flush() override { InstanceActions::flush(effect_); }
 
 	private:
 		ImageEffect& effect_;
@@ -928,6 +698,7 @@ private:
 	std::shared_ptr<const EffectRegistration> registration_;
 	EffectMaker make_;
 	FileLogger logger_;
+	InstanceActions actions_{logger_};
 	OfxPlugin plugin_{};
 	OfxPluginEntryPoint* interactEntry_{nullptr};
 	OfxCustomParamInterpFuncV1* customInterpolation_{nullptr};

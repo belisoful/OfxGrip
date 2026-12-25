@@ -17,7 +17,9 @@ Date: 2026-10-15. Phase 3.
  ofxgrip (the OpenFX adapter, include/ofxgrip/ofx)
    Plugin     bounded registry, one slot per major (current and deprecated), per-slot
               setHost/mainEntry trampolines, OFXGRIP_BUNDLE exports
-   PluginSlot action dispatch with one catch boundary, host profile at load, lifecycle events
+   PluginSlot one catch boundary, host profile at load, describe events, instance creation
+   InstanceActions  the actions of an instance, shared with the native layer; ManifestEffect and
+              EventBusComponent connect an Effect and its event bus to it
    Descriptor manifest → OFX descriptor, clips, parameters (registry handling rules applied)
    Effect     the author base: hooks, parameter objects, framework extensions, snapshot
               building, RenderContext, EditScope, presets, analysis, createOverlay
@@ -183,8 +185,9 @@ answer and may change it.
 
 ## The native effect
 
-`NativeSlot` (`src/ofx/effect/NativeSlot.cpp`) dispatches the actions of an `ImageEffect`. It follows
-the rules above, without a manifest or a bus.
+`NativeSlot` (`src/ofx/effect/NativeSlot.cpp`) receives the actions of an `ImageEffect`. It follows
+the rules above, without a manifest or a bus. `InstanceActions` runs the actions of an instance for
+this slot and for `PluginSlot`.
 
 - Describe and DescribeInContext run on objects made for the call. CreateInstance makes the object the
   instance keeps, runs `describeInContext` on it, and compares the result with the description.
@@ -197,7 +200,8 @@ the rules above, without a manifest or a bus.
   project grows, a converted default that nobody changed moves with it, because an instance created
   at a reduced playback resolution sees a small project first (Q-RESOLVE-041). Every read gives the
   moved value at once. The host's value follows at the next change or sync, so the host's controls
-  can show the old number until then.
+  can show the old number until then. A value the user sets stays, also when it equals the converted
+  default.
 - No parameter write is legal in a render, a geometry question, or clip preferences, even while
   another thread has an edit open. This holds for a manifest-based effect too.
 - An exception in a band worker is rethrown on the thread that called `forEachBand`.

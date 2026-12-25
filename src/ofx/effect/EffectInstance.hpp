@@ -11,7 +11,9 @@
 OFXGRIP_NAMESPACE_BEGIN
 
 struct ImageEffect::Instance {
-	HostInstance host;
+	/*! Null when another object owns the host's side. */
+	std::unique_ptr<HostInstance> ownedHost;
+	HostInstance& host;
 	EffectKind context{EffectKind::Filter};
 	std::deque<ClipDeclaration> clips;
 	std::vector<std::string> clipNames;
@@ -23,7 +25,8 @@ struct ImageEffect::Instance {
 	bool temporalAccess{false};
 	std::vector<BitDepth> depths;
 
-	Instance(const Suites& suites, const HostProfile& profile, const std::string& pluginId, LogService& log, OfxImageEffectHandle handle) : host(suites, profile, pluginId, log, handle) {}
+	Instance(const Suites& suites, const HostProfile& profile, const std::string& pluginId, LogService& log, OfxImageEffectHandle handle) : ownedHost(std::make_unique<HostInstance>(suites, profile, pluginId, log, handle)), host(*ownedHost) {}
+	explicit Instance(HostInstance& shared) : host(shared) {}
 };
 
 OFXGRIP_NAMESPACE_END

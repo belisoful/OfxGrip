@@ -7,8 +7,9 @@
 
 	Introduced in OfxGrip 0.5.0. `ContextDescriptor::add` creates one per effect object. At
 	creation and at a change the components run before the effect's own hook, so the effect sees
-	their result. For an answer to the host and for a render the effect runs first, and the
-	components see its answer.
+	their result. For a snapshot, an answer to the host, and a render the effect runs first, and the
+	components see its result. An error in a hook without a result is thrown as an
+	`OfxGripException`.
 */
 #pragma once
 
@@ -43,8 +44,13 @@ public:
 
 	virtual Error created(ImageEffect& effect) { (void)effect; return Error::none(); }
 	virtual void destroyed(ImageEffect& effect) noexcept { (void)effect; }
+	virtual Error changesBegan(ImageEffect& effect) { (void)effect; return Error::none(); }
 	virtual Error changed(ImageEffect& effect, const InstanceChangedArgs& change) { (void)effect; (void)change; return Error::none(); }
-	/*! Writes what the component keeps to `HostInstance::state`, under a key of its own. */
+	virtual Error changesEnded(ImageEffect& effect) { (void)effect; return Error::none(); }
+	/*! Writes what the component keeps to `HostInstance::state`, under a key of its own. Runs
+	    after a creation, a change, and an overlay gesture, before the framework saves the state. */
+	virtual Error flush(ImageEffect& effect) { (void)effect; return Error::none(); }
+	/*! The same, before the host saves or copies the instance. */
 	virtual Error syncPrivateData(ImageEffect& effect) { (void)effect; return Error::none(); }
 	virtual void purgeCaches(ImageEffect& effect) { (void)effect; }
 	/*! Adds to the snapshot a render reads. Runs on render threads. */
@@ -56,6 +62,9 @@ public:
 	virtual void framesNeeded(ImageEffect& effect, Time time, const RenderSnapshot& snapshot, std::optional<ClipFrames>& answer) { (void)effect; (void)time; (void)snapshot; (void)answer; }
 	virtual void identity(ImageEffect& effect, const IsIdentityArgs& args, const RenderSnapshot& snapshot, std::optional<Identical>& answer) { (void)effect; (void)args; (void)snapshot; (void)answer; }
 	virtual void clipPreferences(ImageEffect& effect, std::optional<ClipPreferences>& answer) { (void)effect; (void)answer; }
+
+	virtual void sequenceBegan(ImageEffect& effect, const SequenceRenderArgs& args) { (void)effect; (void)args; }
+	virtual void sequenceEnded(ImageEffect& effect, const SequenceRenderArgs& args) { (void)effect; (void)args; }
 
 	/*! The overlay of an effect whose own `createOverlay` returns none. The first component with
 	    one supplies it. */

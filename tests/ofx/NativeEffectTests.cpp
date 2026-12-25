@@ -583,6 +583,24 @@ TEST_F(NativeEffect, APositionTheUserSetStaysWhenTheProjectGrows)
 	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{1, 3}));
 }
 
+TEST_F(NativeEffect, AConvertedPositionTheUserTypesAgainStaysWhenTheProjectGrows)
+{
+	script_.declare = [](ContextDescriptor& c) { c.params().addDouble2D("center").defaultCoordinates(CoordinateSystem::Normalised).defaultValue({0.5, 0.5}); };
+	describe(HostOptions::resolve21());
+	create(kOfxImageEffectContextFilter, "Color", project(8, 4));
+	ASSERT_EQ(numericValue(*instance_, "center"), (std::vector<double>{4, 2}));
+	instance_->instanceChanged("center");
+	instance_->props().setDoubles(kOfxImageEffectPropProjectSize, {16, 8});
+	const ParameterId center = script_.probe->params().declaration("center")->id;
+	RenderRequest request;
+	request.window = RectI{0, 0, 8, 4};
+	ASSERT_TRUE(instance_->render(request).ok());
+	ASSERT_NE(script_.snapshot.value(center), nullptr);
+	EXPECT_EQ(script_.snapshot.value(center)->as<Point2D>(), (Point2D{4, 2}));
+	instance_->syncPrivateData();
+	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{4, 2}));
+}
+
 TEST_F(NativeEffect, AnUndeclaredContextGetsTheMainOne)
 {
 	describe();
@@ -856,6 +874,8 @@ public:
 	Error created(ImageEffect&) override { return note("created"); }
 	void destroyed(ImageEffect&) noexcept override { script()->call(name_ + " destroyed"); }
 	Error changed(ImageEffect&, const InstanceChangedArgs&) override { return note("changed"); }
+	Error flush(ImageEffect&) override { return note("flush"); }
+	void sequenceBegan(ImageEffect&, const SequenceRenderArgs&) override { note("sequence"); }
 	Error syncPrivateData(ImageEffect&) override { return note("sync"); }
 	void purgeCaches(ImageEffect&) override { note("purge"); }
 	void buildSnapshot(ImageEffect&, RenderSnapshotBuilder& builder) override { builder.setExtra(name_, Bytes{1}); }
@@ -902,7 +922,7 @@ TEST_F(NativeEffect, ComponentsRunByPriorityAroundTheEffect)
 	script_.definition = [](const RegionArgs&, const RenderSnapshot&) { return RectD{0, 0, 4, 4}; };
 	script_.identity = [](const IsIdentityArgs&, const RenderSnapshot&) { return Identical{}; };
 	start();
-	EXPECT_EQ(script_.calls, (std::vector<std::string>{"load", "early created", "late created", "created"}));
+	EXPECT_EQ(script_.calls, (std::vector<std::string>{"load", "early created", "late created", "created", "early flush", "late flush"}));
 	RectD rod;
 	ASSERT_EQ(instance_->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
 	EXPECT_EQ(rod.x2, 6);
@@ -922,7 +942,7 @@ TEST_F(NativeEffect, ComponentsRunByPriorityAroundTheEffect)
 	instance_->syncPrivateData();
 	instance_->purgeCaches();
 	instance_.reset();
-	EXPECT_EQ(script_.calls, (std::vector<std::string>{"changesBegan", "early changed", "late changed", "changed early_amount", "changesEnded", "early sync", "late sync", "sync", "early purge", "late purge", "purge", "destroyed", "late destroyed", "early destroyed"}));
+	EXPECT_EQ(script_.calls, (std::vector<std::string>{"changesBegan", "early changed", "late changed", "changed early_amount", "early flush", "late flush", "changesEnded", "early sync", "late sync", "sync", "early purge", "late purge", "purge", "destroyed", "late destroyed", "early destroyed"}));
 }
 
 TEST_F(NativeEffect, AFailedCreationDestroysTheComponentsItCreated)
@@ -1094,6 +1114,50 @@ TEST_F(NativeEffect, AnObserverSeesAndChangesTheTraffic)
 	EXPECT_EQ(p.params().set(p.gain, -1).code(), ErrorCode::Value);
 	EXPECT_TRUE(p.params().set(p.gain, 200).ok());
 	EXPECT_EQ(numericValue(*instance_, "gain"), std::vector<double>{3});
+}
+
+TEST_F(NativeEffect, AnObserverSeesAndChangesTheControls)
+{
+	class Observer final : public ParamObserver {
+	public:
+		Error beforeControlChange(const ParamDeclaration&, ParamControlChange& change, bool& answered) override
+		{
+			if (change.label) {
+				*change.label += "!";
+			}
+			if (change.range && change.range->low.front() < 0) {
+				return Error::make(ErrorCode::Value, "negative");
+			}
+			answered = change.enabled.has_value();
+			return Error::none();
+		}
+		void afterControlChange(const ParamDeclaration& param, const ParamControlChange& change) override
+		{
+			seen.push_back(param.name + (change.label ? " " + *change.label : change.secret ? " secret" : change.enabled ? " enabled" : change.options ? " options" : change.range->display ? " display" : " range"));
+		}
+		std::vector<std::string> seen;
+	} observer;
+	ChoiceParam mode;
+	script_.declare = [&mode](ContextDescriptor& c) { mode = c.params().addChoice("mode").option("A"); };
+	script_.created = [&observer](Probe& p) {
+		p.params().addObserver(observer);
+		return Error::none();
+	};
+	start();
+	Probe& p = *script_.probe;
+	ofxgrip::ParamSet& params = p.params();
+	EXPECT_TRUE(params.setLabel(p.gain, "Amount").ok());
+	EXPECT_TRUE(params.setSecret(p.gain, true).ok());
+	EXPECT_TRUE(params.setEnabled(p.gain, false).ok());
+	EXPECT_TRUE(params.setRange(p.gain, 1, 3).ok());
+	EXPECT_TRUE(params.setDisplayRange(p.gain, 1, 2).ok());
+	EXPECT_EQ(params.setRange(p.gain, -1, 5).code(), ErrorCode::Value);
+	EXPECT_TRUE(params.setOptions(mode, {{"X", {}, {}}}).ok());
+	EXPECT_EQ(observer.seen, (std::vector<std::string>{"gain Amount!", "gain secret", "gain range", "gain display", "mode options"}));
+	PropSet& props = instance_->param("gain")->props();
+	EXPECT_EQ(props.getString(kOfxPropLabel), "Amount!");
+	EXPECT_EQ(props.getInt(kOfxParamPropEnabled), 1);
+	EXPECT_EQ(props.getDouble(kOfxParamPropMax), 3);
 }
 
 TEST_F(NativeEffect, ACustomParameterInterpolates)
