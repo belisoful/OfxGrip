@@ -241,19 +241,24 @@ This is the manual half of the baseline. It checks that a project saved in Resol
 plug-ins opens unchanged after the layers move. Record it once, before step 5a, and compare after
 steps 5a, 5b, and 5c.
 
-Status: not recorded yet.
+Status: recorded on 2026-12-25 at `524a687` with Resolve 21.1.1 on macOS. `values.txt` lists every
+value and marks the ones left at their default.
 
 To record:
 
 1. Install the Gain, Spot, and Checker bundles from a debug build of the recorded commit.
 2. Create the project `OfxGrip Baseline` at 1920 x 1080, 24 frames per second. Add one Resolve
-   generator clip, and add Gain and Spot to it. Add the Checker generator as a second clip.
-3. Set every parameter to a value other than its default. Key one Gain parameter at two frames.
+   generator clip, turn it into a compound clip, because Resolve puts no filter on a generator, and
+   add Gain and Spot to it. Add the Checker generator as a second clip. Add a Fusion composition as a
+   third clip, with Checker, Gain, and Spot in a chain.
+3. Set every parameter to a value other than its default. A script can set all of them in the Fusion
+   clip. Key one Gain parameter at two frames.
 4. Save. Quit Resolve and open the project again, so the values come from the saved file.
 5. Write every parameter's value at the first and the last frame to
    `tests/baseline/resolve/values.txt`, with the commit, the Resolve version, and the macOS version.
 6. Export a still of one frame of each clip as a 16-bit TIFF, and the project as a `.drp` file,
-   into `tests/baseline/resolve/`.
+   into `tests/baseline/resolve/`. Git ignores the `.drp` file, because Resolve writes the network
+   address of the machine and local paths into it. Keep it on the machine that recorded it.
 
 To compare:
 

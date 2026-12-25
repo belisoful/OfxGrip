@@ -17,5 +17,8 @@ Local/
 *.swp
 xcuserdata/
 
+# Resolve writes the machine's network address and local paths into a project file
+*.drp
+
 # Session temp
 _to_delete/

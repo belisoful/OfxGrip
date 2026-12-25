@@ -1,0 +1,75 @@
+OfxGrip Resolve baseline (Docs/Testing.md, "The Resolve baseline")
+
+Commit:   524a687, debug builds
+Plug-ins: OfxGrip Gain 1.3.0, OfxGrip Spot 1.1.0, OfxGrip Checker 1.0.0
+Resolve:  21.1.1.10, free edition
+macOS:    27.3 (26C62)
+Date:     2026-12-25
+Project:  OfxGrip Baseline, 1920x1080, 24 fps
+
+The values were read after the project was saved, Resolve was quit, and the project was opened
+again. Each line states the value at the first and the last frame of the clip. "(default)" marks a
+value at its default.
+
+Clip 1, "Bars", 01:00:00:00 to 01:00:04:23. A compound clip of the generator SMPTE Color Bar.
+Read from the Inspector on the Edit page.
+
+  Gain
+    Gain               0.750 ; 1.500    keys at both frames
+    Per-channel gains  off ; off        (default)
+    Clamp              None ; None      (default)
+  Spot
+    Center             700,400 ; 700,400
+    Radius             420 ; 420
+    Softness           90 ; 90
+    Outside Gain       0.400 ; 0.400
+    Tint               white ; white    (default)
+    Invert             off ; off        (default)
+    Color Space        Automatic ; Automatic (default)
+
+Clip 2, "OfxGrip Checker", 01:00:05:00 to 01:00:09:23. Read from the Inspector on the Edit page.
+
+    Cell size          120.0 ; 120.0
+    First color        white ; white    (default)
+    Second color       black ; black    (default)
+
+Clip 3, "Fusion Composition", 01:00:10:00 to 01:00:14:23. Checker, Gain, and Spot in a chain.
+Read by script from the composition at frames 0 and 119.
+
+  Checker
+    size               120 ; 120
+    colorARed          0.75 ; 0.75
+    colorAGreen        0.5 ; 0.5
+    colorABlue         0.25 ; 0.25
+    colorAAlpha        1 ; 1    (default)
+    colorBRed          0.125 ; 0.125
+    colorBGreen        0.25 ; 0.25
+    colorBBlue         0.5 ; 0.5
+    colorBAlpha        0.875 ; 0.875
+  Gain
+    gain               1.25 ; 1.25
+    perChannel         1 ; 1
+    gainR              1.5 ; 1.5
+    gainG              0.5 ; 0.5
+    gainB              2 ; 2
+    gainA              0.75 ; 0.75
+    clamp              1 ; 1
+  Spot
+    center             800,600 ; 800,600
+    radius             360 ; 360
+    softness           120 ; 120
+    outsideGain        0.3 ; 0.3
+    tintRed            0.5 ; 0.5
+    tintGreen          0.75 ; 0.75
+    tintBlue           1 ; 1    (default)
+    INVERT             1 ; 1
+    ofxgrip_colorspace 1 ; 1
+
+Stills, 16-bit TIFF with lossless compression:
+
+  bars.tif     01:00:00:00
+  checker.tif  01:00:05:00
+  fusion.tif   01:00:10:00
+
+Spot draws the text "OFXGRIP SPOT" in bars.tif and fusion.tif. The mark appears when the sample's
+trial has ended on the machine. Compare on a machine in the same state.
