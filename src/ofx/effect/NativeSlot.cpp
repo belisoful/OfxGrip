@@ -34,14 +34,6 @@ namespace {
 /*! The blob of the normalized defaults that were converted to pixels (Q-RESOLVE-005). */
 constexpr const char* kPlacedDefaultsKey = "ofxgrip.placedDefaults";
 
-/*! A normalized default the framework converted. `values` is empty when the value came from a
-    project, which the framework leaves alone. */
-struct PlacedDefault {
-	Point2D size;
-	std::vector<double> values;
-};
-using PlacedDefaults = std::map<std::string, PlacedDefault>;
-
 Bytes encodePlacedDefaults(const PlacedDefaults& placed)
 {
 	Bytes data;
@@ -83,12 +75,6 @@ PlacedDefaults decodePlacedDefaults(const Bytes& data)
 		placed[name] = std::move(entry);
 	}
 	return placed;
-}
-
-/*! Equal within what a host's text or single-precision store changes. */
-bool sameNumbers(const std::vector<double>& a, const std::vector<double>& b)
-{
-	return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](double x, double y) { return std::abs(x - y) <= 1e-6 * std::max({1.0, std::abs(x), std::abs(y)}); });
 }
 
 /*! The overlay's access to the parameters of a native effect. */
@@ -596,69 +582,25 @@ private:
 		return Error::none();
 	}
 
-	/*! A normalized default in pixels of the project. */
-	static std::vector<double> placedValues(const ParamDeclaration& d, std::vector<double> v, Point2D size, Point2D offset)
-	{
-		const bool absolute = d.doubleType == DoubleType::XAbsolute || d.doubleType == DoubleType::YAbsolute || d.doubleType == DoubleType::XYAbsolute;
-		const bool vertical = d.doubleType == DoubleType::Y || d.doubleType == DoubleType::YAbsolute;
-		const Point2D origin = absolute ? offset : Point2D{};
-		if (d.type == ParamType::Double) {
-			v[0] = vertical ? v[0] * size.y + origin.y : v[0] * size.x + origin.x;
-		} else {
-			v[0] = v[0] * size.x + origin.x;
-			v[1] = v[1] * size.y + origin.y;
-		}
-		return v;
-	}
-
 	/*! Q-RESOLVE-005: a host without the coordinate-system property takes a normalized default as
 	    pixels. The first creation converts it, and the saved state names what was converted. An
 	    instance created at a reduced playback resolution sees a small project first
-	    (Q-RESOLVE-041), so a converted value that nobody changed follows a project that grows. */
+	    (Q-RESOLVE-041), so a converted value that nobody changed follows a project that grows.
+	    Reads follow at once, and the host's value at the next action that may write. */
 	Error placeDefaults(ImageEffect& effect)
 	{
 		if (!profile_.has(Quirk::NoDefaultCoordinateSystem) && !coordinatesRefused_.load()) {
-			return Error::none();
-		}
-		const Point2D size = effect.host().time().projectSize();
-		const Point2D offset = effect.host().time().projectOffset();
-		if (!(size.x > 0.0 && size.y > 0.0)) {
 			return Error::none();
 		}
 		PlacedDefaults placed;
 		if (Bytes data; effect.host().state().load(kPlacedDefaultsKey, data).ok()) {
 			placed = decodePlacedDefaults(data);
 		}
-		bool stored = false;
-		for (const ParamDeclaration* d : effect.params().declarations()) {
-			if (d->defaultCoordinates != CoordinateSystem::Normalised) {
-				continue;
-			}
-			const auto known = placed.find(d->name);
-			if (known != placed.end() && (known->second.values.empty() || !(size.x > known->second.size.x && size.y > known->second.size.y))) {
-				continue;
-			}
-			std::vector<double> fractions = detail::valueNumbers(d->defaultValue);
-			fractions.resize(static_cast<std::size_t>(paramDimensions(d->type)), 0.0);
-			Value current;
-			unsigned keys = 0;
-			if (effect.params().read(d->id, std::nullopt, current)) {
-				continue;
-			}
-			effect.params().keyCount({d->name, d->id}, keys);
-			PlacedDefault entry{size, {}};
-			if (keys == 0 && sameNumbers(detail::valueNumbers(current), known == placed.end() ? fractions : known->second.values)) {
-				entry.values = placedValues(*d, fractions, size, offset);
-				const std::vector<double>& v = entry.values;
-				Value value = v.size() == 1 ? Value(v[0]) : v.size() == 2 ? Value(Point2D{v[0], v[1]}) : Value(Point3D{v[0], v[1], v[2]});
-				if (Error e = effect.params().write(d->id, std::nullopt, std::move(value))) {
-					return e;
-				}
-			}
-			placed[d->name] = std::move(entry);
-			stored = true;
+		bool changed = false;
+		if (Error e = effect.params().placeDefaults(placed, changed)) {
+			return e;
 		}
-		return stored ? effect.host().state().store(kPlacedDefaultsKey, encodePlacedDefaults(placed)) : Error::none();
+		return changed ? effect.host().state().store(kPlacedDefaultsKey, encodePlacedDefaults(placed)) : Error::none();
 	}
 
 	void followProjectSize(ImageEffect& effect)

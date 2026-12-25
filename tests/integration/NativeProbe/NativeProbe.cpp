@@ -10,7 +10,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <mutex>
+#include <set>
 #include <sstream>
+#include <string>
 
 using namespace ofxgrip;
 
@@ -127,6 +130,7 @@ public:
 		const InputImage* source = frame.source();
 		const ImageView& out = frame.output;
 		const Point2D center = center_.in(s);
+		logPlace(info, center);
 		const double radius = radius_.in(s) * info.projectSize.y;
 		const double gain = gain_.in(s, 1);
 		const RGB tint = tint_.in(s, {1, 1, 1});
@@ -161,6 +165,19 @@ public:
 	}
 
 private:
+	/*! Logs each new combination of size and center once, on every page. */
+	void logPlace(const RenderInfo& info, Point2D center)
+	{
+		std::ostringstream line;
+		line << "drawn scale=" << info.renderScale.x << " project=" << info.projectSize.x << "x" << info.projectSize.y << " center=" << center.x << "," << center.y;
+		const std::lock_guard<std::mutex> lock(placesMutex_);
+		if (places_.insert(line.str()).second) {
+			host().log().info(line.str());
+		}
+	}
+
+	std::mutex placesMutex_;
+	std::set<std::string> places_;
 	DoubleParam gain_;
 	Double2DParam center_;
 	DoubleParam radius_;
@@ -175,7 +192,7 @@ void registerEffects()
 	EffectRegistration registration;
 	registration.identifier = "com.belisoful.ofxgrip.test.nativeprobe";
 	registration.major = 2;
-	registration.minor = 2;
+	registration.minor = 3;
 	registration.deprecatedMajors = {1};
 	registerEffect<NativeProbe>(std::move(registration));
 }

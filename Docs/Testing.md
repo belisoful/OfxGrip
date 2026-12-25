@@ -232,6 +232,8 @@ the bundle in `build/debug/tests/`.
 4. Save, quit, and reopen. The disc is where it was. Repeat on the Color and Fusion pages.
 5. Read `com.belisoful.ofxgrip.test.nativeprobe.log`. `created` states the page, the center, and the
    stamp. The first creation writes the stamp 42, so a reopened effect that states 0 lost the write.
+   `drawn` states the project size and the center of a render, once for each combination.
+6. Add the effect at Half on the Color page, then switch to Full. The disc is in the middle at once.
 
 ### The Resolve baseline
 

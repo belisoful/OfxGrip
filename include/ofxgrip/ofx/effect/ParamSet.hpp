@@ -17,6 +17,7 @@
 
 #include <deque>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -24,6 +25,15 @@
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
+
+/*! A normalized default that was converted to pixels of a project (Q-RESOLVE-005). `values` is
+    empty when the value came from a project or a user, which the framework leaves alone. */
+struct PlacedDefault {
+	Point2D size;
+	std::vector<double> values;
+};
+/*! By parameter name. */
+using PlacedDefaults = std::map<std::string, PlacedDefault>;
 
 /*! Sees the parameter traffic of an instance. A render thread reads parameters, so `afterRead`
     may run on any thread. */
@@ -125,6 +135,10 @@ public:
 	void addObserver(ParamObserver& observer) { observers_.push_back(&observer); }
 	/*! Puts every value at a time, and the samples of every curve, into a snapshot. */
 	void readInto(RenderSnapshotBuilder& builder, Time time) const;
+	/*! Converts the normalized defaults that `placed` does not hold, and moves the converted ones
+	    that nobody changed to a project that has grown (Q-RESOLVE-041). Until a call can write the
+	    move, every read gives the moved value. */
+	Error placeDefaults(PlacedDefaults& placed, bool& changed);
 
 private:
 	struct Entry {
@@ -138,6 +152,7 @@ private:
 	Error writable(ParameterId id, const Entry*& out) const;
 	Error fetch(const Entry& entry, std::optional<Time> time, Value& out) const;
 	Error store(const Entry& entry, std::optional<Time> time, const Value& value) const;
+	void followProject(const Entry& entry, Value& value) const;
 	Error writeRange(ParameterId id, bool display, const std::vector<double>& low, const std::vector<double>& high);
 
 	HostInstance& host_;
@@ -145,6 +160,8 @@ private:
 	std::map<ParameterId, const Entry*> byId_;
 	std::map<std::string, const Entry*, std::less<>> byName_;
 	std::vector<ParamObserver*> observers_;
+	mutable std::mutex placedMutex_;
+	PlacedDefaults placed_;
 };
 
 OFXGRIP_NAMESPACE_END

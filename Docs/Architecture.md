@@ -194,8 +194,10 @@ the rules above, without a manifest or a bus.
   that cannot be drawn fails the render.
 - A normalized default on a host without the property (Q-RESOLVE-005) is converted to pixels when the
   instance is first created. A value that differs from the declared default stays as it is. When the
-  project grows, a converted default that nobody changed moves at the next change or sync, because an
-  instance created at a reduced playback resolution sees a small project first (Q-RESOLVE-041).
+  project grows, a converted default that nobody changed moves with it, because an instance created
+  at a reduced playback resolution sees a small project first (Q-RESOLVE-041). Every read gives the
+  moved value at once. The host's value follows at the next change or sync, so the host's controls
+  can show the old number until then.
 - No parameter write is legal in a render, a geometry question, or clip preferences, even while
   another thread has an edit open. This holds for a manifest-based effect too.
 - An exception in a band worker is rethrown on the thread that called `forEachBand`.

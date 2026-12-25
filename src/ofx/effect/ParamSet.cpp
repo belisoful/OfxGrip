@@ -89,6 +89,44 @@ double declaredCurve(const ParamDeclaration& d, int curve, double position)
 	return points.back().y;
 }
 
+/*! Equal within what a host's text or single-precision store changes. */
+bool sameNumbers(const std::vector<double>& a, const std::vector<double>& b)
+{
+	return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](double x, double y) { return std::abs(x - y) <= 1e-6 * std::max({1.0, std::abs(x), std::abs(y)}); });
+}
+
+/*! A normalized default in pixels of the project. */
+std::vector<double> placedValues(const ParamDeclaration& d, std::vector<double> v, Point2D size, Point2D offset)
+{
+	const bool absolute = d.doubleType == DoubleType::XAbsolute || d.doubleType == DoubleType::YAbsolute || d.doubleType == DoubleType::XYAbsolute;
+	const bool vertical = d.doubleType == DoubleType::Y || d.doubleType == DoubleType::YAbsolute;
+	const Point2D origin = absolute ? offset : Point2D{};
+	if (d.type == ParamType::Double) {
+		v[0] = vertical ? v[0] * size.y + origin.y : v[0] * size.x + origin.x;
+	} else {
+		v[0] = v[0] * size.x + origin.x;
+		v[1] = v[1] * size.y + origin.y;
+	}
+	return v;
+}
+
+bool outgrew(Point2D size, Point2D from)
+{
+	return size.x > from.x && size.y > from.y;
+}
+
+std::vector<double> defaultFractions(const ParamDeclaration& d)
+{
+	std::vector<double> fractions = detail::valueNumbers(d.defaultValue);
+	fractions.resize(static_cast<std::size_t>(paramDimensions(d.type)), 0.0);
+	return fractions;
+}
+
+Value valueOfNumbers(const std::vector<double>& v)
+{
+	return v.size() == 1 ? Value(v[0]) : v.size() == 2 ? Value(Point2D{v[0], v[1]}) : Value(Point3D{v[0], v[1], v[2]});
+}
+
 }  // namespace
 
 ParamSet::ParamSet(HostInstance& host, const std::deque<ParamDeclaration>& declarations) : host_(host)
@@ -269,6 +307,9 @@ Error ParamSet::read(ParameterId id, std::optional<Time> time, Value& out) const
 	if (!e) {
 		e = fetch(*entry, time, out);
 	}
+	if (!e) {
+		followProject(*entry, out);
+	}
 	if (e) {
 		out = declaredDefault(entry->declaration);
 		// An absent parameter reads as its default, which is no failure.
@@ -277,6 +318,74 @@ Error ParamSet::read(ParameterId id, std::optional<Time> time, Value& out) const
 	for (ParamObserver* observer : observers_) {
 		observer->afterRead(entry->declaration, time, out);
 	}
+	return Error::none();
+}
+
+void ParamSet::followProject(const Entry& entry, Value& value) const
+{
+	const ParamDeclaration& d = entry.declaration;
+	if (d.defaultCoordinates != CoordinateSystem::Normalised) {
+		return;
+	}
+	PlacedDefault placed;
+	{
+		std::lock_guard<std::mutex> lock(placedMutex_);
+		const auto known = placed_.find(d.name);
+		if (known == placed_.end() || known->second.values.empty()) {
+			return;
+		}
+		placed = known->second;
+	}
+	const Point2D size = host_.time().projectSize();
+	unsigned keys = 0;
+	if (!outgrew(size, placed.size) || !sameNumbers(detail::valueNumbers(value), placed.values) || ParameterApiV1(host_.suites()).keyCount(entry.handle, keys) || keys > 0) {
+		return;
+	}
+	value = valueOfNumbers(placedValues(d, defaultFractions(d), size, host_.time().projectOffset()));
+}
+
+Error ParamSet::placeDefaults(PlacedDefaults& placed, bool& changed)
+{
+	const Point2D size = host_.time().projectSize();
+	const Point2D offset = host_.time().projectOffset();
+	changed = false;
+	if (!(size.x > 0.0 && size.y > 0.0)) {
+		return Error::none();
+	}
+	{
+		std::lock_guard<std::mutex> lock(placedMutex_);
+		placed_ = placed;
+	}
+	for (const Entry& entry : entries_) {
+		const ParamDeclaration& d = entry.declaration;
+		if (d.defaultCoordinates != CoordinateSystem::Normalised) {
+			continue;
+		}
+		const auto known = placed.find(d.name);
+		if (known != placed.end() && (known->second.values.empty() || !outgrew(size, known->second.size))) {
+			continue;
+		}
+		Value current;
+		unsigned keys = 0;
+		if (read(d.id, std::nullopt, current)) {
+			continue;
+		}
+		keyCount({d.name, d.id}, keys);
+		const std::vector<double> fractions = defaultFractions(d);
+		std::vector<double> target = placedValues(d, fractions, size, offset);
+		PlacedDefault now{size, {}};
+		// A read of a converted value that nobody changed already gives the target.
+		if (keys == 0 && sameNumbers(detail::valueNumbers(current), known == placed.end() ? fractions : target)) {
+			if (Error e = write(d.id, std::nullopt, valueOfNumbers(target))) {
+				return e;
+			}
+			now.values = std::move(target);
+		}
+		placed[d.name] = std::move(now);
+		changed = true;
+	}
+	std::lock_guard<std::mutex> lock(placedMutex_);
+	placed_ = placed;
 	return Error::none();
 }
 

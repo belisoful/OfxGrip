@@ -550,12 +550,37 @@ TEST_F(NativeEffect, ADefaultPlacedAtReducedPlaybackMovesToTheFullSize)
 	RectD rod;
 	instance_->regionOfDefinition(0, {1, 1}, rod);
 	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{4, 2}));
+	// A render cannot write the move, and it draws at the moved place.
+	const ParameterId center = script_.probe->params().declaration("center")->id;
+	RenderRequest request;
+	request.window = RectI{0, 0, 8, 4};
+	ASSERT_TRUE(instance_->render(request).ok());
+	ASSERT_NE(script_.snapshot.value(center), nullptr);
+	EXPECT_EQ(script_.snapshot.value(center)->as<Point2D>(), (Point2D{8, 4}));
+	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{4, 2}));
 	instance_->instanceChanged("gain");
 	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{8, 4}));
 	// Back at the reduced size the full size stays the reference.
 	instance_->props().setDoubles(kOfxImageEffectPropProjectSize, {8, 4});
 	instance_->syncPrivateData();
 	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{8, 4}));
+}
+
+TEST_F(NativeEffect, APositionTheUserSetStaysWhenTheProjectGrows)
+{
+	script_.declare = [](ContextDescriptor& c) { c.params().addDouble2D("center").defaultCoordinates(CoordinateSystem::Normalised).defaultValue({0.5, 0.5}); };
+	describe(HostOptions::resolve21());
+	create(kOfxImageEffectContextFilter, "Color", project(8, 4));
+	instance_->param("center")->setNumericValue({1, 3});
+	instance_->props().setDoubles(kOfxImageEffectPropProjectSize, {16, 8});
+	const ParameterId center = script_.probe->params().declaration("center")->id;
+	RenderRequest request;
+	request.window = RectI{0, 0, 8, 4};
+	ASSERT_TRUE(instance_->render(request).ok());
+	ASSERT_NE(script_.snapshot.value(center), nullptr);
+	EXPECT_EQ(script_.snapshot.value(center)->as<Point2D>(), (Point2D{1, 3}));
+	instance_->syncPrivateData();
+	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{1, 3}));
 }
 
 TEST_F(NativeEffect, AnUndeclaredContextGetsTheMainOne)
