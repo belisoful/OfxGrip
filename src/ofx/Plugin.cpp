@@ -651,6 +651,9 @@ private:
 		raw->bus().post(finished);
 		PlainEvent added(EventId::AddedToDocument);
 		raw->bus().post(added);
+		// Q-RESOLVE-041: the size the instance starts with enters the state while writes are
+		// allowed. The call stores it.
+		raw->ofxServices().canonicalScale();
 		raw->flush();
 		raw->ofxServices().setPhase(Phase::None);
 		if (e) {

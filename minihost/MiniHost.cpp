@@ -1212,6 +1212,9 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 	p.setInt(kOfxImageEffectInstancePropSequentialRender, 0);
 	p.setPointer(kOfxPropInstanceData, nullptr);
 	object->setParams(contextDescriptor.params().instantiate());
+	if (!options_.noNeedsSyncing) {
+		object->params().props().setInt(kOfxPropParamSetNeedsSyncing, 0);
+	}
 	if (restore) {
 		restore(object->params());
 	}
@@ -1480,6 +1483,20 @@ OfxStatus Instance::syncPrivateData()
 {
 	const OfxStatus s = dispatch(kOfxActionSyncPrivateData, nullptr, nullptr);
 	return s == kOfxStatReplyDefault ? kOfxStatOK : s;
+}
+
+bool Instance::prepareToSave()
+{
+	PropSet& set = object_->params().props();
+	const bool stated = set.has(kOfxPropParamSetNeedsSyncing);
+	if (stated && set.getInt(kOfxPropParamSetNeedsSyncing, 0) == 0) {
+		return false;
+	}
+	syncPrivateData();
+	if (stated) {
+		set.setInt(kOfxPropParamSetNeedsSyncing, 0);
+	}
+	return true;
 }
 
 OfxStatus Instance::purgeCaches()

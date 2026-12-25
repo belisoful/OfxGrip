@@ -156,6 +156,17 @@ public:
 	OfxImageEffectHandle instanceHandle() const noexcept { return instance_; }
 	PropertySet instanceProperties() const;
 	OfxParamSetHandle paramSet() const noexcept { return paramSet_; }
+	/*! The property set of the instance's parameter set, invalid when the host has none.
+	    Introduced in OfxGrip 0.5.0. */
+	PropertySet paramSetProperties() const;
+	/*! Sets `OfxPropParamSetNeedsSyncing`, so the host sends `SyncPrivateData` before it next
+	    saves or copies the instance.
+	    @discussion The persistence service calls it each time the state changes outside instance
+	    creation. A render or region action cannot write parameters, so state first stored there
+	    waits for the sync. The host sets the property back to 0 after the sync. The adapter
+	    never does, because a host that lacks the property syncs before every save. Introduced in
+	    OfxGrip 0.5.0. */
+	void requestSync();
 	/*! The context the host created the instance for, or the effect's kind when the host does
 	    not say. Known after `bind`. Introduced in OfxGrip 0.5.0. */
 	EffectKind context() const noexcept { return context_; }

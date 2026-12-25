@@ -77,6 +77,7 @@ struct HostOptions {
 	bool noPluginHandleOnInstance{false};      /*!< Q-RESOLVE-014 */
 	bool changeInsideParamSet{false};          /*!< Q-RESOLVE-039: `paramSetValue` delivers `instanceChanged` before it returns. */
 	bool framesNeededSkipsUnconnected{false};  /*!< Q-RESOLVE-037: frames-needed has no range property for an unconnected clip. */
+	bool noNeedsSyncing{false};                /*!< The parameter set lacks `OfxPropParamSetNeedsSyncing`, so every save syncs. */
 	/*! The OpenFX 1.5 colour management style the host description offers, for example
 	    `OfxImageEffectColourManagementFull`. Empty offers none (Q-RESOLVE-028). */
 	std::string colourManagementStyle;
@@ -175,6 +176,10 @@ public:
 	OfxStatus instanceChanged(const std::string& paramName, Time time = 0, const char* reason = kOfxChangeUserEdited);
 	OfxStatus clipChanged(const std::string& clipName, Time time = 0);
 	OfxStatus syncPrivateData();
+	/*! Does what OpenFX has a host do before it saves or copies an instance: sends
+	    `syncPrivateData` when `OfxPropParamSetNeedsSyncing` is 1 or absent, then sets the
+	    property to 0. Returns whether it sent the action. */
+	bool prepareToSave();
 	OfxStatus purgeCaches();
 	OfxStatus beginInstanceEdit();
 	OfxStatus endInstanceEdit();

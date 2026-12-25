@@ -133,7 +133,8 @@ answer and may change it.
   unless the channel nudge script has stated the timeline size. The script writes the size into
   the channel's `Timeline` folder as a file name keyed by Resolve's process ID, and a same-shape
   stated size at or above the reported size is the full size. The Debug menu's "Reset the full
-  project size" row forgets the stored size.
+  project size" row forgets the stored size. The size enters the state at instance creation, and a
+  larger size first seen in a render or region action waits there for the host's sync.
 - Every snapshot carries the effect duration and the timing of each clip (`RenderInfo::clips`):
   the inclusive frame range, the frame rate, the unmapped range and rate, and the field order.
   A clip frame rate of 0 means the host states none (Q-RESOLVE-040).
@@ -169,7 +170,7 @@ answer and may change it.
 | Tier | Where |
 | --- | --- |
 | Host parameters | The host's parameter store, the source of truth |
-| Persistent framework state | `PersistenceService` blobs, committed into the hidden `ofxgrip_state` string parameter on flush and `SyncPrivateData`. The framework keeps its version record (`ofxgrip.version`) and the meta store (`ofxgrip.meta`) there |
+| Persistent framework state | `PersistenceService` blobs, committed into the hidden `ofxgrip_state` string parameter on flush and `SyncPrivateData`. State stored outside instance creation sets `OfxPropParamSetNeedsSyncing`, so the host syncs before it saves or copies the instance. The framework keeps its version record (`ofxgrip.version`) and the meta store (`ofxgrip.meta`) there |
 | Shared runtime | Per-instance objects owned by the `Effect` (extensions, caches); none on render paths yet |
 | Per render | The `RenderSnapshot` |
 

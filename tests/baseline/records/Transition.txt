@@ -438,31 +438,12 @@
   host OfxActionEndInstanceChanged
   changed Transition value: 0 -> keys {0: 0, 4: 1}
   changed ofxgrip_state value blob ofxgrip.meta: none -> (28 bytes) "OGMT\x01\x00\x00\x00\x02\x00\x00\x00\xBC\x02\x00\x00\x00\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x000@\x00\x00\x00\x00\x00\x00\"@"
   changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
   changed ofxgrip_state value prefix OGST1:: none -> present
 # parameter ids = spec
 # extensions = spec
-# connect
-  host OfxActionBeginInstanceChanged
-  BeginInstanceChanged
-  host OfxActionInstanceChanged
-  InstanceChanged SourceFrom reason 0 @0
-  Flush
-  host OfxActionBeginInstanceChanged
-  host OfxActionInstanceChanged
-  host OfxActionEndInstanceChanged
-  host OfxActionEndInstanceChanged
-  EndInstanceChanged
-  host OfxActionBeginInstanceChanged
-  BeginInstanceChanged
-  host OfxActionInstanceChanged
-  InstanceChanged SourceTo reason 0 @0
-  Flush
-  host OfxActionEndInstanceChanged
-  EndInstanceChanged
-  clip changed SourceFrom OK
-  clip changed SourceTo OK
-  changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x000@\x00\x00\x00\x00\x00\x00\"@"
+# connect = spec
 # edit softness = spec
 # edit Transition = spec
 # geometry = spec

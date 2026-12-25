@@ -66,7 +66,7 @@ EffectManifest makeManifest()
 	m.identity.description = "Records the host's capabilities and behavior to the OfxGrip log. Passes the image through.";
 	m.identity.kind = EffectKind::Filter;
 	m.identity.extraContexts = {EffectKind::General, EffectKind::Generator};
-	m.version = Version{1, 9, 0};
+	m.version = Version{1, 10, 0};
 	m.capabilities.depths = {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float};
 	// The probe declares colour management, so a host that offers it names each clip's
 	// colourspace and the render line records the name (Q-RESOLVE-028).
@@ -160,6 +160,7 @@ public:
 		destroyLog_ = bus().subscribe(EventId::DestroyInstance, 0, [this](Event&) {
 			services().log().info(std::string("destroyInstance") + mainTag() + " windowProbe=" + (windowProbe_ != nullptr ? "open" : "none"));
 		});
+		syncLog_ = bus().subscribe(EventId::SyncPrivateData, 0, [this](Event&) { services().log().info("syncPrivateData" + stateSummary() + mainTag()); });
 		return Error::none();
 	}
 
@@ -257,6 +258,7 @@ public:
 			lastSignature_ = signature.str();
 		}
 		if (report) {
+			out << " | state" << stateSummary();
 			services().log().info(out.str());
 		} else {
 			services().log().debug(out.str());
@@ -273,6 +275,24 @@ public:
 	}
 
 private:
+	/*! The parameter set's needs-syncing property, the blobs in memory, and the length of the
+	    state the host holds (Q-RESOLVE-041). */
+	std::string stateSummary()
+	{
+		std::ostringstream out;
+		const PropertySet set = ofxServices().paramSetProperties();
+		const std::optional<int> needsSyncing = set.valid() ? set.getInt(kOfxPropParamSetNeedsSyncing) : std::nullopt;
+		out << " needsSyncing=" << (needsSyncing ? std::to_string(*needsSyncing) : std::string("<missing>")) << " blobs=";
+		for (const std::string& key : services().persistence().keys()) {
+			out << key << ';';
+		}
+		Value stored;
+		if (services().parameters().getCurrent(kParameterIdInstanceState, stored).ok() && stored.is<std::string>()) {
+			out << " storedLength=" << stored.as<std::string>().size();
+		}
+		return out.str();
+	}
+
 	/*! Opens the window probe, creating it on first use. Its write hook sets probeDouble inside an
 	    edit block from the panel, outside any action. */
 	void openWindowProbe()
@@ -352,7 +372,7 @@ private:
 		if (size.size() == 2) {
 			out << " projectSize=" << size[0] << "x" << size[1];
 		}
-		out << " par=" << props.getDouble(kOfxImageEffectPropProjectPixelAspectRatio, -1.0, 0) << mainTag();
+		out << " par=" << props.getDouble(kOfxImageEffectPropProjectPixelAspectRatio, -1.0, 0) << stateSummary() << mainTag();
 		services().log().info(out.str());
 
 		for (const auto& [id, binding] : ofxServices().bindings()) {
@@ -406,6 +426,7 @@ private:
 
 	hostdump::WindowProbe* windowProbe_{nullptr};
 	Subscription destroyLog_;
+	Subscription syncLog_;
 	std::mutex renderLogMutex_;
 	bool renderLogged_{false};
 	std::string lastSignature_;

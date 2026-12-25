@@ -1805,6 +1805,84 @@ TEST(ReducedPlayback, AShrunkResolveProjectReadsAsTheFullProjectAtAReducedScale)
 	EXPECT_EQ(timingTrace().renderScale, (Point2D{0.5, 0.5}));
 }
 
+namespace {
+
+/*! Saves an instance as a host does and returns the state a reopened project holds. */
+std::string savedState(Instance& instance)
+{
+	instance.prepareToSave();
+	return stringValue(instance, kInstanceStateParameterKey);
+}
+
+/*! Reopens a saved state at Half and returns what a render reads. */
+RenderInfo reopenedAtHalf(ProjectRun& run, const std::string& state)
+{
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit", [&state](ParamSet& params) {
+		params.find(kInstanceStateParameterKey)->setStringValue(state);
+	});
+	EXPECT_NE(instance, nullptr);
+	if (instance == nullptr) {
+		return {};
+	}
+	instance->setInput("Source", makeRampImage(100, 50, BitDepth::Float));
+	RenderRequest request;
+	request.window = RectI{0, 0, 100, 50};
+	EXPECT_TRUE(instance->render(request).ok());
+	return timingTrace();
+}
+
+}  // namespace
+
+TEST(ReducedPlayback, ASizeFirstSeenInARenderSurvivesASaveAndReopen)
+{
+	for (const bool stated : {true, false}) {
+		HostOptions options = HostOptions::resolve21();
+		options.noNeedsSyncing = !stated;
+		ProjectRun run(options);
+		// Added at Half, then played at Full: only region and render actions see the full size.
+		std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit");
+		ASSERT_NE(instance, nullptr);
+		savedState(*instance);
+		instance->setInput("Source", makeRampImage(200, 100, BitDepth::Float));
+		instance->props().setDoubles(kOfxImageEffectPropProjectSize, {200, 100});
+		instance->props().setDoubles(kOfxImageEffectPropProjectExtent, {200, 100});
+		RenderRequest request;
+		request.window = RectI{0, 0, 200, 100};
+		ASSERT_TRUE(instance->render(request).ok());
+		ProjectRun::shrink(*instance);
+		const std::string state = savedState(*instance);
+		instance.reset();
+		const RenderInfo info = reopenedAtHalf(run, state);
+		EXPECT_EQ(info.projectSize, (Point2D{200, 100})) << "stated=" << stated;
+		EXPECT_EQ(info.renderScale, (Point2D{0.5, 0.5})) << "stated=" << stated;
+	}
+}
+
+TEST(ReducedPlayback, TheSizeAtCreationIsInTheStateWithoutASync)
+{
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(200, 100), "Edit");
+	ASSERT_NE(instance, nullptr);
+	// A host that saves without `syncPrivateData` still writes the size.
+	const std::string state = stringValue(*instance, kInstanceStateParameterKey);
+	instance.reset();
+	EXPECT_EQ(reopenedAtHalf(run, state).projectSize, (Point2D{200, 100}));
+}
+
+TEST(ReducedPlayback, TheHostIsAskedToSyncOnlyWhileStateWaits)
+{
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit");
+	ASSERT_NE(instance, nullptr);
+	EXPECT_FALSE(instance->prepareToSave());
+	instance->props().setDoubles(kOfxImageEffectPropProjectSize, {200, 100});
+	RectD rod;
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	EXPECT_TRUE(instance->prepareToSave());
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	EXPECT_FALSE(instance->prepareToSave());
+}
+
 TEST(ReducedPlayback, TheFusionPageAndOtherHostsReadTheProjectAsStated)
 {
 	for (const bool resolve : {true, false}) {

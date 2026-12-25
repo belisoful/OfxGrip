@@ -313,6 +313,7 @@
   host OfxActionInstanceChanged
   host OfxActionEndInstanceChanged
   changed ofxgrip_state value blob ofxgrip.meta: none -> (20 bytes) "OGMT\x01\x00\x00\x00\x01\x00\x00\x00\x0E'\x00\x00\x00\x00\x00\x00"
+  changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x000@\x00\x00\x00\x00\x00\x00\"@"
   changed ofxgrip_state value blob ofxgrip.version: none -> (22 bytes) "OGVR\x01\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x00\x03\x00\x00\x00"
   changed ofxgrip_state value prefix OGST1:: none -> present
 # parameter ids = spec
@@ -325,14 +326,7 @@
 # render disconnected = spec
 # edit bracket = spec
 # purge = spec
-# save
-  host OfxActionSyncPrivateData
-  SyncPrivateData
-  host OfxActionBeginInstanceChanged
-  host OfxActionInstanceChanged
-  host OfxActionEndInstanceChanged
-  sync OK
-  changed ofxgrip_state value blob ofxgrip.projectReference: none -> (16 bytes) "\x00\x00\x00\x00\x00\x000@\x00\x00\x00\x00\x00\x00\"@"
+# save = spec
 # destroy = spec
 # open saved project
   host OfxActionCreateInstance

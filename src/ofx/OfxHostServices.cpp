@@ -712,9 +712,12 @@ struct OfxHostServices::Impl {
 		explicit Persist(OfxHostServices& o) : outer_(o) {}
 		Error store(std::string_view key, const Bytes& data) override
 		{
-			std::lock_guard<std::mutex> lock(mutex_);
-			blobs_[std::string(key)] = data;
-			dirty_ = true;
+			{
+				std::lock_guard<std::mutex> lock(mutex_);
+				blobs_[std::string(key)] = data;
+				dirty_ = true;
+			}
+			outer_.requestSync();
 			return Error::none();
 		}
 		Error load(std::string_view key, Bytes& out) override
@@ -729,8 +732,14 @@ struct OfxHostServices::Impl {
 		}
 		Error remove(std::string_view key) override
 		{
-			std::lock_guard<std::mutex> lock(mutex_);
-			dirty_ = blobs_.erase(std::string(key)) > 0 || dirty_;
+			{
+				std::lock_guard<std::mutex> lock(mutex_);
+				if (blobs_.erase(std::string(key)) == 0) {
+					return Error::none();
+				}
+				dirty_ = true;
+			}
+			outer_.requestSync();
 			return Error::none();
 		}
 		std::vector<std::string> keys() override
@@ -1324,6 +1333,26 @@ Error OfxHostServices::bind()
 		}
 	}
 	return Error::none();
+}
+
+PropertySet OfxHostServices::paramSetProperties() const
+{
+	OfxPropertySetHandle handle = nullptr;
+	if (paramSet_ == nullptr || suites_.parameter->paramSetGetPropertySet == nullptr || suites_.parameter->paramSetGetPropertySet(paramSet_, &handle) != kOfxStatOK) {
+		return {};
+	}
+	return PropertySet(suites_.property, handle);
+}
+
+void OfxHostServices::requestSync()
+{
+	// The end of instance creation commits what creation stores.
+	if (phase() == Phase::CreateInstance) {
+		return;
+	}
+	if (const PropertySet set = paramSetProperties(); set.valid()) {
+		set.trySetInt(kOfxPropParamSetNeedsSyncing, 1);
+	}
 }
 
 Point2D OfxHostServices::hostProjectSize() const
