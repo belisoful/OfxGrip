@@ -144,8 +144,13 @@ answer and may change it.
   project size" row forgets the stored size. The size enters the state at instance creation, and a
   larger size first seen in a render or region action waits there for the host's sync.
 - Resolve can lose the state an instance writes on a Color node that is not selected
-  (Q-RESOLVE-042). On the Color page the adapter asks for a sync at the first action after creation
-  and at each action that finds the host's copy of the state empty, and then writes the state again.
+  (Q-RESOLVE-042). On the Color page the adapter asks for a sync at the first action after each write
+  of the state, and each sync writes the state again. It stops after 8 repeats of one state, so a host
+  that saves after every write comes to rest. It also asks when the host's copy went back to an older
+  state of the instance, or to none. A state the instance never held came from the host and stays.
+- Resolve can abort when an instance asks for a sync before its first render (Q-RESOLVE-045). On
+  Resolve every request waits for that render. State stored after creation by an instance that never
+  renders is written only by an action that allows writes.
 - Every snapshot carries the effect duration and the timing of each clip (`RenderInfo::clips`):
   the inclusive frame range, the frame rate, the unmapped range and rate, and the field order.
   A clip frame rate of 0 means the host states none (Q-RESOLVE-040).

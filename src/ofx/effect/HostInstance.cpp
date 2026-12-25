@@ -24,7 +24,9 @@ extern char** environ;  // NOLINT(bugprone-reserved-identifier)
 #endif
 
 #include <cstdint>
+#include <functional>
 #include <map>
+#include <set>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -81,7 +83,9 @@ public:
 		std::uint64_t generation = 0;
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
-			if (!dirty_ && !repeat_) {
+			// A repeat waits for the sync, so an edit's undo step holds no write of an unchanged state.
+			const bool repeating = !dirty_ && repeat_ && HostInstance::threadPhase() == Phase::SyncPrivateData;
+			if (!dirty_ && !repeating) {
 				return Error::none();
 			}
 			parameter = parameter_;
@@ -106,24 +110,24 @@ public:
 			dirty_ = true;
 			return e;
 		}
+		bool raced = false;
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			// A commit that started during this write may have finished before it, so the host may
 			// hold the older text.
-			repeat_ = repeat_ || commits_ != generation;
+			raced = commits_ != generation;
+			dirty_ = dirty_ || raced;
 		}
-		if (HostInstance::threadPhase() == Phase::CreateInstance && host_.losesStateWrites()) {
-			{
-				std::lock_guard<std::mutex> lock(mutex_);
-				repeat_ = true;
-			}
-			host_.syncAfterCreation_ = true;
+		if (raced) {
+			host_.requestSync();
+		} else if (host_.losesStateWrites()) {
+			wrote(std::move(text));
 		}
 		return Error::none();
 	}
-	/*! Whether the host's copy of the state was emptied while the instance holds one. The next
-	    commit writes it again. */
-	bool wasCleared()
+	/*! Whether the host's copy went back to an older state of this instance, or to none. The next
+	    sync writes the state again. A state the instance never held came from the host, and stays. */
+	bool wasReverted()
 	{
 		OfxParamHandle parameter = nullptr;
 		{
@@ -133,13 +137,18 @@ public:
 			}
 			parameter = parameter_;
 		}
-		char* text = nullptr;
-		if (host_.suites().parameter->paramGetValue(parameter, &text) != kOfxStatOK || (text != nullptr && *text != '\0')) {
+		char* read = nullptr;
+		if (host_.suites().parameter->paramGetValue(parameter, &read) != kOfxStatOK) {
 			return false;
 		}
+		const std::string_view held = read == nullptr ? std::string_view() : std::string_view(read);
 		std::lock_guard<std::mutex> lock(mutex_);
-		repeat_ = true;
-		return true;
+		if (held == written_) {
+			return false;
+		}
+		const bool reverted = held.empty() || earlier_.count(std::hash<std::string_view>{}(held)) != 0;
+		repeat_ = reverted;
+		return reverted;
 	}
 	void loadFrom(OfxParamHandle parameter)
 	{
@@ -151,6 +160,9 @@ public:
 		char* text = nullptr;
 		if (host_.suites().parameter->paramGetValue(parameter, &text) != kOfxStatOK || text == nullptr) {
 			return;
+		}
+		if (host_.losesStateWrites()) {
+			written_ = text;
 		}
 		if (!decodeInstanceState(text, blobs_)) {
 			host_.log().warning("The stored instance state is unreadable and was discarded");
@@ -165,8 +177,37 @@ private:
 	std::mutex mutex_;
 	std::map<std::string, Bytes> blobs_;
 	bool dirty_{false};
-	bool repeat_{false};  /*!< The host may not hold the last state (Q-RESOLVE-042). */
 	std::uint64_t commits_{0};
+
+	// Q-RESOLVE-042: Resolve can drop a write from the project while the instance reads it back.
+	// Only the write of the sync before a save is known to last, and a sync has no reason. So each
+	// sync writes the state again, up to a limit that keeps a host that saves after every write from
+	// going around for ever.
+	static constexpr int kMaxRepeats = 8;
+	void wrote(std::string text)
+	{
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			if (text != written_) {
+				if (!written_.empty()) {
+					earlier_.insert(std::hash<std::string_view>{}(written_));
+				}
+				written_ = std::move(text);
+				repeats_ = 0;
+			}
+			host_.log().info("Instance state written during " + std::string(toString(HostInstance::threadPhase())) + ": " + std::to_string(written_.size()) + " characters, repeat " + std::to_string(repeats_));
+			if (repeats_ == kMaxRepeats) {
+				return;
+			}
+			++repeats_;
+			repeat_ = true;
+		}
+		host_.repeatSync_ = true;
+	}
+	bool repeat_{false};
+	int repeats_{0};
+	std::string written_;             /*!< The last text read or written. */
+	std::set<std::size_t> earlier_;   /*!< The hashes of the texts before it. */
 };
 
 class HostFeedback final : public FeedbackService {
@@ -655,9 +696,16 @@ bool HostInstance::losesStateWrites() const noexcept
 	return resolvePage_ == resolve::kPageColor && profile_.has(Quirk::ColorPageLosesStateWrites);
 }
 
-void HostInstance::requestPendingSync()
+void HostInstance::requestPendingSync(Action action)
 {
-	if (losesStateWrites() && (syncAfterCreation_.exchange(false) || state_->wasCleared())) {
+	if (action == Action::Render && !rendered_.exchange(true) && syncAtRender_.exchange(false)) {
+		requestSync();
+	}
+	if (!losesStateWrites()) {
+		return;
+	}
+	const bool reverted = state_->wasReverted();
+	if (repeatSync_.exchange(false) || reverted) {
 		requestSync();
 	}
 }
@@ -667,6 +715,13 @@ void HostInstance::requestSync()
 	// The end of instance creation commits what creation stores.
 	if (threadPhase_ == Phase::CreateInstance) {
 		return;
+	}
+	if (!rendered_ && profile_.has(Quirk::SyncRequestBeforeRenderAborts)) {
+		syncAtRender_ = true;
+		// A render that started meanwhile did not see the request.
+		if (!rendered_ || !syncAtRender_.exchange(false)) {
+			return;
+		}
 	}
 	if (const PropertySet set = paramSetProperties(); set.valid()) {
 		set.trySetInt(kOfxPropParamSetNeedsSyncing, 1);

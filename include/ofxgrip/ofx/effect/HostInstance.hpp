@@ -128,12 +128,15 @@ public:
 	    @discussion The persistence service calls it each time the state changes outside instance
 	    creation. A render or region action cannot write parameters, so state first stored there
 	    waits for the sync. The host sets the property back to 0. The framework
-	    never does, because a host that lacks the property syncs before every save. */
+	    never does, because a host that lacks the property syncs before every save. Where a request
+	    before an instance's first render ends the host (Q-RESOLVE-045), it waits for that render. */
 	void requestSync();
 	/*! On a host that may lose the state the plug-in writes (Q-RESOLVE-042), asks for a sync that
-	    writes it again: once after creation, and whenever the host's copy is found empty. The
-	    dispatcher calls it at each action after creation. */
-	void requestPendingSync();
+	    writes it again: at the first action after each write, a limited number of times per state,
+	    and whenever the host's copy went back to an older state or to none. It also makes the
+	    request that waited for the first render. The dispatcher calls it at the start of each action
+	    after creation. */
+	void requestPendingSync(Action action);
 	/*! The value of the parameter OpenFX requires in the instance's context, which the host
 	    controls. Empty in a context without one, or when the host has no such parameter. */
 	std::optional<double> contextParameter(Time time) const;
@@ -198,7 +201,9 @@ private:
 	OfxParamHandle contextParameter_{nullptr};
 	static thread_local Phase threadPhase_;
 	std::atomic<int> editDepth_{0};
-	std::atomic<bool> syncAfterCreation_{false};
+	std::atomic<bool> repeatSync_{false};
+	std::atomic<bool> rendered_{false};
+	std::atomic<bool> syncAtRender_{false};
 	std::map<std::string, OfxImageClipHandle> clips_;
 	std::string resolvePage_;
 	std::atomic<std::uint32_t> renderApis_{0};

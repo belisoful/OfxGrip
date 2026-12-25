@@ -80,6 +80,7 @@ struct HostOptions {
 	bool changeInsideParamSet{false};          /*!< Q-RESOLVE-039: `paramSetValue` delivers `instanceChanged` before it returns. */
 	bool framesNeededSkipsUnconnected{false};  /*!< Q-RESOLVE-037: frames-needed has no range property for an unconnected clip. */
 	bool colorPageDropsCreationWrites{false};  /*!< Q-RESOLVE-042: a string set during creation on the Color page is lost. */
+	bool abortsOnEarlySyncRequest{false};      /*!< Q-RESOLVE-045: every action fails once a sync was requested before the first render. */
 	bool noNeedsSyncing{false};                /*!< The parameter set lacks `OfxPropParamSetNeedsSyncing`, so every save syncs. */
 	/*! The OpenFX 1.5 colour management style the host description offers, for example
 	    `OfxImageEffectColourManagementFull`. Empty offers none (Q-RESOLVE-028). */
@@ -285,6 +286,8 @@ private:
 	std::vector<std::string> lastFramesNeededRejects_;
 	std::unique_ptr<EffectObject> object_;
 	std::unique_ptr<InteractObject> interact_;
+	std::atomic<bool> rendered_{false};
+	std::atomic<bool> aborted_{false};
 	int overlayVersion_{0};
 	std::vector<DrawCall> drawCalls_;
 	int redrawRequests_{0};

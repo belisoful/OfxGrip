@@ -1814,6 +1814,17 @@ std::string savedState(Instance& instance)
 	return stringValue(instance, kInstanceStateParameterKey);
 }
 
+/*! Renders one frame at the size the instance was created at. Resolve is asked to sync only after
+    that (Q-RESOLVE-045). */
+void showOneFrame(Instance& instance)
+{
+	const Project& project = instance.project();
+	instance.setInput("Source", makeRampImage(project.width, project.height, BitDepth::Float));
+	RenderRequest request;
+	request.window = RectI{0, 0, project.width, project.height};
+	EXPECT_TRUE(instance.render(request).ok());
+}
+
 /*! Reopens a saved state at Half and returns what a render reads. */
 RenderInfo reopenedAtHalf(ProjectRun& run, const std::string& state)
 {
@@ -1875,12 +1886,9 @@ TEST(ReducedPlayback, TheSizeAtCreationSurvivesOnTheColorPage)
 	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(200, 100), "Color");
 	ASSERT_NE(instance, nullptr);
 	EXPECT_EQ(stringValue(*instance, kInstanceStateParameterKey), "");
-	RectD rod;
-	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	showOneFrame(*instance);
 	const std::string state = savedState(*instance);
 	EXPECT_NE(state, "");
-	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
-	EXPECT_FALSE(instance->prepareToSave());
 	instance.reset();
 	EXPECT_EQ(reopenedAtHalf(run, state).projectSize, (Point2D{200, 100}));
 }
@@ -1891,15 +1899,99 @@ TEST(ReducedPlayback, AStateTheHostEmptiedIsWrittenAgainOnTheColorPage)
 	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(200, 100), "Color");
 	ASSERT_NE(instance, nullptr);
 	RectD rod;
-	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	showOneFrame(*instance);
 	const std::string state = savedState(*instance);
 	EXPECT_NE(state, "");
 	// An undo on another node does this on the Color page.
 	instance->setStringParam(kInstanceStateParameterKey, "");
 	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
 	EXPECT_EQ(savedState(*instance), state);
+}
+
+TEST(ReducedPlayback, EverySyncOnTheColorPageWritesTheStateUpToALimit)
+{
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(100, 50), "Color");
+	ASSERT_NE(instance, nullptr);
+	RectD rod;
+	showOneFrame(*instance);
+	const auto syncs = [&] {
+		int count = 0;
+		while (count < 100 && instance->regionOfDefinition(0, {1, 1}, rod) == kOfxStatOK && instance->prepareToSave()) {
+			++count;
+		}
+		return count;
+	};
+	EXPECT_EQ(syncs(), 8);
+	// Resolve syncs at the switch to Full and can leave that write out of the project it saves later.
+	const std::string reduced = savedState(*instance);
+	instance->props().setDoubles(kOfxImageEffectPropProjectSize, {200, 100});
+	EXPECT_EQ(syncs(), 9);
+	const std::string full = savedState(*instance);
+	EXPECT_NE(full, reduced);
+	// The host goes back to the older state in sight of the instance.
+	instance->setStringParam(kInstanceStateParameterKey, reduced);
+	EXPECT_GE(syncs(), 1);
+	EXPECT_EQ(savedState(*instance), full);
+	// A state from elsewhere, such as a pasted grade, stays.
+	const std::string other = full + " ";
+	instance->setStringParam(kInstanceStateParameterKey, other);
+	EXPECT_EQ(syncs(), 0);
+	EXPECT_EQ(instance->param(kInstanceStateParameterKey)->stringValueAt(0), other);
+}
+
+TEST(ReducedPlayback, AReturnToTheLoadedStateOnTheColorPageIsUndone)
+{
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(100, 50), "Color");
+	showOneFrame(*instance);
+	const std::string loaded = savedState(*instance);
+	instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(100, 50), "Color", [&loaded](ParamSet& params) { params.find(kInstanceStateParameterKey)->setStringValue(loaded); });
+	showOneFrame(*instance);
+	instance->props().setDoubles(kOfxImageEffectPropProjectSize, {200, 100});
+	RectD rod;
 	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
-	EXPECT_FALSE(instance->prepareToSave());
+	const std::string full = savedState(*instance);
+	ASSERT_NE(full, loaded);
+	instance->setStringParam(kInstanceStateParameterKey, loaded);
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	EXPECT_EQ(savedState(*instance), full);
+}
+
+TEST(ReducedPlayback, AnEditOnTheColorPageWritesNoUnchangedState)
+{
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(200, 100), "Color");
+	ASSERT_NE(instance, nullptr);
+	EXPECT_EQ(instance->param(kInstanceStateParameterKey)->stringValueAt(0), "");
+	EXPECT_EQ(instance->clipChanged("Source"), kOfxStatOK);
+	EXPECT_EQ(instance->param(kInstanceStateParameterKey)->stringValueAt(0), "");
+	showOneFrame(*instance);
+	EXPECT_TRUE(instance->prepareToSave());
+	EXPECT_NE(instance->param(kInstanceStateParameterKey)->stringValueAt(0), "");
+}
+
+TEST(ReducedPlayback, TheHostIsAskedToSyncOnlyAfterTheFirstRender)
+{
+	for (const char* page : {"Edit", "Color"}) {
+		ProjectRun run(HostOptions::resolve21());
+		std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(100, 50), page);
+		ASSERT_NE(instance, nullptr);
+		// Every question before a render, with a larger project that has to reach the state. The
+		// mini host fails each action after a request that came too early, as Resolve aborts.
+		instance->props().setDoubles(kOfxImageEffectPropProjectSize, {200, 100});
+		RectD rod;
+		std::map<std::string, std::vector<FrameRange>> frames;
+		EXPECT_EQ(instance->clipPreferences(), kOfxStatOK);
+		EXPECT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+		EXPECT_NE(instance->framesNeeded(0, frames), kOfxStatErrFatal);
+		EXPECT_EQ(instance->clipChanged("Source"), kOfxStatOK);
+		EXPECT_FALSE(instance->prepareToSave()) << page;
+		instance->props().setDoubles(kOfxImageEffectPropProjectSize, {400, 200});
+		EXPECT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+		showOneFrame(*instance);
+		EXPECT_TRUE(instance->prepareToSave()) << page;
+	}
 }
 
 TEST(ReducedPlayback, TheHostIsAskedToSyncOnlyWhileStateWaits)
@@ -1907,6 +1999,7 @@ TEST(ReducedPlayback, TheHostIsAskedToSyncOnlyWhileStateWaits)
 	ProjectRun run(HostOptions::resolve21());
 	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit");
 	ASSERT_NE(instance, nullptr);
+	showOneFrame(*instance);
 	EXPECT_FALSE(instance->prepareToSave());
 	instance->props().setDoubles(kOfxImageEffectPropProjectSize, {200, 100});
 	RectD rod;

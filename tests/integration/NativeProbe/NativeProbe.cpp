@@ -79,15 +79,17 @@ public:
 		tint_ = params.addRGB("tint").label("Tint").defaultValue({1, 1, 1}).parent(group);
 		invert_ = params.addBoolean("invert").label("Outside").defaultValue(false).parent(group);
 		reset_ = params.addPushButton("reset").label("Reset");
+		stamp_ = params.addInteger("stamp").label("Stamp").hint("The first creation writes 42").defaultValue(0).range(0, 100);
 		context.add<Master>();
 	}
 
 	Error created() override
 	{
 		std::ostringstream line;
-		line << "created page=" << pageName(resolve::page(*this)) << " source=" << (resolve::sourceFilePath(*this) ? "stated" : "none") << " project=" << host().time().projectSize().x << "x" << host().time().projectSize().y << " center=" << params().get(center_).x << "," << params().get(center_).y;
+		line << "created page=" << pageName(resolve::page(*this)) << " source=" << (resolve::sourceFilePath(*this) ? "stated" : "none") << " project=" << host().time().projectSize().x << "x" << host().time().projectSize().y << " center=" << params().get(center_).x << "," << params().get(center_).y << " stamp=" << params().get(stamp_);
 		host().log().info(line.str());
-		return Error::none();
+		// A reopened project that states 0 lost a number written during creation (Q-RESOLVE-042).
+		return params().get(stamp_) == 0 ? params().set(stamp_, 42) : Error::none();
 	}
 
 	Error changed(const InstanceChangedArgs& change) override
@@ -165,6 +167,7 @@ private:
 	RGBParam tint_;
 	BooleanParam invert_;
 	ButtonParam reset_;
+	IntegerParam stamp_;
 };
 
 void registerEffects()
@@ -172,7 +175,7 @@ void registerEffects()
 	EffectRegistration registration;
 	registration.identifier = "com.belisoful.ofxgrip.test.nativeprobe";
 	registration.major = 2;
-	registration.minor = 1;
+	registration.minor = 2;
 	registration.deprecatedMajors = {1};
 	registerEffect<NativeProbe>(std::move(registration));
 }

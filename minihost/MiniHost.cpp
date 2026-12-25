@@ -876,6 +876,7 @@ HostOptions HostOptions::resolve21()
 	o.components = {"OfxImageComponentRGBA", "OfxImageComponentAlpha"};
 	o.depths = {"OfxBitDepthByte", "OfxBitDepthShort", "OfxBitDepthFloat"};
 	o.colorPageDropsCreationWrites = true;
+	o.abortsOnEarlySyncRequest = true;
 	// Live scan of 21.1.1 free on 2026-10-14: parametric, OpenGL render, progress V2, and dialog
 	// are absent; interact and the OFX 1.5 draw suite are present; Metal render is "true" on
 	// macOS; the native-origin property is missing.
@@ -1335,11 +1336,6 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 		for (const auto& [param, text] : texts) {
 			param->setStringValue(text);
 		}
-		// Not measured on Resolve: the property is assumed to be lost with the strings, the harder
-		// case for a plug-in.
-		if (!options_.noNeedsSyncing) {
-			instance->object_->params().props().setInt(kOfxPropParamSetNeedsSyncing, 0);
-		}
 	}
 	if (status != kOfxStatOK && status != kOfxStatReplyDefault) {
 		instance->object_->instance = nullptr;
@@ -1505,7 +1501,14 @@ OfxStatus Instance::overlayLoseFocus(Time time)
 
 OfxStatus Instance::dispatch(const char* action, PropSet* inArgs, PropSet* outArgs)
 {
-	return host_.dispatch(action, object_->handle(), inArgs, outArgs);
+	if (std::string_view(action) == kOfxImageEffectActionRender) {
+		rendered_ = true;
+	}
+	const OfxStatus status = host_.dispatch(action, object_->handle(), inArgs, outArgs);
+	if (host_.options().abortsOnEarlySyncRequest && !rendered_ && std::string_view(action) != kOfxActionDestroyInstance && object_->params().props().getInt(kOfxPropParamSetNeedsSyncing, 0) != 0) {
+		aborted_ = true;
+	}
+	return aborted_ ? kOfxStatErrFatal : status;
 }
 
 PropSet& Instance::props()

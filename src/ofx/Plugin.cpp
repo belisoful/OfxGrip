@@ -265,7 +265,7 @@ private:
 		}
 		OfxHostServices& services = effect->ofxServices();
 		if (action != Action::DestroyInstance) {
-			services.host().requestPendingSync();
+			services.host().requestPendingSync(action);
 		}
 
 		switch (action) {

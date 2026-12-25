@@ -19,12 +19,16 @@
 #if defined(OFXGRIP_HAS_METAL)
 #include <ofxgrip/gpu/MetalBackend.hpp>
 #endif
+#include <ofxgrip/core/Codec.hpp>
 #include <ofxgrip/ofx/ResolveExtensions.hpp>
+#include <ofxgrip/ofx/effect/InstanceStateCodec.hpp>
+#include <ofxgrip/ofx/effect/ProjectScale.hpp>
 
 #include "ofxImageEffect.h"
 
 #include "WindowProbe.hpp"
 
+#include <map>
 #include <mutex>
 #include <sstream>
 
@@ -66,7 +70,7 @@ EffectManifest makeManifest()
 	m.identity.description = "Records the host's capabilities and behavior to the OfxGrip log. Passes the image through.";
 	m.identity.kind = EffectKind::Filter;
 	m.identity.extraContexts = {EffectKind::General, EffectKind::Generator};
-	m.version = Version{1, 10, 0};
+	m.version = Version{1, 10, 1};
 	m.capabilities.depths = {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float};
 	// The probe declares colour management, so a host that offers it names each clip's
 	// colourspace and the render line records the name (Q-RESOLVE-028).
@@ -277,6 +281,18 @@ public:
 private:
 	/*! The parameter set's needs-syncing property, the blobs in memory, and the length of the
 	    state the host holds (Q-RESOLVE-041). */
+	static std::string referenceText(const Bytes& data)
+	{
+		ByteReader reader(data);
+		Point2D size;
+		if (!reader.f64(size.x) || !reader.f64(size.y)) {
+			return "unreadable";
+		}
+		std::ostringstream out;
+		out << size.x << "x" << size.y;
+		return out.str();
+	}
+
 	std::string stateSummary()
 	{
 		std::ostringstream out;
@@ -290,6 +306,12 @@ private:
 		if (services().parameters().getCurrent(kParameterIdInstanceState, stored).ok() && stored.is<std::string>()) {
 			out << " storedLength=" << stored.as<std::string>().size();
 		}
+		// Q-RESOLVE-042: the size the instance holds, and the one in the host's copy of the state.
+		Bytes held;
+		std::map<std::string, Bytes> hostBlobs;
+		const bool readable = stored.is<std::string>() && decodeInstanceState(stored.as<std::string>(), hostBlobs);
+		const auto hostHeld = hostBlobs.find(std::string(ProjectScale::kStateKey));
+		out << " reference=" << (services().persistence().load(ProjectScale::kStateKey, held).ok() ? referenceText(held) : "none") << " hostReference=" << (readable && hostHeld != hostBlobs.end() ? referenceText(hostHeld->second) : "none");
 		return out.str();
 	}
 

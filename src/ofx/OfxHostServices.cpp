@@ -572,6 +572,8 @@ Error OfxHostServices::bind()
 		names.push_back(clip.name);
 	}
 	host_.bindClips(names);
+	// The state needs the page: Q-RESOLVE-042.
+	host_.setResolvePage(readCreateInstanceArgs(instanceProperties()).resolvePage);
 	host_.bindState();
 	return Error::none();
 }

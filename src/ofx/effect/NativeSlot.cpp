@@ -304,7 +304,7 @@ private:
 		if (action == Action::DestroyInstance) {
 			return destroyInstance(effect);
 		}
-		effect->host().requestPendingSync();
+		effect->host().requestPendingSync(action);
 		return dispatchToInstance(action, *effect, in, out);
 	}
 

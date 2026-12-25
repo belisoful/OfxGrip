@@ -1,8 +1,9 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-the automated half of step 1, step 2, and step 3 are done. Step 4 is built and runs in the mini host.
-Its run in Resolve is open. The Resolve recording of step 1 waits until before step 5a. The tools and the stores are separate libraries. Their files keep their old paths
+the automated half of step 1, step 2, step 3, and step 4 are done. The native test plug-in loads and
+renders in Resolve 21.2.0 on Windows, on the Edit, Color, and Fusion pages (2026-12-24). The Resolve
+recording of step 1 waits until before step 5a. The tools and the stores are separate libraries. Their files keep their old paths
 until step 5c. `Docs/Architecture.md` describes the code as it is today.
 
 ## 1. Purpose

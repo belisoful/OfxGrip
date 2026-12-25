@@ -61,7 +61,7 @@ TEST_F(NativeBundle, ExportsARecordForEachMajorVersion)
 {
 	EXPECT_STREQ(bundle_.plugin(0)->pluginIdentifier, "com.belisoful.ofxgrip.test.nativeprobe");
 	EXPECT_EQ(bundle_.plugin(0)->pluginVersionMajor, 2u);
-	EXPECT_EQ(bundle_.plugin(0)->pluginVersionMinor, 1u);
+	EXPECT_EQ(bundle_.plugin(0)->pluginVersionMinor, 2u);
 	EXPECT_EQ(bundle_.plugin(1)->pluginVersionMajor, 1u);
 	start(HostOptions::spec(), {}, 1);
 	EXPECT_TRUE(instance_->render({}).ok());

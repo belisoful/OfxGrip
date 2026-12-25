@@ -534,8 +534,8 @@ TEST_F(NativeEffect, TheColorPageStateWriteIsRepeated)
 {
 	start(HostOptions::resolve21(), kOfxImageEffectContextFilter, "Color");
 	EXPECT_EQ(stringValue(*instance_, kInstanceStateParameterKey), "");
-	RectD rod;
-	instance_->regionOfDefinition(0, {1, 1}, rod);
+	EXPECT_FALSE(instance_->prepareToSave());
+	ASSERT_TRUE(instance_->render({}).ok());
 	EXPECT_TRUE(instance_->prepareToSave());
 	EXPECT_NE(stringValue(*instance_, kInstanceStateParameterKey), "");
 }

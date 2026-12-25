@@ -35,6 +35,7 @@ description says, which suites are withheld, and which deviations it imitates:
 | `renderDespiteIdentity` | Q-RESOLVE-027 |
 | `changeInsideParamSet` | Q-RESOLVE-039 |
 | `colorPageDropsCreationWrites` | Q-RESOLVE-042, the write during creation only |
+| `abortsOnEarlySyncRequest` | Q-RESOLVE-045. Every later action fails |
 | `destroysEffectBeforeOverlay` | No entry. The order OpenFX leaves open |
 | `supportsParametric`, `dialogSuite` | Vend the parametric suite (curves of straight lines that do not animate) and the dialog suite |
 | `colourManagementStyle` (empty offers none), `colourspace` | Q-RESOLVE-028 |
@@ -229,7 +230,8 @@ the bundle in `build/debug/tests/`.
    bright, and its handle is at the center of the disc.
 3. Drag the handle, change Gain, Radius, Tint, Outside, and Master, and press Reset. Undo once.
 4. Save, quit, and reopen. The disc is where it was. Repeat on the Color and Fusion pages.
-5. Read `com.belisoful.ofxgrip.test.nativeprobe.log`. `created` states the page and the center.
+5. Read `com.belisoful.ofxgrip.test.nativeprobe.log`. `created` states the page, the center, and the
+   stamp. The first creation writes the stamp 42, so a reopened effect that states 0 lost the write.
 
 ### The Resolve baseline
 
