@@ -290,6 +290,13 @@ enum class ThreadSafety : std::uint8_t {
 	FullySafe,
 };
 
+/*! The reason a parameter changed. */
+enum class ChangeReason : std::uint8_t {
+	UserEdited = 0,
+	PluginEdited,
+	TimeChanged,
+};
+
 /*! The name of an `EffectKind`, for logs and JSON. */
 std::string_view toString(EffectKind kind) noexcept;
 /*! The name of a `BitDepth`. */

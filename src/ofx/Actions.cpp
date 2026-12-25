@@ -139,6 +139,7 @@ RenderArgs readRenderArgs(const PropertySet& in)
 	a.openGLEnabled = in.getInt(kOfxImageEffectPropOpenGLEnabled, 0, 0) != 0;
 	a.resolveSourceFrame = in.getInt(resolve::kPropSourceFrame, -1, 0);
 	a.resolveEye = in.getInt(resolve::kPropEyeToRender, 0, 0);
+	a.resolvePlanar = in.getInt(resolve::kPropPlanarIOEnabled, 0, 0) != 0;
 	return a;
 }
 

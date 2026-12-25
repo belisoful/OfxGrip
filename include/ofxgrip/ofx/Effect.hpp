@@ -38,6 +38,9 @@
 #include <ofxgrip/ofx/Actions.hpp>
 #include <ofxgrip/ofx/Analysis.hpp>
 #include <ofxgrip/ofx/OfxHostServices.hpp>
+#include <ofxgrip/ofx/effect/ClipPreferences.hpp>
+#include <ofxgrip/ofx/effect/InputImage.hpp>
+#include <ofxgrip/ofx/effect/RenderFrame.hpp>
 
 #include <deque>
 #include <functional>
@@ -51,72 +54,15 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
-/*! An input clip's image for one render. `connected` is false when the clip reported
-    disconnected or returned no image (Q-RESOLVE-002). */
-struct InputImage {
-	std::string clip;
-	/*! The frame the image holds: the render time, or the frame at or before
-	    `RenderInfo::sourceTime` for a retimer's `Source`. Introduced in OfxGrip 0.5.0. */
-	Time time{0};
-	bool connected{false};
-	ImageView view;
-	GpuImage gpu;
-	bool isGpu() const noexcept { return gpu.api != GpuApi::None; }
-};
-
-/*! What the render reads and writes. */
-class RenderContext {
+/*! What a manifest-based effect's render reads and writes: the frame, and the host's services. */
+class RenderContext : public RenderFrame {
 public:
 	RenderContext(const RenderSnapshot& snapshotRef, const RenderArgs& argsRef, HostServices& servicesRef)
-	: snapshot(snapshotRef), args(argsRef), services(servicesRef)
+	: RenderFrame(snapshotRef, argsRef, servicesRef.threading(), servicesRef.feedback()), services(servicesRef)
 	{
 	}
 
-	const RenderSnapshot& snapshot;
-	const RenderArgs& args;
 	HostServices& services;
-	ImageView output;
-	GpuImage outputGpu;
-	std::vector<InputImage> inputs;
-
-	bool outputIsGpu() const noexcept { return outputGpu.api != GpuApi::None; }
-	/*! The input for a clip name, or null. */
-	const InputImage* input(std::string_view clip) const noexcept;
-	/*! The first input, or null for a generator. */
-	const InputImage* source() const noexcept { return inputs.empty() ? nullptr : &inputs.front(); }
-	bool abortRequested() { return services.feedback().abortRequested(); }
-	/*! Runs `work` over horizontal bands of the render window on the threading service, polling
-	    abort between bands. */
-	Error forEachBand(const std::function<void(const RectI& band)>& work, unsigned bandCount = 0);
-	/*! The input for a clip at a frame. Introduced in OfxGrip 0.5.0.
-	    @discussion At the time `input(clip)` holds, which is the render time outside a
-	    retimer's `Source`, this is `input(clip)`. At another time the context asks
-	    the host on the first call and holds the image until the render returns. Null when the
-	    manifest declares no temporal access for the clip, the clip is unconnected, or the host
-	    has no image. Safe on the bands of `forEachBand`. The effect names the frames it reads
-	    in `Effect::onFramesNeeded`. */
-	const InputImage* inputAt(std::string_view clip, Time time);
-
-	/*! Fetches an input at another time. The adapter installs it. */
-	using Fetcher = std::function<bool(std::string_view clip, Time time, InputImage& image)>;
-	void setFetcher(Fetcher fetcher) { fetcher_ = std::move(fetcher); }
-
-private:
-	Fetcher fetcher_;
-	std::mutex fetchMutex_;
-	std::deque<InputImage> fetched_;
-};
-
-/*! The answers to the clip-preferences action. Empty optionals leave the host default. */
-struct ClipPreferences {
-	std::map<std::string, Components> components;
-	std::map<std::string, BitDepth> depths;
-	std::map<std::string, double> pixelAspects;
-	std::optional<double> frameRate;
-	std::optional<Field> fieldOrder;
-	std::optional<Premultiplication> premultiplication;
-	bool continuousSamples{false};
-	bool frameVarying{false};
 };
 
 /*! `ClipPreferences`, after the effect's hook. An observer may edit `preferences` and set

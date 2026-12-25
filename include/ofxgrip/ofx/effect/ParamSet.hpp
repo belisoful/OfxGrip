@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: MIT
+// Copyright © 2026 Belisoful
+/*!
+	@file  ParamSet.hpp
+	@brief The parameters of one native effect instance: values, keyframes, curves, and controls.
+
+	Introduced in OfxGrip 0.5.0. Every read and write goes through this class, so the phase rule and
+	the observers apply to all of them. A parameter of a type the host lacks reads as its default,
+	and a write to it is `Unsupported`.
+*/
+#pragma once
+
+#include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/core/RenderSnapshot.hpp>
+#include <ofxgrip/ofx/effect/HostInstance.hpp>
+#include <ofxgrip/ofx/effect/ParamDeclaration.hpp>
+
+#include <deque>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
+OFXGRIP_NAMESPACE_BEGIN
+
+/*! Sees the parameter traffic of an instance. A render thread reads parameters, so `afterRead`
+    may run on any thread. */
+class ParamObserver {
+public:
+	virtual ~ParamObserver() = default;
+	/*! Runs before a write. It may change the value, and an error rejects the write. Setting
+	    `answered` ends the write there, and the caller sees success. */
+	virtual Error beforeWrite(const ParamDeclaration& param, std::optional<Time> time, Value& value, bool& answered) { (void)param; (void)time; (void)value; (void)answered; return Error::none(); }
+	virtual void afterWrite(const ParamDeclaration& param, std::optional<Time> time, const Value& value) { (void)param; (void)time; (void)value; }
+	/*! Runs after a read. It may replace the value the caller gets. */
+	virtual void afterRead(const ParamDeclaration& param, std::optional<Time> time, Value& value) { (void)param; (void)time; (void)value; }
+};
+
+class ParamSet {
+public:
+	ParamSet(HostInstance& host, const std::deque<ParamDeclaration>& declarations);
+	ParamSet(const ParamSet&) = delete;
+	ParamSet& operator=(const ParamSet&) = delete;
+
+	const ParamDeclaration* declaration(ParameterId id) const noexcept;
+	const ParamDeclaration* declaration(std::string_view name) const noexcept;
+	/*! Every parameter, in the order it was declared. */
+	std::vector<const ParamDeclaration*> declarations() const;
+	/*! Whether the host has the parameter. */
+	bool exists(const ParamHandle& param) const noexcept;
+	/*! The host's handle, or null. */
+	OfxParamHandle raw(const ParamHandle& param) const noexcept;
+	/*! The parameter's property set, for a property without a call of its own. */
+	PropertySet properties(const ParamHandle& param) const;
+
+	/*! The value at a time, or at the host's current time without one. A failed read gives the
+	    declared default. */
+	template <typename T>
+	T get(const ParamOf<T>& param, std::optional<Time> time = std::nullopt) const
+	{
+		Value value;
+		read(param.id, time, value);
+		return detail::paramValueAs<T>(value, T{});
+	}
+	/*! Sets the value, or a keyframe at a time. A host that cannot animate the parameter sets the
+	    value. `WrongPhase` during a render or a geometry action. */
+	template <typename T>
+	Error set(const ParamOf<T>& param, const std::type_identity_t<T>& value, std::optional<Time> time = std::nullopt)
+	{
+		return write(param.id, time, detail::paramValue(value));
+	}
+	Error read(ParameterId id, std::optional<Time> time, Value& out) const;
+	Error write(ParameterId id, std::optional<Time> time, Value value);
+
+	/*! The rate of change per frame at a time, one number per dimension. */
+	Error derivative(const ParamHandle& param, Time time, std::vector<double>& out) const;
+	/*! The sum over time, one number per dimension. */
+	Error integral(const ParamHandle& param, Time from, Time to, std::vector<double>& out) const;
+
+	Error keyCount(const ParamHandle& param, unsigned& out) const;
+	Error keyTimes(const ParamHandle& param, std::vector<Time>& out) const;
+	Error deleteKey(const ParamHandle& param, Time time);
+	Error deleteAllKeys(const ParamHandle& param);
+	/*! Copies the value and every keyframe between two parameters of one type, key by key
+	    (Q-RESOLVE-006). */
+	Error copy(const ParamHandle& to, const ParamHandle& from, Time offset = 0);
+
+	/*! A curve at a time and a position. Where the host lacks the parameter the curve is the
+	    declared one, read as straight lines. */
+	Error curveValue(const ParametricParam& param, int curve, Time time, double position, double& out) const;
+	Error curvePoints(const ParametricParam& param, int curve, Time time, std::vector<Point2D>& out) const;
+	Error addCurvePoint(const ParametricParam& param, int curve, Time time, Point2D point, bool addKey = false);
+	Error setCurvePoint(const ParametricParam& param, int curve, Time time, int index, Point2D point, bool addKey = false);
+	Error deleteCurvePoint(const ParametricParam& param, int curve, int index);
+	Error deleteCurvePoints(const ParametricParam& param, int curve);
+
+	Error setLabel(const ParamHandle& param, const std::string& label);
+	Error setSecret(const ParamHandle& param, bool secret);
+	Error setEnabled(const ParamHandle& param, bool enabled);
+	/*! Replaces the entries of a choice. Resolve and other hosts keep the entries of the first
+	    description (Q-RESOLVE-021). */
+	Error setOptions(const ParamHandle& param, const std::vector<ChoiceEntry>& options);
+	template <typename T>
+	Error setRange(const ParamOf<T>& param, const std::type_identity_t<T>& low, const std::type_identity_t<T>& high) { return writeRange(param.id, false, detail::valueNumbers(detail::paramValue(low)), detail::valueNumbers(detail::paramValue(high))); }
+	template <typename T>
+	Error setDisplayRange(const ParamOf<T>& param, const std::type_identity_t<T>& low, const std::type_identity_t<T>& high) { return writeRange(param.id, true, detail::valueNumbers(detail::paramValue(low)), detail::valueNumbers(detail::paramValue(high))); }
+
+	/*! One undo step for the writes in the scope. */
+	class Edit {
+	public:
+		Edit(ParamSet& set, std::string_view name) : host_(set.host_), open_(host_.beginEdit(name).ok()) {}
+		~Edit() { if (open_) { host_.endEdit(); } }
+		Edit(const Edit&) = delete;
+		Edit& operator=(const Edit&) = delete;
+
+	private:
+		HostInstance& host_;
+		bool open_;
+	};
+
+	/*! Adds an observer. It outlives the set. Call it before the instance renders: in `created`,
+	    or while the context is described. */
+	void addObserver(ParamObserver& observer) { observers_.push_back(&observer); }
+	/*! Puts every value at a time, and the samples of every curve, into a snapshot. */
+	void readInto(RenderSnapshotBuilder& builder, Time time) const;
+
+private:
+	struct Entry {
+		ParamDeclaration declaration;
+		ParamType hostType{ParamType::Double};
+		OfxParamHandle handle{nullptr};
+		PropertySet properties;
+	};
+	const Entry* find(ParameterId id) const noexcept;
+	Error present(ParameterId id, const Entry*& out) const;
+	Error writable(ParameterId id, const Entry*& out) const;
+	Error fetch(const Entry& entry, std::optional<Time> time, Value& out) const;
+	Error store(const Entry& entry, std::optional<Time> time, const Value& value) const;
+	Error writeRange(ParameterId id, bool display, const std::vector<double>& low, const std::vector<double>& high);
+
+	HostInstance& host_;
+	std::deque<Entry> entries_;
+	std::map<ParameterId, const Entry*> byId_;
+	std::map<std::string, const Entry*, std::less<>> byName_;
+	std::vector<ParamObserver*> observers_;
+};
+
+OFXGRIP_NAMESPACE_END

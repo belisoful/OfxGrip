@@ -108,6 +108,8 @@ add_executable(ofxgrip_ofx_tests
   ofx/Phase2Tests.cpp
   ofx/GlFunctionsTests.cpp
   ofx/InteractTests.cpp
+  ofx/NativeDescriptionTests.cpp
+  ofx/NativeEffectTests.cpp
   ofx/LicensingEffectTests.cpp
   ofx/InferenceEffectTests.cpp
   ofx/InferenceTemplateTests.cpp
@@ -121,19 +123,26 @@ gtest_discover_tests(ofxgrip_ofx_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT
 add_executable(ofxgrip_integration_tests
   integration/MiniHostTests.cpp
   integration/GainBundleTests.cpp
-  integration/CheckerBundleTests.cpp)
+  integration/CheckerBundleTests.cpp
+  integration/NativeBundleTests.cpp)
 target_link_libraries(ofxgrip_integration_tests PRIVATE OfxGrip::minihost OfxGrip::ofxgrip ofxgrip_test_main)
 get_target_property(_gain_bundle ofxgrip_plugin_OfxGripGain OFXGRIP_BUNDLE_DIR)
 get_target_property(_checker_bundle ofxgrip_plugin_OfxGripChecker OFXGRIP_BUNDLE_DIR)
 get_target_property(_dump_bundle ofxgrip_plugin_OfxGripHostDump OFXGRIP_BUNDLE_DIR)
 get_target_property(_spot_bundle ofxgrip_plugin_OfxGripSpot OFXGRIP_BUNDLE_DIR)
+# The native effect of Docs/Layering.md step 4. It also loads in a real host (Docs/Testing.md).
+ofxgrip_add_plugin(NAME OfxGripNativeProbe
+  IDENTIFIER com.belisoful.ofxgrip.test.nativeprobe
+  SOURCES integration/NativeProbe/NativeProbe.cpp)
+get_target_property(_native_bundle ofxgrip_plugin_OfxGripNativeProbe OFXGRIP_BUNDLE_DIR)
 target_sources(ofxgrip_integration_tests PRIVATE integration/SpotBundleTests.cpp)
 target_compile_definitions(ofxgrip_integration_tests PRIVATE
   OFXGRIP_GAIN_BUNDLE="${_gain_bundle}"
   OFXGRIP_CHECKER_BUNDLE="${_checker_bundle}"
   OFXGRIP_HOSTDUMP_BUNDLE="${_dump_bundle}"
-  OFXGRIP_SPOT_BUNDLE="${_spot_bundle}")
-add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripChecker ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSpot)
+  OFXGRIP_SPOT_BUNDLE="${_spot_bundle}"
+  OFXGRIP_NATIVE_BUNDLE="${_native_bundle}")
+add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripChecker ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSpot ofxgrip_plugin_OfxGripNativeProbe)
 if(TARGET ofxgrip_gpu_opencl)
   target_link_libraries(ofxgrip_integration_tests PRIVATE OfxGrip::gpu_opencl)
 endif()

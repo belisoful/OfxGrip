@@ -128,7 +128,11 @@ paraphrase their code. The official OpenFX headers are a separate case.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
   `Effect`, `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`,
   `InferenceVideoEffect`, `Interact`, `GlFunctions`, `RenderWatermark`,
-  `Analysis`, `Plugin`, `OfxHostServices`, `ResolveExtensions`, `PointerButtons`.
+  `Analysis`, `Plugin`, `OfxHostServices`, `ResolveExtensions`, `PointerButtons`. The native layer
+  (`Docs/Layering.md`) is in four folders under it: `api/` (suite wrappers, property keys, names,
+  the host probe), `effect/` (`ImageEffect`, `Registration`, the descriptors, `ParamSet`, and the
+  instance objects both kinds of effect share), `components/` (`Component`), and `ext/` (one module
+  per host).
 - `include/ofxgrip/c/ofxgrip_c.h`, `src/c/` — the C contract. It is additive: a point release adds
   functions and never changes or removes one.
 - `rust/` — the Cargo workspace: `ofxgrip-sys` (raw bindings; links `OFXGRIP_BUILD_DIR` or builds

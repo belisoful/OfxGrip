@@ -13,14 +13,15 @@ The layers of the tests, as `Research/Comparison.md` §3.16 and D-004 lay them o
 | Inference tests | `tests/core/InferenceTests.cpp`, `tests/core/InferenceDiskCacheTests.cpp`, `tests/ofx/InferenceEffectTests.cpp`, `tests/inference/` | The seam (passthrough, cache, runner, conversion), the disk tier (keys, the file codec, damaged files, the byte limit, an unwritable folder), the effect template through the mini host with and without the disk tier, and the InferKit adapter against a stand-in library |
 | Adapter contract tests | `tests/ofx/` | Action decoding, property sets, descriptor lowering, and the whole adapter driven in process: a test effect registered with the `PluginRegistry` and run through the mini host (lifecycle events, parameter service and phases, persistence, snapshots, tiled and threaded render, identity, the Resolve profile's quirk paths, the overlay interact through the draw suite and the OpenGL fallback, the OpenGL kit's calls against a recording `GlFunctions` table, licensing through the framework parameters and the watermark on CPU, Metal, and OpenCL frames) |
 | Baseline | `tests/baseline/` (`ofxgrip_baseline_tests`) | What thirteen test plug-ins declare, do, save, and render under every host profile, compared with checked-in records |
-| Artifact and bundle tests | `tests/integration/`, `scripts/validate-bundle.py` | The built `OfxGripGain`, `OfxGripChecker`, `OfxGripHostDump`, and `OfxGripSpot` bundles loaded with `dlopen`, described, and rendered across depths, tiles, threads, and profiles, on CPU frames and on Metal and OpenCL frames (compared per pixel); the Rust `OfxGripGainRs` bundle when `OFXGRIP_BUILD_RUST` is on; bundle layout, `Info.plist`, exports, architectures, and on Linux no GPU runtime among the load-time dependencies |
+| Artifact and bundle tests | `tests/integration/`, `scripts/validate-bundle.py` | The built `OfxGripGain`, `OfxGripChecker`, `OfxGripHostDump`, and `OfxGripSpot` bundles and the native `OfxGripNativeProbe` test bundle loaded with `dlopen`, described, and rendered across depths, tiles, threads, and profiles, on CPU frames and on Metal and OpenCL frames (compared per pixel); the Rust `OfxGripGainRs` bundle when `OFXGRIP_BUILD_RUST` is on; bundle layout, `Info.plist`, exports, architectures, and on Linux no GPU runtime among the load-time dependencies |
 | Layers | `tests/link/`, `tests/fixtures/layers/`, `cmake/OfxGripCheckLayers.cmake` | The include check runs in every build, and once on a fixture that breaks each of its rules. Two programs link the whole of the tools and of the stores with only the layers under them (`Docs/Layering.md`) |
 | Live probes | `plugins/HostDump`, `scripts/install-bundle.sh` | Run in DaVinci Resolve; results go into `Research/Host Quirks Registry.md` with host version, OS, and date |
 
 ## The mini host
 
 `ofxgrip_minihost` implements the property, parameter, image-effect, memory, multithread, message
-(V1 and V2), progress (V1 and V2), timeline, interact, and draw suites. `HostOptions` selects what the host
+(V1 and V2), progress (V1 and V2), timeline, interact, and draw suites, and on request the parametric
+and dialog suites. `HostOptions` selects what the host
 description says, which suites are withheld, and which deviations it imitates:
 
 | Option | Registry entry |
@@ -33,6 +34,9 @@ description says, which suites are withheld, and which deviations it imitates:
 | `nonConformantInstanceType`, `noPluginHandleOnInstance`, `withheldHostProps` | Q-RESOLVE-014 |
 | `renderDespiteIdentity` | Q-RESOLVE-027 |
 | `changeInsideParamSet` | Q-RESOLVE-039 |
+| `colorPageDropsCreationWrites` | Q-RESOLVE-042, the write during creation only |
+| `destroysEffectBeforeOverlay` | No entry. The order OpenFX leaves open |
+| `supportsParametric`, `dialogSuite` | Vend the parametric suite (curves of straight lines that do not animate) and the dialog suite |
 | `colourManagementStyle` (empty offers none), `colourspace` | Q-RESOLVE-028 |
 | `withheldSuites` | Q-OFX-ANY-002, Q-OFX-ANY-013 |
 
@@ -58,6 +62,10 @@ render. Tiles really tile: the output image handed to each render covers only th
 that time on a CPU render. `Instance::framesNeeded` starts each input clip at the render time and
 returns the ranges the plug-in writes. On the Resolve preset an unconnected clip has no range
 property and refuses the write (Q-RESOLVE-037).
+
+`Instance` also drives the time domain, the output colourspace, the OpenGL context actions, and a
+render that states OpenGL. The host makes no OpenGL context, so such a render tests the dispatch only.
+`MiniHost::runDialogs` sends the dialog action for each request a plug-in made.
 
 With `RenderRequest::gpu = GpuApi::Metal` on macOS, the mini host uploads the inputs to
 `MTLBuffer`s, allocates the output buffer, passes its own command queue in the render arguments,
@@ -210,6 +218,18 @@ of a clean unload.
    scrub, then repeat on the Color and Fusion pages.
 3. Read `~/Library/Logs/OfxGrip/com.belisoful.ofxgrip.hostdump.log` and record the results in the
    registry (`Verified on: 21.1.1 free, macOS <version>, <date>`).
+
+### The native test plug-in
+
+`OfxGripNativeProbe` (`tests/integration/NativeProbe`) is an effect on the native layer. The build puts
+the bundle in `build/debug/tests/`.
+
+1. `scripts/install-bundle.sh build/debug/tests/OfxGripNativeProbe.ofx.bundle`, then start Resolve.
+2. Add "Native Probe" (group OfxGrip Tests) to a clip. A disc in the middle of the image is twice as
+   bright, and its handle is at the center of the disc.
+3. Drag the handle, change Gain, Radius, Tint, Outside, and Master, and press Reset. Undo once.
+4. Save, quit, and reopen. The disc is where it was. Repeat on the Color and Fusion pages.
+5. Read `com.belisoful.ofxgrip.test.nativeprobe.log`. `created` states the page and the center.
 
 ### The Resolve baseline
 

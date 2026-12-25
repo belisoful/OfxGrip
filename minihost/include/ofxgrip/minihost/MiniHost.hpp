@@ -53,7 +53,9 @@ struct HostOptions {
 	bool supportsStringAnimation{false};
 	bool supportsCustomAnimation{false};
 	bool supportsStrChoice{false};
-	bool supportsParametric{false};
+	bool supportsParametric{false};           /*!< Vends the parametric suite. The curves do not animate. */
+	bool destroysEffectBeforeOverlay{false};  /*!< Destroys an effect, draws its overlay, then destroys the overlay. */
+	bool dialogSuite{false};                   /*!< Vends the dialog suite. `MiniHost::runDialogs` sends the action. */
 	int maxParameters{-1};
 	int maxPages{0};
 	std::vector<std::string> contexts{"OfxImageEffectContextFilter", "OfxImageEffectContextGeneral", "OfxImageEffectContextGenerator", "OfxImageEffectContextTransition",
@@ -77,6 +79,7 @@ struct HostOptions {
 	bool noPluginHandleOnInstance{false};      /*!< Q-RESOLVE-014 */
 	bool changeInsideParamSet{false};          /*!< Q-RESOLVE-039: `paramSetValue` delivers `instanceChanged` before it returns. */
 	bool framesNeededSkipsUnconnected{false};  /*!< Q-RESOLVE-037: frames-needed has no range property for an unconnected clip. */
+	bool colorPageDropsCreationWrites{false};  /*!< Q-RESOLVE-042: a string set during creation on the Color page is lost. */
 	bool noNeedsSyncing{false};                /*!< The parameter set lacks `OfxPropParamSetNeedsSyncing`, so every save syncs. */
 	/*! The OpenFX 1.5 colour management style the host description offers, for example
 	    `OfxImageEffectColourManagementFull`. Empty offers none (Q-RESOLVE-028). */
@@ -183,6 +186,11 @@ public:
 	OfxStatus purgeCaches();
 	OfxStatus beginInstanceEdit();
 	OfxStatus endInstanceEdit();
+	/*! Tell the plug-in that an OpenGL context is attached or detached. The host makes none. */
+	OfxStatus openGLContextAttached();
+	OfxStatus openGLContextDetached();
+	/*! Sends one render action that states an OpenGL render, with no texture behind it. */
+	OfxStatus renderInOpenGL(const RenderRequest& request);
 
 	Param* param(const std::string& name) const;
 	std::vector<std::string> paramNames() const;
@@ -213,6 +221,10 @@ public:
 	OfxStatus framesNeeded(Time time, std::map<std::string, std::vector<FrameRange>>& frames);
 	/*! The range properties the last frames-needed call refused to write. */
 	const std::vector<std::string>& framesNeededRejectedWrites() const noexcept { return lastFramesNeededRejects_; }
+	/*! Asks for the frames the effect can render. `out` keeps its value on a default reply. */
+	OfxStatus timeDomain(FrameRange& out);
+	/*! Offers the output colourspaces the host prefers. `out` keeps its value on a default reply. */
+	OfxStatus outputColourspace(const std::vector<std::string>& preferred, std::string& out);
 	/*! Asks is-identity. Returns true when the plug-in answers identity. */
 	bool isIdentity(Time time, Point2D renderScale, const RectI& window, std::string& clip, Time& identityTime);
 	/*! Runs clip preferences, RoD, is-identity, and the sequence-render actions around tiled,
@@ -305,6 +317,12 @@ public:
 	OfxStatus describe();
 	OfxStatus unload();
 
+	/*! Sends the dialog action for each request the plug-in made, in order, and returns the last
+	    status. `kOfxStatReplyDefault` when nothing waits. */
+	OfxStatus runDialogs();
+	/*! Sends the dialog action with a pointer of the caller's. */
+	OfxStatus sendDialog(void* userData);
+
 	OfxPlugin* plugin() const noexcept { return plugin_; }
 	/*! The effect descriptor's properties after describe, or null. */
 	PropSet* descriptorProps() const;
@@ -350,6 +368,7 @@ private:
 	std::vector<std::string> describedContexts_;
 	mutable std::mutex logMutex_;
 	std::vector<std::string> actionLog_;
+	std::vector<void*> dialogs_;
 	bool loaded_{false};
 };
 

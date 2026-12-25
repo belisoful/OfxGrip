@@ -18,6 +18,7 @@
 #include <ofxgrip/core/InstanceChannel.hpp>
 #include <ofxgrip/core/Manifest.hpp>
 #include <ofxgrip/ofx/Suites.hpp>
+#include <ofxgrip/ofx/api/Names.hpp>
 
 #include <filesystem>
 #include <map>
@@ -43,10 +44,6 @@ const char* ofxParameterTypeFor(ParameterType type, const HostProfile& profile) 
     name in it, so an instance created where the list differs finds its family again. Introduced
     in OfxGrip 0.5.0. */
 std::string fontFamilyParameterName(std::string_view key);
-
-/*! Sanitizes a label for hosts whose plug-in cache writer escapes only quotes (Q-OFX-ANY-001).
-    Strict mode keeps printable ASCII except `<`, `>`, and `&`. */
-std::string sanitizeLabel(const std::string& text, bool strict);
 
 /*! Lowers the describe-time properties onto the effect descriptor. `overlayEntry` names the
     overlay interact's entry point, declared on the draw-suite interact where the host vends the
@@ -100,8 +97,5 @@ inline constexpr ParameterId kParameterIdLicensingMenu = 9997;
     `channel` is true. Introduced in OfxGrip 0.5.0. */
 inline constexpr const char* kChannelParameterKey = kChannelNudgeParameterKey;
 inline constexpr ParameterId kParameterIdChannel = 9991;
-
-/*! The OpenFX name of the hidden instance-state parameter. */
-inline constexpr const char* kInstanceStateParameterKey = "ofxgrip_state";
 
 OFXGRIP_NAMESPACE_END

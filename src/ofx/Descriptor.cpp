@@ -358,25 +358,6 @@ const char* ofxParameterTypeFor(ParameterType type, const HostProfile& profile) 
 	}
 }
 
-std::string sanitizeLabel(const std::string& text, bool strict)
-{
-	std::string out;
-	out.reserve(text.size());
-	for (char ch : text) {
-		const unsigned char c = static_cast<unsigned char>(ch);
-		if (c == '<' || c == '>' || c == '&') {
-			out.push_back(' ');
-		} else if (c < 0x20) {
-			out.push_back(' ');
-		} else if (strict && c >= 0x7F) {
-			out.push_back('?');
-		} else {
-			out.push_back(static_cast<char>(c));
-		}
-	}
-	return out;
-}
-
 std::vector<ParameterSpec> frameworkParameters(const EffectManifest& manifest, bool debugAllowed)
 {
 	std::vector<ParameterSpec> out;

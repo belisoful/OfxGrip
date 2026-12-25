@@ -11,6 +11,7 @@
 
 #include "ofx-native-v1.5_aces-v1.3_ocio-v2.3.h"
 #include "ofxColour.h"
+#include "ofxDialog.h"
 #include "ofxDrawSuite.h"
 #include "ofxGPURender.h"
 #include "ofxInteract.h"
@@ -18,6 +19,7 @@
 #include "ofxMemory.h"
 #include "ofxMessage.h"
 #include "ofxMultiThread.h"
+#include "ofxParametricParam.h"
 #include "ofxProgress.h"
 #include "ofxTimeLine.h"
 
@@ -750,6 +752,24 @@ struct HostSuites {
 		return kOfxStatOK;
 	}
 
+	/*! The dialog suite names no host, so the request goes to the one that vended it last. */
+	static std::atomic<MiniHost*>& dialogHost()
+	{
+		static std::atomic<MiniHost*> host{nullptr};
+		return host;
+	}
+	static OfxStatus requestDialog(void* userData)
+	{
+		MiniHost* host = dialogHost().load();
+		if (host == nullptr) {
+			return kOfxStatFailed;
+		}
+		std::lock_guard<std::mutex> lock(host->logMutex_);
+		host->dialogs_.push_back(userData);
+		return kOfxStatOK;
+	}
+	static OfxStatus notifyRedrawPending() { return kOfxStatOK; }
+
 	static const void* fetchSuite(OfxPropertySetHandle hostProps, const char* suiteName, int suiteVersion)
 	{
 		MiniHost* host = hostFor(hostProps);
@@ -807,6 +827,14 @@ struct HostSuites {
 			static const OfxInteractSuiteV1 s = {&interactSwapBuffers, &interactRedraw, &interactGetPropertySet};
 			return &s;
 		}
+		if (name == kOfxParametricParameterSuite && suiteVersion == 1 && host->options().supportsParametric) {
+			return ParamSet::parametricSuite();
+		}
+		if (name == kOfxDialogSuite && suiteVersion == 1 && host->options().dialogSuite) {
+			static const OfxDialogSuiteV1 s = {&requestDialog, &notifyRedrawPending};
+			dialogHost() = host;
+			return &s;
+		}
 		if (name == "NukeOfxCameraSuite" && suiteVersion == 1 && host->options().cameraSuite) {
 			// The adapter only probes the suite, so a block of null function pointers stands in.
 			static const void* const standIn[8] = {};
@@ -847,6 +875,7 @@ HostOptions HostOptions::resolve21()
 	o.contexts = {"OfxImageEffectContextFilter", "OfxImageEffectContextGeneral", "OfxImageEffectContextGenerator", "OfxImageEffectContextTransition"};
 	o.components = {"OfxImageComponentRGBA", "OfxImageComponentAlpha"};
 	o.depths = {"OfxBitDepthByte", "OfxBitDepthShort", "OfxBitDepthFloat"};
+	o.colorPageDropsCreationWrites = true;
 	// Live scan of 21.1.1 free on 2026-10-14: parametric, OpenGL render, progress V2, and dialog
 	// are absent; interact and the OFX 1.5 draw suite are present; Metal render is "true" on
 	// macOS; the native-origin property is missing.
@@ -929,6 +958,8 @@ MiniHost::~MiniHost()
 	if (loaded_) {
 		unload();
 	}
+	MiniHost* self = this;
+	HostSuites::dialogHost().compare_exchange_strong(self, nullptr);
 	std::lock_guard<std::mutex> lock(hostTableMutex());
 	hostTable().erase(&hostProps_);
 }
@@ -1082,6 +1113,25 @@ OfxStatus MiniHost::unload()
 	}
 	const OfxStatus status = dispatch(kOfxActionUnload, nullptr, nullptr, nullptr);
 	loaded_ = false;
+	return status;
+}
+
+OfxStatus MiniHost::sendDialog(void* userData)
+{
+	return dispatch(kOfxActionDialog, userData, nullptr, nullptr);
+}
+
+OfxStatus MiniHost::runDialogs()
+{
+	std::vector<void*> waiting;
+	{
+		std::lock_guard<std::mutex> lock(logMutex_);
+		waiting.swap(dialogs_);
+	}
+	OfxStatus status = kOfxStatReplyDefault;
+	for (void* userData : waiting) {
+		status = sendDialog(userData);
+	}
 	return status;
 }
 
@@ -1272,7 +1322,25 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 		// Resolve states the page on the instance and passes the action no arguments.
 		instance->object_->props().setString("OfxImageEffectPropResolvePage", resolvePage);
 	}
+	std::map<Param*, std::string> texts;
+	if (options_.colorPageDropsCreationWrites && resolvePage == "Color") {
+		for (const auto& param : instance->object_->params().params()) {
+			if (param->isString()) {
+				texts[param.get()] = param->stringValueAt(0);
+			}
+		}
+	}
 	const OfxStatus status = instance->dispatch(kOfxActionCreateInstance, nullptr, nullptr);
+	if (!texts.empty()) {
+		for (const auto& [param, text] : texts) {
+			param->setStringValue(text);
+		}
+		// Not measured on Resolve: the property is assumed to be lost with the strings, the harder
+		// case for a plug-in.
+		if (!options_.noNeedsSyncing) {
+			instance->object_->params().props().setInt(kOfxPropParamSetNeedsSyncing, 0);
+		}
+	}
 	if (status != kOfxStatOK && status != kOfxStatReplyDefault) {
 		instance->object_->instance = nullptr;
 		return nullptr;
@@ -1309,6 +1377,11 @@ Instance::Instance(MiniHost& host, std::unique_ptr<EffectObject> object, std::st
 
 Instance::~Instance()
 {
+	if (interact_ && host_.options().destroysEffectBeforeOverlay && object_ && object_->instance != nullptr) {
+		dispatch(kOfxActionDestroyInstance, nullptr, nullptr);
+		object_->instance = nullptr;
+		overlayDraw();
+	}
 	if (interact_ && host_.overlayEntry_ != nullptr) {
 		// The interact instance goes before the effect instance it belongs to.
 		host_.logAction("interact:destroyInstance");
@@ -1515,6 +1588,53 @@ OfxStatus Instance::endInstanceEdit()
 {
 	const OfxStatus s = dispatch(kOfxActionEndInstanceEdit, nullptr, nullptr);
 	return s == kOfxStatReplyDefault ? kOfxStatOK : s;
+}
+
+OfxStatus Instance::openGLContextAttached()
+{
+	return dispatch(kOfxActionOpenGLContextAttached, nullptr, nullptr);
+}
+
+OfxStatus Instance::openGLContextDetached()
+{
+	return dispatch(kOfxActionOpenGLContextDetached, nullptr, nullptr);
+}
+
+OfxStatus Instance::renderInOpenGL(const RenderRequest& request)
+{
+	const RectI window = request.window.empty() ? RectI{0, 0, project_.width, project_.height} : request.window;
+	PropSet in;
+	in.setDouble(kOfxPropTime, request.time);
+	in.setDoubles(kOfxImageEffectPropRenderScale, {request.renderScale.x, request.renderScale.y});
+	in.setInts(kOfxImageEffectPropRenderWindow, {window.x1, window.y1, window.x2, window.y2});
+	in.setString(kOfxImageEffectPropFieldToRender, fieldName(request.field));
+	in.setInt(kOfxImageEffectPropOpenGLEnabled, 1);
+	return dispatch(kOfxImageEffectActionRender, &in, nullptr);
+}
+
+OfxStatus Instance::timeDomain(FrameRange& out)
+{
+	PropSet outArgs;
+	outArgs.setDoubles(kOfxImageEffectPropFrameRange, {out.first, out.last});
+	const OfxStatus status = dispatch(kOfxImageEffectActionGetTimeDomain, nullptr, &outArgs);
+	const std::vector<double> range = outArgs.getDoubles(kOfxImageEffectPropFrameRange);
+	if (status == kOfxStatOK && range.size() == 2) {
+		out = {range[0], range[1]};
+	}
+	return status;
+}
+
+OfxStatus Instance::outputColourspace(const std::vector<std::string>& preferred, std::string& out)
+{
+	PropSet in;
+	in.setStrings(kOfxImageClipPropPreferredColourspaces, preferred);
+	PropSet outArgs;
+	outArgs.setString(kOfxImageClipPropColourspace, out);
+	const OfxStatus status = dispatch(kOfxImageEffectActionGetOutputColourspace, &in, &outArgs);
+	if (status == kOfxStatOK) {
+		out = outArgs.getString(kOfxImageClipPropColourspace, out);
+	}
+	return status;
 }
 
 Param* Instance::param(const std::string& name) const

@@ -8,7 +8,8 @@
 	Introduced in OfxGrip 0.1.0. Doubles interpolate linearly between keyframes; integers,
 	booleans, choices, and strings hold until the next keyframe. A custom parameter between two
 	keyframes asks the plug-in's interpolation callback (0.5.0). A parameter whose descriptor
-	says it does not animate keeps a single value.
+	says it does not animate keeps a single value. A parametric parameter holds control points
+	that do not animate, joined by straight lines (0.5.0).
 */
 #pragma once
 
@@ -16,6 +17,7 @@
 #include <ofxgrip/minihost/PropertySetImpl.hpp>
 
 #include "ofxParam.h"
+#include "ofxParametricParam.h"
 
 #include <map>
 #include <functional>
@@ -40,6 +42,9 @@ public:
 	int dimensions() const noexcept;
 	bool isInteger() const noexcept;
 	bool isString() const noexcept;
+	/*! Bytes are held as text, so `stringValueAt` and `setStringValue` read and write them. */
+	bool isBytes() const noexcept;
+	bool isParametric() const noexcept;
 	bool animates() const;
 
 	/*! Copies the descriptor's properties and default into a fresh instance parameter. */
@@ -55,6 +60,13 @@ public:
 	std::vector<Time> keyTimes() const;
 	void deleteKey(Time time);
 	void deleteAllKeys();
+
+	/*! The control points of one curve of a parametric parameter, ordered by position. A curve
+	    has no animation here, and a curve without points is the identity. */
+	std::vector<Point2D> curve(int index) const;
+	void setCurve(int index, std::vector<Point2D> points);
+	int curveCount() const;
+	double curveValueAt(int index, double position) const;
 
 	/*! The set that owns this parameter. */
 	ParamSet* owner() const noexcept { return owner_; }
@@ -73,6 +85,7 @@ private:
 	std::string text_;
 	std::map<Time, std::vector<double>> numericKeys_;
 	std::map<Time, std::string> textKeys_;
+	std::map<int, std::vector<Point2D>> curves_;
 };
 
 /*! A parameter set, descriptor or instance. */
@@ -95,6 +108,7 @@ public:
 
 	/*! The suite. `paramCopy` honors the `copyIsNoOp` switch to imitate Q-RESOLVE-006. */
 	static const OfxParameterSuiteV1* suite() noexcept;
+	static const OfxParametricParameterSuiteV1* parametricSuite() noexcept;
 	static bool copyIsNoOp;
 
 private:

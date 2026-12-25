@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/minihost/ParamImpl.hpp>
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstring>
 
@@ -20,7 +21,7 @@ Param::Param(std::string name, std::string type) : name_(std::move(name)), type_
 	props_.setInt(kOfxParamPropPersistant, 1);
 	props_.setInt(kOfxParamPropEvaluateOnChange, 1);
 	props_.setInt(kOfxParamPropCanUndo, 1);
-	props_.setInt(kOfxParamPropAnimates, isString() || type_ == kOfxParamTypeBoolean || type_ == kOfxParamTypeChoice || type_ == kOfxParamTypeGroup || type_ == kOfxParamTypePage || type_ == kOfxParamTypePushButton ? 0 : 1);
+	props_.setInt(kOfxParamPropAnimates, isString() || isBytes() || isParametric() || type_ == kOfxParamTypeBoolean || type_ == kOfxParamTypeChoice || type_ == kOfxParamTypeGroup || type_ == kOfxParamTypePage || type_ == kOfxParamTypePushButton ? 0 : 1);
 	props_.setInt(kOfxParamPropIsAnimating, 0);
 	props_.setInt(kOfxParamPropIsAutoKeying, 0);
 	numeric_.assign(static_cast<std::size_t>(dimensions()), 0.0);
@@ -53,6 +54,16 @@ bool Param::isString() const noexcept
 	return type_ == kOfxParamTypeString || type_ == kOfxParamTypeCustom || type_ == kOfxParamTypeStrChoice;
 }
 
+bool Param::isBytes() const noexcept
+{
+	return type_ == kOfxParamTypeBytes;
+}
+
+bool Param::isParametric() const noexcept
+{
+	return type_ == kOfxParamTypeParametric;
+}
+
 bool Param::animates() const
 {
 	return props_.getInt(kOfxParamPropAnimates, 0) != 0;
@@ -65,6 +76,13 @@ std::unique_ptr<Param> Param::instantiate() const
 	out->props_.setString(kOfxPropType, kOfxTypeParameterInstance);
 	if (isString()) {
 		out->text_ = props_.getString(kOfxParamPropDefault, "");
+	} else if (isBytes()) {
+		if (const auto* bytes = static_cast<const OfxBytes*>(props_.getPointer(kOfxParamPropDefault)); bytes != nullptr && bytes->data != nullptr) {
+			out->text_.assign(reinterpret_cast<const char*>(bytes->data), bytes->length);
+		}
+	} else if (isParametric()) {
+		std::lock_guard<std::mutex> lock(mutex_);
+		out->curves_ = curves_;
 	} else {
 		std::vector<double> def = props_.getDoubles(kOfxParamPropDefault);
 		def.resize(static_cast<std::size_t>(dimensions()), 0.0);
@@ -213,6 +231,42 @@ void Param::deleteAllKeys()
 	textKeys_.clear();
 }
 
+std::vector<Point2D> Param::curve(int index) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	const auto it = curves_.find(index);
+	return it == curves_.end() ? std::vector<Point2D>() : it->second;
+}
+
+void Param::setCurve(int index, std::vector<Point2D> points)
+{
+	std::stable_sort(points.begin(), points.end(), [](const Point2D& a, const Point2D& b) { return a.x < b.x; });
+	std::lock_guard<std::mutex> lock(mutex_);
+	curves_[index] = std::move(points);
+}
+
+int Param::curveCount() const
+{
+	return props_.getInt(kOfxParamPropParametricDimension, 1);
+}
+
+double Param::curveValueAt(int index, double position) const
+{
+	const std::vector<Point2D> points = curve(index);
+	if (points.empty()) {
+		return position;
+	}
+	const auto upper = std::upper_bound(points.begin(), points.end(), position, [](double x, const Point2D& p) { return x < p.x; });
+	if (upper == points.begin()) {
+		return points.front().y;
+	}
+	const Point2D& a = *std::prev(upper);
+	if (upper == points.end()) {
+		return a.y;
+	}
+	return a.y + (upper->y - a.y) * (position - a.x) / (upper->x - a.x);
+}
+
 Param* ParamSet::define(const std::string& type, const std::string& name)
 {
 	if (find(name) != nullptr) {
@@ -293,6 +347,13 @@ struct ParamSuite {
 	}
 	static OfxStatus readInto(Param* p, Time time, va_list& args)
 	{
+		if (p->isBytes()) {
+			OfxBytes* out = va_arg(args, OfxBytes*);
+			static thread_local std::string scratch;
+			scratch = p->stringValueAt(time);
+			*out = {reinterpret_cast<const unsigned char*>(scratch.data()), scratch.size()};
+			return kOfxStatOK;
+		}
 		if (p->isString()) {
 			char** out = va_arg(args, char**);
 			// The pointer must stay valid until the next write; the Param keeps the string.
@@ -339,10 +400,60 @@ struct ParamSuite {
 		va_end(args);
 		return st;
 	}
-	static OfxStatus paramGetDerivative(OfxParamHandle, OfxTime, ...) { return kOfxStatErrUnsupported; }
-	static OfxStatus paramGetIntegral(OfxParamHandle, OfxTime, OfxTime, ...) { return kOfxStatErrUnsupported; }
+	static bool isContinuous(const Param* p) { return p != nullptr && p->dimensions() > 0 && !p->isInteger(); }
+	static OfxStatus paramGetDerivative(OfxParamHandle param, OfxTime time, ...)
+	{
+		Param* p = Param::from(param);
+		if (!isContinuous(p)) {
+			return kOfxStatErrUnsupported;
+		}
+		constexpr double kStep = 1e-4;
+		const std::vector<double> before = p->numericValueAt(time - kStep);
+		const std::vector<double> after = p->numericValueAt(time + kStep);
+		va_list args;
+		va_start(args, time);
+		for (std::size_t i = 0; i < after.size(); ++i) {
+			*va_arg(args, double*) = (after[i] - before[i]) / (2 * kStep);
+		}
+		va_end(args);
+		return kOfxStatOK;
+	}
+	static OfxStatus paramGetIntegral(OfxParamHandle param, OfxTime time1, OfxTime time2, ...)
+	{
+		Param* p = Param::from(param);
+		if (!isContinuous(p)) {
+			return kOfxStatErrUnsupported;
+		}
+		// The value is linear between keyframes, so the trapezoids between them are exact.
+		std::vector<Time> times{time1, time2};
+		for (Time key : p->keyTimes()) {
+			if (key > time1 && key < time2) {
+				times.insert(times.end() - 1, key);
+			}
+		}
+		std::vector<double> sum(static_cast<std::size_t>(p->dimensions()), 0.0);
+		for (std::size_t t = 0; t + 1 < times.size(); ++t) {
+			const std::vector<double> a = p->numericValueAt(times[t]);
+			const std::vector<double> b = p->numericValueAt(times[t + 1]);
+			for (std::size_t i = 0; i < sum.size(); ++i) {
+				sum[i] += (a[i] + b[i]) * 0.5 * (times[t + 1] - times[t]);
+			}
+		}
+		va_list args;
+		va_start(args, time2);
+		for (double value : sum) {
+			*va_arg(args, double*) = value;
+		}
+		va_end(args);
+		return kOfxStatOK;
+	}
 	static OfxStatus writeFrom(Param* p, bool timed, Time time, va_list& args)
 	{
+		if (p->isBytes()) {
+			const OfxBytes* bytes = va_arg(args, const OfxBytes*);
+			p->setStringValue(bytes != nullptr && bytes->data != nullptr ? std::string(reinterpret_cast<const char*>(bytes->data), bytes->length) : std::string());
+			return kOfxStatOK;
+		}
 		if (p->isString()) {
 			const char* s = va_arg(args, const char*);
 			if (timed) {
@@ -472,7 +583,7 @@ struct ParamSuite {
 		}
 		Param* dst = Param::from(to);
 		Param* src = Param::from(from);
-		if (src->isString()) {
+		if (src->isString() || src->isBytes()) {
 			dst->setStringValue(src->stringValueAt(0.0));
 		} else {
 			dst->setNumericValue(src->numericValueAt(0.0));
@@ -503,7 +614,106 @@ struct ParamSuite {
 	}
 };
 
+struct ParametricSuite {
+	/*! The parameter when the handle and the curve are valid. */
+	static OfxStatus find(OfxParamHandle handle, int curve, Param*& out)
+	{
+		out = Param::from(handle);
+		if (out == nullptr || !out->isParametric()) {
+			return kOfxStatErrBadHandle;
+		}
+		return curve < 0 || curve >= out->curveCount() ? kOfxStatErrBadIndex : kOfxStatOK;
+	}
+	static OfxStatus getValue(OfxParamHandle handle, int curve, OfxTime, double position, double* value)
+	{
+		Param* p = nullptr;
+		if (const OfxStatus status = find(handle, curve, p); status != kOfxStatOK) {
+			return status;
+		}
+		*value = p->curveValueAt(curve, position);
+		return kOfxStatOK;
+	}
+	static OfxStatus getNControlPoints(OfxParamHandle handle, int curve, double, int* count)
+	{
+		Param* p = nullptr;
+		if (const OfxStatus status = find(handle, curve, p); status != kOfxStatOK) {
+			return status;
+		}
+		*count = static_cast<int>(p->curve(curve).size());
+		return kOfxStatOK;
+	}
+	/*! Finds one control point and hands it with the whole curve to `edit`. */
+	template <typename Edit>
+	static OfxStatus withPoint(OfxParamHandle handle, int curve, int index, const Edit& edit)
+	{
+		Param* p = nullptr;
+		if (const OfxStatus status = find(handle, curve, p); status != kOfxStatOK) {
+			return status;
+		}
+		std::vector<Point2D> points = p->curve(curve);
+		if (index < 0 || index >= static_cast<int>(points.size())) {
+			return kOfxStatErrUnknown;
+		}
+		if (edit(points, points.begin() + index)) {
+			p->setCurve(curve, std::move(points));
+		}
+		return kOfxStatOK;
+	}
+	static OfxStatus getNthControlPoint(OfxParamHandle handle, int curve, double, int index, double* key, double* value)
+	{
+		return withPoint(handle, curve, index, [&](std::vector<Point2D>&, auto point) {
+			*key = point->x;
+			*value = point->y;
+			return false;
+		});
+	}
+	static OfxStatus setNthControlPoint(OfxParamHandle handle, int curve, double, int index, double key, double value, bool)
+	{
+		return withPoint(handle, curve, index, [&](std::vector<Point2D>&, auto point) {
+			*point = {key, value};
+			return true;
+		});
+	}
+	static OfxStatus addControlPoint(OfxParamHandle handle, int curve, double, double key, double value, bool)
+	{
+		Param* p = nullptr;
+		if (const OfxStatus status = find(handle, curve, p); status != kOfxStatOK) {
+			return status;
+		}
+		std::vector<Point2D> points = p->curve(curve);
+		std::erase_if(points, [key](const Point2D& point) { return !(point.x < key) && !(key < point.x); });
+		points.push_back({key, value});
+		p->setCurve(curve, std::move(points));
+		return kOfxStatOK;
+	}
+	static OfxStatus deleteControlPoint(OfxParamHandle handle, int curve, int index)
+	{
+		return withPoint(handle, curve, index, [&](std::vector<Point2D>& points, auto point) {
+			points.erase(point);
+			return true;
+		});
+	}
+	static OfxStatus deleteAllControlPoints(OfxParamHandle handle, int curve)
+	{
+		Param* p = nullptr;
+		if (const OfxStatus status = find(handle, curve, p); status != kOfxStatOK) {
+			return status;
+		}
+		p->setCurve(curve, {});
+		return kOfxStatOK;
+	}
+};
+
 }  // namespace
+
+const OfxParametricParameterSuiteV1* ParamSet::parametricSuite() noexcept
+{
+	static const OfxParametricParameterSuiteV1 s = {
+	    &ParametricSuite::getValue, &ParametricSuite::getNControlPoints, &ParametricSuite::getNthControlPoint, &ParametricSuite::setNthControlPoint,
+	    &ParametricSuite::addControlPoint, &ParametricSuite::deleteControlPoint, &ParametricSuite::deleteAllControlPoints,
+	};
+	return &s;
+}
 
 const OfxParameterSuiteV1* ParamSet::suite() noexcept
 {

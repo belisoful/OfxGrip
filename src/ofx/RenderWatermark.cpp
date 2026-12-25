@@ -14,7 +14,7 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
-Error applyRenderWatermark(RenderContext& context, const WatermarkConfiguration& configuration)
+Error applyRenderWatermark(RenderFrame& context, const WatermarkConfiguration& configuration)
 {
 	if (configuration.text.empty()) {
 		return Error::none();

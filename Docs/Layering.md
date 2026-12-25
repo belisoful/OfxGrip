@@ -1,8 +1,8 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-the automated half of step 1, step 2, and step 3 are done. The Resolve recording of step 1 waits until
-before step 5a. The tools and the stores are separate libraries. Their files keep their old paths
+the automated half of step 1, step 2, and step 3 are done. Step 4 is built and runs in the mini host.
+Its run in Resolve is open. The Resolve recording of step 1 waits until before step 5a. The tools and the stores are separate libraries. Their files keep their old paths
 until step 5c. `Docs/Architecture.md` describes the code as it is today.
 
 ## 1. Purpose
@@ -144,8 +144,8 @@ feature is still seen on the bus.
 - Graphics context: OpenGL attached and detached.
 - Resolve's dialog action reaches the effect through the `resolve` module.
 
-**Render.** `RenderContext` and the immutable snapshot stay native, with render scale, tiles, and
-field handled there. D-002 and D-003 apply to every effect. The dispatcher applies the license
+**Render.** `RenderFrame` and the immutable snapshot are native, with render scale, tiles, and field
+handled there. `RenderContext` is the adapter's type over a `RenderFrame`. D-002 and D-003 apply to every effect. The dispatcher applies the license
 watermark after `render()`.
 
 **State.** The hidden `ofxgrip_state` parameter and its keyed blobs stay native.
@@ -213,18 +213,21 @@ interchange format and no companion process, so the material is per host.
 
 ### 3.6 Shape for an author
 
-The names below illustrate the target. They are not final.
+The base class and the descriptors exist. `MaskMix` and the archetypes come in step 6.
 
 ```cpp
-class Soften final : public ofxgrip::Filter {
+class Soften final : public ofxgrip::ImageEffect {
 	void describe(EffectDescriptor& effect) override;            // label, grouping, depths, GPU paths
-	void describe(ContextDescriptor& context) override
+	void describeInContext(ContextDescriptor& context) override
 	{
 		radius_ = context.params().addDouble("radius").label("Radius").range(0, 100);
-		mask_ = context.add<MaskMix>();
+		mask_ = &context.add<MaskMix>();
 	}
-	Error regionOfDefinition(const RegionArgs& args, RectD& region) override;
-	Error render(RenderContext& context) override;
+	std::optional<RectD> regionOfDefinition(const RegionArgs& args, const RenderSnapshot& snapshot) override;
+	Error render(RenderFrame& frame) override;
+
+	DoubleParam radius_;
+	MaskMix* mask_{nullptr};
 };
 ```
 
@@ -399,6 +402,23 @@ Each step ends with the Full Check and leaves every sample working.
 | 5c | Rebase `Effect` as the FxGrip adapter, move the headers, and remove the old dispatcher | The baseline matches, the Resolve project loads, and the include check covers every layer |
 | 6 | Add the blocks and archetypes, `MaskMix` first, then the Nuke and Natron modules | One sample per archetype |
 | 7 | Add the AEGrip adapter | AEGrip 0.1 has a public API, and one AEGrip example runs on OpenFX |
+
+Step 4 built the layer as section 3 describes. The code settled these points:
+
+- A class that derives from `ImageEffect` declares its parameters in `describeInContext` and keeps the
+  returned handles as members. The framework runs the same function on each new instance to fill
+  them, and an instance whose declaration differs from the description fails to create.
+- An effect describes itself on short-lived objects of its own class. `EffectDescriptor` is a plain
+  structure.
+- A hook that keeps the host's default returns an empty optional. An error in such a hook is thrown
+  as an `OfxGripException`.
+- `render` takes a `RenderFrame`. An OpenGL render gets a frame without images.
+- A parameter that the host lacks (`StrChoice`, `Bytes`, `Parametric`) is left out and reads as its
+  default. A curve reaches the snapshot as samples.
+- `ParamObserver` covers the reads and writes of values. The other calls the FxGrip adapter reports
+  (label, flag, option, range) come with step 5a.
+- `resolve` is the only host module. `requestDialog` is in `ofx/effect`, because the dialog suite is
+  part of OpenFX. No live host has run it.
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's
 manifest declares one clip list for every context, so a clip marked as required is made optional

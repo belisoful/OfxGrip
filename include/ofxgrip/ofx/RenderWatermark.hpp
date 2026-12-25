@@ -14,12 +14,12 @@
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Watermark.hpp>
-#include <ofxgrip/ofx/Effect.hpp>
+#include <ofxgrip/ofx/effect/RenderFrame.hpp>
 
 OFXGRIP_NAMESPACE_BEGIN
 
-/*! Composites `configuration` over the render window of `context`'s output. The mark is placed
+/*! Composites `configuration` over the render window of `frame`'s output. The mark is placed
     on the whole frame (the output's region of definition), so tiles of one frame line up. */
-Error applyRenderWatermark(RenderContext& context, const WatermarkConfiguration& configuration);
+Error applyRenderWatermark(RenderFrame& frame, const WatermarkConfiguration& configuration);
 
 OFXGRIP_NAMESPACE_END

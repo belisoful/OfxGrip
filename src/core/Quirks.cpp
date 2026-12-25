@@ -66,6 +66,7 @@ std::vector<QuirkInfo> makeRegistry()
 		{Quirk::InstanceChangedInsideParamSet, "Q-RESOLVE-039", "InstanceChangedInsideParamSet", "parameters", {{kResolve, kOpen, kOpen}}},
 		{Quirk::ClipTimingIncomplete, "Q-RESOLVE-040", "ClipTimingIncomplete", "time/speed", {{kResolve, kOpen, kOpen}}},
 		{Quirk::ReducedPlaybackShrinksProject, "Q-RESOLVE-041", "ReducedPlaybackShrinksProject", "rendering/tiling", {{kResolve, kOpen, kOpen}}},
+		{Quirk::ColorPageLosesStateWrites, "Q-RESOLVE-042", "ColorPageLosesStateWrites", "parameters", {{kResolve, kOpen, kOpen}}},
 
 		{Quirk::LegacyCacheXmlEscaping, "Q-OFX-ANY-001", "LegacyCacheXmlEscaping", "registration/loading", {{kAny, kOpen, kOpen}}},
 		{Quirk::OptionalSuitesVary, "Q-OFX-ANY-002", "OptionalSuitesVary", "registration/loading", {{kAny, kOpen, kOpen}}},

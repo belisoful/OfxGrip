@@ -1869,6 +1869,39 @@ TEST(ReducedPlayback, TheSizeAtCreationIsInTheStateWithoutASync)
 	EXPECT_EQ(reopenedAtHalf(run, state).projectSize, (Point2D{200, 100}));
 }
 
+TEST(ReducedPlayback, TheSizeAtCreationSurvivesOnTheColorPage)
+{
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(200, 100), "Color");
+	ASSERT_NE(instance, nullptr);
+	EXPECT_EQ(stringValue(*instance, kInstanceStateParameterKey), "");
+	RectD rod;
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	const std::string state = savedState(*instance);
+	EXPECT_NE(state, "");
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	EXPECT_FALSE(instance->prepareToSave());
+	instance.reset();
+	EXPECT_EQ(reopenedAtHalf(run, state).projectSize, (Point2D{200, 100}));
+}
+
+TEST(ReducedPlayback, AStateTheHostEmptiedIsWrittenAgainOnTheColorPage)
+{
+	ProjectRun run(HostOptions::resolve21());
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(200, 100), "Color");
+	ASSERT_NE(instance, nullptr);
+	RectD rod;
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	const std::string state = savedState(*instance);
+	EXPECT_NE(state, "");
+	// An undo on another node does this on the Color page.
+	instance->setStringParam(kInstanceStateParameterKey, "");
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	EXPECT_EQ(savedState(*instance), state);
+	ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, rod), kOfxStatOK);
+	EXPECT_FALSE(instance->prepareToSave());
+}
+
 TEST(ReducedPlayback, TheHostIsAskedToSyncOnlyWhileStateWaits)
 {
 	ProjectRun run(HostOptions::resolve21());

@@ -1,0 +1,603 @@
+// SPDX-License-Identifier: MIT
+// Copyright © 2026 Belisoful
+#include <ofxgrip/ofx/effect/ParamSet.hpp>
+
+#include <ofxgrip/ofx/api/Properties.hpp>
+#include <ofxgrip/ofx/api/SuiteApi.hpp>
+#include <ofxgrip/ofx/effect/Lowering.hpp>
+
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+
+OFXGRIP_NAMESPACE_BEGIN
+
+namespace {
+
+/*! Calls a suite function with one argument per dimension: `call(a)` to `call(a, b, c, d)`. */
+template <typename T, typename Call>
+Error perDimension(std::array<T, 4>& v, int dimensions, const Call& call)
+{
+	switch (dimensions) {
+	case 1: return call(v[0]);
+	case 2: return call(v[0], v[1]);
+	case 3: return call(v[0], v[1], v[2]);
+	default: return call(v[0], v[1], v[2], v[3]);
+	}
+}
+
+int whole(double value) noexcept
+{
+	return static_cast<int>(std::lround(std::clamp(value, static_cast<double>(INT_MIN), static_cast<double>(INT_MAX))));
+}
+
+/*! The value of a declared type from its numbers. */
+Value valueOf(ParamType type, const std::array<double, 4>& v)
+{
+	switch (type) {
+	case ParamType::Double: return Value(v[0]);
+	case ParamType::Integer:
+	case ParamType::Choice: return Value(whole(v[0]));
+	case ParamType::Boolean: return Value(v[0] != 0.0);
+	case ParamType::Double2D: return Value(Point2D{v[0], v[1]});
+	case ParamType::Integer2D: return Value(Point2D{std::round(v[0]), std::round(v[1])});
+	case ParamType::Double3D: return Value(Point3D{v[0], v[1], v[2]});
+	case ParamType::Integer3D: return Value(Point3D{std::round(v[0]), std::round(v[1]), std::round(v[2])});
+	case ParamType::RGB: return Value(RGB{v[0], v[1], v[2]});
+	case ParamType::RGBA: return Value(RGBA{v[0], v[1], v[2], v[3]});
+	default: return Value();
+	}
+}
+
+/*! The declared default as the value a read gives. */
+Value declaredDefault(const ParamDeclaration& d)
+{
+	if (paramDimensions(d.type) > 0) {
+		std::array<double, 4> numbers{0, 0, 0, d.defaultValue.empty() ? 1.0 : 0.0};
+		const std::vector<double> given = detail::valueNumbers(d.defaultValue);
+		std::copy_n(given.begin(), std::min<std::size_t>(given.size(), 4), numbers.begin());
+		return valueOf(d.type, numbers);
+	}
+	if (!d.defaultValue.empty()) {
+		return d.defaultValue;
+	}
+	if (d.type == ParamType::Blob) {
+		return Value(Bytes{});
+	}
+	return Value(d.type == ParamType::StrChoice && !d.options.empty() ? d.options.front().value : std::string());
+}
+
+double declaredCurve(const ParamDeclaration& d, int curve, double position)
+{
+	const auto index = static_cast<std::size_t>(curve);
+	if (index >= d.curvePoints.size() || d.curvePoints[index].empty()) {
+		return position;
+	}
+	std::vector<Point2D> points = d.curvePoints[index];
+	std::sort(points.begin(), points.end(), [](const Point2D& a, const Point2D& b) { return a.x < b.x; });
+	if (position <= points.front().x) {
+		return points.front().y;
+	}
+	for (std::size_t i = 1; i < points.size(); ++i) {
+		if (position <= points[i].x) {
+			const double span = points[i].x - points[i - 1].x;
+			const double t = span > 0.0 ? (position - points[i - 1].x) / span : 1.0;
+			return points[i - 1].y * (1.0 - t) + points[i].y * t;
+		}
+	}
+	return points.back().y;
+}
+
+}  // namespace
+
+ParamSet::ParamSet(HostInstance& host, const std::deque<ParamDeclaration>& declarations) : host_(host)
+{
+	for (const ParamDeclaration& declaration : declarations) {
+		Entry& entry = entries_.emplace_back();
+		entry.declaration = declaration;
+		if (const std::optional<ParamType> type = hostParamType(declaration.type, host.profile())) {
+			entry.hostType = *type;
+			entry.handle = host.findParameter(declaration.name, &entry.properties);
+		}
+		byId_[declaration.id] = &entry;
+		byName_[declaration.name] = &entry;
+	}
+}
+
+const ParamSet::Entry* ParamSet::find(ParameterId id) const noexcept
+{
+	const auto it = byId_.find(id);
+	return it == byId_.end() ? nullptr : it->second;
+}
+
+const ParamDeclaration* ParamSet::declaration(ParameterId id) const noexcept
+{
+	const Entry* entry = find(id);
+	return entry == nullptr ? nullptr : &entry->declaration;
+}
+
+const ParamDeclaration* ParamSet::declaration(std::string_view name) const noexcept
+{
+	const auto it = byName_.find(name);
+	return it == byName_.end() ? nullptr : &it->second->declaration;
+}
+
+std::vector<const ParamDeclaration*> ParamSet::declarations() const
+{
+	std::vector<const ParamDeclaration*> out;
+	for (const Entry& entry : entries_) {
+		out.push_back(&entry.declaration);
+	}
+	return out;
+}
+
+bool ParamSet::exists(const ParamHandle& param) const noexcept
+{
+	return raw(param) != nullptr;
+}
+
+OfxParamHandle ParamSet::raw(const ParamHandle& param) const noexcept
+{
+	const Entry* entry = find(param.id);
+	return entry == nullptr ? nullptr : entry->handle;
+}
+
+PropertySet ParamSet::properties(const ParamHandle& param) const
+{
+	const Entry* entry = find(param.id);
+	return entry == nullptr ? PropertySet() : entry->properties;
+}
+
+Error ParamSet::present(ParameterId id, const Entry*& out) const
+{
+	out = find(id);
+	if (out == nullptr) {
+		return Error::make(ErrorCode::NotFound, "The effect declares no such parameter").with("parameter", std::to_string(id));
+	}
+	if (out->handle == nullptr) {
+		return Error::make(ErrorCode::Unsupported, "The host does not have this parameter").with("parameter", out->declaration.name);
+	}
+	return Error::none();
+}
+
+Error ParamSet::writable(ParameterId id, const Entry*& out) const
+{
+	if (Error e = present(id, out)) {
+		return e;
+	}
+	if (!host_.canWrite()) {
+		return Error::make(ErrorCode::WrongPhase, "Parameter writes are not allowed in this phase").with("phase", std::string(toString(HostInstance::threadPhase()))).with("parameter", out->declaration.name);
+	}
+	return Error::none();
+}
+
+Error ParamSet::fetch(const Entry& entry, std::optional<Time> time, Value& out) const
+{
+	const ParameterApiV1 api(host_.suites());
+	const auto get = [&](auto*... values) { return time ? api.getAt(entry.handle, *time, values...) : api.get(entry.handle, values...); };
+	if (const int dimensions = paramDimensions(entry.hostType); dimensions > 0) {
+		std::array<double, 4> numbers{};
+		if (paramIsInteger(entry.hostType)) {
+			std::array<int, 4> integers{};
+			if (Error e = perDimension(integers, dimensions, [&](auto&... v) { return get(&v...); })) {
+				return e;
+			}
+			std::copy(integers.begin(), integers.end(), numbers.begin());
+		} else if (Error e = perDimension(numbers, dimensions, [&](auto&... v) { return get(&v...); })) {
+			return e;
+		}
+		out = valueOf(entry.declaration.type, numbers);
+		return Error::none();
+	}
+	switch (entry.hostType) {
+	case ParamType::String:
+	case ParamType::StrChoice:
+	case ParamType::Custom: {
+		char* text = nullptr;
+		if (Error e = get(&text)) {
+			return e;
+		}
+		out = Value(std::string(text != nullptr ? text : ""));
+		return Error::none();
+	}
+	case ParamType::Blob: {
+		OfxBytes bytes{nullptr, 0};
+		if (Error e = get(&bytes)) {
+			return e;
+		}
+		out = Value(bytes.data != nullptr ? Bytes(bytes.data, bytes.data + bytes.length) : Bytes{});
+		return Error::none();
+	}
+	default:
+		return Error::make(ErrorCode::Unsupported, "The parameter has no value of its own");
+	}
+}
+
+Error ParamSet::store(const Entry& entry, std::optional<Time> time, const Value& value) const
+{
+	const ParameterApiV1 api(host_.suites());
+	const auto set = [&](auto... values) { return time ? api.setAt(entry.handle, *time, values...) : api.set(entry.handle, values...); };
+	const HostInstance::WriteScope writing(host_, entry.declaration.id);
+	if (const int dimensions = paramDimensions(entry.hostType); dimensions > 0) {
+		const std::vector<double> given = detail::valueNumbers(value);
+		if (given.size() != static_cast<std::size_t>(dimensions)) {
+			return Error::make(ErrorCode::Value, "The value does not fit the parameter's type").with("value", value.toString());
+		}
+		std::array<double, 4> numbers{};
+		std::copy(given.begin(), given.end(), numbers.begin());
+		if (paramIsInteger(entry.hostType)) {
+			std::array<int, 4> integers{};
+			std::transform(numbers.begin(), numbers.end(), integers.begin(), whole);
+			return perDimension(integers, dimensions, [&](auto&... v) { return set(v...); });
+		}
+		if (paramIsInteger(entry.declaration.type)) {
+			std::transform(numbers.begin(), numbers.end(), numbers.begin(), [](double v) { return std::round(v); });
+		}
+		return perDimension(numbers, dimensions, [&](auto&... v) { return set(v...); });
+	}
+	switch (entry.hostType) {
+	case ParamType::String:
+	case ParamType::StrChoice:
+	case ParamType::Custom: {
+		const std::string* text = value.tryAs<std::string>();
+		return text != nullptr ? set(text->c_str()) : Error::make(ErrorCode::Value, "The parameter takes text");
+	}
+	case ParamType::Blob: {
+		const Bytes* bytes = value.tryAs<Bytes>();
+		if (bytes == nullptr) {
+			return Error::make(ErrorCode::Value, "The parameter takes bytes");
+		}
+		const OfxBytes data{bytes->data(), bytes->size()};
+		return set(&data);
+	}
+	default:
+		return Error::make(ErrorCode::Unsupported, "The parameter has no value of its own");
+	}
+}
+
+Error ParamSet::read(ParameterId id, std::optional<Time> time, Value& out) const
+{
+	const Entry* entry = nullptr;
+	Error e = present(id, entry);
+	if (entry == nullptr) {
+		return e;
+	}
+	if (!paramHasValue(entry->declaration.type)) {
+		return Error::make(ErrorCode::Unsupported, "The parameter has no value of its own").with("parameter", entry->declaration.name);
+	}
+	if (!e) {
+		e = fetch(*entry, time, out);
+	}
+	if (e) {
+		out = declaredDefault(entry->declaration);
+		// An absent parameter reads as its default, which is no failure.
+		return entry->handle == nullptr ? Error::none() : e.with("parameter", entry->declaration.name);
+	}
+	for (ParamObserver* observer : observers_) {
+		observer->afterRead(entry->declaration, time, out);
+	}
+	return Error::none();
+}
+
+Error ParamSet::write(ParameterId id, std::optional<Time> time, Value value)
+{
+	const Entry* entry = nullptr;
+	if (Error e = writable(id, entry)) {
+		return e;
+	}
+	for (ParamObserver* observer : observers_) {
+		bool answered = false;
+		if (Error e = observer->beforeWrite(entry->declaration, time, value, answered)) {
+			return e;
+		}
+		if (answered) {
+			return Error::none();
+		}
+	}
+	const std::optional<Time> at = paramAnimates(entry->declaration, host_.profile()) ? time : std::nullopt;
+	if (Error e = store(*entry, at, value)) {
+		return e.with("parameter", entry->declaration.name);
+	}
+	for (ParamObserver* observer : observers_) {
+		observer->afterWrite(entry->declaration, at, value);
+	}
+	return Error::none();
+}
+
+Error ParamSet::derivative(const ParamHandle& param, Time time, std::vector<double>& out) const
+{
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	const int dimensions = paramDimensions(entry->hostType);
+	if (dimensions == 0 || paramIsInteger(entry->hostType)) {
+		return Error::make(ErrorCode::Unsupported, "Only a double or a color has a derivative").with("parameter", param.name);
+	}
+	std::array<double, 4> v{};
+	if (Error e = perDimension(v, dimensions, [&](auto&... n) { return ParameterApiV1(host_.suites()).derivative(entry->handle, time, &n...); })) {
+		return e;
+	}
+	out.assign(v.begin(), v.begin() + dimensions);
+	return Error::none();
+}
+
+Error ParamSet::integral(const ParamHandle& param, Time from, Time to, std::vector<double>& out) const
+{
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	const int dimensions = paramDimensions(entry->hostType);
+	if (dimensions == 0 || paramIsInteger(entry->hostType)) {
+		return Error::make(ErrorCode::Unsupported, "Only a double or a color has an integral").with("parameter", param.name);
+	}
+	std::array<double, 4> v{};
+	if (Error e = perDimension(v, dimensions, [&](auto&... n) { return ParameterApiV1(host_.suites()).integral(entry->handle, from, to, &n...); })) {
+		return e;
+	}
+	out.assign(v.begin(), v.begin() + dimensions);
+	return Error::none();
+}
+
+Error ParamSet::keyCount(const ParamHandle& param, unsigned& out) const
+{
+	out = 0;
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	return ParameterApiV1(host_.suites()).keyCount(entry->handle, out);
+}
+
+Error ParamSet::keyTimes(const ParamHandle& param, std::vector<Time>& out) const
+{
+	out.clear();
+	unsigned count = 0;
+	if (Error e = keyCount(param, count)) {
+		return e;
+	}
+	for (unsigned i = 0; i < count; ++i) {
+		Time time = 0;
+		if (Error e = ParameterApiV1(host_.suites()).keyTime(raw(param), i, time)) {
+			return e;
+		}
+		out.push_back(time);
+	}
+	return Error::none();
+}
+
+Error ParamSet::deleteKey(const ParamHandle& param, Time time)
+{
+	const Entry* entry = nullptr;
+	if (Error e = writable(param.id, entry)) {
+		return e;
+	}
+	const HostInstance::WriteScope writing(host_, param.id);
+	return ParameterApiV1(host_.suites()).deleteKey(entry->handle, time);
+}
+
+Error ParamSet::deleteAllKeys(const ParamHandle& param)
+{
+	const Entry* entry = nullptr;
+	if (Error e = writable(param.id, entry)) {
+		return e;
+	}
+	const HostInstance::WriteScope writing(host_, param.id);
+	return ParameterApiV1(host_.suites()).deleteAllKeys(entry->handle);
+}
+
+Error ParamSet::copy(const ParamHandle& to, const ParamHandle& from, Time offset)
+{
+	const ParamDeclaration* source = declaration(from.id);
+	const ParamDeclaration* target = declaration(to.id);
+	if (source == nullptr || target == nullptr || source->type != target->type) {
+		return Error::make(ErrorCode::InvalidParameter, "A copy needs two parameters of one type").with("from", from.name).with("to", to.name);
+	}
+	std::vector<Time> times;
+	if (Error e = keyTimes(from, times)) {
+		return e;
+	}
+	// Every value is read before a key goes, so a parameter can be copied onto itself.
+	std::vector<Value> values(std::max<std::size_t>(times.size(), 1));
+	for (std::size_t i = 0; i < values.size(); ++i) {
+		if (Error e = read(from.id, times.empty() ? std::nullopt : std::optional<Time>(times[i]), values[i])) {
+			return e;
+		}
+	}
+	if (Error e = deleteAllKeys(to)) {
+		return e;
+	}
+	for (std::size_t i = 0; i < values.size(); ++i) {
+		if (Error e = write(to.id, times.empty() ? std::nullopt : std::optional<Time>(times[i] + offset), std::move(values[i]))) {
+			return e;
+		}
+	}
+	return Error::none();
+}
+
+Error ParamSet::curveValue(const ParametricParam& param, int curve, Time time, double position, double& out) const
+{
+	const Entry* entry = nullptr;
+	Error e = present(param.id, entry);
+	if (entry == nullptr) {
+		return e;
+	}
+	if (curve < 0 || curve >= entry->declaration.curves) {
+		return Error::make(ErrorCode::BadIndex, "The parameter has no such curve").with("parameter", param.name).with("curve", std::to_string(curve));
+	}
+	if (e) {
+		out = declaredCurve(entry->declaration, curve, position);
+		return Error::none();
+	}
+	return ParametricApiV1(host_.suites()).value(entry->handle, curve, time, position, out);
+}
+
+Error ParamSet::curvePoints(const ParametricParam& param, int curve, Time time, std::vector<Point2D>& out) const
+{
+	out.clear();
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	const ParametricApiV1 api(host_.suites());
+	int count = 0;
+	if (Error e = api.pointCount(entry->handle, curve, time, count)) {
+		return e;
+	}
+	for (int i = 0; i < count; ++i) {
+		Point2D point;
+		if (Error e = api.point(entry->handle, curve, time, i, point)) {
+			return e;
+		}
+		out.push_back(point);
+	}
+	return Error::none();
+}
+
+Error ParamSet::addCurvePoint(const ParametricParam& param, int curve, Time time, Point2D point, bool addKey)
+{
+	const Entry* entry = nullptr;
+	if (Error e = writable(param.id, entry)) {
+		return e;
+	}
+	const HostInstance::WriteScope writing(host_, param.id);
+	return ParametricApiV1(host_.suites()).addPoint(entry->handle, curve, time, point, addKey);
+}
+
+Error ParamSet::setCurvePoint(const ParametricParam& param, int curve, Time time, int index, Point2D point, bool addKey)
+{
+	const Entry* entry = nullptr;
+	if (Error e = writable(param.id, entry)) {
+		return e;
+	}
+	const HostInstance::WriteScope writing(host_, param.id);
+	return ParametricApiV1(host_.suites()).setPoint(entry->handle, curve, time, index, point, addKey);
+}
+
+Error ParamSet::deleteCurvePoint(const ParametricParam& param, int curve, int index)
+{
+	const Entry* entry = nullptr;
+	if (Error e = writable(param.id, entry)) {
+		return e;
+	}
+	const HostInstance::WriteScope writing(host_, param.id);
+	return ParametricApiV1(host_.suites()).deletePoint(entry->handle, curve, index);
+}
+
+Error ParamSet::deleteCurvePoints(const ParametricParam& param, int curve)
+{
+	const Entry* entry = nullptr;
+	if (Error e = writable(param.id, entry)) {
+		return e;
+	}
+	const HostInstance::WriteScope writing(host_, param.id);
+	return ParametricApiV1(host_.suites()).deleteAllPoints(entry->handle, curve);
+}
+
+Error ParamSet::setLabel(const ParamHandle& param, const std::string& label)
+{
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	return Properties<ParamOwner>(entry->properties).set(prop::param::kLabel, sanitizeLabel(label, true));
+}
+
+Error ParamSet::setSecret(const ParamHandle& param, bool secret)
+{
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	return Properties<ParamOwner>(entry->properties).set(prop::param::kSecret, secret);
+}
+
+Error ParamSet::setEnabled(const ParamHandle& param, bool enabled)
+{
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	return Properties<ParamOwner>(entry->properties).set(prop::param::kEnabled, enabled);
+}
+
+Error ParamSet::setOptions(const ParamHandle& param, const std::vector<ChoiceEntry>& options)
+{
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	if (host_.profile().has(Quirk::NoDynamicChoices) || host_.profile().has(Quirk::ChoiceOptionsFrozenAfterDescribe)) {
+		return Error::make(ErrorCode::Unsupported, "This host cannot change choice options after describe").with("parameter", param.name);
+	}
+	std::vector<std::string> labels;
+	std::vector<std::string> values;
+	for (const ChoiceEntry& option : options) {
+		labels.push_back(sanitizeLabel(option.label.empty() ? option.value : option.label, true));
+		values.push_back(option.value);
+	}
+	const Properties<ParamOwner> props(entry->properties);
+	if (Error e = props.set(prop::param::kChoiceOptions, labels)) {
+		return e;
+	}
+	return entry->hostType == ParamType::StrChoice ? props.set(prop::param::kChoiceEnum, values) : Error::none();
+}
+
+Error ParamSet::writeRange(ParameterId id, bool display, const std::vector<double>& low, const std::vector<double>& high)
+{
+	const Entry* entry = nullptr;
+	if (Error e = present(id, entry)) {
+		return e;
+	}
+	const auto number = [&](const char* name, double value, int index) { return paramIsInteger(entry->hostType) ? entry->properties.setInt(name, whole(value), index) : entry->properties.setDouble(name, value, index); };
+	for (int i = 0; i < paramDimensions(entry->hostType); ++i) {
+		const auto n = static_cast<std::size_t>(i);
+		if (n >= low.size() || n >= high.size()) {
+			return Error::make(ErrorCode::Value, "The range does not fit the parameter's type").with("parameter", entry->declaration.name);
+		}
+		if (Error e = number(display ? kOfxParamPropDisplayMin : kOfxParamPropMin, low[n], i)) {
+			return e;
+		}
+		if (Error e = number(display ? kOfxParamPropDisplayMax : kOfxParamPropMax, high[n], i)) {
+			return e;
+		}
+	}
+	return Error::none();
+}
+
+void ParamSet::readInto(RenderSnapshotBuilder& builder, Time time) const
+{
+	for (const Entry& entry : entries_) {
+		const ParamDeclaration& d = entry.declaration;
+		if (paramHasValue(d.type)) {
+			Value value;
+			if (Error e = read(d.id, time, value)) {
+				host_.log().warning("A parameter read failed, and the render uses its default: " + e.describe());
+			}
+			builder.set(d.id, std::move(value));
+			continue;
+		}
+		if (d.type != ParamType::Parametric) {
+			continue;
+		}
+		const ParametricParam param{{d.name, d.id}};
+		std::vector<std::vector<double>> curves(static_cast<std::size_t>(d.curves));
+		for (int curve = 0; curve < d.curves; ++curve) {
+			std::vector<double>& samples = curves[static_cast<std::size_t>(curve)];
+			samples.reserve(static_cast<std::size_t>(d.curveSamples));
+			for (int i = 0; i < d.curveSamples; ++i) {
+				const double position = d.curveRange.x + (d.curveRange.y - d.curveRange.x) * i / (d.curveSamples - 1);
+				double value = position;
+				if (Error e = curveValue(param, curve, time, position, value)) {
+					value = declaredCurve(d, curve, position);
+				}
+				samples.push_back(value);
+			}
+		}
+		builder.setExtra(curveSamplesKey(d.name), encodeCurveSamples(d.curveRange, curves));
+	}
+}
+
+OFXGRIP_NAMESPACE_END

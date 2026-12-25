@@ -2,7 +2,8 @@
 // Copyright © 2026 Belisoful
 /*!
 	@file  Services.hpp
-	@brief The services a tool needs from whatever runs it: threads, a log, and directories.
+	@brief The services a tool or an effect needs from whatever runs it: threads, a log, directories,
+	       stored blobs, messages, and time.
 
 	The tools take these interfaces and know no host. An adapter implements them, and
 	`HostServices` (`HostServices.hpp`) hands them out beside the services that carry the effect
@@ -12,11 +13,15 @@
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Types.hpp>
+#include <ofxgrip/core/Value.hpp>
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -75,6 +80,103 @@ public:
 		(void)path;
 		return false;
 	}
+};
+
+/*! The host callback an effect is inside. Parameter writes are legal only in
+    `CreateInstance`, `InstanceChanged`, `SyncPrivateData`, `Interact`, and `EditScope`
+    (`ofxParameter.rst` §"Setting Parameters"). */
+enum class Phase : std::uint8_t {
+	None = 0,
+	Load,
+	Describe,
+	DescribeInContext,
+	CreateInstance,
+	InstanceChanged,
+	SyncPrivateData,
+	Interact,
+	EditScope,
+	ClipPreferences,
+	Geometry,        /*!< RoD, RoI, frames needed, identity, time domain. */
+	Render,
+	Destroy,
+	Unload,
+};
+
+/*! The name of a phase. */
+std::string_view toString(Phase phase) noexcept;
+/*! Whether parameter writes are legal in a phase. */
+bool phaseAllowsParameterWrites(Phase phase) noexcept;
+
+/*! Keyed blobs that persist with the instance in the host document. The OFX adapter stores
+    them in a hidden string parameter and writes them during `SyncPrivateData`. */
+class PersistenceService {
+public:
+	virtual ~PersistenceService() = default;
+	virtual Error store(std::string_view key, const Bytes& data) = 0;
+	virtual Error load(std::string_view key, Bytes& out) = 0;
+	virtual Error remove(std::string_view key) = 0;
+	virtual std::vector<std::string> keys() = 0;
+	/*! Writes every stored blob to the host. Called on `Flush` and `SyncPrivateData`. */
+	virtual Error commit() = 0;
+};
+
+/*! The kind of a message. */
+enum class MessageKind : std::uint8_t {
+	Log = 0,
+	Message,
+	Warning,
+	Error,
+	Question,
+};
+
+/*! Messages, persistent messages, progress, and the abort check. */
+class FeedbackService {
+public:
+	virtual ~FeedbackService() = default;
+	/*! Shows a message. For `Question`, the result is `ErrorCode::None` for yes and `Value` for no. */
+	virtual Error message(MessageKind kind, std::string_view id, std::string_view text) = 0;
+	/*! Sets the persistent message on the instance where the host supports it. Falls back to a
+	    plain message otherwise (Q-RESOLVE-007). */
+	virtual Error setPersistentMessage(MessageKind kind, std::string_view id, std::string_view text) = 0;
+	virtual Error clearPersistentMessage() = 0;
+	/*! Whether the host asked the render to stop. Render loops poll this per band. */
+	virtual bool abortRequested() = 0;
+	virtual Error progressStart(std::string_view label) = 0;
+	virtual Error progressUpdate(double fraction) = 0;
+	virtual Error progressEnd() = 0;
+};
+
+/*! The host's time and the project's geometry. */
+class TimeService {
+public:
+	virtual ~TimeService() = default;
+	/*! The host's current time, where the host defines one; 0 otherwise. */
+	virtual Time currentTime() = 0;
+	virtual std::pair<Time, Time> timeBounds() = 0;
+	virtual double frameRate() = 0;
+	virtual Point2D projectSize() = 0;
+	virtual Point2D projectOffset() = 0;
+	virtual double projectPixelAspect() = 0;
+	/*! The effect's duration in frames. The default is the span of `timeBounds`, counting both
+	    ends. Introduced in OfxGrip 0.5.0. */
+	virtual Time effectDuration()
+	{
+		const std::pair<Time, Time> bounds = timeBounds();
+		return bounds.second - bounds.first + 1;
+	}
+	/*! A clip's timing by name. An unknown clip reports `connected` false. The default knows no
+	    clip. Introduced in OfxGrip 0.5.0. */
+	virtual ClipTiming clipTiming(std::string_view clip)
+	{
+		ClipTiming timing;
+		timing.name = std::string(clip);
+		return timing;
+	}
+	/*! Forgets the full project size the adapter inferred on a host that shrinks the project at
+	    a reduced playback resolution (Q-RESOLVE-041), so the next action takes the size the host
+	    states as full. Returns false where the adapter infers none. Introduced in OfxGrip
+	    0.5.0. */
+	virtual bool resetProjectReference() { return false; }
 };
 
 OFXGRIP_NAMESPACE_END

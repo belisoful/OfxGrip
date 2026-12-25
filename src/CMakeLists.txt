@@ -15,6 +15,7 @@ FetchContent_MakeAvailable(nlohmann_json)
 
 add_library(ofxgrip_tools STATIC
   core/Types.cpp
+  core/Services.cpp
   core/Error.cpp
   core/Value.cpp
   core/Codec.cpp
@@ -289,6 +290,32 @@ add_library(OfxGrip::openfx_headers ALIAS ofxgrip_openfx_headers)
 target_include_directories(ofxgrip_openfx_headers INTERFACE "${PROJECT_SOURCE_DIR}/external/openfx/include")
 
 add_library(ofxgrip STATIC
+  ofx/api/HostProbe.cpp
+  ofx/api/Names.cpp
+  ofx/api/SuiteApi.cpp
+  ofx/effect/BinaryState.cpp
+  ofx/effect/ClipInstance.cpp
+  ofx/effect/ClipPreferences.cpp
+  ofx/effect/DialogRequest.cpp
+  ofx/effect/EffectDescriptor.cpp
+  ofx/effect/FileLogger.cpp
+  ofx/effect/FrameImages.cpp
+  ofx/effect/HostInstance.cpp
+  ofx/effect/HostThreading.cpp
+  ofx/effect/ImageEffect.cpp
+  ofx/effect/InputImage.cpp
+  ofx/effect/InstanceStateCodec.cpp
+  ofx/effect/Lowering.cpp
+  ofx/effect/NativeSlot.cpp
+  ofx/effect/OverlayInteract.cpp
+  ofx/effect/ParamDeclaration.cpp
+  ofx/effect/ParamSet.cpp
+  ofx/effect/ParamSetDescriptor.cpp
+  ofx/effect/PluginRegistry.cpp
+  ofx/effect/ProjectScale.cpp
+  ofx/effect/RenderFrame.cpp
+  ofx/effect/Replies.cpp
+  ofx/ext/Resolve.cpp
   ofx/Suites.cpp
   ofx/PropertySet.cpp
   ofx/Actions.cpp

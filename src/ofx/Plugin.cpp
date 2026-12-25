@@ -10,10 +10,12 @@
 #include <ofxgrip/ofx/Interact.hpp>
 #include <ofxgrip/ofx/ResolveExtensions.hpp>
 
-#include <ofxgrip/gpu/KernelEngine.hpp>
-#if defined(OFXGRIP_HAS_OPENCL)
-#include <ofxgrip/gpu/OpenCLBackend.hpp>
-#endif
+#include <ofxgrip/ofx/api/HostProbe.hpp>
+#include <ofxgrip/ofx/effect/FrameImages.hpp>
+#include <ofxgrip/ofx/effect/Replies.hpp>
+
+#include "effect/BinaryState.hpp"
+#include "effect/LiveInstances.hpp"
 
 #include "ofxColour.h"
 #include "ofxGPURender.h"
@@ -28,99 +30,23 @@
 #include <cstring>
 #include <deque>
 #include <map>
-#include <shared_mutex>
 #include <sstream>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
 
-namespace {
-
-/*! The render scale the effect sees when its canonical coordinates are `k` times the host's
-    (Q-RESOLVE-041). */
-Point2D toEffectScale(Point2D hostScale, double k) noexcept
-{
-	return {hostScale.x / k, hostScale.y / k};
-}
-
-/*! The plug-ins of this binary that are between their load and unload actions. */
-std::atomic<int> loadedPlugins{0};
-
-/*! Lets go of every device, context, and compiled program the binary's backends hold. The
-    unload action is the last call before the host unloads the binary, and the only safe place
-    for it: a static destructor runs while the operating system unloads the binary, and a GPU
-    driver called there can wait forever. */
-void releaseGpuState()
-{
-	KernelEngine::shared().releaseDeviceState();
-#if defined(OFXGRIP_HAS_OPENCL)
-	opencl::OpenCLContext::releaseAll();
-#endif
-}
-
-}  // namespace
-
-namespace detail {
-
-template <std::size_t... I>
-constexpr std::array<SetHostFn, sizeof...(I)> makeSetHostTable(std::index_sequence<I...>)
-{
-	return {{&slotSetHost<static_cast<int>(I)>...}};
-}
-
-template <std::size_t... I>
-constexpr std::array<MainEntryFn, sizeof...(I)> makeMainEntryTable(std::index_sequence<I...>)
-{
-	return {{&slotMainEntry<static_cast<int>(I)>...}};
-}
-
-SetHostFn setHostTrampoline(int index) noexcept
-{
-	static constexpr auto table = makeSetHostTable(std::make_index_sequence<kMaxPluginsPerBundle>{});
-	if (index < 0 || index >= kMaxPluginsPerBundle) {
-		return nullptr;
-	}
-	return table[static_cast<std::size_t>(index)];
-}
-
-MainEntryFn mainEntryTrampoline(int index) noexcept
-{
-	static constexpr auto table = makeMainEntryTable(std::make_index_sequence<kMaxPluginsPerBundle>{});
-	if (index < 0 || index >= kMaxPluginsPerBundle) {
-		return nullptr;
-	}
-	return table[static_cast<std::size_t>(index)];
-}
-
-template <std::size_t... I>
-constexpr std::array<OfxCustomParamInterpFuncV1*, sizeof...(I)> makeCustomInterpolationTable(std::index_sequence<I...>)
-{
-	return {{&slotCustomInterpolation<static_cast<int>(I)>...}};
-}
-
-OfxCustomParamInterpFuncV1* customInterpolationTrampoline(int index) noexcept
-{
-	static constexpr auto table = makeCustomInterpolationTable(std::make_index_sequence<kMaxPluginsPerBundle>{});
-	if (index < 0 || index >= kMaxPluginsPerBundle) {
-		return nullptr;
-	}
-	return table[static_cast<std::size_t>(index)];
-}
-
-}  // namespace detail
-
 // ---- PluginSlot ---------------------------------------------------------------------------------
 
 /*! One registered effect: its factory, its `OfxPlugin` record, and everything the bundle keeps
     for it across actions. */
-class PluginSlot {
+class PluginSlot final : public EntrySlot {
 public:
-	~PluginSlot()
+	~PluginSlot() override
 	{
 		// A slot that ends loaded belongs to a host that skipped the unload action. It leaves
 		// the device state alone, because this can be a static destructor.
 		if (loaded_) {
-			loadedPlugins.fetch_sub(1);
+			pluginAbandoned();
 		}
 	}
 	/*! `major` is 0 for the current version; a deprecated major gets its own slot whose manifest
@@ -145,13 +71,13 @@ public:
 		customInterpolation_ = detail::customInterpolationTrampoline(index);
 	}
 
-	OfxPlugin* plugin() noexcept { return &plugin_; }
-	const std::string& identifier() const noexcept { return identifier_; }
+	OfxPlugin* plugin() noexcept override { return &plugin_; }
+	const std::string& identifier() const noexcept override { return identifier_; }
 	unsigned major() const noexcept { return manifest_.version.major; }
 
-	void setHost(OfxHost* host) noexcept { host_ = host; }
+	void setHost(OfxHost* host) noexcept override { host_ = host; }
 
-	OfxStatus mainEntry(const char* action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs) noexcept
+	OfxStatus mainEntry(const char* action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs) noexcept override
 	{
 		// The single catch boundary: nothing propagates past here.
 		try {
@@ -169,7 +95,7 @@ public:
 	}
 
 	/*! The overlay interact's actions, with their own catch boundary. */
-	OfxStatus interactEntry(const char* action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs) noexcept
+	OfxStatus interactEntry(const char* action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs) noexcept override
 	{
 		try {
 			return interactDispatch(parseAction(action), handle, inArgs, outArgs);
@@ -187,7 +113,7 @@ public:
 
 	/*! The host's request for a custom parameter's value between two keyframes, with its own
 	    catch boundary. An instance this slot does not know blends with the default. */
-	OfxStatus customInterpolation(OfxParamSetHandle paramSet, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs) noexcept
+	OfxStatus customInterpolation(OfxParamSetHandle paramSet, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs) noexcept override
 	{
 		try {
 			const PropertySet in(suites_.property, inArgs);
@@ -202,11 +128,10 @@ public:
 			const Time time = in.getDouble(kOfxPropTime, 0.0, 0);
 			std::string value;
 			{
-				std::shared_lock lock(effectsMutex_);
-				auto it = effectsByParamSet_.find(paramSet);
+				const LiveInstances<Effect>::Use live(effects_, paramSet);
 				const ParameterSpec* spec = manifest_.find(std::string_view(name));
-				if (it != effectsByParamSet_.end() && spec != nullptr) {
-					value = it->second->interpolateCustom(*spec, left, right, amount, time);
+				if (live.effect() != nullptr && spec != nullptr) {
+					value = live.effect()->interpolateCustom(*spec, left, right, amount, time);
 				} else {
 					value = interpolateCustomText(left, right, amount);
 				}
@@ -259,7 +184,7 @@ private:
 				logger_.warning("An overlay interact was created for an unknown effect instance");
 				return kOfxStatErrBadHandle;
 			}
-			auto interact = std::make_unique<OverlayInteract>(*effect, const_cast<void*>(handle));
+			auto interact = std::make_unique<OverlayInteract>(std::make_unique<EffectOverlayOwner>(*effect), const_cast<void*>(handle));
 			if (!interact->hasControl()) {
 				return kOfxStatOK;
 			}
@@ -296,17 +221,6 @@ private:
 			return kOfxStatReplyDefault;
 		}
 	}
-
-	struct ImageHolder {
-		const Suites* suites{nullptr};
-		OfxPropertySetHandle handle{nullptr};
-		~ImageHolder()
-		{
-			if (handle != nullptr && suites != nullptr) {
-				suites->imageEffect->clipReleaseImage(handle);
-			}
-		}
-	};
 
 	static OfxStatus statusOf(const Error& e) noexcept { return e.ok() || e.isCancellation() ? kOfxStatOK : errorToStatus(e); }
 
@@ -350,6 +264,9 @@ private:
 			return kOfxStatErrBadHandle;
 		}
 		OfxHostServices& services = effect->ofxServices();
+		if (action != Action::DestroyInstance) {
+			services.host().requestPendingSync();
+		}
 
 		switch (action) {
 		case Action::DestroyInstance:
@@ -432,7 +349,7 @@ private:
 			logger_.error("Load failed: " + e.describe());
 			return kOfxStatErrMissingHostFeature;
 		}
-		buildProfile();
+		profile_ = probeHost(suites_);
 		logger_.info("Loaded " + identifier_ + " " + manifest_.version.toString() + " in host\n" + profile_.describe());
 		factory_->onLoad(profile_, logger_);
 		PlainEvent loadEvent(EventId::Load);
@@ -448,7 +365,7 @@ private:
 		manifest_.capabilities.cudaRender = manifest_.capabilities.cudaRender && declared.cudaRender;
 		manifest_.capabilities.cudaStream = manifest_.capabilities.cudaStream && declared.cudaStream;
 		if (!loaded_) {
-			loadedPlugins.fetch_add(1);
+			pluginLoaded();
 		}
 		loaded_ = true;
 		return kOfxStatOK;
@@ -460,63 +377,13 @@ private:
 			PlainEvent unloadEvent(EventId::Unload);
 			factory_->describeBus().post(unloadEvent, true);
 			factory_->onUnload();
-			if (loadedPlugins.fetch_sub(1) == 1) {
-				releaseGpuState();
+			if (pluginUnloaded()) {
 				// Written after the release returns, so the line shows the drivers let go.
 				logger_.info("Unload: the binary's last plug-in released the GPU device state");
 			}
 		}
 		loaded_ = false;
 		return kOfxStatOK;
-	}
-
-	void buildProfile()
-	{
-		profile_ = HostProfile{};
-		PropertySet hostProps(suites_.property, host_->host);
-		profile_.hostName = hostProps.getString(kOfxPropName, std::string("unknown"), 0);
-		profile_.hostLabel = hostProps.getString(kOfxPropLabel, std::string(), 0);
-		const std::vector<int> version = hostProps.getInts(kOfxPropVersion);
-		profile_.hostVersion = Version{version.size() > 0 ? static_cast<unsigned>(version[0]) : 0u, version.size() > 1 ? static_cast<unsigned>(version[1]) : 0u,
-		                               version.size() > 2 ? static_cast<unsigned>(version[2]) : 0u};
-		profile_.hostVersionLabel = hostProps.getString(kOfxPropVersionLabel, std::string(), 0);
-		const std::vector<int> api = hostProps.getInts(kOfxPropAPIVersion);
-		profile_.apiVersionMajor = api.size() > 0 ? api[0] : 1;
-		profile_.apiVersionMinor = api.size() > 1 ? api[1] : 0;
-		profile_.suites = suites_.availability();
-		HostCapabilities& c = profile_.capabilities;
-		c.supportsTiles = hostProps.getInt(kOfxImageEffectPropSupportsTiles, 1, 0) != 0;
-		c.supportsMultiResolution = hostProps.getInt(kOfxImageEffectPropSupportsMultiResolution, 1, 0) != 0;
-		c.supportsMultipleClipDepths = hostProps.getInt(kOfxImageEffectPropSupportsMultipleClipDepths, 0, 0) != 0;
-		c.supportsMultipleClipPARs = hostProps.getInt(kOfxImageEffectPropSupportsMultipleClipPARs, 0, 0) != 0;
-		c.supportsOverlays = hostProps.getInt(kOfxImageEffectPropSupportsOverlays, 1, 0) != 0;
-		c.supportsCustomInteract = hostProps.getInt(kOfxParamHostPropSupportsCustomInteract, 0, 0) != 0;
-		c.supportsChoiceAnimation = hostProps.getInt(kOfxParamHostPropSupportsChoiceAnimation, 0, 0) != 0;
-		c.supportsBooleanAnimation = hostProps.getInt(kOfxParamHostPropSupportsBooleanAnimation, 0, 0) != 0;
-		c.supportsStringAnimation = hostProps.getInt(kOfxParamHostPropSupportsStringAnimation, 0, 0) != 0;
-		c.supportsCustomAnimation = hostProps.getInt(kOfxParamHostPropSupportsCustomAnimation, 0, 0) != 0;
-		c.supportsStrChoice = hostProps.getInt(kOfxParamHostPropSupportsStrChoice, 0, 0) != 0;
-		c.supportsStrChoiceAnimation = hostProps.getInt(kOfxParamHostPropSupportsStrChoiceAnimation, 0, 0) != 0;
-		c.supportsParametricAnimation = hostProps.getInt(kOfxParamHostPropSupportsParametricAnimation, 0, 0) != 0;
-		c.supportsSetableFrameRate = hostProps.getInt(kOfxImageEffectPropSetableFrameRate, 0, 0) != 0;
-		c.supportsSetableFielding = hostProps.getInt(kOfxImageEffectPropSetableFielding, 0, 0) != 0;
-		c.supportsRenderQualityDraft = hostProps.getInt(kOfxImageEffectPropRenderQualityDraft, 0, 0) != 0;
-		c.temporalClipAccess = hostProps.getInt(kOfxImageEffectPropTemporalClipAccess, 0, 0) != 0;
-		c.isBackground = hostProps.getInt(kOfxImageEffectHostPropIsBackground, 0, 0) != 0;
-		c.maxParameters = hostProps.getInt(kOfxParamHostPropMaxParameters, -1, 0);
-		c.maxPages = hostProps.getInt(kOfxParamHostPropMaxPages, 0, 0);
-		c.metalRender = hostProps.getString(kOfxImageEffectPropMetalRenderSupported, std::string("false"), 0) == "true";
-		c.cudaRender = hostProps.getString(kOfxImageEffectPropCudaRenderSupported, std::string("false"), 0) == "true";
-		c.cudaStream = hostProps.getString(kOfxImageEffectPropCudaStreamSupported, std::string("false"), 0) == "true";
-		c.openCLRender = hostProps.getString(kOfxImageEffectPropOpenCLRenderSupported, std::string("false"), 0) == "true";
-		c.openGLRender = hostProps.getString(kOfxImageEffectPropOpenGLRenderSupported, std::string("false"), 0) == "true";
-		c.nativeOrigin = hostProps.getString(kOfxImageEffectHostPropNativeOrigin, std::string(), 0);
-		const std::string colourStyle = hostProps.getString(kOfxImageEffectPropColourManagementStyle, std::string(kOfxImageEffectColourManagementNone), 0);
-		c.colourManagement = !colourStyle.empty() && colourStyle != kOfxImageEffectColourManagementNone;
-		c.supportedContexts = hostProps.getStrings(kOfxImageEffectPropSupportedContexts);
-		c.supportedComponents = hostProps.getStrings(kOfxImageEffectPropSupportedComponents);
-		c.supportedPixelDepths = hostProps.getStrings(kOfxImageEffectPropSupportedPixelDepths);
-		profile_.deriveIdentity();
 	}
 
 	OfxStatus describe(OfxImageEffectHandle descriptor)
@@ -640,8 +507,7 @@ private:
 		Effect* raw = effect.release();
 		OfxParamSetHandle paramSet = nullptr;
 		if (suites_.imageEffect->getParamSet(handle, &paramSet) == kOfxStatOK && paramSet != nullptr) {
-			std::unique_lock lock(effectsMutex_);
-			effectsByParamSet_[paramSet] = raw;
+			effects_.add(paramSet, raw);
 		}
 		raw->loadExtensions(raw->extensions());
 		PlainEvent created(EventId::CreateInstance);
@@ -674,10 +540,7 @@ private:
 		if (suites_.imageEffect->getPropertySet(effect->ofxServices().instanceHandle(), &props) == kOfxStatOK) {
 			PropertySet(suites_.property, props).setPointer(kOfxPropInstanceData, nullptr);
 		}
-		{
-			std::unique_lock lock(effectsMutex_);
-			std::erase_if(effectsByParamSet_, [effect](const auto& entry) { return entry.second == effect; });
-		}
+		effects_.remove(effect);
 		delete effect;
 		return kOfxStatOK;
 	}
@@ -740,62 +603,22 @@ private:
 		return statusOf(e ? e : flushed);
 	}
 
-	/*! The host's colourspace name for the output clip, or for the first input clip that
-	    states one. A name that refers to another clip (`OfxColourspace_<clip>`) resolves to
-	    that clip's name. */
-	std::string hostColourspace(OfxHostServices& services) const
+	static std::vector<std::string> clipNames(const std::vector<ClipSpec>& clips)
 	{
-		static constexpr std::string_view kReference = "OfxColourspace_";
-		const auto named = [&services](const std::string& clip) {
-			if (services.clipHandle(clip) == nullptr) {
-				return std::string();
-			}
-			return services.clipProperties(clip).getString(kOfxImageClipPropColourspace, std::string(), 0);
-		};
-		std::string name = named(kOfxImageEffectOutputClipName);
-		if (name.rfind(kReference, 0) == 0) {
-			name = named(name.substr(kReference.size()));
+		std::vector<std::string> names;
+		for (const ClipSpec& clip : clips) {
+			names.push_back(clip.name);
 		}
-		if (!name.empty()) {
-			return name;
-		}
-		for (const ClipSpec& clip : services.inputClips()) {
-			name = named(clip.name);
-			if (!name.empty() && name.rfind(kReference, 0) != 0) {
-				return name;
-			}
-		}
-		return std::string();
+		return names;
 	}
 
 	RenderInfo renderInfo(Effect& effect, Time time, Point2D renderScale, Field field, const RectI& window, bool draft, bool interactive, bool sequential)
 	{
 		OfxHostServices& services = effect.ofxServices();
-		RenderInfo info;
-		info.time = time;
-		info.frameRate = services.time().frameRate();
-		info.renderScale = renderScale;
-		info.field = field;
-		info.draft = draft;
-		info.interactive = interactive;
-		info.sequential = sequential;
-		info.renderWindow = window;
-		info.projectSize = services.time().projectSize();
-		info.projectOffset = services.time().projectOffset();
-		info.pixelAspect = services.time().projectPixelAspect();
-		info.resolvePage = services.resolvePage();
-		info.effectDuration = services.time().effectDuration();
-		for (const ClipSpec& clip : services.inputClips()) {
-			info.clips.push_back(services.time().clipTiming(clip.name));
-		}
-		info.clips.push_back(services.time().clipTiming(kOfxImageEffectOutputClipName));
-		if (services.context() == EffectKind::Transition) {
-			info.transition = services.contextParameter(time);
-		} else if (services.context() == EffectKind::Retimer) {
-			info.sourceTime = services.contextParameter(time);
-		}
+		const std::vector<std::string> inputs = clipNames(services.inputClips());
+		RenderInfo info = services.host().renderInfo({time, renderScale, field, window, draft, interactive, sequential}, services.context(), inputs);
 		if (manifest_.capabilities.colorManagement && profile_.capabilities.colourManagement) {
-			info.colourspace = hostColourspace(services);
+			info.colourspace = services.host().colourspace(inputs);
 		}
 		return info;
 	}
@@ -823,7 +646,7 @@ private:
 		if (!handled) {
 			return kOfxStatReplyDefault;
 		}
-		if (Error e = out.setDoubles(kOfxImageEffectPropRegionOfDefinition, {rod.x1 / k, rod.y1 / k, rod.x2 / k, rod.y2 / k})) {
+		if (Error e = writeRegionOfDefinition(rod, k, out)) {
 			return statusOf(e);
 		}
 		return kOfxStatOK;
@@ -854,10 +677,7 @@ private:
 		if (!handled) {
 			return kOfxStatReplyDefault;
 		}
-		for (const auto& [clip, rect] : regions) {
-			const std::string name = "OfxImageClipPropRoI_" + clip;
-			out.setDoubles(name.c_str(), {rect.x1 / k, rect.y1 / k, rect.x2 / k, rect.y2 / k});
-		}
+		writeRegionsOfInterest(regions, k, out);
 		return kOfxStatOK;
 	}
 
@@ -878,26 +698,7 @@ private:
 		if (!handled) {
 			return kOfxStatReplyDefault;
 		}
-		for (const auto& [clip, components] : prefs.components) {
-			out.setString(("OfxImageClipPropComponents_" + clip).c_str(), ofxComponentsName(components));
-		}
-		for (const auto& [clip, depth] : prefs.depths) {
-			out.setString(("OfxImageClipPropDepth_" + clip).c_str(), ofxBitDepthName(depth));
-		}
-		for (const auto& [clip, par] : prefs.pixelAspects) {
-			out.setDouble(("OfxImageClipPropPAR_" + clip).c_str(), par);
-		}
-		if (prefs.frameRate) {
-			out.setDouble(kOfxImageEffectPropFrameRate, *prefs.frameRate);
-		}
-		if (prefs.fieldOrder) {
-			out.setString(kOfxImageClipPropFieldOrder, ofxFieldName(*prefs.fieldOrder));
-		}
-		if (prefs.premultiplication) {
-			out.setString(kOfxImageEffectPropPreMultiplication, ofxPremultiplicationName(*prefs.premultiplication));
-		}
-		out.setInt(kOfxImageClipPropContinuousSamples, prefs.continuousSamples ? 1 : 0);
-		out.setInt(kOfxImageEffectFrameVarying, prefs.frameVarying ? 1 : 0);
+		writeClipPreferences(prefs, out);
 		return kOfxStatOK;
 	}
 
@@ -929,28 +730,7 @@ private:
 		if (!handled) {
 			return kOfxStatReplyDefault;
 		}
-		for (const auto& [clip, ranges] : frames) {
-			if (ranges.empty() || services.clipHandle(clip) == nullptr) {
-				continue;
-			}
-			const std::string name = "OfxImageClipPropFrameRange_" + clip;
-			// Q-RESOLVE-037: the host has no range property for an unconnected clip, and its
-			// clips can report connected when they are not (Q-RESOLVE-002).
-			if (services.profile().has(Quirk::FramesNeededRangeMissingUnconnected) && !out.has(name.c_str())) {
-				const std::string page = services.resolvePage().empty() ? std::string() : " on the " + services.resolvePage() + " page";
-				services.logOnce("The host states no frame range for clip " + clip + page + " (Q-RESOLVE-037)");
-				continue;
-			}
-			std::vector<double> values;
-			values.reserve(ranges.size() * 2);
-			for (const FrameRange& range : ranges) {
-				values.push_back(std::min(range.first, range.last));
-				values.push_back(std::max(range.first, range.last));
-			}
-			if (Error e = out.setDoubles(name.c_str(), values)) {
-				services.log().warning("The host refused the frames needed for clip " + clip + ": " + e.describe());
-			}
-		}
+		writeFramesNeeded(services.host(), frames, out);
 		return kOfxStatOK;
 	}
 
@@ -980,52 +760,8 @@ private:
 		if (!identity) {
 			return kOfxStatReplyDefault;
 		}
-		if (clip.empty()) {
-			const std::vector<ClipSpec>& inputs = effect.ofxServices().inputClips();
-			const bool hasSource = std::any_of(inputs.begin(), inputs.end(), [](const ClipSpec& c) { return c.name == kOfxImageEffectSimpleSourceClipName; });
-			clip = hasSource || inputs.empty() ? std::string(kOfxImageEffectSimpleSourceClipName) : inputs.front().name;
-		}
-		out.setString(kOfxPropName, clip);
-		out.setDouble(kOfxPropTime, time);
+		writeIdentity(clip, time, clipNames(effect.ofxServices().inputClips()), out);
 		return kOfxStatOK;
-	}
-
-	bool readImage(OfxPropertySetHandle imageHandle, const RenderArgs& args, const std::string& page, InputImage& outInput, ImageView& outView, GpuImage& outGpu)
-	{
-		PropertySet props(suites_.property, imageHandle);
-		ImageDesc desc;
-		const std::vector<int> bounds = props.getInts(kOfxImagePropBounds);
-		const std::vector<int> rod = props.getInts(kOfxImagePropRegionOfDefinition);
-		if (bounds.size() == 4) {
-			desc.bounds = RectI{bounds[0], bounds[1], bounds[2], bounds[3]};
-		}
-		desc.regionOfDefinition = rod.size() == 4 ? RectI{rod[0], rod[1], rod[2], rod[3]} : desc.bounds;
-		parseOfxBitDepth(props.getString(kOfxImageEffectPropPixelDepth, std::string(kOfxBitDepthFloat), 0), desc.depth);
-		parseOfxComponents(props.getString(kOfxImageEffectPropComponents, std::string(kOfxImageComponentRGBA), 0), desc.components);
-		parseOfxPremultiplication(props.getString(kOfxImageEffectPropPreMultiplication, std::string(kOfxImagePreMultiplied), 0), desc.premultiplication);
-		const double par = props.getDouble(kOfxImagePropPixelAspectRatio, 1.0, 0);
-		desc.pixelAspect = par > 0.0 ? par : 1.0;  // Q-OFX-ANY-017
-		desc.field = args.field;                   // Q-OFX-ANY-016: never from the image.
-		desc.renderScale = args.renderScale;
-		void* data = props.getPointer(kOfxImagePropData).value_or(nullptr);
-		const int rowBytes = props.getInt(kOfxImagePropRowBytes, 0, 0);
-		if (args.gpu != GpuApi::None) {
-			outGpu.api = args.gpu;
-			outGpu.queue = args.gpuQueue;
-			outGpu.handle = data;
-			outGpu.desc = desc;
-			outGpu.rowBytes = rowBytes;
-			outGpu.needsIntermediateCopy = profile_.has(Quirk::FusionPageMetalNotInPlace) && page == resolve::kPageFusion;
-			outView = ImageView{};
-			outView.desc = desc;
-		} else {
-			outView.desc = desc;
-			outView.data = static_cast<std::uint8_t*>(data);
-			outView.rowBytes = rowBytes != 0 ? rowBytes : static_cast<std::ptrdiff_t>(desc.minimumRowBytes());
-			outGpu = GpuImage{};
-		}
-		(void)outInput;
-		return data != nullptr;
 	}
 
 	OfxStatus render(Effect& effect, const PropertySet& in)
@@ -1036,74 +772,17 @@ private:
 		args.renderScale = toEffectScale(args.renderScale, services.canonicalScale());
 		const RenderSnapshot snapshot = effect.buildSnapshot(renderInfo(effect, args.time, args.renderScale, args.field, args.renderWindow, args.draft, args.interactive, args.sequentialStatus));
 
-		OfxImageClipHandle outputClip = services.clipHandle(kOfxImageEffectOutputClipName);
-		if (outputClip == nullptr) {
-			logger_.error("Render without an output clip");
-			return kOfxStatErrBadHandle;
-		}
-		ImageHolder outputHolder{&suites_, nullptr};
-		if (suites_.imageEffect->clipGetImage(outputClip, args.time, nullptr, &outputHolder.handle) != kOfxStatOK || outputHolder.handle == nullptr) {
-			logger_.error("The host supplied no output image");
-			return kOfxStatFailed;
-		}
-		if (services.firstRenderOn(args.gpu)) {
-			services.log().info("First render on " + std::string(args.gpu == GpuApi::None ? "the CPU" : toString(args.gpu)));
-		}
-		// Declared before the context, so the images outlive every view of them.
-		std::deque<ImageHolder> temporalHolders;
+		FrameImages images(services.host(), args);
 		RenderContext context(snapshot, args, services);
-		InputImage unused;
-		if (!readImage(outputHolder.handle, args, services.resolvePage(), unused, context.output, context.outputGpu)) {
-			logger_.error("The output image has no data pointer");
-			return kOfxStatFailed;
+		if (Error e = images.fetchOutput(context, manifest_.capabilities.depths)) {
+			logger_.error(e.message());
+			return errorToStatus(e);
 		}
-		bool depthSupported = false;
-		for (BitDepth d : manifest_.capabilities.depths) {
-			depthSupported = depthSupported || d == context.output.desc.depth;
-		}
-		if (!depthSupported) {
-			// Q-OFX-ANY-003: hosts may ignore clip preferences; validate in every build.
-			logger_.error("The host delivered an unsupported bit depth: " + std::string(toString(context.output.desc.depth)));
-			return kOfxStatErrFormat;
-		}
-
-		std::vector<ImageHolder> inputHolders;
-		inputHolders.reserve(services.inputClips().size());
+		std::vector<FrameInput> inputs;
 		for (const ClipSpec& clip : services.inputClips()) {
-			InputImage input;
-			input.clip = clip.name;
-			// A retimer's source is read at the frame the host names, not at the output time.
-			input.time = snapshot.info().sourceTime && clip.name == kOfxImageEffectSimpleSourceClipName ? std::floor(*snapshot.info().sourceTime) : args.time;
-			OfxImageClipHandle handle = services.clipHandle(clip.name);
-			const bool reportsConnected = handle != nullptr && services.clipProperties(clip.name).getInt(kOfxImageClipPropConnected, 1, 0) != 0;
-			if (handle != nullptr && reportsConnected) {
-				inputHolders.push_back(ImageHolder{&suites_, nullptr});
-				ImageHolder& holder = inputHolders.back();
-				if (suites_.imageEffect->clipGetImage(handle, input.time, nullptr, &holder.handle) == kOfxStatOK && holder.handle != nullptr) {
-					// Q-RESOLVE-002: a connected clip may still return no data; that means unconnected.
-					input.connected = readImage(holder.handle, args, services.resolvePage(), input, input.view, input.gpu);
-				}
-			}
-			context.inputs.push_back(std::move(input));
+			inputs.push_back({clip.name, clip.temporalAccess || manifest_.capabilities.temporalClipAccess});
 		}
-
-		context.setFetcher([&](std::string_view clipName, Time time, InputImage& image) {
-			const std::vector<ClipSpec>& clips = services.inputClips();
-			const auto spec = std::find_if(clips.begin(), clips.end(), [&](const ClipSpec& c) { return c.name == clipName; });
-			if (spec == clips.end() || !(spec->temporalAccess || manifest_.capabilities.temporalClipAccess)) {
-				return false;
-			}
-			OfxImageClipHandle handle = services.clipHandle(clipName);
-			if (handle == nullptr || services.clipProperties(clipName).getInt(kOfxImageClipPropConnected, 1, 0) == 0) {
-				return false;
-			}
-			temporalHolders.push_back(ImageHolder{&suites_, nullptr});
-			ImageHolder& holder = temporalHolders.back();
-			if (suites_.imageEffect->clipGetImage(handle, time, nullptr, &holder.handle) != kOfxStatOK || holder.handle == nullptr) {
-				return false;
-			}
-			return readImage(holder.handle, args, services.resolvePage(), image, image.view, image.gpu);
-		});
+		images.fetchInputs(context, inputs);
 
 		Error e = effect.render(context);
 		if (e && !e.isCancellation()) {
@@ -1134,10 +813,7 @@ private:
 	OfxPlugin plugin_{};
 	OfxPluginEntryPoint* interactEntry_{nullptr};
 	OfxCustomParamInterpFuncV1* customInterpolation_{nullptr};
-	/*! The live instances by parameter set, for the custom interpolation entry, which names
-	    only the set. Shared for a lookup, exclusive to add or remove. */
-	std::shared_mutex effectsMutex_;
-	std::map<OfxParamSetHandle, Effect*> effectsByParamSet_;
+	LiveInstances<Effect> effects_;
 	OfxHost* host_{nullptr};
 	Suites suites_;
 	HostProfile profile_;
@@ -1147,23 +823,11 @@ private:
 	bool parametersAdded_{false};
 };
 
-// ---- PluginRegistry -----------------------------------------------------------------------------
-
-PluginRegistry& PluginRegistry::instance()
-{
-	static PluginRegistry registry;
-	return registry;
-}
-
-PluginRegistry::PluginRegistry() = default;
-PluginRegistry::~PluginRegistry() = default;
-
 int PluginRegistry::registerFactory(std::unique_ptr<EffectFactory> factory)
 {
 	if (!factory) {
 		return -1;
 	}
-	std::lock_guard<std::mutex> lock(mutex_);
 	const EffectManifest& manifest = factory->manifest();
 	std::vector<unsigned> majors{0};
 	for (unsigned major : manifest.deprecatedMajors) {
@@ -1171,124 +835,9 @@ int PluginRegistry::registerFactory(std::unique_ptr<EffectFactory> factory)
 			majors.push_back(major);
 		}
 	}
-	if (static_cast<int>(slots_.size() + majors.size()) > kMaxPluginsPerBundle) {
-		return -1;
-	}
 	const std::string id = manifest.identity.ofxId;
-	for (const auto& slot : slots_) {
-		if (slot->identifier() == id) {
-			return -1;
-		}
-	}
-	std::shared_ptr<EffectFactory> shared(std::move(factory));
-	const int index = static_cast<int>(slots_.size());
-	for (unsigned major : majors) {
-		slots_.push_back(std::make_unique<PluginSlot>(static_cast<int>(slots_.size()), shared, major));
-	}
-	return index;
-}
-
-int PluginRegistry::count() const
-{
-	std::lock_guard<std::mutex> lock(mutex_);
-	return static_cast<int>(slots_.size());
-}
-
-OfxPlugin* PluginRegistry::plugin(int index)
-{
-	std::lock_guard<std::mutex> lock(mutex_);
-	if (index < 0 || index >= static_cast<int>(slots_.size())) {
-		return nullptr;
-	}
-	return slots_[static_cast<std::size_t>(index)]->plugin();
-}
-
-void PluginRegistry::setGlobalHost(const OfxHost* host)
-{
-	std::lock_guard<std::mutex> lock(mutex_);
-	globalHost_ = host;
-}
-
-void PluginRegistry::ensureRegistered(void (*registerFunction)())
-{
-	bool run = false;
-	{
-		std::lock_guard<std::mutex> lock(mutex_);
-		if (!registered_) {
-			registered_ = true;
-			run = true;
-		}
-	}
-	if (run && registerFunction != nullptr) {
-		registerFunction();
-	}
-}
-
-void PluginRegistry::clear()
-{
-	std::lock_guard<std::mutex> lock(mutex_);
-	slots_.clear();
-	registered_ = false;
-	globalHost_ = nullptr;
-}
-
-void PluginRegistry::setHost(int index, OfxHost* host)
-{
-	PluginSlot* slot = nullptr;
-	{
-		std::lock_guard<std::mutex> lock(mutex_);
-		if (index >= 0 && index < static_cast<int>(slots_.size())) {
-			slot = slots_[static_cast<std::size_t>(index)].get();
-		}
-	}
-	if (slot != nullptr) {
-		slot->setHost(host);
-	}
-}
-
-OfxStatus PluginRegistry::interactEntry(int index, const char* action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs)
-{
-	PluginSlot* slot = nullptr;
-	{
-		std::lock_guard<std::mutex> lock(mutex_);
-		if (index >= 0 && index < static_cast<int>(slots_.size())) {
-			slot = slots_[static_cast<std::size_t>(index)].get();
-		}
-	}
-	if (slot == nullptr) {
-		return kOfxStatErrBadHandle;
-	}
-	return slot->interactEntry(action, handle, inArgs, outArgs);
-}
-
-OfxStatus PluginRegistry::customInterpolation(int index, OfxParamSetHandle paramSet, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs)
-{
-	PluginSlot* slot = nullptr;
-	{
-		std::lock_guard<std::mutex> lock(mutex_);
-		if (index >= 0 && index < static_cast<int>(slots_.size())) {
-			slot = slots_[static_cast<std::size_t>(index)].get();
-		}
-	}
-	if (slot == nullptr) {
-		return kOfxStatErrBadHandle;
-	}
-	return slot->customInterpolation(paramSet, inArgs, outArgs);
-}
-
-OfxStatus PluginRegistry::mainEntry(int index, const char* action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs)
-{
-	PluginSlot* slot = nullptr;
-	{
-		std::lock_guard<std::mutex> lock(mutex_);
-		if (index >= 0 && index < static_cast<int>(slots_.size())) {
-			slot = slots_[static_cast<std::size_t>(index)].get();
-		}
-	}
-	if (slot == nullptr) {
-		return kOfxStatErrBadHandle;
-	}
-	return slot->mainEntry(action, handle, inArgs, outArgs);
+	const std::shared_ptr<EffectFactory> shared(std::move(factory));
+	return add(id, majors.size(), [&](int index, std::size_t i) { return std::make_unique<PluginSlot>(index, shared, majors[i]); });
 }
 
 OFXGRIP_NAMESPACE_END

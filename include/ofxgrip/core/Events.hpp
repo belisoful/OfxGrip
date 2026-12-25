@@ -117,13 +117,6 @@ struct ManifestEvent : Event {
 	std::vector<ParameterSpec>& parameters;
 };
 
-/*! The reason a parameter changed. */
-enum class ChangeReason : std::uint8_t {
-	UserEdited = 0,
-	PluginEdited,
-	TimeChanged,
-};
-
 /*! `InstanceChanged`, `BeginInstanceChanged`, `EndInstanceChanged`, and `ParameterClicked`. For
     a clip change `parameter` is `kParameterIdNone` and `name` is the clip. */
 struct ChangeEvent : Event {

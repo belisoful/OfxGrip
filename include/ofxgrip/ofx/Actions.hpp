@@ -11,7 +11,6 @@
 */
 #pragma once
 
-#include <ofxgrip/core/Events.hpp>
 #include <ofxgrip/core/Image.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/ofx/PropertySet.hpp>
@@ -81,6 +80,7 @@ struct RenderArgs {
 	bool openGLEnabled{false};
 	int resolveSourceFrame{-1};
 	int resolveEye{0};
+	bool resolvePlanar{false};    /*!< The images are planar. Introduced in OfxGrip 0.5.0. */
 };
 
 /*! The begin- and end-sequence-render arguments. */

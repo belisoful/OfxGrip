@@ -35,6 +35,14 @@ Date: 2026-10-15. Phase 3.
    OfxHostServices  HostServices over the suites: parameters, persistence, feedback, threads,
                     time, paths, log
    Actions · PropertySet · Suites · ResolveExtensions
+   the native layer (Docs/Layering.md step 4), beside the manifest-based effect and sharing its
+   instance objects:
+   api/         typed wrappers over each suite version, typed property keys, the host probe
+   effect/      ImageEffect (one hook per action), registerEffect, the effect, context, clip, and
+                parameter descriptors, their lowering, ParamSet, ClipInstance, RenderFrame,
+                HostInstance, OverlayInteract, PluginRegistry, requestDialog
+   components/  Component, a part of an effect with its own parameters and hooks
+   ext/Resolve  the page, source path, source frame, eye, planar images, no spatial awareness
  ──────────────────────────────── HostServices (abstract) ──────────────────────────────────────
  ofxgrip_kernels · ofxgrip_gpu_metal (macOS) · ofxgrip_gpu_opencl · ofxgrip_gpu_vulkan
  · ofxgrip_gpu_cuda (include/ofxgrip/gpu)
@@ -135,6 +143,9 @@ answer and may change it.
   stated size at or above the reported size is the full size. The Debug menu's "Reset the full
   project size" row forgets the stored size. The size enters the state at instance creation, and a
   larger size first seen in a render or region action waits there for the host's sync.
+- Resolve can lose the state an instance writes on a Color node that is not selected
+  (Q-RESOLVE-042). On the Color page the adapter asks for a sync at the first action after creation
+  and at each action that finds the host's copy of the state empty, and then writes the state again.
 - Every snapshot carries the effect duration and the timing of each clip (`RenderInfo::clips`):
   the inclusive frame range, the frame rate, the unmapped range and rate, and the field order.
   A clip frame rate of 0 means the host states none (Q-RESOLVE-040).
@@ -164,6 +175,26 @@ answer and may change it.
   process-wide cache holds only immutable pipelines and reusable scratch buffers under a mutex.
 - Where the secret flag is permanent after describe (Q-NUKE-010), a visibility rule lowers to the
   enabled flag.
+
+## The native effect
+
+`NativeSlot` (`src/ofx/effect/NativeSlot.cpp`) dispatches the actions of an `ImageEffect`. It follows
+the rules above, without a manifest or a bus.
+
+- Describe and DescribeInContext run on objects made for the call. CreateInstance makes the object the
+  instance keeps, runs `describeInContext` on it, and compares the result with the description.
+- Create, change, and sync run the components first, by priority, then the author's hook. The geometry
+  actions run the author's hook first, and each component may replace its answer.
+- A render runs `ImageEffect::render`, then `Component::rendered`, then the watermarks. A watermark
+  that cannot be drawn fails the render.
+- A normalized default on a host without the property (Q-RESOLVE-005) is converted to pixels when the
+  instance is first created. A value that differs from the declared default stays as it is. When the
+  project grows, a converted default that nobody changed moves at the next change or sync, because an
+  instance created at a reduced playback resolution sees a small project first (Q-RESOLVE-041).
+- No parameter write is legal in a render, a geometry question, or clip preferences, even while
+  another thread has an edit open. This holds for a manifest-based effect too.
+- An exception in a band worker is rethrown on the thread that called `forEachBand`.
+- Each OpenFX action, the overlay entry, and the interpolation entry has one catch boundary.
 
 ## State tiers (D-002)
 

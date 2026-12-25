@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: MIT
+// Copyright © 2026 Belisoful
+/*!
+	@file  RenderFrame.hpp
+	@brief What a render reads and writes: the snapshot, the arguments, and the images.
+
+	Introduced in OfxGrip 0.5.0. `RenderContext` adds the services of a manifest-based effect.
+*/
+#pragma once
+
+#include <ofxgrip/core/RenderSnapshot.hpp>
+#include <ofxgrip/core/Services.hpp>
+#include <ofxgrip/ofx/Actions.hpp>
+#include <ofxgrip/ofx/effect/InputImage.hpp>
+
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+OFXGRIP_NAMESPACE_BEGIN
+
+class RenderFrame {
+public:
+	RenderFrame(const RenderSnapshot& snapshotRef, const RenderArgs& argsRef, ThreadingService& threading, FeedbackService& feedback)
+	: snapshot(snapshotRef), args(argsRef), threading_(threading), feedback_(feedback)
+	{
+	}
+	RenderFrame(const RenderFrame&) = delete;
+	RenderFrame& operator=(const RenderFrame&) = delete;
+
+	const RenderSnapshot& snapshot;
+	const RenderArgs& args;
+	ImageView output;
+	GpuImage outputGpu;
+	std::vector<InputImage> inputs;
+
+	bool outputIsGpu() const noexcept { return outputGpu.api != GpuApi::None; }
+	/*! The input for a clip name, or null. */
+	const InputImage* input(std::string_view clip) const noexcept;
+	/*! The first input, or null for a generator. */
+	const InputImage* source() const noexcept { return inputs.empty() ? nullptr : &inputs.front(); }
+	bool abortRequested() { return feedback_.abortRequested(); }
+	/*! Runs `work` over horizontal bands of the render window on the threading service, polling
+	    abort between bands. */
+	Error forEachBand(const std::function<void(const RectI& band)>& work, unsigned bandCount = 0);
+	/*! The input for a clip at a frame.
+	    @discussion At the time `input(clip)` holds, which is the render time outside a
+	    retimer's `Source`, this is `input(clip)`. At another time the frame asks the host on the
+	    first call and holds the image until the render returns. Null when the clip declares no
+	    temporal access, the clip is unconnected, or the host has no image. Safe on the bands of
+	    `forEachBand`. The effect names the frames it reads in its frames-needed hook. */
+	const InputImage* inputAt(std::string_view clip, Time time);
+
+	/*! Fetches an input at another time. The dispatcher installs it. */
+	using Fetcher = std::function<bool(std::string_view clip, Time time, InputImage& image)>;
+	void setFetcher(Fetcher fetcher) { fetcher_ = std::move(fetcher); }
+
+private:
+	ThreadingService& threading_;
+	FeedbackService& feedback_;
+	Fetcher fetcher_;
+	std::mutex fetchMutex_;
+	std::deque<InputImage> fetched_;
+};
+
+OFXGRIP_NAMESPACE_END

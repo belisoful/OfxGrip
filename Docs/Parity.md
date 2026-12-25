@@ -56,7 +56,7 @@ module (section 5).
 | Host seam (`FxGripEffectHost`, `FxGripPluginHost`) | `HostServices`, the C contract, the Rust crate | Parity | — |
 | Extension bus (`FxGripExtension`, `FxGripExtensionSystem`), API-traffic and lifecycle notifications | `EventBus`, `Extension`, `ExtensionSystem`, `EffectFactory::describeBus` | Parity | Every declared event posts. Describe-time events post on the factory's describe bus. Range writes post `ApiSetRangePre` and `ApiSetRange`. FxGrip's group start and end, remove, type query, and menu read events are Replaced: OpenFX defines parameters only at describe, and the manifest answers type and options. |
 | Parameter-bound extension (`FxGripParameterExtension`, `FxGripCustomExtension`, `FxGripToggleExtension`, 274 lines) | `ParameterExtension`, `ToggleExtension`, `CustomExtension` | Parity | The declaration carries the `extension:<name>` tag at describe, because OpenFX declares parameters before any extension loads. |
-| Versioned API wrappers (`*API_v3` to `*API_v7`) | `Suites` with pointer validation and capability probes | Replaced | — |
+| Versioned API wrappers (`*API_v3` to `*API_v7`) | `ofx/api/SuiteApi.hpp`: one typed class per suite version (`ImageEffectApiV1`, `MessageApiV2`), over `Suites` with pointer validation and capability probes | Parity | The C contract does not expose them. |
 | Plugin state coder | `RenderSnapshot` and its codec | Parity | — |
 | Out-of-band access (`FxGripOOBParameterAccess`) | `EditScope`, `Effect::edit` | Parity | — |
 | Versioning (`checkVersion:`, upgrade hook, `priorUuids`) | `VersioningExtension`, `Effect::onMigrate`, deprecated majors, `priorUuids` | Parity | — |
