@@ -5,9 +5,24 @@
 #include "ofxImageEffect.h"
 
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
+
+Components imageComponents(const ImageDesc& desc, int rowBytes) noexcept
+{
+	if (desc.components != Components::None) {
+		return desc.components;
+	}
+	const std::size_t channel = bytesPerComponent(desc.depth);
+	if (rowBytes == 0 || channel == 0 || desc.bounds.width() <= 0) {
+		return Components::RGBA;
+	}
+	// A row can end in padding, so the number is rounded down to a layout that fits.
+	const std::size_t channels = static_cast<std::size_t>(std::abs(rowBytes)) / static_cast<std::size_t>(desc.bounds.width()) / channel;
+	return channels >= 4 ? Components::RGBA : channels == 3 ? Components::RGB : Components::Alpha;
+}
 
 bool readHostImage(const PropertySet& props, const RenderArgs& args, bool needsIntermediateCopy, ImageView& outView, GpuImage& outGpu)
 {
@@ -27,6 +42,7 @@ bool readHostImage(const PropertySet& props, const RenderArgs& args, bool needsI
 	desc.renderScale = args.renderScale;
 	void* data = props.getPointer(kOfxImagePropData).value_or(nullptr);
 	const int rowBytes = props.getInt(kOfxImagePropRowBytes, 0, 0);
+	desc.components = imageComponents(desc, rowBytes);
 	if (args.gpu != GpuApi::None) {
 		outGpu.api = args.gpu;
 		outGpu.queue = args.gpuQueue;

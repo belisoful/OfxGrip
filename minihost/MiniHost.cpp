@@ -336,7 +336,12 @@ struct HostSuites {
 			}
 			ImageView tile = full.subView(task->tile);
 			tile.desc.regionOfDefinition = full.desc.bounds;
-			*imageHandle = makeImage(tile, nullptr, scale, scaleOne, field)->props.handle();
+			Image* image = makeImage(tile, nullptr, scale, scaleOne, field);
+			const std::string& context = task->instance->context();
+			if (task->instance->host().options().generatorOutputWithoutComponents && context == kOfxImageEffectContextGenerator && task->instance->host().contextClips(context).size() == 1) {
+				image->props.setString(kOfxImageEffectPropComponents, kOfxImageComponentNone);
+			}
+			*imageHandle = image->props.handle();
 			return kOfxStatOK;
 		}
 		bool timed = false;
@@ -877,6 +882,7 @@ HostOptions HostOptions::resolve21()
 	o.depths = {"OfxBitDepthByte", "OfxBitDepthShort", "OfxBitDepthFloat"};
 	o.colorPageDropsCreationWrites = true;
 	o.abortsOnEarlySyncRequest = true;
+	o.generatorOutputWithoutComponents = true;
 	// Live scan of 21.1.1 free on 2026-10-14: parametric, OpenGL render, progress V2, and dialog
 	// are absent; interact and the OFX 1.5 draw suite are present; Metal render is "true" on
 	// macOS; the native-origin property is missing.

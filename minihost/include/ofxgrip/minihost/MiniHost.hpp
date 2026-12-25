@@ -81,6 +81,7 @@ struct HostOptions {
 	bool framesNeededSkipsUnconnected{false};  /*!< Q-RESOLVE-037: frames-needed has no range property for an unconnected clip. */
 	bool colorPageDropsCreationWrites{false};  /*!< Q-RESOLVE-042: a string set during creation on the Color page is lost. */
 	bool abortsOnEarlySyncRequest{false};      /*!< Q-RESOLVE-045: every action fails once a sync was requested before the first render. */
+	bool generatorOutputWithoutComponents{false}; /*!< Q-RESOLVE-046: a CPU output image states no components when the generator has no input clip. */
 	bool noNeedsSyncing{false};                /*!< The parameter set lacks `OfxPropParamSetNeedsSyncing`, so every save syncs. */
 	/*! The OpenFX 1.5 colour management style the host description offers, for example
 	    `OfxImageEffectColourManagementFull`. Empty offers none (Q-RESOLVE-028). */

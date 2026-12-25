@@ -43,6 +43,7 @@ bool viewOf(const Suites& suites, OfxPropertySetHandle imageHandle, ImageView& o
 	desc.pixelAspect = par > 0.0 ? par : 1.0;
 	void* data = props.getPointer(kOfxImagePropData).value_or(nullptr);
 	const int rowBytes = props.getInt(kOfxImagePropRowBytes, 0, 0);
+	desc.components = imageComponents(desc, rowBytes);
 	out.desc = desc;
 	out.data = static_cast<std::uint8_t*>(data);
 	out.rowBytes = rowBytes != 0 ? rowBytes : static_cast<std::ptrdiff_t>(desc.minimumRowBytes());

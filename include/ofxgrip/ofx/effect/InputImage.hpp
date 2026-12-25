@@ -47,4 +47,9 @@ struct HostImage {
     data. Introduced in OfxGrip 0.5.0. */
 bool readHostImage(const PropertySet& image, const RenderArgs& args, bool needsIntermediateCopy, ImageView& view, GpuImage& gpu);
 
+/*! The components of an image that has data. A host can state none for the output of a generator
+    without an input clip (Q-RESOLVE-046), and the row size then gives the number. Introduced in
+    OfxGrip 0.5.0. */
+Components imageComponents(const ImageDesc& desc, int rowBytes) noexcept;
+
 OFXGRIP_NAMESPACE_END

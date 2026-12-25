@@ -16,14 +16,15 @@ namespace {
 
 class CheckerBundle : public ::testing::Test {
 protected:
-	void SetUp() override
+	void SetUp() override { start(HostOptions::spec()); }
+	void start(const HostOptions& options)
 	{
 		Error e = bundle_.open(OFXGRIP_CHECKER_BUNDLE);
 		ASSERT_TRUE(e.ok()) << e.describe();
 		ASSERT_EQ(bundle_.pluginCount(), 1);
 		plugin_ = bundle_.plugin(0);
 		ASSERT_NE(plugin_, nullptr);
-		host_ = std::make_unique<MiniHost>(HostOptions::spec());
+		host_ = std::make_unique<MiniHost>(options);
 		bundle_.setHost(host_->ofxHost());
 		ASSERT_EQ(host_->load(plugin_, OFXGRIP_CHECKER_BUNDLE), kOfxStatOK);
 		ASSERT_EQ(host_->describe(), kOfxStatOK);
@@ -33,7 +34,8 @@ protected:
 		instance_ = host_->createInstance(kOfxImageEffectContextGenerator, project);
 		ASSERT_NE(instance_, nullptr);
 	}
-	void TearDown() override
+	void TearDown() override { stop(); }
+	void stop()
 	{
 		instance_.reset();
 		if (host_) {
@@ -79,6 +81,26 @@ TEST_F(CheckerBundle, DrawsCellsAcrossDepthsTilesAndThreads)
 		EXPECT_NEAR(readComponent(v.pixel(4, 0), depth, 2), 1.0f, 0.01f) << toString(depth);
 		EXPECT_NEAR(readComponent(v.pixel(4, 0), depth, 0), 0.0f, 0.01f) << toString(depth);
 		EXPECT_NEAR(readComponent(v.pixel(4, 4), depth, 0), 1.0f, 0.01f) << toString(depth);
+	}
+}
+
+TEST_F(CheckerBundle, DrawsWhenTheOutputStatesNoComponents)
+{
+	stop();
+	start(HostOptions::resolve21());
+	instance_->setParam("size", {4.0});
+	for (Components components : {Components::RGBA, Components::RGB, Components::Alpha}) {
+		for (BitDepth depth : {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Float}) {
+			RenderRequest request;
+			request.components = components;
+			request.depth = depth;
+			RenderResult result = instance_->render(request);
+			ASSERT_TRUE(result.ok()) << toString(components) << toString(depth);
+			const ImageView v = result.image.view();
+			const std::size_t last = componentCount(components) - 1;
+			EXPECT_EQ(readComponent(v.pixel(0, 0), depth, last), 1.0f) << toString(components) << toString(depth);
+			EXPECT_EQ(readComponent(v.pixel(4, 0), depth, 0), components == Components::Alpha ? 1.0f : 0.0f) << toString(components) << toString(depth);
+		}
 	}
 }
 
