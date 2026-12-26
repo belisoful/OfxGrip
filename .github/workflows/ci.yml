@@ -60,7 +60,7 @@ jobs:
       - name: Test
         run: ctest --preset coverage
         env:
-          LLVM_PROFILE_FILE: ${{ github.workspace }}/build/coverage/profiles/%p-%m.profraw
+          LLVM_PROFILE_FILE: ${{ github.workspace }}/build/coverage/profiles/%4m.profraw
       - name: Report
         run: scripts/coverage.sh build/coverage
 

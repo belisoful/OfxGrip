@@ -175,7 +175,7 @@
         "outputOnFailure": true
       },
       "environment": {
-        "LLVM_PROFILE_FILE": "${sourceDir}/build/coverage/profiles/%p-%m.profraw"
+        "LLVM_PROFILE_FILE": "${sourceDir}/build/coverage/profiles/%4m.profraw"
       }
     },
     {
