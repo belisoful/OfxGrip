@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <thread>
@@ -87,6 +88,20 @@ public:
 	std::string tip;
 };
 
+/*! A ramp from black to white over green. */
+class RampContent final : public ViewContent {
+public:
+	explicit RampContent(const RectD& r) : ramp(r) {}
+	void draw(DrawKit& kit) override
+	{
+		kit.setColor({0, 1, 0, 1});
+		kit.rectangle({0, 0}, {size().width, size().height});
+		drawRamp(kit, ramp, [](double at) { const auto tone = static_cast<float>(at); return OverlayColor{tone, tone, tone, 1}; });
+	}
+
+	RectD ramp;
+};
+
 class WinContentViewTest : public ::testing::Test {
 protected:
 	void SetUp() override
@@ -143,6 +158,32 @@ TEST_F(WinContentViewTest, TheOriginIsAtTheLowerLeft)
 	EXPECT_NE(picture.at(10, 15), (std::array<int, 3>{255, 0, 0}));
 	EXPECT_NE(picture.at(10, 95), (std::array<int, 3>{255, 0, 0}));
 	EXPECT_NE(picture.at(30, 5), (std::array<int, 3>{255, 0, 0}));
+}
+
+TEST_F(WinContentViewTest, ARampHidesWhatLiesBehindIt)
+{
+	for (const RectD& ramp : {RectD{10, 20, 553, 60}, RectD{10, 20, 350, 30}, RectD{10.25, 20.5, 353.7, 60.5}}) {
+		const NativeView wide = makeContentView(std::make_shared<RampContent>(ramp), {600, 100});
+		const Picture picture = rendered(static_cast<HWND>(wide.get()));
+		const int left = static_cast<int>(std::ceil(ramp.x1));
+		const int right = static_cast<int>(ramp.x2) - 1;
+		const int bottom = static_cast<int>(std::ceil(ramp.y1));
+		const int top = static_cast<int>(ramp.y2) - 1;
+		for (const int y : {bottom, (bottom + top) / 2, top}) {
+			int before = 0;
+			for (int x = left; x <= right; ++x) {
+				const std::array<int, 3> color = picture.at(x, y);
+				ASSERT_NEAR(color[1], color[0], 1) << "width " << ramp.x2 - ramp.x1 << " at " << x << "," << y;
+				ASSERT_NEAR(color[2], color[0], 1) << "width " << ramp.x2 - ramp.x1 << " at " << x << "," << y;
+				ASSERT_GE(color[0], before) << "width " << ramp.x2 - ramp.x1 << " at " << x << "," << y;
+				before = color[0];
+			}
+			EXPECT_LE(picture.at(left, y)[0], 2);
+			EXPECT_GE(picture.at(right, y)[0], 253);
+			EXPECT_EQ(picture.at(left - 2, y), (std::array<int, 3>{0, 255, 0}));
+			EXPECT_EQ(picture.at(right + 3, y), (std::array<int, 3>{0, 255, 0}));
+		}
+	}
 }
 
 TEST_F(WinContentViewTest, TextIsMeasured)

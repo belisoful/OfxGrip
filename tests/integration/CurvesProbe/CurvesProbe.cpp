@@ -58,7 +58,7 @@ public:
 	void loadExtensions(ExtensionSystem& system) override
 	{
 		window_ = static_cast<WindowExtension*>(system.load(std::make_unique<WindowExtension>()));
-		window_->onClosed = [this] { note("window closed by the user"); };
+		window_->onClosed = [this] { note("window closed"); };
 	}
 
 	Error onCreate() override
