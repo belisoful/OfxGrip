@@ -44,8 +44,10 @@ public:
 		context.params().addDouble("middle").defaultValue(0).range(0, 10);
 		latest_ = context.params().addDouble("new").defaultValue(0).range(0, 10);
 		context.params().addInteger("whole").defaultValue(0).range(0, 10);
+		context.params().addString("text");
+		context.params().addDouble2D("center").doubleType(DoubleType::XYAbsolute).defaultCoordinates(CoordinateSystem::Normalised).defaultValue({0.5, 0.5});
 		// The steps are out of order, and one names a parameter the effect does not have.
-		std::vector<SchemaRenames> steps{{2, {{"middle", "new"}}}, {1, {{"old", "middle"}, {"ghost", "new"}}}, {0, {{"old", "whole"}}}};
+		std::vector<SchemaRenames> steps{{2, {{"middle", "new"}, {"old", "whole"}}}, {1, {{"old", "middle"}, {"ghost", "new"}}}, {0, {{"old", "text"}}}};
 		seen()->versioning = &context.add<Versioning>(kCurrent, std::move(steps), [](unsigned from, unsigned to, Version version) {
 			seen()->migrations.push_back(std::to_string(from) + "->" + std::to_string(to) + "@" + version.toString());
 			return seen()->answer;
@@ -71,16 +73,25 @@ protected:
 	void SetUp() override
 	{
 		seen() = &seen_;
-		PluginRegistry::instance().clear();
+		start(HostOptions::spec());
+	}
+	void start(HostOptions options)
+	{
+		stop();
 		EffectRegistration registration;
 		registration.identifier = "com.belisoful.ofxgrip.test.versioning";
 		const int index = registerEffect<Renamed>(std::move(registration));
 		ASSERT_GE(index, 0);
-		host_ = std::make_unique<MiniHost>(HostOptions::spec());
+		host_ = std::make_unique<MiniHost>(std::move(options));
 		ASSERT_EQ(host_->load(PluginRegistry::instance().plugin(index), "/tmp/versioning.ofx.bundle"), kOfxStatOK);
 		ASSERT_EQ(host_->describe(), kOfxStatOK);
 	}
 	void TearDown() override
+	{
+		stop();
+		seen() = nullptr;
+	}
+	void stop()
 	{
 		instance_.reset();
 		if (host_) {
@@ -88,7 +99,6 @@ protected:
 		}
 		host_.reset();
 		PluginRegistry::instance().clear();
-		seen() = nullptr;
 	}
 	/*! Opens an instance as a project that holds `blobs` does. */
 	void open(const std::map<std::string, Bytes>& blobs)
@@ -141,6 +151,19 @@ TEST_F(VersioningFeature, ANewInstanceRecordsTheCurrentVersion)
 	EXPECT_EQ(record(), kCurrent);
 }
 
+TEST_F(VersioningFeature, WhatTheFrameworkStoresFirstDoesNotMakeANewInstanceOld)
+{
+	// The framework stores the project size (Q-RESOLVE-041) and the placed defaults
+	// (Q-RESOLVE-005) before the feature runs.
+	start(HostOptions::resolve21());
+	instance_ = host_->createInstance(kOfxImageEffectContextFilter, Project{});
+	ASSERT_NE(instance_, nullptr);
+	EXPECT_GT(seen_.state.size(), 1u);
+	EXPECT_FALSE(seen_.versioning->stored().has_value());
+	EXPECT_TRUE(seen_.migrations.empty());
+	EXPECT_EQ(record(), kCurrent);
+}
+
 TEST_F(VersioningFeature, AnOlderInstanceIsMigratedInOrderBeforeTheEffectIsCreated)
 {
 	openSavedBy({1, {1, 0, 0}});
@@ -150,6 +173,7 @@ TEST_F(VersioningFeature, AnOlderInstanceIsMigratedInOrderBeforeTheEffectIsCreat
 	EXPECT_EQ(seen_.migrations, std::vector<std::string>{"1->3@1.0.0"});
 	EXPECT_EQ(value("middle"), 4);
 	EXPECT_EQ(value("new"), 4);
+	EXPECT_EQ(value("whole"), 4);
 	EXPECT_EQ(record(), kCurrent);
 }
 
@@ -173,10 +197,10 @@ TEST_F(VersioningFeature, AFailedMigrationKeepsTheOldRecord)
 	EXPECT_EQ(seen_.versioning->migrationError().code(), ErrorCode::Failed);
 	EXPECT_EQ(record(), (StoredVersion{2, {2, 0, 0}}));
 
-	// A rename between two types fails before the hook runs.
+	// A rename from a number to text fails before the hook runs.
 	seen_.migrations.clear();
 	openSavedBy({0, {}});
-	EXPECT_EQ(seen_.versioning->migrationError().code(), ErrorCode::InvalidParameter);
+	EXPECT_EQ(seen_.versioning->migrationError().code(), ErrorCode::Value);
 	EXPECT_TRUE(seen_.migrations.empty());
 	EXPECT_EQ(record(), StoredVersion{});
 }

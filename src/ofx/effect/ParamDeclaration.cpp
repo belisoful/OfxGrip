@@ -142,6 +142,12 @@ Error ParameterIds::declare(const std::string& name, ParameterId id)
 	if (id >= kParameterIdAssignedFirst) {
 		return invalid("The framework assigns the identifiers from 0x80000000 on");
 	}
+	return record(name, id);
+}
+
+Error ParameterIds::record(const std::string& name, ParameterId id)
+{
+	const auto invalid = [&](const char* message) { return Error::make(ErrorCode::InvalidParameter, message).with("parameter", name).with("id", std::to_string(id)); };
 	std::lock_guard<std::mutex> lock(mutex_);
 	if (const auto it = byId_.find(id); it != byId_.end() && it->second != name) {
 		return invalid("Two parameters have the same identifier").with("other", it->second);

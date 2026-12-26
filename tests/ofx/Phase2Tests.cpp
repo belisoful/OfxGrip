@@ -211,7 +211,7 @@ TEST_F(Phase2, LowersTheControlVocabularyToStandardParameters)
 	unsetTestEnv("OFXGRIP_LANGUAGE");
 	setTestEnv("LANG", "C");
 	start();
-	const ParamSet* params = host_->contextParams(kOfxImageEffectContextFilter);
+	const minihost::ParamSet* params = host_->contextParams(kOfxImageEffectContextFilter);
 	ASSERT_NE(params, nullptr);
 	Param* section = params->find("section");
 	ASSERT_NE(section, nullptr);
@@ -392,7 +392,7 @@ TEST_F(Phase2, AnalysisPassStoresRecordsPerFrame)
 	Value tracking;
 	ASSERT_TRUE(e.services().parameters().getCurrent(kTracking, tracking).ok());
 	EXPECT_DOUBLE_EQ(tracking.toDouble(-1), 1.0) << "and returns to its value after it";
-	const ParamSet* described = host_->contextParams(kOfxImageEffectContextFilter);
+	const minihost::ParamSet* described = host_->contextParams(kOfxImageEffectContextFilter);
 	ASSERT_NE(described, nullptr);
 	ASSERT_NE(described->find("trackingOpacity"), nullptr);
 	EXPECT_EQ(described->find("trackingOpacity")->props().getInt(kOfxParamPropEnabled, -1), 0);
@@ -446,7 +446,7 @@ TEST_F(Phase2, DescribeTimeLocalizationUsesTheBundleTable)
 	setTestEnv("OFXGRIP_LANGUAGE", "de");
 	start();
 	unsetTestEnv("OFXGRIP_LANGUAGE");
-	const ParamSet* params = host_->contextParams(kOfxImageEffectContextFilter);
+	const minihost::ParamSet* params = host_->contextParams(kOfxImageEffectContextFilter);
 	EXPECT_EQ(params->find("amount")->props().getString(kOfxPropLabel), "Menge");
 	EXPECT_EQ(params->find("mode")->props().getStrings(kOfxParamPropChoiceOption)[0], "Weich");
 	EXPECT_EQ(params->find("status")->props().getString(kOfxPropLabel), "Zustand");

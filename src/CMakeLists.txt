@@ -21,6 +21,7 @@ add_library(ofxgrip_tools STATIC
   core/Codec.cpp
   core/ParameterType.cpp
   core/JsonValue.cpp
+  core/Rules.cpp
   core/SharedFile.cpp
   core/StringTable.cpp
   core/Image.cpp
@@ -140,29 +141,28 @@ endif()
 # ---- ofxgrip_core: the effect model over the tools, no OpenFX include --------------------------------
 
 add_library(ofxgrip_core STATIC
-  core/Flags.cpp
-  core/Manifest.cpp
-  core/ManifestJson.cpp
-  core/Events.cpp
-  core/Extension.cpp
-  core/HostServices.cpp
-  core/Quirks.cpp
-  core/HostProfile.cpp
-  core/RenderSnapshot.cpp
-  core/Preset.cpp
-  core/Presets.cpp
-  core/ChannelRelay.cpp
-  core/ChannelNudge.cpp
-  core/ObjectTrackerAnalysis.cpp
-  core/Regression.cpp
-  core/MetaManager.cpp
-  core/Rules.cpp
-  core/Parameters.cpp
-  core/MetaExtension.cpp
-  core/WindowExtension.cpp
-  core/KernelManifest.cpp
-  core/ParameterExtension.cpp
-  core/Telemetry.cpp)
+  adapters/fxgrip/Flags.cpp
+  adapters/fxgrip/Manifest.cpp
+  adapters/fxgrip/ManifestJson.cpp
+  adapters/fxgrip/Events.cpp
+  adapters/fxgrip/Extension.cpp
+  adapters/fxgrip/HostServices.cpp
+  ofx/host/Quirks.cpp
+  ofx/host/HostProfile.cpp
+  ofx/effect/RenderSnapshot.cpp
+  adapters/fxgrip/Preset.cpp
+  adapters/fxgrip/Presets.cpp
+  adapters/fxgrip/ChannelRelay.cpp
+  ofx/ext/ChannelNudge.cpp
+  adapters/fxgrip/ObjectTrackerAnalysis.cpp
+  adapters/fxgrip/Regression.cpp
+  adapters/fxgrip/MetaManager.cpp
+  adapters/fxgrip/Parameters.cpp
+  adapters/fxgrip/MetaExtension.cpp
+  adapters/fxgrip/WindowExtension.cpp
+  adapters/fxgrip/KernelManifest.cpp
+  adapters/fxgrip/ParameterExtension.cpp
+  adapters/fxgrip/Telemetry.cpp)
 add_library(OfxGrip::core ALIAS ofxgrip_core)
 target_link_libraries(ofxgrip_core PUBLIC OfxGrip::tools OfxGrip::stores PRIVATE nlohmann_json::nlohmann_json)
 
@@ -174,7 +174,7 @@ file(GLOB_RECURSE _layer_files CONFIGURE_DEPENDS
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/layers.stamp"
   COMMAND ${CMAKE_COMMAND} "-DOFXGRIP_ROOT=${PROJECT_SOURCE_DIR}" "-DOFXGRIP_STAMP=${CMAKE_CURRENT_BINARY_DIR}/layers.stamp" -P "${PROJECT_SOURCE_DIR}/cmake/OfxGripCheckLayers.cmake"
   DEPENDS ${_layer_files} "${PROJECT_SOURCE_DIR}/cmake/OfxGripCheckLayers.cmake" "${PROJECT_SOURCE_DIR}/cmake/OfxGripLayers.cmake"
-  COMMENT "Checking the includes of the tools and the stores"
+  COMMENT "Checking the includes of every layer"
   VERBATIM)
 add_custom_target(ofxgrip_layers ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/layers.stamp")
 # Building any part of the framework runs the check.
@@ -293,7 +293,7 @@ add_library(OfxGrip::openfx_headers ALIAS ofxgrip_openfx_headers)
 target_include_directories(ofxgrip_openfx_headers INTERFACE "${PROJECT_SOURCE_DIR}/external/openfx/include")
 
 add_library(ofxgrip STATIC
-  ofx/api/HostProbe.cpp
+  ofx/host/HostProbe.cpp
   ofx/api/Names.cpp
   ofx/api/SuiteApi.cpp
   ofx/effect/BinaryState.cpp
@@ -311,7 +311,7 @@ add_library(ofxgrip STATIC
   ofx/effect/InstanceStateCodec.cpp
   ofx/effect/Lowering.cpp
   ofx/effect/NativeSlot.cpp
-  ofx/effect/OverlayInteract.cpp
+  ofx/interact/OverlayInteract.cpp
   ofx/effect/ParamAccess.cpp
   ofx/effect/ParamDeclaration.cpp
   ofx/effect/ParamSet.cpp
@@ -333,27 +333,27 @@ add_library(ofxgrip STATIC
   ofx/features/StoredFrames.cpp
   ofx/features/Versioning.cpp
   ofx/features/Visibility.cpp
-  ofx/Suites.cpp
-  ofx/PropertySet.cpp
-  ofx/Actions.cpp
-  ofx/Descriptor.cpp
-  ofx/OfxHostServices.cpp
-  ofx/Effect.cpp
-  ofx/Analysis.cpp
-  ofx/KernelEffect.cpp
-  ofx/SpaceEffect.cpp
-  ofx/GlFunctions.cpp
-  ofx/Interact.cpp
-  ofx/PointerButtons.cpp
-  ofx/RenderWatermark.cpp
-  ofx/RenderLiveImage.cpp
-  ofx/InferenceEffect.cpp
-  ofx/InferenceGenerator.cpp
-  ofx/InferenceVideoEffect.cpp
-  ofx/ManifestEffect.cpp
-  ofx/ManifestLocalization.cpp
-  ofx/ManifestParameters.cpp
-  ofx/Plugin.cpp)
+  ofx/api/Suites.cpp
+  ofx/api/PropertySet.cpp
+  ofx/api/Actions.cpp
+  adapters/fxgrip/Analysis.cpp
+  adapters/fxgrip/KernelEffect.cpp
+  adapters/fxgrip/SpaceEffect.cpp
+  ofx/interact/GlFunctions.cpp
+  ofx/interact/PointerButtons.cpp
+  ofx/effect/RenderWatermark.cpp
+  ofx/effect/RenderLiveImage.cpp
+  adapters/fxgrip/InferenceEffect.cpp
+  adapters/fxgrip/InferenceGenerator.cpp
+  adapters/fxgrip/InferenceVideoEffect.cpp
+  adapters/fxgrip/Effect.cpp
+  adapters/fxgrip/EventBusComponent.cpp
+  adapters/fxgrip/ManifestFeatures.cpp
+  adapters/fxgrip/ManifestLocalization.cpp
+  adapters/fxgrip/ManifestLowering.cpp
+  adapters/fxgrip/ManifestParameters.cpp
+  adapters/fxgrip/ManifestPlugin.cpp
+  adapters/fxgrip/OfxHostServices.cpp)
 add_library(OfxGrip::ofxgrip ALIAS ofxgrip)
 target_link_libraries(ofxgrip PUBLIC OfxGrip::core OfxGrip::openfx_headers OfxGrip::kernels)
 if(APPLE)

@@ -1,10 +1,9 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-steps 1 to 4 and steps 5a and 5b are done. The Resolve project of step 1 opens unchanged after step 5b
-(`Docs/Testing.md`). The native test plug-in loads and renders in Resolve 21.2.0 on Windows, on the
-Edit, Color, and Fusion pages (2026-12-24). The tools and the stores are separate libraries. Their files
-keep their old paths until step 5c. `Docs/Architecture.md` describes the code as it is today.
+steps 1 to 5 are done in the code. The Resolve project of step 1 opens unchanged after step 5b, and
+the comparison after step 5c is open (`Docs/Testing.md`). `Docs/Architecture.md` describes the code as it
+is today.
 
 ## 1. Purpose
 
@@ -16,10 +15,9 @@ The developer set the roles of the libraries on 2026-12-23:
 - OpenGrip is the common API. GripTruck holds the common tools.
 - Each repository has an `*-Examples` repository.
 
-OfxGrip does not have this shape today. Its public API is FxGrip's model (the manifest,
-FxPlug-numbered parameter types, the extension bus), and `ofx/` lowers that model to OpenFX. This
-document defines the target: a native OpenFX framework, with an FxGrip adapter and an AEGrip
-adapter on top of it.
+Before step 4 the public API was FxGrip's model (the manifest, FxPlug-numbered parameter types, the
+extension bus), and `ofx/` lowered that model to OpenFX. This document defines the target: a native
+OpenFX framework, with an FxGrip adapter and an AEGrip adapter on top of it.
 
 ## 2. Layers
 
@@ -32,10 +30,10 @@ adapter on top of it.
                  multi-plane, kernel, inference, space
     features     licensing, scene, physics bake, analysis, versioning,
                  visibility, localization, About, Debug
-    components   the mechanism features and blocks are built on
-    interact     overlays, custom parameter interfaces
-    effect       descriptor, contexts, clips, parameters, instance, render
     ext/<host>   resolve, nuke, natron
+    effect       descriptor, contexts, clips, parameters, instance, render
+     components  the mechanism features and blocks are built on
+     interact    overlays, custom parameter interfaces
     host         profile, quirks
     api          suites, properties, actions
  ─────────────────────────────────────────────────────────────────────
@@ -45,7 +43,8 @@ adapter on top of it.
 
 Rules:
 
-- A layer includes only the layers below it.
+- A layer includes only the layers below it. `effect`, `components`, and `interact` are one layer in
+  three folders, because an effect owns its components and its overlay.
 - The tools include no OpenFX header and hold no FxGrip or After Effects model.
 - A store provider includes only the tools. One registration unit, linked by default, includes the
   store providers and registers them (D-010).
@@ -77,7 +76,7 @@ each has a typed form:
 | Actions, by string | The closed `Action` enum with typed arguments and typed replies |
 | Reserved parameter names | Named constants with the rule each one carries |
 
-A rejected property write is recorded, as `LoweringReport` does today.
+A rejected property write is recorded in the `DescribeReport`.
 
 ### 3.2 `ofx/effect`
 
@@ -208,7 +207,7 @@ interchange format and no companion process, so the material is per host.
 - Each module has its own probe and its own interface, and adds no virtual function to
   `ImageEffect`. A capability absent from the host reads as unavailable.
 - The vendored OpenFX headers hold no vendor constants. Each module declares the ones it uses, as
-  `ResolveExtensions` does today (D-001).
+  `ResolveExtensions` does today (D-001). The constants are in `api`, because an action reads them.
 - A host whose differences are quirks only, such as Fusion or Catalyst, has a profile and no module.
 - Vegas Pro gets a profile and no module in 1.0.
 
@@ -423,26 +422,24 @@ Step 4 built the layer as section 3 describes. The code settled these points:
 
 Step 5a gave both dispatchers one implementation of the instance actions, `InstanceActions`:
 
-- An `Effect` has a native side, `ManifestEffect`, on the same `HostInstance`. It answers the native
-  hooks with the hooks of the `Effect`. Its parameter set is empty, because the manifest still binds
-  the parameters.
+- An `Effect` got a native side, `ManifestEffect`, on the same `HostInstance`. It answered the native
+  hooks with the hooks of the `Effect`. Step 5c folded it into `Effect`.
 - `EventBusComponent` is its one component. It posts the instance events. The features still
   subscribe to the bus, so one component keeps their order. Step 5b adds components as it moves
   features.
-- `ManifestEffect` posts `FinishSetup`, `AddedToDocument`, and `ParameterClicked`, which fall between
+- The `Effect` posts `FinishSetup`, `AddedToDocument`, and `ParameterClicked`, which fall between
   the hooks of an `Effect`. It draws the license watermark before the `Render` event.
-- `OfxHostServices` still posts the `Api…` events. They move to a `ParamObserver` in step 5c, when the
-  parameters of an `Effect` move to `ParamSet`.
+- `OfxHostServices` still posted the `Api…` events until step 5c.
 - `Component` gained `changesBegan`, `changesEnded`, `flush`, `sequenceBegan`, and `sequenceEnded`. A
   component adds to a snapshot after the effect.
 
 Step 5b moves one feature per change. A feature that moved is a component in `ofx/features`, and
 these points hold for each:
 
-- The FxGrip side of the feature is a function in `ManifestEffect.cpp` that makes it from the manifest.
+- The FxGrip side of the feature is a function in `ManifestFeatures.cpp` that makes it from the manifest.
 - The feature reads and writes parameters by name through `ParamAccess`, a private interface. A native
   effect answers it from its `ParamSet`, and a manifest-based one from `ParameterService`, so the
-  `Api…` events still fire. Step 5c removes the second answer.
+  `Api…` events still fire. Step 5c removed the second answer.
 - The old header under `core/` forwards to the new one, with the old class name as an alias. The
   class is no longer an `Extension`, so `ExtensionSystem` does not list it and code that loaded one
   itself does not compile.
@@ -452,23 +449,53 @@ these points hold for each:
 - A native effect gets a feature's parameters where it adds the feature, under the same reserved
   `ofxgrip_*` names (`FrameworkParams`). `ParamSetDescriptor` still refuses those names from an
   author.
-- The manifest records of those parameters are in `src/ofx/ManifestParameters.cpp`.
+- The manifest records of those parameters are in `src/adapters/fxgrip/ManifestParameters.cpp`.
 - An observer's veto stops the observers after it. It no longer stops a feature that moved.
 - The baseline records lose the line that lists the feature as an extension. No other line changes.
 
 | Feature | Moved | Notes |
 | --- | --- | --- |
-| Versioning | Yes | `Versioning`. On a native effect a rename copies the keyframes too. On a manifest-based effect it copies the current value, as before |
+| Versioning | Yes | `Versioning`. On a native effect a rename copies the keyframes too. Since step 5c a manifest-based effect does the same |
 | Visibility | Yes | `Visibility`, with rules by parameter name. A native effect names a choice's option by its label |
 | About menu | Yes | `About`. The menu is a choice, `ofxgrip_about` |
 | Debug menu | Yes | `Debug`. The menu is a choice, `ofxgrip_debug`. The feature takes the names that stay hidden, which are the `NoDebug` parameters of a manifest |
 | Instance tracking | Yes | `InstanceTracker`. The registry holds `ImageEffect` pointers, and `Effect::from` gives the `Effect` of one. A native effect is grouped by its plug-in identifier |
-| Localization | Yes | `Localization`. The host gets the display strings, and an instance keeps the keys (`Component::described`). On a manifest-based effect the `Api…` events carry the parameter traffic, so an extension named `I18n` localizes them until step 5c. The string table is a tool, `core/StringTable` |
+| Localization | Yes | `Localization`. The host gets the display strings, and an instance keeps the keys (`Component::described`). On a manifest-based effect the `Api…` events carry the parameter traffic, so an extension named `I18n` localizes them. The string table is a tool, `core/StringTable` |
 | Analysis | Yes | `Analysis`, the records and the pass. The pass calls an `AnalysisPass` per frame. On a manifest-based effect that is the object trackers and `Effect::onAnalyzeFrame`. A native effect runs an `ObjectTracker` in its own pass, because the tracker parameter is a type of the manifest |
 | Physics bake | Yes | `PhysicsBake`. The bake is saved as before |
 | Scene | Yes | `SceneCapture`, which declares the camera and the lights on a native effect. `addSceneParameters` declares them in a manifest. `Effect::buildSnapshot` runs the components, so its snapshot has the scene |
 | Licensing | Yes | `Licensing`, for a `LicensedProduct`. The instances with one declaration share a provider. The framework draws the watermark. On a manifest-based effect the mark stays before the `Render` event |
 | The others in section 3.4 | No | |
+
+Step 5c made `Effect` a class derived from `ImageEffect` and removed the second dispatcher:
+
+- `EventBusComponent` is still the one component of an `Effect`. It makes the host services and the
+  features when the instance is created, so section 5's component per priority was not needed.
+- `ManifestPlugin` holds one registered version of a manifest. Its lowering writes native declarations,
+  and the native layer writes them to the host. A test that called the old lowering directly has no
+  replacement.
+- The parameters of an `Effect` are in its `ParamSet`. One observer posts the `Api…` events and keeps a
+  font menu's value a family name. The `I18n` extension stays on the bus, where it keeps its place
+  among the observers.
+- The native layer gained what the adapter lacked: a class that only describes
+  (`EffectRegistration::describer`), versions that differ (`registerEffectVersions`), a creation status
+  that keeps the instance (`ImageEffect::creationStatus`), a snapshot from given render information
+  (`snapshotFor`), and a default position that is not stated to the host
+  (`CoordinateSystem::HostDefault`).
+- A new instance no longer counts as a saved one when the framework stored state before the
+  versioning feature ran. A native effect on Resolve had that error.
+- A rename between two types converts the current value on every effect. A value that does not convert
+  fails the migration of a native effect, and becomes zero on a manifest-based one, as before.
+- The baseline records gained properties with their default values: the single-instance flag, the
+  label, optional, mask, and temporal properties of the output clip, and the script name of a font
+  menu's hidden family string, which is now also listed on the page. A write by the framework inside a
+  change no longer posts a second `BeginInstanceChanged` and `EndInstanceChanged`. No other line
+  changes.
+- The adapter's types are in `ofxgrip::fxgrip`. `Divider` and `OverlayPoint` stay in the tools, where
+  step 3 put them, and `Rules` joined them, because the native visibility feature reads the same
+  expressions.
+- `KernelEffect`, the inference effects, and `SpaceEffect` are in the adapter. They still derive from
+  `Effect`. Step 6 adds the native archetypes they will stand on.
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's
 manifest declares one clip list for every context, so a clip marked as required is made optional

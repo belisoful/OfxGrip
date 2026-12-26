@@ -39,6 +39,7 @@
   OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
   OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
   OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginPropSingleInstance int:0
   OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
   OfxImageEffectPropCPURenderSupported "true"
   OfxImageEffectPropCudaRenderSupported "false"
@@ -69,7 +70,11 @@
   OfxPropName "Source"
   OfxPropType "OfxTypeClip"
 # Filter clip Output
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
   OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Output"
   OfxPropName "Output"
   OfxPropType "OfxTypeClip"
 # Filter parameter order

@@ -11,7 +11,7 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
-#include <ofxgrip/core/RenderSnapshot.hpp>
+#include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
 #include <ofxgrip/ofx/effect/HostInstance.hpp>
 #include <ofxgrip/ofx/effect/ParamDeclaration.hpp>
 
@@ -64,6 +64,8 @@ public:
 	    range. It may change the members that are set. */
 	virtual Error beforeControlChange(const ParamDeclaration& param, ParamControlChange& change, bool& answered) { (void)param; (void)change; (void)answered; return Error::none(); }
 	virtual void afterControlChange(const ParamDeclaration& param, const ParamControlChange& change) { (void)param; (void)change; }
+	/*! Runs after a label or the flags were read, with those members set. It may replace them. */
+	virtual void afterControlRead(const ParamDeclaration& param, ParamControlChange& read) { (void)param; (void)read; }
 };
 
 class ParamSet {
@@ -127,6 +129,10 @@ public:
 	Error setLabel(const ParamHandle& param, const std::string& label);
 	Error setSecret(const ParamHandle& param, bool secret);
 	Error setEnabled(const ParamHandle& param, bool enabled);
+	/*! Both flags in one change. */
+	Error setFlags(const ParamHandle& param, bool secret, bool enabled);
+	Error label(const ParamHandle& param, std::string& out) const;
+	Error flags(const ParamHandle& param, bool& secret, bool& enabled) const;
 	/*! Replaces the entries of a choice. Resolve and other hosts keep the entries of the first
 	    description (Q-RESOLVE-021). */
 	Error setOptions(const ParamHandle& param, const std::vector<ChoiceEntry>& options);
@@ -134,6 +140,8 @@ public:
 	Error setRange(const ParamOf<T>& param, const std::type_identity_t<T>& low, const std::type_identity_t<T>& high) { return writeRange(param.id, false, detail::valueNumbers(detail::paramValue(low)), detail::valueNumbers(detail::paramValue(high))); }
 	template <typename T>
 	Error setDisplayRange(const ParamOf<T>& param, const std::type_identity_t<T>& low, const std::type_identity_t<T>& high) { return writeRange(param.id, true, detail::valueNumbers(detail::paramValue(low)), detail::valueNumbers(detail::paramValue(high))); }
+	/*! Either range, one number per dimension. A dimension without a number keeps its bound. */
+	Error writeRange(ParameterId id, bool display, std::vector<double> low, std::vector<double> high);
 
 	/*! One undo step for the writes in the scope. */
 	class Edit {
@@ -177,7 +185,6 @@ private:
 	Error store(const Entry& entry, std::optional<Time> time, const Value& value) const;
 	void followProject(const Entry& entry, Value& value) const;
 	void noteWrite(ParameterId id, std::optional<Time> time, const Value& value);
-	Error writeRange(ParameterId id, bool display, std::vector<double> low, std::vector<double> high);
 	Error changeControl(ParameterId id, ParamControlChange change);
 	Error applyControl(const Entry& entry, const ParamControlChange& change) const;
 	Error applyOptions(const Entry& entry, const std::vector<ChoiceEntry>& options) const;

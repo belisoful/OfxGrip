@@ -2,11 +2,11 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/features/Licensing.hpp>
 
-#include "../effect/FrameworkParams.hpp"
 #include "Menu.hpp"
 
 #include <ofxgrip/core/LicensingProviders.hpp>
 #include <ofxgrip/core/StoreProviders.hpp>
+#include <ofxgrip/ofx/effect/FrameworkParams.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 #include <ofxgrip/ofx/features/Debug.hpp>
 

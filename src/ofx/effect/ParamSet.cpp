@@ -207,6 +207,9 @@ Error ParamSet::writable(ParameterId id, const Entry*& out) const
 	if (!host_.canWrite()) {
 		return Error::make(ErrorCode::WrongPhase, "Parameter writes are not allowed in this phase").with("phase", std::string(toString(HostInstance::threadPhase()))).with("parameter", out->declaration.name);
 	}
+	if (out->declaration.hostControlled) {
+		return Error::make(ErrorCode::Unsupported, "The host controls this parameter; an effect only reads it").with("parameter", out->declaration.name);
+	}
 	return Error::none();
 }
 
@@ -410,7 +413,7 @@ Error ParamSet::write(ParameterId id, std::optional<Time> time, Value value)
 	}
 	noteWrite(id, at, value);
 	for (ParamObserver* observer : observers_) {
-		observer->afterWrite(entry->declaration, at, value);
+		observer->afterWrite(entry->declaration, time, value);
 	}
 	return Error::none();
 }
@@ -719,14 +722,15 @@ Error ParamSet::applyRange(const Entry& entry, const ParamControlChange::Range& 
 	const auto number = [&](const char* name, double value, int index) { return paramIsInteger(entry.hostType) ? entry.properties.setInt(name, whole(value), index) : entry.properties.setDouble(name, value, index); };
 	for (int i = 0; i < paramDimensions(entry.hostType); ++i) {
 		const auto n = static_cast<std::size_t>(i);
-		if (n >= range.low.size() || n >= range.high.size()) {
-			return Error::make(ErrorCode::Value, "The range does not fit the parameter's type").with("parameter", entry.declaration.name);
+		if (n < range.low.size()) {
+			if (Error e = number(range.display ? kOfxParamPropDisplayMin : kOfxParamPropMin, range.low[n], i)) {
+				return e;
+			}
 		}
-		if (Error e = number(range.display ? kOfxParamPropDisplayMin : kOfxParamPropMin, range.low[n], i)) {
-			return e;
-		}
-		if (Error e = number(range.display ? kOfxParamPropDisplayMax : kOfxParamPropMax, range.high[n], i)) {
-			return e;
+		if (n < range.high.size()) {
+			if (Error e = number(range.display ? kOfxParamPropDisplayMax : kOfxParamPropMax, range.high[n], i)) {
+				return e;
+			}
 		}
 	}
 	return Error::none();
@@ -751,6 +755,47 @@ Error ParamSet::setEnabled(const ParamHandle& param, bool enabled)
 	ParamControlChange change;
 	change.enabled = enabled;
 	return changeControl(param.id, std::move(change));
+}
+
+Error ParamSet::setFlags(const ParamHandle& param, bool secret, bool enabled)
+{
+	ParamControlChange change;
+	change.secret = secret;
+	change.enabled = enabled;
+	return changeControl(param.id, std::move(change));
+}
+
+Error ParamSet::label(const ParamHandle& param, std::string& out) const
+{
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	const std::string& declared = entry->declaration.label;
+	ParamControlChange read;
+	read.label = entry->properties.getString(kOfxPropLabel, declared.empty() ? entry->declaration.name : declared, 0);
+	for (ParamObserver* observer : observers_) {
+		observer->afterControlRead(entry->declaration, read);
+	}
+	out = std::move(read.label).value_or(std::string());
+	return Error::none();
+}
+
+Error ParamSet::flags(const ParamHandle& param, bool& secret, bool& enabled) const
+{
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	ParamControlChange read;
+	read.secret = entry->properties.getInt(kOfxParamPropSecret, 0, 0) != 0;
+	read.enabled = entry->properties.getInt(kOfxParamPropEnabled, 1, 0) != 0;
+	for (ParamObserver* observer : observers_) {
+		observer->afterControlRead(entry->declaration, read);
+	}
+	secret = read.secret.value_or(false);
+	enabled = read.enabled.value_or(true);
+	return Error::none();
 }
 
 Error ParamSet::setOptions(const ParamHandle& param, const std::vector<ChoiceEntry>& options)

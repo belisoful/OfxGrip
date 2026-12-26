@@ -4,7 +4,7 @@
 
 #include "EffectInstance.hpp"
 
-#include <ofxgrip/ofx/RenderWatermark.hpp>
+#include <ofxgrip/ofx/effect/RenderWatermark.hpp>
 #include <ofxgrip/ofx/effect/FrameImages.hpp>
 #include <ofxgrip/ofx/effect/Lowering.hpp>
 #include <ofxgrip/ofx/effect/Replies.hpp>
@@ -14,24 +14,6 @@
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
-
-void InstanceActions::attach(ImageEffect& effect, HostInstance& host, Attachment attachment)
-{
-	effect.instance_ = std::make_unique<ImageEffect::Instance>(host);
-	ImageEffect::Instance& self = *effect.instance_;
-	self.context = attachment.context;
-	self.clips = std::move(attachment.clips);
-	for (const ClipDeclaration& clip : self.clips) {
-		self.clipNames.push_back(clip.name);
-	}
-	self.components = std::move(attachment.components);
-	self.bundlePath = std::move(attachment.bundlePath);
-	self.colourManagement = attachment.colourManagement;
-	self.temporalAccess = attachment.temporalAccess;
-	self.depths = std::move(attachment.depths);
-	self.params = std::make_unique<ParamSet>(host, std::deque<ParamDeclaration>{});
-	self.access = std::move(attachment.params);
-}
 
 ParamAccess& InstanceActions::paramAccess(ImageEffect& effect)
 {

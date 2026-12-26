@@ -2,22 +2,16 @@
 // Copyright © 2026 Belisoful
 /*!
 	@file  InstanceActions.hpp
-	@brief The actions of an instance, run through its effect and its components. The dispatchers
-	       of the native and the manifest-based effects share it.
+	@brief The actions of an instance, run through its effect and its components.
 */
 #pragma once
 
 #include "ParamAccess.hpp"
 
 #include <ofxgrip/core/Services.hpp>
-#include <ofxgrip/ofx/Actions.hpp>
-#include <ofxgrip/ofx/PropertySet.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
+#include <ofxgrip/ofx/api/PropertySet.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
-
-#include <deque>
-#include <memory>
-#include <string>
-#include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -25,18 +19,6 @@ class InstanceActions {
 public:
 	explicit InstanceActions(LogService& log) : log_(log) {}
 
-	/*! What makes an object an instance on a `HostInstance` that another object owns. */
-	struct Attachment {
-		EffectKind context{EffectKind::Filter};
-		std::deque<ClipDeclaration> clips;
-		std::vector<std::unique_ptr<Component>> components;
-		std::unique_ptr<ParamAccess> params;
-		std::string bundlePath;
-		bool colourManagement{false};
-		bool temporalAccess{false};
-		std::vector<BitDepth> depths;
-	};
-	static void attach(ImageEffect& effect, HostInstance& host, Attachment attachment);
 	/*! The parameters of a live instance, as its features reach them. */
 	static ParamAccess& paramAccess(ImageEffect& effect);
 

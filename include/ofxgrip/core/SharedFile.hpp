@@ -19,6 +19,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -28,5 +29,9 @@ bool readSharedFile(const std::filesystem::path& file, std::string& text);
 /*! Moves `source` over `target` in one step, replacing a `target` another process holds open.
     On failure `source` stays in place and the error carries the reason. */
 Error replaceFile(const std::filesystem::path& source, const std::filesystem::path& target);
+
+/*! A name with the characters a file system refuses replaced by `_`, and without trailing dots and
+    spaces. */
+std::string safeFileName(std::string_view name);
 
 OFXGRIP_NAMESPACE_END

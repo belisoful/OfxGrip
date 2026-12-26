@@ -14,13 +14,13 @@
 	Every logged action records `main=1` when it arrives on the host's main thread. The "Open window
 	probe" button opens a native panel and window (`WindowProbe.hpp`) for the window design.
 */
-#include <ofxgrip/ofx/Plugin.hpp>
+#include <ofxgrip/adapters/fxgrip/Plugin.hpp>
 
 #if defined(OFXGRIP_HAS_METAL)
 #include <ofxgrip/gpu/MetalBackend.hpp>
 #endif
 #include <ofxgrip/core/Codec.hpp>
-#include <ofxgrip/ofx/ResolveExtensions.hpp>
+#include <ofxgrip/ofx/api/ResolveExtensions.hpp>
 #include <ofxgrip/ofx/effect/InstanceStateCodec.hpp>
 #include <ofxgrip/ofx/effect/ProjectScale.hpp>
 
@@ -35,6 +35,7 @@
 namespace {
 
 using namespace ofxgrip;
+using namespace ofxgrip::fxgrip;
 
 enum : ParameterId {
 	kProbeDouble = 100,

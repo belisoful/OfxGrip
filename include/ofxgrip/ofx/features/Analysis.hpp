@@ -16,7 +16,7 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
-#include <ofxgrip/core/Events.hpp>
+#include <ofxgrip/ofx/components/Priority.hpp>
 #include <ofxgrip/core/FrameData.hpp>
 #include <ofxgrip/core/Image.hpp>
 #include <ofxgrip/core/Types.hpp>

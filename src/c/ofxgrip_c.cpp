@@ -2,13 +2,14 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/c/ofxgrip_c.h>
 
-#include <ofxgrip/core/ManifestJson.hpp>
-#include <ofxgrip/ofx/Plugin.hpp>
+#include <ofxgrip/adapters/fxgrip/ManifestJson.hpp>
+#include <ofxgrip/adapters/fxgrip/Plugin.hpp>
 
 #include <cstring>
 #include <string>
 
 using namespace ofxgrip;
+using namespace ofxgrip::fxgrip;
 
 // ---- the opaque objects -------------------------------------------------------------------------
 
@@ -39,7 +40,7 @@ struct ofxgrip_effect final : Effect {
 	}
 	~ofxgrip_effect() override
 	{
-		if (callbacks_.destroy != nullptr && created()) {
+		if (callbacks_.destroy != nullptr && createsInstance()) {
 			callbacks_.destroy(this, callbacks_.user, instance_);
 		}
 	}
@@ -81,7 +82,7 @@ struct ofxgrip_effect final : Effect {
 		wrapper.snapshot.snapshot = &context.snapshot;
 		return fromStatus(callbacks_.render(this, callbacks_.user, instance_, &wrapper));
 	}
-	bool created() const noexcept { return callbacks_.create != nullptr; }
+	bool createsInstance() const noexcept { return callbacks_.create != nullptr; }
 	static Error fromStatus(ofxgrip_status status);
 
 	ofxgrip_callbacks callbacks_;

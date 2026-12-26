@@ -2,7 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/features/SceneCapture.hpp>
 
-#include "SceneReading.hpp"
+#include <ofxgrip/ofx/features/SceneReading.hpp>
 
 #include "../effect/InstanceActions.hpp"
 
@@ -40,9 +40,9 @@ Float3 toFloat3(const Point3D& p)
 // unchanged.
 class Reader {
 public:
-	Reader(const ParamAccess& params, Time time) : params_(params), time_(time) {}
+	Reader(const SceneSource& source, Time time) : source_(source), time_(time) {}
 
-	bool has(const std::string& key) const { return params_.has(key); }
+	bool has(const std::string& key) const { return source_.has(key); }
 
 	template <typename T>
 	Error read(const std::string& key, T& out)
@@ -51,7 +51,7 @@ public:
 			return Error::none();
 		}
 		Value value;
-		if (Error e = params_.read(key, time_, value)) {
+		if (Error e = source_.read(key, time_, value)) {
 			return e;
 		}
 		if (const T* v = value.tryAs<T>()) {
@@ -71,7 +71,7 @@ public:
 	}
 
 private:
-	const ParamAccess& params_;
+	const SceneSource& source_;
 	Time time_;
 };
 
@@ -178,7 +178,9 @@ void SceneCapture::buildSnapshot(ImageEffect& effect, RenderSnapshotBuilder& bui
 {
 	const RenderInfo& info = builder.info();
 	SceneSnapshot scene;
-	if (Error e = captureScene(InstanceActions::paramAccess(effect), info.time, info.frameRate, scene)) {
+	const ParamAccess& params = InstanceActions::paramAccess(effect);
+	const SceneSource source{[&](const std::string& name) { return params.has(name); }, [&](const std::string& name, Time time, Value& out) { return params.read(name, time, out); }};
+	if (Error e = captureScene(source, info.time, info.frameRate, scene)) {
 		effect.host().log().warning("The scene parameters could not be read: " + e.describe());
 		return;
 	}
@@ -195,21 +197,21 @@ std::string sceneParameterKey(std::string_view field, unsigned light)
 	return key;
 }
 
-Error captureScene(const ParamAccess& params, Time time, double frameRate, SceneSnapshot& out)
+Error captureScene(const SceneSource& source, Time time, double frameRate, SceneSnapshot& out)
 {
 	SceneSnapshot scene;
 	if (frameRate > 0) {
 		scene.frameDuration = static_cast<float>(1.0 / frameRate);
 	}
-	Reader now(params, time);
+	Reader now(source, time);
 	if (Error e = readCamera(now, scene.camera.cameraToWorld, &scene.camera)) {
 		return e;
 	}
 	if (now.has(sceneParameterKey("position"))) {
 		Float4x4 previous;
 		Float4x4 next;
-		Reader before(params, time - 1);
-		Reader after(params, time + 1);
+		Reader before(source, time - 1);
+		Reader after(source, time + 1);
 		if (Error e = readCamera(before, previous, nullptr)) {
 			return e;
 		}

@@ -2,7 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/effect/ClipPreferences.hpp>
 
-#include <ofxgrip/ofx/Actions.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
 
 #include "ofxImageEffect.h"
 

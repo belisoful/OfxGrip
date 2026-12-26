@@ -36,7 +36,7 @@ The FxGrip profile (`Research/Analysis/FxGrip.md` §13) divides FxGrip into what
 | Parameter configuration vocabulary and `FxParameterType` | `ParameterSpec` with a numeric ID, a string key, a neutral type, host flags, app flags, tags, meta, options with stable keys, and visibility rules. | 0 |
 | `FxGripParameterFlags` with app bits packed into the host word | `HostFlags` and `AppFlags` as two separate sets. Nothing is packed into a host property. | 0 |
 | Extension bus (`NSPriorityNotificationCenter`, `FxGripExtension`) | `EventBus` with priorities, veto and override, and `Extension` observers keyed by `key()`. Lifecycle events cover the OFX action set; API-traffic events wrap every parameter read and write. | 0 |
-| Host seam (`FxGripEffectHost`, `FxGripAPIAccessing`) | `HostServices` interfaces (identity, profile, parameters, edit scope, time, images, persistence, feedback, threading, logging) implemented by the OFX adapter and by the mini host. | 0 |
+| Host seam (`FxGripEffectHost`, `FxGripAPIAccessing`) | `HostServices` interfaces (identity, profile, parameters, edit scope, time, images, persistence, feedback, threading, logging) implemented by the FxGrip adapter over the native layer. | 0 |
 | Plugin state (`pluginState:` coder) | `RenderSnapshot`: every state parameter's value at the render time, the host render information, and the license state, with a versioned codec. Built at render start from timed reads. | 0 |
 | Parameter object model (`FxGripParameterBase`, typed classes, groups, subscripts) | `Parameter` objects over the parameter service; `effect[id]` and `effect["key"]` lookups; groups with children. | 1 |
 | `FxGripParameterData` mirror | Not needed on OFX for type, flags, or menus (OFX answers them). Kept only for app flags and the click selector. | 1 |
@@ -121,25 +121,17 @@ Each phase ends with the Full Check green (section 6) and a live run in Resolve 
 OfxGrip/
   CMakeLists.txt  CMakePresets.json  version.txt
   AGENTS.md (CLAUDE.md includes it)  README.md  CONTRIBUTING.md  SECURITY.md  LICENSE
-  Docs/            Plan.md, Parity.md, Architecture.md, Testing.md
+  Docs/            Plan.md, Parity.md, Architecture.md, Layering.md, Testing.md
   cmake/           OfxGripPlugin.cmake (bundle layout, Info.plist), toolchain helpers
   external/openfx/ vendored OpenFX 1.5.1 C headers (BSD-3) and LICENSE.md
   external/metal-cpp/ Apple's metal-cpp (Apache-2.0)
   external/slang-prelude/ the Slang C++ prelude (Apache-2.0 with LLVM exception)
   kernels/         GripKernel.slang, the D-009 module
   include/ofxgrip/ public headers
-    core/          host-neutral: Types, Error, Value, Codec, Plist, Flags, Manifest, ManifestJson,
-                   Rules, Events, Extension, HostServices, HostProfile, Quirks, RenderSnapshot,
-                   Image, Parameters, MetaManager, Preset, Presets, FrameData, I18n, About, Debug,
-                   InstanceTracker, Regression, Kernel* (layout, metadata, tile, values, catalog),
-                   Overlay, Licensing, LicensingSeam, LicensingProviders, Watermark, Digest, Inference, InferenceDiskCache,
-                   ColorGamut, Timecode, Curve, Path, UrlWhitelist, ValueDictionary, and the framework
-                   extensions (Meta, Visibility, Versioning, Analysis, Licensing)
-                   (no OFX headers; cmake/OfxGripLayers.cmake lists the tools, which are
-                   the GripTruck candidates)
-    ofx/           the OpenFX adapter: Suites, PropertySet, Actions, Descriptor, Effect,
-                   KernelEffect, InferenceEffect, Interact, GlFunctions, RenderWatermark, Analysis, Plugin, OfxHostServices,
-                   ResolveExtensions
+    core/          the tools and the stores (no OFX headers; the tools are the GripTruck candidates)
+    ofx/           the native OpenFX layer: api/, host/, effect/, components/, interact/, ext/, features/
+    adapters/fxgrip/ the FxGrip adapter: Effect, the manifest, the event bus, presets, tags and meta,
+                   and the kernel, inference, and Space effects
     gpu/           KernelEngine, CpuKernelBackend, KernelCpu, KernelColor; MetalBackend, MetalKernelBackend,
                    MetalWatermark (macOS); OpenCLBackend, OpenCLWatermark; VulkanBackend,
                    VulkanKernelBackend; CudaDriver, CudaKernelBackend, CudaWatermark
@@ -156,8 +148,9 @@ OfxGrip/
   local/           reference clones (ignored)
 ```
 
-`core/` never includes an OpenFX header. `ofx/` never contains effect logic. The author touches the
-`Effect` base, the manifest, and the kernels.
+`core/` never includes an OpenFX header. `ofx/` never contains effect logic. The author derives from the
+native `ImageEffect`, or from the adapter's `Effect` with a manifest, and writes the kernels.
+`Docs/Layering.md` holds the layers and their rules.
 
 ## 5. Interfaces that shape the port
 

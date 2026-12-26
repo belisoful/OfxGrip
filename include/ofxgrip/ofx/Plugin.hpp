@@ -2,11 +2,12 @@
 // Copyright © 2026 Belisoful
 /*!
 	@file  Plugin.hpp
-	@brief The registry and the bundle macro, with the effect base of a manifest-based plug-in.
-
-	Introduced in OfxGrip 0.1.0. `PluginRegistry::registerFactory` takes an `EffectFactory`.
+	@brief The former place of `adapters/fxgrip/Plugin.hpp`. It stays for one minor release.
 */
 #pragma once
 
-#include <ofxgrip/ofx/Effect.hpp>
-#include <ofxgrip/ofx/effect/PluginRegistry.hpp>
+#include <ofxgrip/adapters/fxgrip/Plugin.hpp>
+
+OFXGRIP_NAMESPACE_BEGIN
+using namespace fxgrip;
+OFXGRIP_NAMESPACE_END

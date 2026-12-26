@@ -27,8 +27,8 @@
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Overlay.hpp>
-#include <ofxgrip/core/RenderSnapshot.hpp>
-#include <ofxgrip/ofx/Actions.hpp>
+#include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
 #include <ofxgrip/ofx/effect/Answers.hpp>
 #include <ofxgrip/ofx/effect/ClipInstance.hpp>
 #include <ofxgrip/ofx/effect/EffectDescriptor.hpp>
@@ -67,6 +67,8 @@ public:
 
 	/*! Runs once the instance has its parameters and clips. Parameter writes are allowed. */
 	virtual Error created() { return Error::none(); }
+	/*! What the host is told about a creation that succeeded. The instance stays whatever it says. */
+	virtual Error creationStatus() const { return Error::none(); }
 	/*! Runs before the instance ends. Parameter writes are not allowed. */
 	virtual void destroyed() noexcept {}
 	virtual Error changesBegan() { return Error::none(); }
@@ -80,6 +82,8 @@ public:
 	virtual Error syncPrivateData() { return Error::none(); }
 	virtual void purgeCaches() {}
 
+	/*! Puts the parameters into a snapshot. The default puts in every value and curve. */
+	virtual void readParameters(RenderSnapshotBuilder& builder, Time time) { params().readInto(builder, time); }
 	/*! Adds to the snapshot a render reads. Runs on render threads. */
 	virtual void buildSnapshot(RenderSnapshotBuilder& builder) { (void)builder; }
 	virtual std::optional<RectD> regionOfDefinition(const RegionArgs& args, const RenderSnapshot& snapshot) { (void)args; (void)snapshot; return std::nullopt; }
@@ -121,6 +125,11 @@ public:
 	const std::string& bundlePath() const;
 	/*! What a render at `time` reads. */
 	RenderSnapshot snapshotAt(const RenderMoment& moment);
+	/*! The same for a frame the caller describes. */
+	RenderSnapshot snapshotFor(RenderInfo info);
+	/*! Has the components write what they keep, and saves the state. The framework does it after a
+	    creation, a change, and an overlay gesture. */
+	Error flush();
 
 private:
 	friend class NativeSlot;

@@ -28,8 +28,9 @@
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/LicensingSeam.hpp>
-#include <ofxgrip/core/Manifest.hpp>
-#include <ofxgrip/core/RenderSnapshot.hpp>
+#include <ofxgrip/core/ParameterType.hpp>
+#include <ofxgrip/ofx/features/LicensingSpec.hpp>
+#include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Watermark.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>

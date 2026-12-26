@@ -61,8 +61,8 @@ Error Versioning::created(ImageEffect& effect)
 			stored = StoredVersion{};
 		}
 		stored_ = stored;
-	} else if (!state.keys().empty()) {
-		// Other state exists but no version record: a document saved before versioning existed.
+	} else if (effect.host().restored()) {
+		// The saved state has no version record: a document saved before versioning existed.
 		stored_ = StoredVersion{};
 	}
 	if (stored_ == current_) {

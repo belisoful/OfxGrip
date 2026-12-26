@@ -285,6 +285,7 @@
   OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
   OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
   OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginPropSingleInstance int:0
   OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
   OfxImageEffectPropCPURenderSupported "true"
   OfxImageEffectPropCudaRenderSupported "false"
@@ -331,7 +332,11 @@
   OfxPropName "image"
   OfxPropType "OfxTypeClip"
 # Filter clip Output
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
   OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Output"
   OfxPropName "Output"
   OfxPropType "OfxTypeClip"
 # Filter parameter order
@@ -803,6 +808,7 @@
   OfxParamPropIsAnimating int:0
   OfxParamPropIsAutoKeying int:0
   OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_family_font"
   OfxParamPropSecret int:1
   OfxParamPropStringMode "OfxParamStringIsSingleLine"
   OfxParamPropType "OfxParamTypeString"
@@ -1183,7 +1189,11 @@
   OfxPropName "image"
   OfxPropType "OfxTypeClip"
 # General clip Output
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
   OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Output"
   OfxPropName "Output"
   OfxPropType "OfxTypeClip"
 # General parameter order
@@ -1655,6 +1665,7 @@
   OfxParamPropIsAnimating int:0
   OfxParamPropIsAutoKeying int:0
   OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_family_font"
   OfxParamPropSecret int:1
   OfxParamPropStringMode "OfxParamStringIsSingleLine"
   OfxParamPropType "OfxParamTypeString"
@@ -2027,7 +2038,11 @@
   OfxPropName "image"
   OfxPropType "OfxTypeClip"
 # Generator clip Output
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
   OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Output"
   OfxPropName "Output"
   OfxPropType "OfxTypeClip"
 # Generator parameter order
@@ -2499,6 +2514,7 @@
   OfxParamPropIsAnimating int:0
   OfxParamPropIsAutoKeying int:0
   OfxParamPropPersistant int:1
+  OfxParamPropScriptName "ofxgrip_family_font"
   OfxParamPropSecret int:1
   OfxParamPropStringMode "OfxParamStringIsSingleLine"
   OfxParamPropType "OfxParamTypeString"
@@ -5726,10 +5742,8 @@
   BeginInstanceChanged
   host OfxActionInstanceChanged
   host OfxActionBeginInstanceChanged
-  BeginInstanceChanged
   host OfxActionInstanceChanged
   host OfxActionEndInstanceChanged
-  EndInstanceChanged
   InstanceChanged font reason 0 @0
   effect changed font
   Flush
@@ -7611,7 +7625,7 @@
   OfxParamPropEvaluateOnChange int:1
   OfxParamPropIsAnimating int:0
   OfxParamPropIsAutoKeying int:0
-  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
+  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "ofxgrip_family_font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
   OfxParamPropPersistant int:1
   OfxParamPropSecret int:0
   OfxParamPropType "OfxParamTypePage"
@@ -7832,7 +7846,7 @@
   OfxParamPropEvaluateOnChange int:1
   OfxParamPropIsAnimating int:0
   OfxParamPropIsAutoKeying int:0
-  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
+  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "ofxgrip_family_font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
   OfxParamPropPersistant int:1
   OfxParamPropSecret int:0
   OfxParamPropType "OfxParamTypePage"
@@ -8052,7 +8066,7 @@
   OfxParamPropEvaluateOnChange int:1
   OfxParamPropIsAnimating int:0
   OfxParamPropIsAutoKeying int:0
-  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
+  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "ofxgrip_family_font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
   OfxParamPropPersistant int:1
   OfxParamPropSecret int:0
   OfxParamPropType "OfxParamTypePage"
@@ -8360,7 +8374,7 @@
   OfxParamPropEvaluateOnChange int:1
   OfxParamPropIsAnimating int:0
   OfxParamPropIsAutoKeying int:0
-  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
+  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "ofxgrip_family_font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
   OfxParamPropPersistant int:1
   OfxParamPropSecret int:0
   OfxParamPropType "OfxParamTypePage"
@@ -8529,7 +8543,7 @@
   OfxParamPropEvaluateOnChange int:1
   OfxParamPropIsAnimating int:0
   OfxParamPropIsAutoKeying int:0
-  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
+  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "ofxgrip_family_font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
   OfxParamPropPersistant int:1
   OfxParamPropSecret int:0
   OfxParamPropType "OfxParamTypePage"
@@ -8697,7 +8711,7 @@
   OfxParamPropEvaluateOnChange int:1
   OfxParamPropIsAnimating int:0
   OfxParamPropIsAutoKeying int:0
-  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
+  OfxParamPropPageChild "amount" "count" "enabled" "angle" "percent" "point" "point3d" "rgb" "rgba" "text" "multiline" "mode" "button" "random" "randomReroll" "group" "section" "font" "ofxgrip_family_font" "path" "gradient" "histogram" "custom" "help" "capsule" "banner" "status" "progress" "switch" "divider" "trackingOpacity" "flagged" "disabled" "stateless" "debugOnly" "notOnResolve" "unranged" "ofxgrip_state"
   OfxParamPropPersistant int:1
   OfxParamPropSecret int:0
   OfxParamPropType "OfxParamTypePage"

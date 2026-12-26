@@ -10,12 +10,12 @@
 #include <ofxgrip/core/Codec.hpp>
 #include <ofxgrip/core/CustomInterpolation.hpp>
 #include <ofxgrip/core/Plist.hpp>
-#include <ofxgrip/ofx/api/HostProbe.hpp>
+#include <ofxgrip/ofx/host/HostProbe.hpp>
 #include <ofxgrip/ofx/api/SuiteApi.hpp>
 #include <ofxgrip/ofx/effect/DialogRequest.hpp>
 #include <ofxgrip/ofx/effect/FileLogger.hpp>
 #include <ofxgrip/ofx/effect/Lowering.hpp>
-#include <ofxgrip/ofx/effect/OverlayInteract.hpp>
+#include <ofxgrip/ofx/interact/OverlayInteract.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -167,14 +167,14 @@ private:
 /*! One plug-in record of a native effect. */
 class NativeSlot final : public EntrySlot {
 public:
-	NativeSlot(int index, std::shared_ptr<const EffectRegistration> registration, EffectMaker make, unsigned major)
-	: registration_(std::move(registration)), make_(std::move(make)), logger_(registration_->identifier)
+	NativeSlot(int index, EffectVersion version)
+	: registration_(std::move(version.registration)), make_(std::move(version.make)), logger_(registration_.identifier)
 	{
 		plugin_.pluginApi = kOfxImageEffectPluginApi;
 		plugin_.apiVersion = kOfxImageEffectPluginApiVersion;
-		plugin_.pluginIdentifier = registration_->identifier.c_str();
-		plugin_.pluginVersionMajor = major;
-		plugin_.pluginVersionMinor = registration_->minor;
+		plugin_.pluginIdentifier = registration_.identifier.c_str();
+		plugin_.pluginVersionMajor = registration_.major;
+		plugin_.pluginVersionMinor = registration_.minor;
 		plugin_.setHost = detail::setHostTrampoline(index);
 		plugin_.mainEntry = detail::mainEntryTrampoline(index);
 		interactEntry_ = detail::interactEntryTrampoline(index);
@@ -190,7 +190,7 @@ public:
 	NativeSlot& operator=(const NativeSlot&) = delete;
 
 	OfxPlugin* plugin() noexcept override { return &plugin_; }
-	const std::string& identifier() const noexcept override { return registration_->identifier; }
+	const std::string& identifier() const noexcept override { return registration_.identifier; }
 	void setHost(OfxHost* host) noexcept override { host_ = host; }
 
 	OfxStatus mainEntry(const char* action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs) noexcept override
@@ -303,9 +303,15 @@ private:
 			return kOfxStatErrMissingHostFeature;
 		}
 		profile_ = probeHost(suites_);
-		logger_.info("Loaded " + registration_->identifier + " " + std::to_string(plugin_.pluginVersionMajor) + "." + std::to_string(plugin_.pluginVersionMinor) + " in host\n" + profile_.describe());
-		if (registration_->onLoad) {
-			registration_->onLoad(profile_, logger_);
+		{
+			// A description follows the host's profile.
+			std::lock_guard<std::mutex> lock(describedMutex_);
+			descriptor_.reset();
+			described_.clear();
+		}
+		logger_.info("Loaded " + registration_.identifier + " " + std::to_string(plugin_.pluginVersionMajor) + "." + std::to_string(plugin_.pluginVersionMinor) + " in host\n" + profile_.describe());
+		if (registration_.onLoad) {
+			registration_.onLoad(profile_, logger_);
 		}
 		if (!loaded_) {
 			pluginLoaded();
@@ -318,8 +324,8 @@ private:
 	{
 		if (loaded_) {
 			loaded_ = false;
-			if (registration_->onUnload) {
-				registration_->onUnload();
+			if (registration_.onUnload) {
+				registration_.onUnload();
 			}
 			if (pluginUnloaded()) {
 				logger_.info("Unload: the binary's last plug-in released the GPU device state");
@@ -346,24 +352,42 @@ private:
 	}
 
 	/*! An object that only describes. */
-	std::unique_ptr<ImageEffect> prototype() const
+	std::unique_ptr<ImageEffect> prototype() const { return made(registration_.describer ? registration_.describer : make_); }
+
+	std::unique_ptr<ImageEffect> made(const EffectMaker& maker) const
 	{
-		std::unique_ptr<ImageEffect> effect = make_();
+		std::unique_ptr<ImageEffect> effect = maker();
 		if (!effect) {
-			throw OfxGripException(Error::make(ErrorCode::Memory, "The effect object was not made").with("effect", registration_->identifier));
+			throw OfxGripException(Error::make(ErrorCode::Memory, "The effect object was not made").with("effect", registration_.identifier));
 		}
 		return effect;
 	}
 
-	/*! The effect's own description. */
-	Error describedEffect(ImageEffect& effect, EffectDescriptor& descriptor) const
+	/*! Has the effect describe itself. The description holds until the next describe action. */
+	std::shared_ptr<const EffectDescriptor> describeEffect()
 	{
-		descriptor.bundlePath = bundlePath_;
-		effect.describe(descriptor);
-		if (descriptor.label.empty() || descriptor.contexts.empty() || descriptor.depths.empty()) {
-			return Error::make(ErrorCode::InvalidManifest, "An effect needs a label, a context, and a pixel depth").with("effect", registration_->identifier);
+		const auto descriptor = std::make_shared<EffectDescriptor>();
+		descriptor->bundlePath = bundlePath_;
+		prototype()->describe(*descriptor);
+		if (descriptor->label.empty() || descriptor->contexts.empty() || descriptor->depths.empty()) {
+			throw OfxGripException(Error::make(ErrorCode::InvalidManifest, "An effect needs a label, a context, and a pixel depth").with("effect", registration_.identifier));
 		}
-		return Error::none();
+		std::lock_guard<std::mutex> lock(describedMutex_);
+		descriptor_ = descriptor;
+		return descriptor;
+	}
+
+	/*! The current description. A host that reads its descriptor cache may create an instance
+	    without a describe action. */
+	std::shared_ptr<const EffectDescriptor> effectDescription()
+	{
+		{
+			std::lock_guard<std::mutex> lock(describedMutex_);
+			if (descriptor_) {
+				return descriptor_;
+			}
+		}
+		return describeEffect();
 	}
 
 	OfxStatus describe(OfxImageEffectHandle handle)
@@ -373,14 +397,11 @@ private:
 			return kOfxStatErrMissingHostFeature;
 		}
 		bundlePath_ = effectProperties(handle).getString(kOfxPluginPropFilePath, std::string(), 0);
-		const std::unique_ptr<ImageEffect> effect = prototype();
-		EffectDescriptor descriptor;
-		if (Error e = describedEffect(*effect, descriptor)) {
-			return finish("Describe", e);
-		}
+		const std::shared_ptr<const EffectDescriptor> described = describeEffect();
+		const EffectDescriptor& descriptor = *described;
 		bool temporal = false;
 		for (EffectKind kind : descriptor.contexts) {
-			ContextDescriptor context(kind, profile_, ids_, bundlePath_);
+			ContextDescriptor context(kind, profile_, ids_, bundlePath_, DescribePurpose::Check);
 			prototype()->describeInContext(context);
 			if (Error e = context.finish()) {
 				return finish("Describe", e.with("context", std::string(toString(kind))));
@@ -395,17 +416,15 @@ private:
 
 	OfxStatus describeInContext(OfxImageEffectHandle handle, const PropertySet& in)
 	{
-		const std::unique_ptr<ImageEffect> effect = prototype();
-		EffectDescriptor descriptor;
-		if (Error e = describedEffect(*effect, descriptor)) {
-			return finish("Describe-in-context", e);
-		}
+		const std::shared_ptr<const EffectDescriptor> described = effectDescription();
+		const EffectDescriptor& descriptor = *described;
 		const std::string stated = in.getString(kOfxImageEffectPropContext, std::string(), 0);
 		EffectKind kind = descriptor.contexts.front();
 		if (!parseOfxContext(stated, kind) || std::find(descriptor.contexts.begin(), descriptor.contexts.end(), kind) == descriptor.contexts.end()) {
 			return finish("Describe-in-context", Error::make(ErrorCode::Unsupported, "The effect does not support the context").with("context", stated));
 		}
-		ContextDescriptor context(kind, profile_, ids_, bundlePath_);
+		ContextDescriptor context(kind, profile_, ids_, bundlePath_, DescribePurpose::Host);
+		const std::unique_ptr<ImageEffect> effect = prototype();
 		effect->describeInContext(context);
 		if (Error e = context.finish()) {
 			return finish("Describe-in-context", e);
@@ -425,7 +444,7 @@ private:
 
 	OfxStatus createInstance(OfxImageEffectHandle handle)
 	{
-		std::unique_ptr<ImageEffect> effect = prototype();
+		std::unique_ptr<ImageEffect> effect = made(make_);
 		const HostInstance::PhaseScope scope(Phase::CreateInstance);
 		if (Error e = bind(*effect, handle)) {
 			return finish("Creating the instance", e);
@@ -447,17 +466,14 @@ private:
 			release(*effect, props);
 			return finish("Creating the instance", e);
 		}
-		effect.release();
-		return kOfxStatOK;
+		return finish("Creating the instance", effect.release()->creationStatus());
 	}
 
 	Error bind(ImageEffect& effect, OfxImageEffectHandle handle)
 	{
-		EffectDescriptor descriptor;
-		if (Error e = describedEffect(effect, descriptor)) {
-			return e;
-		}
-		effect.instance_ = std::make_unique<ImageEffect::Instance>(suites_, profile_, registration_->identifier, logger_, handle);
+		const std::shared_ptr<const EffectDescriptor> described = effectDescription();
+		const EffectDescriptor& descriptor = *described;
+		effect.instance_ = std::make_unique<ImageEffect::Instance>(suites_, profile_, registration_.identifier, logger_, handle);
 		ImageEffect::Instance& self = *effect.instance_;
 		const PropertySet props = self.host.properties();
 		self.context = descriptor.contexts.front();
@@ -496,7 +512,7 @@ private:
 		self.host.bindClips(self.clipNames);
 		self.host.bindState();
 		self.params = std::make_unique<ParamSet>(self.host, context.params().declarations());
-		self.access = std::make_unique<NativeParamAccess>(*self.params);
+		self.access = std::make_unique<ParamAccess>(*self.params);
 		if (descriptor.sequentialRender != SequentialRender::No) {
 			// Q-RESOLVE-013: some hosts have the property on the instance only.
 			props.trySetInt(kOfxImageEffectInstancePropSequentialRender, static_cast<int>(descriptor.sequentialRender));
@@ -563,7 +579,8 @@ private:
 		return actions_.create(effect);
 	}
 
-	/*! Ends the host's ways to reach the object. */
+	/*! Ends the host's ways to reach the object, and its components, which may use the members of
+	    its class. */
 	void release(ImageEffect& effect, const PropertySet& props)
 	{
 		detail::dropDialogs(effect);
@@ -571,6 +588,7 @@ private:
 			props.setPointer(kOfxPropInstanceData, nullptr);
 		}
 		effects_.remove(&effect);
+		effect.instance_->components.clear();
 	}
 
 	OfxStatus destroyInstance(ImageEffect* effect)
@@ -698,7 +716,7 @@ private:
 		bool operator==(const Described&) const = default;
 	};
 
-	std::shared_ptr<const EffectRegistration> registration_;
+	const EffectRegistration registration_;
 	EffectMaker make_;
 	FileLogger logger_;
 	InstanceActions actions_{logger_};
@@ -712,6 +730,7 @@ private:
 	bool loaded_{false};
 	std::string bundlePath_;
 	std::mutex describedMutex_;
+	std::shared_ptr<const EffectDescriptor> descriptor_;
 	std::map<EffectKind, Described> described_;
 	std::atomic<bool> coordinatesRefused_{false};
 	LiveInstances<ImageEffect> effects_;
@@ -728,8 +747,21 @@ int registerEffect(EffectRegistration registration, EffectMaker make)
 			majors.push_back(major);
 		}
 	}
-	const auto shared = std::make_shared<const EffectRegistration>(std::move(registration));
-	return PluginRegistry::instance().add(shared->identifier, majors.size(), [&](int index, std::size_t ordinal) { return std::make_unique<NativeSlot>(index, shared, make, majors[ordinal]); });
+	std::vector<EffectVersion> versions;
+	for (const unsigned major : majors) {
+		EffectVersion& version = versions.emplace_back(EffectVersion{registration, make});
+		version.registration.major = major;
+	}
+	return registerEffectVersions(std::move(versions));
+}
+
+int registerEffectVersions(std::vector<EffectVersion> versions)
+{
+	if (versions.empty() || versions.front().registration.identifier.empty() || std::any_of(versions.begin(), versions.end(), [](const EffectVersion& version) { return !version.make; })) {
+		return -1;
+	}
+	const std::string identifier = versions.front().registration.identifier;
+	return PluginRegistry::instance().add(identifier, versions.size(), [&](int index, std::size_t ordinal) { return std::make_unique<NativeSlot>(index, std::move(versions[ordinal])); });
 }
 
 OFXGRIP_NAMESPACE_END

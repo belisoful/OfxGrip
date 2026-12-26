@@ -11,7 +11,7 @@
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Types.hpp>
-#include <ofxgrip/ofx/PropertySet.hpp>
+#include <ofxgrip/ofx/api/PropertySet.hpp>
 #include <ofxgrip/ofx/effect/HostInstance.hpp>
 
 #include <map>

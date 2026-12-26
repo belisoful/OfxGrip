@@ -15,7 +15,7 @@
 */
 #pragma once
 
-#include <ofxgrip/core/Events.hpp>
+#include <ofxgrip/ofx/components/Priority.hpp>
 #include <ofxgrip/core/FrameData.hpp>
 #include <ofxgrip/core/SimulationStore.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>

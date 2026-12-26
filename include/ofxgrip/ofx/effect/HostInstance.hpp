@@ -9,13 +9,13 @@
 */
 #pragma once
 
-#include <ofxgrip/core/HostProfile.hpp>
+#include <ofxgrip/ofx/host/HostProfile.hpp>
 #include <ofxgrip/core/Image.hpp>
-#include <ofxgrip/core/RenderSnapshot.hpp>
+#include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
 #include <ofxgrip/core/Services.hpp>
-#include <ofxgrip/ofx/Actions.hpp>
-#include <ofxgrip/ofx/PropertySet.hpp>
-#include <ofxgrip/ofx/Suites.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
+#include <ofxgrip/ofx/api/PropertySet.hpp>
+#include <ofxgrip/ofx/api/Suites.hpp>
 #include <ofxgrip/ofx/api/Names.hpp>
 #include <ofxgrip/ofx/effect/HostThreading.hpp>
 #include <ofxgrip/ofx/effect/ProjectScale.hpp>
@@ -76,6 +76,9 @@ public:
 	void bindClips(const std::vector<std::string>& inputs);
 	/*! Reads the state parameter. */
 	void bindState();
+	/*! Whether the host created the instance with a saved state, as it does for a project it opens
+	    and for a copy. */
+	bool restored() const noexcept { return restored_; }
 	/*! A parameter's handle by its OpenFX name, or null. */
 	OfxParamHandle findParameter(const std::string& name, PropertySet* properties = nullptr) const;
 
@@ -212,6 +215,7 @@ private:
 	ProjectScale projectScale_;
 	HostThreading threading_;
 	std::unique_ptr<InstanceState> state_;
+	bool restored_{false};
 	std::unique_ptr<FeedbackService> feedback_;
 	std::unique_ptr<TimeService> time_;
 	std::unique_ptr<PathService> paths_;

@@ -11,7 +11,7 @@
 */
 #pragma once
 
-#include <ofxgrip/core/Manifest.hpp>
+#include <ofxgrip/core/ParameterType.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
 #include <ofxgrip/ofx/features/Licensing.hpp>
 

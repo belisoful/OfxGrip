@@ -1,7 +1,10 @@
 # The layers of Docs/Layering.md that the include check enforces, read by OfxGripCheckLayers.cmake.
 # A name is a file's path under include/ofxgrip/ or src/, without its extension. The folders gpu/,
-# inference/, mac/, win/, and core/fmm/ hold tools unless a name is listed as a store. A core/ file that
-# neither list names belongs to a layer above them.
+# inference/, mac/, win/, and core/fmm/ hold tools unless a name is listed as a store. The folders of
+# ofx/ and adapters/, and c/, are layers of their own.
+
+# From the lowest to the highest. ofx/effect includes ofx/components and ofx/interact.
+set(OFXGRIP_LAYER_ORDER tools stores ofx/api ofx/host ofx/effect ofx/ext ofx/features ofx/archetypes adapters c)
 
 set(OFXGRIP_LAYER_TOOLS
   core/Codec
@@ -54,6 +57,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/ParticleSystem
   core/Path
   core/Plist
+  core/Rules
   core/Scene
   core/SceneEngine
   core/Services

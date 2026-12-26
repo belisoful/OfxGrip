@@ -27,7 +27,7 @@
 */
 #pragma once
 
-#include <ofxgrip/core/Events.hpp>
+#include <ofxgrip/ofx/components/Priority.hpp>
 #include <ofxgrip/core/StringTable.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
 

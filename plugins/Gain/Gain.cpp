@@ -9,7 +9,7 @@
 	images it is handed. On macOS the effect also renders Metal frames through the backend, with
 	the same arithmetic as the CPU path.
 */
-#include <ofxgrip/ofx/Plugin.hpp>
+#include <ofxgrip/adapters/fxgrip/Plugin.hpp>
 
 #if defined(OFXGRIP_HAS_METAL)
 #include <ofxgrip/gpu/MetalBackend.hpp>
@@ -24,6 +24,7 @@
 namespace {
 
 using namespace ofxgrip;
+using namespace ofxgrip::fxgrip;
 
 enum : ParameterId {
 	kGain = 100,

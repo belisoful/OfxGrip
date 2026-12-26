@@ -604,8 +604,9 @@ TEST_F(NativeEffect, AConvertedPositionTheUserTypesAgainStaysWhenTheProjectGrows
 TEST_F(NativeEffect, AnUndeclaredContextGetsTheMainOne)
 {
 	describe();
-	// The host states a context the effect does not list, as one may from an old descriptor cache.
+	// After the next load the effect no longer lists a context that the host keeps in its cache.
 	script_.describe = [](EffectDescriptor& e) { e.contexts = {EffectKind::Filter}; };
+	ASSERT_EQ(host_->load(plugin(), "/tmp/native.ofx.bundle"), kOfxStatOK);
 	instance_ = host_->createInstance(kOfxImageEffectContextGeneral, project());
 	ASSERT_NE(instance_, nullptr);
 	EXPECT_EQ(script_.probe->context(), EffectKind::Filter);

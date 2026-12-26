@@ -2,7 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/effect/ClipInstance.hpp>
 
-#include <ofxgrip/ofx/Actions.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
 #include <ofxgrip/ofx/api/SuiteApi.hpp>
 
 OFXGRIP_NAMESPACE_BEGIN

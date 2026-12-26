@@ -15,9 +15,9 @@
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Overlay.hpp>
-#include <ofxgrip/core/RenderSnapshot.hpp>
+#include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
 #include <ofxgrip/core/Watermark.hpp>
-#include <ofxgrip/ofx/Actions.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
 #include <ofxgrip/ofx/effect/Answers.hpp>
 
 #include <memory>

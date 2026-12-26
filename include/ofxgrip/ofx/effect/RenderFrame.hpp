@@ -8,9 +8,9 @@
 */
 #pragma once
 
-#include <ofxgrip/core/RenderSnapshot.hpp>
+#include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
 #include <ofxgrip/core/Services.hpp>
-#include <ofxgrip/ofx/Actions.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
 #include <ofxgrip/ofx/effect/InputImage.hpp>
 
 #include <deque>

@@ -21,7 +21,7 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
-#include <ofxgrip/core/RenderSnapshot.hpp>
+#include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
 #include <ofxgrip/core/Scene.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>

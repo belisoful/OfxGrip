@@ -285,7 +285,7 @@ TEST_F(Fixture, RegistryFillsThePluginRecord)
 	EXPECT_EQ(PluginRegistry::instance().count(), 1);
 	EXPECT_EQ(PluginRegistry::instance().plugin(5), nullptr);
 	EXPECT_EQ(PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<TestEffect>>(testManifest())), -1);
-	EXPECT_EQ(PluginRegistry::instance().registerFactory(nullptr), -1);
+	EXPECT_EQ(PluginRegistry::instance().registerFactory(std::unique_ptr<EffectFactory>()), -1);
 }
 
 TEST_F(Fixture, DescribeLowersTheManifest)
@@ -300,7 +300,7 @@ TEST_F(Fixture, DescribeLowersTheManifest)
 	EXPECT_EQ(props->getString(kOfxImageEffectPluginRenderThreadSafety), kOfxImageEffectRenderFullySafe);
 	const std::vector<std::string> contexts = host_->describedContexts();
 	ASSERT_EQ(contexts.size(), 2u);
-	const ParamSet* params = host_->contextParams(kOfxImageEffectContextFilter);
+	const minihost::ParamSet* params = host_->contextParams(kOfxImageEffectContextFilter);
 	ASSERT_NE(params, nullptr);
 	EXPECT_EQ(params->params().size(), 11u);  // the manifest's ten plus the hidden state parameter
 	Param* gain = params->find("gain");
@@ -1297,7 +1297,7 @@ TEST_F(Rigged, VersionIsRecordedAndMigrationsRunOnOlderDocuments)
 	const std::string legacyState = stringValue(*older, kInstanceStateParameterKey);
 	older.reset();
 	// The host restores the saved parameters before it creates the instance.
-	instance_ = host_->createInstance(kOfxImageEffectContextFilter, project, {}, [&legacyState](ParamSet& params) {
+	instance_ = host_->createInstance(kOfxImageEffectContextFilter, project, {}, [&legacyState](minihost::ParamSet& params) {
 		params.find(kInstanceStateParameterKey)->setStringValue(legacyState);
 		params.find("rigOld")->setNumericValue({0.25});
 	});
@@ -1832,7 +1832,7 @@ TEST(ReducedPlayback, AShrunkResolveProjectReadsAsTheFullProjectAtAReducedScale)
 	const std::string state = stringValue(*instance, kInstanceStateParameterKey);
 	instance.reset();
 	Project half = projectOfSize(100, 50);
-	instance = run.host->createInstance(kOfxImageEffectContextFilter, half, "Edit", [&state](ParamSet& params) {
+	instance = run.host->createInstance(kOfxImageEffectContextFilter, half, "Edit", [&state](minihost::ParamSet& params) {
 		params.find(kInstanceStateParameterKey)->setStringValue(state);
 	});
 	ASSERT_NE(instance, nullptr);
@@ -1865,7 +1865,7 @@ void showOneFrame(Instance& instance)
 /*! Reopens a saved state at Half and returns what a render reads. */
 RenderInfo reopenedAtHalf(ProjectRun& run, const std::string& state)
 {
-	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit", [&state](ParamSet& params) {
+	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit", [&state](minihost::ParamSet& params) {
 		params.find(kInstanceStateParameterKey)->setStringValue(state);
 	});
 	EXPECT_NE(instance, nullptr);
@@ -1951,7 +1951,7 @@ struct WindowRun {
 	/*! Opens the project the host saved, as a second instance. */
 	std::unique_ptr<Instance> reopened() const
 	{
-		return run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit", [this](ParamSet& params) { instance->copySavedTo(params); });
+		return run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit", [this](minihost::ParamSet& params) { instance->copySavedTo(params); });
 	}
 	double savedGain() const
 	{
@@ -2137,7 +2137,7 @@ TEST(ReducedPlayback, AReturnToTheLoadedStateOnTheColorPageIsUndone)
 	std::unique_ptr<Instance> instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(100, 50), "Color");
 	showOneFrame(*instance);
 	const std::string loaded = savedState(*instance);
-	instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(100, 50), "Color", [&loaded](ParamSet& params) { params.find(kInstanceStateParameterKey)->setStringValue(loaded); });
+	instance = run.host->createInstance(kOfxImageEffectContextGeneral, projectOfSize(100, 50), "Color", [&loaded](minihost::ParamSet& params) { params.find(kInstanceStateParameterKey)->setStringValue(loaded); });
 	showOneFrame(*instance);
 	instance->props().setDoubles(kOfxImageEffectPropProjectSize, {200, 100});
 	RectD rod;

@@ -10,7 +10,8 @@
 */
 #pragma once
 
-#include <ofxgrip/core/Manifest.hpp>
+#include <ofxgrip/core/ParameterType.hpp>
+#include <ofxgrip/ofx/features/AboutMenu.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
 
 #include <string>

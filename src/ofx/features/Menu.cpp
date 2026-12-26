@@ -2,7 +2,7 @@
 // Copyright © 2026 Belisoful
 #include "Menu.hpp"
 
-#include "../effect/FrameworkParams.hpp"
+#include <ofxgrip/ofx/effect/FrameworkParams.hpp>
 
 OFXGRIP_NAMESPACE_BEGIN
 

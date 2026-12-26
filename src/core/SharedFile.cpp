@@ -132,4 +132,17 @@ Error replaceFile(const std::filesystem::path& source, const std::filesystem::pa
 
 #endif
 
+std::string safeFileName(std::string_view name)
+{
+	std::string out;
+	for (const char c : name) {
+		const bool refused = std::string_view("/\\:*?\"<>|").find(c) != std::string_view::npos || static_cast<unsigned char>(c) < 0x20;
+		out.push_back(refused ? '_' : c);
+	}
+	while (!out.empty() && (out.back() == ' ' || out.back() == '.')) {
+		out.pop_back();
+	}
+	return out;
+}
+
 OFXGRIP_NAMESPACE_END

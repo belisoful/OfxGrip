@@ -2,9 +2,9 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/features/Localization.hpp>
 
-#include "../effect/FrameworkParams.hpp"
 
 #include <ofxgrip/ofx/effect/EffectDescriptor.hpp>
+#include <ofxgrip/ofx/effect/FrameworkParams.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 #include <ofxgrip/ofx/effect/ParamSet.hpp>
 

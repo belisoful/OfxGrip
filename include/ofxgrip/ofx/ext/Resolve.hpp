@@ -9,8 +9,8 @@
 */
 #pragma once
 
-#include <ofxgrip/ofx/Actions.hpp>
-#include <ofxgrip/ofx/ResolveExtensions.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
+#include <ofxgrip/ofx/api/ResolveExtensions.hpp>
 #include <ofxgrip/ofx/effect/EffectDescriptor.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 

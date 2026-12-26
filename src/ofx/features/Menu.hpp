@@ -8,7 +8,7 @@
 
 #include "../effect/InstanceActions.hpp"
 
-#include <ofxgrip/core/Manifest.hpp>
+#include <ofxgrip/core/ParameterType.hpp>
 
 #include <string>
 #include <vector>

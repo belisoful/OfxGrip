@@ -3,6 +3,7 @@
 #include <ofxgrip/ofx/effect/ParamSetDescriptor.hpp>
 
 #include <ofxgrip/ofx/api/Names.hpp>
+#include <ofxgrip/ofx/effect/FrameworkParams.hpp>
 
 #include "ofxParam.h"
 
@@ -62,6 +63,9 @@ ParamDeclaration& ParamSetDescriptor::add(std::string name, ParamType type)
 	if (std::string_view(name).substr(0, kReservedNamePrefix.size()) == kReservedNamePrefix) {
 		return reject(name, type, "Names that start with ofxgrip_ belong to the framework");
 	}
+	if (name == kParamTransition || name == kParamSourceTime) {
+		return reject(name, type, "The host controls this parameter, and the context supplies it");
+	}
 	return declare(std::move(name), type);
 }
 
@@ -70,15 +74,25 @@ ParamDeclaration& ParamSetDescriptor::declare(std::string name, ParamType type)
 	if (name.empty()) {
 		return reject(name, type, "A parameter needs a name");
 	}
-	if (name == kParamTransition || name == kParamSourceTime) {
-		return reject(name, type, "The host controls this parameter, and the context supplies it");
-	}
 	if (find(name) != nullptr) {
 		return reject(name, type, "Two parameters have the same name");
 	}
 	ParamDeclaration& declaration = declarations_.emplace_back();
 	declaration.name = std::move(name);
 	declaration.type = type;
+	return declaration;
+}
+
+ParamDeclaration& FrameworkParams::declare(ParamSetDescriptor& params, std::string name, ParamType type, ParameterId id)
+{
+	ParamDeclaration& declaration = params.declare(std::move(name), type);
+	if (id != kParameterIdNone) {
+		if (Error e = params.ids_.record(declaration.name, id)) {
+			params.fail(std::move(e));
+		} else {
+			declaration.id = id;
+		}
+	}
 	return declaration;
 }
 

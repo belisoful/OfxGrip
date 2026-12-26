@@ -53,6 +53,7 @@
   OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
   OfxImageEffectPluginPropHostFrameThreading int:1
   OfxImageEffectPluginPropOverlayInteractV2 pointer:set
+  OfxImageEffectPluginPropSingleInstance int:0
   OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
   OfxImageEffectPropCPURenderSupported "true"
   OfxImageEffectPropCudaRenderSupported "false"
@@ -83,7 +84,11 @@
   OfxPropName "Source"
   OfxPropType "OfxTypeClip"
 # Filter clip Output
+  OfxImageClipPropIsMask int:0
+  OfxImageClipPropOptional int:0
   OfxImageEffectPropSupportedComponents "OfxImageComponentRGBA" "OfxImageComponentAlpha"
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPropLabel "Output"
   OfxPropName "Output"
   OfxPropType "OfxTypeClip"
 # Filter parameter order
@@ -1219,6 +1224,7 @@
   OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
   OfxImageEffectPluginPropHostFrameThreading int:1
   OfxImageEffectPluginPropOverlayInteractV1 pointer:set
+  OfxImageEffectPluginPropSingleInstance int:0
   OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
   OfxImageEffectPropCPURenderSupported "true"
   OfxImageEffectPropCudaRenderSupported "false"
@@ -1751,6 +1757,7 @@
   OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
   OfxImageEffectPluginPropHostFrameThreading int:1
   OfxImageEffectPluginPropOverlayInteractV1 pointer:set
+  OfxImageEffectPluginPropSingleInstance int:0
   OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
   OfxImageEffectPropCPURenderSupported "true"
   OfxImageEffectPropCudaRenderSupported "false"

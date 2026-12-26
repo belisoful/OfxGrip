@@ -2,20 +2,12 @@
 // Copyright © 2026 Belisoful
 /*!
 	@file  InstanceTracker.hpp
-	@brief The former place of the instance tracker, and its former name.
-
-	Introduced in OfxGrip 0.3.0. This is FxGrip's `FxGripInstanceTracker`. The feature is
-	`InstanceTracker` since OfxGrip 0.5.0, and its registry holds `ImageEffect` pointers. A
-	manifest-based effect sets `trackInstances`, and its instances are grouped by the manifest UUID, or
-	by the OpenFX identifier without one.
+	@brief The former place of `adapters/fxgrip/InstanceTracker.hpp`. It stays for one minor release.
 */
 #pragma once
 
-#include <ofxgrip/ofx/features/InstanceTracker.hpp>
+#include <ofxgrip/adapters/fxgrip/InstanceTracker.hpp>
 
 OFXGRIP_NAMESPACE_BEGIN
-
-/*! The former name of `InstanceTracker`. It stays for one minor release. */
-using InstanceTrackerExtension = InstanceTracker;
-
+using namespace fxgrip;
 OFXGRIP_NAMESPACE_END

@@ -8,9 +8,9 @@
 */
 #pragma once
 
-#include <ofxgrip/core/HostProfile.hpp>
+#include <ofxgrip/ofx/host/HostProfile.hpp>
 #include <ofxgrip/core/Services.hpp>
-#include <ofxgrip/ofx/Suites.hpp>
+#include <ofxgrip/ofx/api/Suites.hpp>
 
 #include <functional>
 

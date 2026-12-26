@@ -13,6 +13,7 @@
 #include <ofxgrip/core/Types.hpp>
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -80,5 +81,13 @@ constexpr bool parameterTypeIsGroup(ParameterType type) noexcept
 /*! The number of numeric components a value of this type holds, or 0 for a type without a
     numeric value. Introduced in OfxGrip 0.5.0. */
 int parameterTypeDimensions(ParameterType type) noexcept;
+
+/*! One option of a choice parameter. The key is stable across versions; the host index is
+    generated from the option order. */
+struct ChoiceOption {
+	std::string key;
+	std::string label;
+	bool operator==(const ChoiceOption&) const = default;
+};
 
 OFXGRIP_NAMESPACE_END

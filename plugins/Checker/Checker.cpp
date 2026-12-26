@@ -8,7 +8,7 @@
 	scale draws the same pattern smaller. The pattern starts at the canonical origin, so every
 	tile and every band computes its cells independently.
 */
-#include <ofxgrip/ofx/Plugin.hpp>
+#include <ofxgrip/adapters/fxgrip/Plugin.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -16,6 +16,7 @@
 namespace {
 
 using namespace ofxgrip;
+using namespace ofxgrip::fxgrip;
 
 enum : ParameterId {
 	kSize = 100,

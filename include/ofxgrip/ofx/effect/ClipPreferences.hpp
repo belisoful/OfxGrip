@@ -9,7 +9,7 @@
 #pragma once
 
 #include <ofxgrip/core/Types.hpp>
-#include <ofxgrip/ofx/PropertySet.hpp>
+#include <ofxgrip/ofx/api/PropertySet.hpp>
 
 #include <map>
 #include <optional>

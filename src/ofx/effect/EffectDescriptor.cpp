@@ -9,7 +9,8 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
-ContextDescriptor::ContextDescriptor(EffectKind context, const HostProfile& host, ParameterIds& ids, std::string bundlePath) : context_(context), host_(host), bundlePath_(std::move(bundlePath)), params_(ids)
+ContextDescriptor::ContextDescriptor(EffectKind context, const HostProfile& host, ParameterIds& ids, std::string bundlePath, DescribePurpose purpose)
+: context_(context), purpose_(purpose), host_(host), bundlePath_(std::move(bundlePath)), params_(ids)
 {
 	switch (context) {
 	case EffectKind::Filter:
@@ -64,6 +65,27 @@ ClipBuilder ContextDescriptor::addClip(std::string name)
 	clip.name = std::move(name);
 	clip.optional = context_ != EffectKind::General;
 	return ClipBuilder(clip);
+}
+
+void ContextDescriptor::orderClips(const std::vector<std::string>& names)
+{
+	const auto place = [&](const ClipDeclaration& clip) { return std::find(names.begin(), names.end(), clip.name) - names.begin(); };
+	std::stable_sort(clips_.begin(), clips_.end(), [&](const ClipDeclaration& a, const ClipDeclaration& b) { return place(a) < place(b); });
+}
+
+NumericBuilder<double> ContextDescriptor::contextParameter()
+{
+	const char* name = requiredParameterName(context_);
+	if (name == nullptr) {
+		return {params_, params_.reject("", ParamType::Double, "The host controls no parameter in this context")};
+	}
+	if (params_.find(name) != nullptr) {
+		return {params_, params_.reject(name, ParamType::Double, "Two parameters have the same name")};
+	}
+	ParamDeclaration& declaration = params_.declarations_.emplace_back();
+	declaration.name = name;
+	declaration.hostControlled = true;
+	return {params_, declaration};
 }
 
 std::vector<std::string> ContextDescriptor::clipNames() const

@@ -2,15 +2,12 @@
 // Copyright © 2026 Belisoful
 /*!
 	@file  VisibilityExtension.hpp
-	@brief The former name of the visibility feature, which is `Visibility` since OfxGrip 0.5.0.
-	       The name stays for one minor release.
+	@brief The former place of `adapters/fxgrip/VisibilityExtension.hpp`. It stays for one minor release.
 */
 #pragma once
 
-#include <ofxgrip/ofx/features/Visibility.hpp>
+#include <ofxgrip/adapters/fxgrip/VisibilityExtension.hpp>
 
 OFXGRIP_NAMESPACE_BEGIN
-
-using VisibilityExtension = Visibility;
-
+using namespace fxgrip;
 OFXGRIP_NAMESPACE_END

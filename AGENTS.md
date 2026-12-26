@@ -108,33 +108,40 @@ paraphrase their code. The official OpenFX headers are a separate case.
 
 ## Project Structure
 
-- `include/ofxgrip/core/` — host-neutral headers, no OpenFX include: `Types`, `Error`, `Value`,
-  `Codec`, `Plist`, `Flags`, `Manifest`, `ManifestJson`, `Rules`, `Events`, `Extension`,
-  `HostServices`, `Services`, `ParameterType`, `Uuid`, `HostProfile`, `Quirks`, `RenderSnapshot`, `Image`, `Parameters`,
-  `MetaManager`, `Preset`, `Presets`, `FrameData`, `I18n`, `About`, `Debug`, `InstanceTracker`,
-  `SharedFile`, `StringTable`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Gradient`, `Histogram`, `MacClassNames`, `NativeWindow`, `ViewContent`, `CurveEditor`, `CurveSetEditor`,
-  `GradientEditor`, `HistogramEditor`, `LiveImage`, `TrackerOptionsEditor`, `MediaView`,
-  object tracking (`ObjectTracker`, `ObjectTrackerData`, `ObjectTrackerAnalysis`),
-  Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`, `SimulationStore`,
-  `Fmm`, `InteractionField`, `Scene`, `SceneEngine`, `ParticleEmitter`),
-  `Regression`, the kernel contract (`KernelLayout`, `KernelMetadata`, `KernelTile`,
-  `KernelValues`, `KernelCatalog`, `KernelManifest`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing
-  (`LicensingSeam`, `LicensingProviders`, `StoreProviders`, `FxFactoryLicensing`, `StoreKitLicensing`, `StoreKitTransaction`, `Watermark`, `Digest`), the inference seam (`Inference`,
-  `InferenceDiskCache`), the value and math modules ported from FxGrip (`ColorGamut`,
-  `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`, `CustomInterpolation`), the compressed image
-  (`ImageCompression`, `CompressedImage`), the instance channel (`InstanceChannel`,
-  `ChannelRelay`, `ChannelNudge`), and the framework
-  extensions (`MetaExtension`, `WindowExtension`).
-  `VersioningExtension`, `VisibilityExtension`, `AnalysisExtension`, `PhysicsBakeExtension`, `SceneExtension`, `About`, `Debug`, `InstanceTracker`, `Licensing`, and `I18n` forward to the native features. `cmake/OfxGripLayers.cmake` lists which of these are tools (the GripTruck
-  candidates) and which are stores. The rest is the effect model.
-- `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
-  `Effect`, `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`,
-  `InferenceVideoEffect`, `Interact`, `GlFunctions`, `RenderWatermark`, `RenderLiveImage`,
-  `Analysis`, `Plugin`, `OfxHostServices`, `ResolveExtensions`, `PointerButtons`. The native layer
-  (`Docs/Layering.md`) is in five folders under it: `api/` (suite wrappers, property keys, names,
-  the host probe), `effect/` (`ImageEffect`, `Registration`, the descriptors, `ParamSet`, and the
-  instance objects both kinds of effect share), `components/` (`Component`), `features/`
-  (`Versioning`, `Visibility`, `About`, `Debug`, `InstanceTracker`, `Localization`, `Analysis`, `PhysicsBake`, `SceneCapture`, `Licensing`), and `ext/` (one module per host).
+The layers from the lowest to the highest (`Docs/Layering.md`):
+
+- `include/ofxgrip/core/` — the tools, host-neutral headers with no OpenFX include: `Types`, `Error`,
+  `Value`, `Codec`, `Plist`, `ParameterType`, `Rules`, `Services`, `Uuid`, `Image`, `FrameData`, `SharedFile`,
+  `StringTable`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Divider`, `Gradient`, `Histogram`,
+  `MacClassNames`, `NativeWindow`, `ViewContent`, `CurveEditor`, `CurveSetEditor`, `GradientEditor`,
+  `HistogramEditor`, `LiveImage`, `TrackerOptionsEditor`, `MediaView`, object tracking (`ObjectTracker`,
+  `ObjectTrackerData`), Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`,
+  `SimulationStore`, `Fmm`, `InteractionField`, `Scene`, `SceneEngine`, `ParticleEmitter`), the kernel contract
+  (`KernelLayout`, `KernelMetadata`, `KernelTile`, `KernelValues`, `KernelCatalog`), the overlay model
+  (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`LicensingSeam`, `LicensingProviders`, `Watermark`,
+  `Digest`), the inference seam (`Inference`, `InferenceDiskCache`), the value and math modules ported from
+  FxGrip (`ColorGamut`, `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`,
+  `CustomInterpolation`), the compressed image (`ImageCompression`, `CompressedImage`), and the instance
+  channel (`InstanceChannel`). They are the GripTruck candidates.
+- The stores, also in `core/`: `StoreProviders`, `FxFactoryLicensing`, `StoreKitLicensing`,
+  `StoreKitTransaction`. `cmake/OfxGripLayers.cmake` lists the tools and the stores.
+- `include/ofxgrip/ofx/` — the native layer, in one folder per part:
+  - `api/` — `Suites`, `PropertySet`, `Actions`, suite wrappers, property keys, names, `ResolveExtensions`.
+  - `host/` — `HostProfile`, `Quirks`, the host probe.
+  - `effect/` — `ImageEffect`, `Registration`, `PluginRegistry`, the descriptors, `ParamSet`,
+    `RenderSnapshot`, `RenderFrame`, `RenderWatermark`, `RenderLiveImage`, the instance objects.
+  - `components/` — `Component`, `Priority`. `interact/` — `OverlayInteract`, `GlFunctions`, `PointerButtons`.
+  - `ext/` — one module per host (`Resolve`), and `ChannelNudge`.
+  - `features/` — `Versioning`, `Visibility`, `About`, `Debug`, `InstanceTracker`, `Localization`, `Analysis`,
+    `PhysicsBake`, `SceneCapture`, `Licensing`.
+- `include/ofxgrip/adapters/fxgrip/` — the FxGrip adapter, in namespace `ofxgrip::fxgrip`: `Effect`, `Plugin`,
+  `Manifest`, `ManifestJson`, `Flags`, `Descriptor`, `Events`, `Extension`, `ParameterExtension`,
+  `HostServices`, `OfxHostServices`, `Parameters`, `MetaManager`, `MetaExtension`, `Preset`, `Presets`,
+  `ChannelRelay`, `Regression`, `Telemetry`, `WindowExtension`, `KernelManifest`, `ObjectTrackerAnalysis`,
+  `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`, `InferenceVideoEffect`, and the
+  manifest records and former names of the native features.
+- A header at `core/` or at the top of `ofx/` that says "The former place of" is a forwarding header. It
+  stays for one minor release. The library includes none of them, and tests may.
 - `include/ofxgrip/c/ofxgrip_c.h`, `src/c/` — the C contract. It is additive: a point release adds
   functions and never changes or removes one.
 - `rust/` — the Cargo workspace: `ofxgrip-sys` (raw bindings; links `OFXGRIP_BUILD_DIR` or builds
@@ -157,7 +164,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
 - `external/slang-prelude/` — the Slang C++ prelude the CPU backend compiles emitted kernels
   against, and the Slang CUDA prelude `nvcc` compiles a kernel's PTX against (Apache-2.0 with
   LLVM exception).
-- `src/core/`, `src/ofx/`, `src/gpu/`, `src/inference/` — implementations, same split.
+- `src/core/`, `src/ofx/`, `src/adapters/fxgrip/`, `src/gpu/`, `src/inference/` — implementations, same split.
 - `src/mac/` — the Mac module (`ofxgrip_mac`): Objective-C++ behind the Mac seams of the tools,
   linked into them on macOS. The Mac sources of the stores are here too and build into
   `ofxgrip_stores`.
@@ -187,13 +194,14 @@ paraphrase their code. The official OpenFX headers are a separate case.
 Rules of the layering:
 
 - `core/` never includes an OpenFX header.
-- A tool includes only tools, and a store provider includes only store providers and tools. The
-  build fails otherwise. Add a new file of either kind to `cmake/OfxGripLayers.cmake` and to its
-  library in `src/CMakeLists.txt`.
+- A file includes only its own layer and the layers below it. The build fails otherwise. Add a new tool
+  or store to `cmake/OfxGripLayers.cmake`. A file in another folder belongs to the folder's layer.
+- An adapter includes only public headers of the native layer, and no other adapter.
 - Only `StoreProviders.cpp` includes a store provider (D-010).
 - `ofx/` never contains effect logic.
 - Effect code asks `HostProfile::has(Quirk)` for host behavior, never for a host name.
-- Every parameter read and write goes through `ParameterService`, so the API-traffic events fire.
+- Every parameter read and write goes through `ParamSet` (an `Effect` uses `ParameterService`, which does),
+  so its observers run and the API-traffic events fire.
 - Render reads only the `RenderSnapshot` and the images handed to it. It mutates no instance state.
 - A kernel's generated sources (`<name>.metal`, `<name>.cpp`, `<name>.spv`, `<name>.cu`, the
   `.json` layouts, and `<name>.ptx` when an NVIDIA toolchain built it) are checked in beside the
@@ -221,8 +229,9 @@ Rules of the layering:
 
 - C++20. Headers are `.hpp`, sources `.cpp`. One class or one subject per header.
 - Namespace `ofxgrip`, with the versioned inline namespace `v0` declared by `OFXGRIP_NAMESPACE_BEGIN`
-  and `OFXGRIP_NAMESPACE_END` in `Types.hpp`. Hidden visibility and static linking: the adapter is
-  linked into each plug-in binary.
+  and `OFXGRIP_NAMESPACE_END` in `Types.hpp`. The FxGrip adapter is in `ofxgrip::fxgrip`, declared by
+  `OFXGRIP_FXGRIP_NAMESPACE_BEGIN` and `OFXGRIP_FXGRIP_NAMESPACE_END` in its `Namespace.hpp`. Hidden
+  visibility and static linking: the library is linked into each plug-in binary.
 - Types and functions are PascalCase and camelCase. Member data ends in an underscore. Constants
   start with `k`. Enums are `enum class`.
 - `if` statements always use a block (`{}`), never a single-line body.
@@ -267,7 +276,7 @@ Prefer subject–verb–object declaratives and bullet lists of `condition → r
 
 ## Adding New Source Files
 
-1. Add the header under `include/ofxgrip/core/`, `ofx/`, `gpu/`, or `inference/` and the source
+1. Add the header under the folder of its layer in `include/ofxgrip/` and the source
    under the matching `src/` folder. Add both to the target's source list in `src/CMakeLists.txt`.
 2. Add a test file under the matching `tests/` folder and to `tests/CMakeLists.txt`.
 3. A `core/` header includes only standard headers and other `core/` headers.

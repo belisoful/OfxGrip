@@ -10,8 +10,8 @@
 */
 #pragma once
 
-#include <ofxgrip/core/HostProfile.hpp>
-#include <ofxgrip/core/Manifest.hpp>
+#include <ofxgrip/ofx/host/HostProfile.hpp>
+#include <ofxgrip/core/ParameterType.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
 #include <ofxgrip/ofx/effect/ParamSetDescriptor.hpp>
@@ -115,6 +115,13 @@ private:
 	ClipDeclaration* declaration_;
 };
 
+/*! Why the framework has an effect describe a context. */
+enum class DescribePurpose : std::uint8_t {
+	Check = 0,  /*!< The effect is described, and the framework checks every context. */
+	Host,       /*!< The host gets the description. */
+	Instance,   /*!< A new instance fills its handles. */
+};
+
 /*! One context of an effect.
     @discussion OpenFX fixes some clips and parameters per context. The context supplies them:
     `Source` in a filter, a retimer, and a paint effect; `Brush`, alpha only, in a paint effect;
@@ -122,9 +129,12 @@ private:
     controls. A generator and a general effect start without clips. Every context has `Output`. */
 class ContextDescriptor {
 public:
-	ContextDescriptor(EffectKind context, const HostProfile& host, ParameterIds& ids, std::string bundlePath = {});
+	ContextDescriptor(EffectKind context, const HostProfile& host, ParameterIds& ids, std::string bundlePath = {}, DescribePurpose purpose = DescribePurpose::Instance);
 
 	EffectKind context() const noexcept { return context_; }
+	/*! The declaration is the same for every purpose. A call that tells others about the description
+	    asks for it. */
+	DescribePurpose purpose() const noexcept { return purpose_; }
 	/*! The host the effect is described to. Ask `has(Quirk)` and `capabilities`. */
 	const HostProfile& host() const noexcept { return host_; }
 	/*! Where the host found the bundle, or empty when it does not tell. */
@@ -141,6 +151,11 @@ public:
 	ClipBuilder addClip(std::string name);
 	const std::deque<ClipDeclaration>& clips() const noexcept { return clips_; }
 	std::vector<std::string> clipNames() const;
+	/*! Puts the named clips first, in this order. A host numbers its inputs by it. */
+	void orderClips(const std::vector<std::string>& names);
+	/*! The parameter the host controls: `Transition` in a transition, `SourceTime` in a retimer.
+	    Declaring it puts its value in the snapshot. Any other context rejects the call. */
+	NumericBuilder<double> contextParameter();
 
 	/*! Adds a component. It declares its own clips and parameters during the call. The reference
 	    is valid for the life of the effect object. */
@@ -164,6 +179,7 @@ public:
 private:
 	ClipDeclaration& supply(const char* name);
 	EffectKind context_;
+	DescribePurpose purpose_;
 	const HostProfile& host_;
 	std::string bundlePath_;
 	ParamSetDescriptor params_;

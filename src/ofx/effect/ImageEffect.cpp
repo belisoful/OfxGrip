@@ -57,12 +57,23 @@ RenderSnapshot ImageEffect::snapshotAt(const RenderMoment& moment)
 	if (self.colourManagement && self.host.profile().capabilities.colourManagement) {
 		info.colourspace = self.host.colourspace(self.clipNames);
 	}
+	return snapshotFor(std::move(info));
+}
+
+RenderSnapshot ImageEffect::snapshotFor(RenderInfo info)
+{
+	const Time time = info.time;
 	RenderSnapshotBuilder builder;
 	builder.setInfo(std::move(info));
-	self.params->readInto(builder, moment.time);
+	readParameters(builder, time);
 	buildSnapshot(builder);
 	InstanceActions::addToSnapshot(*this, builder);
 	return builder.build();
+}
+
+Error ImageEffect::flush()
+{
+	return InstanceActions::flush(*this);
 }
 
 std::string ImageEffect::interpolateCustom(const ParamDeclaration& param, const std::string& left, const std::string& right, double amount, Time time)

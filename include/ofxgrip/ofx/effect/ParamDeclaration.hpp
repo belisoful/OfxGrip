@@ -11,7 +11,7 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
-#include <ofxgrip/core/RenderSnapshot.hpp>
+#include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
 
@@ -76,6 +76,7 @@ const char* ofxDoubleTypeName(DoubleType type) noexcept;
 enum class CoordinateSystem : std::uint8_t {
 	Canonical = 0,
 	Normalised,  /*!< Fractions of the project size. */
+	HostDefault, /*!< Not stated to the host. Nuke then reads a position as `Normalised` (Q-NUKE-013). */
 };
 
 enum class StringMode : std::uint8_t {
@@ -159,6 +160,8 @@ struct ParamDeclaration {
 	std::vector<RGB> curveColours;
 	std::vector<std::vector<Point2D>> curvePoints;  /*!< Default control points, per curve. */
 	int curveSamples{256};               /*!< The samples of each curve in the snapshot. */
+	/*! The host defines and sets the parameter (`ContextDescriptor::contextParameter`). */
+	bool hostControlled{false};
 	bool operator==(const ParamDeclaration&) const = default;
 };
 
@@ -178,6 +181,8 @@ public:
 	ParameterId resolve(const std::string& name);
 
 private:
+	friend class FrameworkParams;
+	Error record(const std::string& name, ParameterId id);
 	std::mutex mutex_;
 	std::map<std::string, ParameterId> byName_;
 	std::map<ParameterId, std::string> byId_;

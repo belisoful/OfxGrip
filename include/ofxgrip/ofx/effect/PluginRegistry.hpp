@@ -22,6 +22,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #if defined(_WIN32)
@@ -34,8 +35,6 @@ OFXGRIP_NAMESPACE_BEGIN
 
 /*! The most plug-ins one bundle can register. */
 inline constexpr int kMaxPluginsPerBundle = 32;
-
-class EffectFactory;
 
 /*! One plug-in record of a bundle and what answers its entry points. Introduced in OfxGrip 0.5.0. */
 class EntrySlot {
@@ -54,11 +53,11 @@ class PluginRegistry {
 public:
 	static PluginRegistry& instance();
 
-	/*! Registers a factory. Returns the slot index of the current major version, or -1 when the
-	    table is full or the identifier is already registered. Each entry of the manifest's
-	    `deprecatedMajors` takes a further slot that shares the factory, so a host loads the
-	    plug-in record a saved project names (OpenFX keys plug-ins by identifier and major). */
-	int registerFactory(std::unique_ptr<EffectFactory> factory);
+	/*! Registers the factory of an adapter through the adapter's `registerEffectFactory`. Returns the
+	    slot index of the current major version, or -1 when the table is full or the identifier is
+	    already registered. */
+	template <typename Factory>
+	int registerFactory(std::unique_ptr<Factory> factory) { return registerEffectFactory(std::move(factory)); }
 	/*! Makes the slot at `index`. `ordinal` counts the slots of one `add` call from 0. */
 	using SlotMaker = std::function<std::unique_ptr<EntrySlot>(int index, std::size_t ordinal)>;
 	/*! Adds consecutive slots for one identifier. Returns the index of the first, or -1 when the

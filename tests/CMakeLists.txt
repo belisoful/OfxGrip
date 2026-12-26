@@ -281,10 +281,15 @@ gtest_discover_tests(ofxgrip_inference_tests DISCOVERY_MODE PRE_TEST DISCOVERY_T
 add_test(NAME Layers.TheIncludeCheckReportsEachBrokenRule
   COMMAND ${CMAKE_COMMAND} "-DOFXGRIP_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/layers" -P "${PROJECT_SOURCE_DIR}/cmake/OfxGripCheckLayers.cmake")
 string(JOIN "[^A-Za-z]+" _layer_reports
-  "src/core/Tool.cpp .tools. includes ofxgrip/core/Store.hpp .stores"
+  "src/adapters/fxgrip/Effect.cpp .adapters/fxgrip. includes ofxgrip/adapters/aegrip/Effect.hpp .another adapter"
+  "src/adapters/fxgrip/Effect.cpp .adapters/fxgrip. includes ofxgrip/core/Model.hpp .a forwarding header"
+  "src/adapters/fxgrip/Effect.cpp .adapters/fxgrip. includes ofxgrip/core/Store.hpp .a store provider"
+  "src/adapters/fxgrip/Effect.cpp .adapters/fxgrip. includes ../../ofx/effect/Instance.hpp .a private header of the native layer"
+  "src/core/ModelPrivate.hpp belongs to no layer"
+  "src/core/Tool.cpp .tools. includes ofxgrip/core/Store.hpp .stores, a layer above"
   "src/core/Tool.cpp .tools. includes the OpenFX header ofxImageEffect.h"
-  "src/gpu/Backend.cpp .tools. includes ../core/ModelPrivate.hpp .above"
-  "src/mac/StoreRuntime.mm .stores. includes ofxgrip/core/Model.hpp .above"
+  "src/gpu/Backend.cpp .tools. includes ../ofx/effect/Instance.hpp .ofx/effect, a layer above"
+  "src/mac/StoreRuntime.mm .stores. includes ofxgrip/adapters/aegrip/Effect.hpp .adapters/aegrip, a layer above"
   "cmake/OfxGripLayers.cmake lists core/Missing, which has no file")
 set_tests_properties(Layers.TheIncludeCheckReportsEachBrokenRule PROPERTIES PASS_REGULAR_EXPRESSION "${_layer_reports}")
 

@@ -2,7 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/effect/HostInstance.hpp>
 
-#include <ofxgrip/ofx/ResolveExtensions.hpp>
+#include <ofxgrip/ofx/api/ResolveExtensions.hpp>
 #include <ofxgrip/ofx/effect/FileLogger.hpp>
 #include <ofxgrip/ofx/effect/InstanceStateCodec.hpp>
 
@@ -567,6 +567,7 @@ void HostInstance::bindClips(const std::vector<std::string>& inputs)
 void HostInstance::bindState()
 {
 	state_->loadFrom(findParameter(kInstanceStateParameterKey));
+	restored_ = !state_->keys().empty();
 	Bytes reference;
 	if (state_->load(ProjectScale::kStateKey, reference).ok()) {
 		projectScale_.restore(reference);

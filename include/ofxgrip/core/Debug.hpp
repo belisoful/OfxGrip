@@ -2,28 +2,12 @@
 // Copyright © 2026 Belisoful
 /*!
 	@file  Debug.hpp
-	@brief The manifest record of the debug menu, and the former name of its feature.
-
-	Introduced in OfxGrip 0.3.0. This is FxGrip's `FxGripDebugMenu` lowered to a standard choice
-	parameter. Two gates must both allow it: the manifest property `debugMenu` and the factory's
-	`allowsDebugFeatures()`, so a compiled override blocks a manifest edit from re-enabling the
-	menu in a release. A parameter carrying `AppFlag::NoDebug` stays hidden; one carrying
-	`AppFlag::InDebugMode` starts hidden and shows only in debug mode. The feature is `Debug` since
-	OfxGrip 0.5.0.
+	@brief The former place of `adapters/fxgrip/Debug.hpp`. It stays for one minor release.
 */
 #pragma once
 
-#include <ofxgrip/core/Manifest.hpp>
-#include <ofxgrip/ofx/features/Debug.hpp>
-
-#include <string>
+#include <ofxgrip/adapters/fxgrip/Debug.hpp>
 
 OFXGRIP_NAMESPACE_BEGIN
-
-/*! The choice parameter that presents the menu, with the rows of `Debug::rows`. */
-ParameterSpec debugMenuParameter(ParameterId id, std::string key, bool licensing = false);
-
-/*! The former name of `Debug`. It stays for one minor release. */
-using DebugExtension = Debug;
-
+using namespace fxgrip;
 OFXGRIP_NAMESPACE_END

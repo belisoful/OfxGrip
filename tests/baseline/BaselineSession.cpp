@@ -89,7 +89,7 @@ std::map<std::string, std::string> parameterLines(Param& param)
 	return props;
 }
 
-ParameterState stateOf(const ParamSet& params)
+ParameterState stateOf(const minihost::ParamSet& params)
 {
 	ParameterState out;
 	for (const auto& param : params.params()) {
@@ -448,7 +448,7 @@ void Session::create()
 	project.width = plugin_.width;
 	project.height = plugin_.height;
 	project.lastFrame = 4;
-	step("create", [&](std::vector<std::string>&) { instance_ = host_->createInstance(plugin_.context, project, {}, [this](ParamSet& params) { before_ = stateOf(params); }); });
+	step("create", [&](std::vector<std::string>&) { instance_ = host_->createInstance(plugin_.context, project, {}, [this](minihost::ParamSet& params) { before_ = stateOf(params); }); });
 	ASSERT_NE(instance_, nullptr);
 	std::map<ParameterId, std::string> keys;
 	std::vector<std::string> ids;
@@ -662,7 +662,7 @@ void Session::openSavedProject()
 	project.height = plugin_.height;
 	project.lastFrame = 4;
 	std::vector<std::string> missing;
-	const auto restore = [&](ParamSet& params) {
+	const auto restore = [&](minihost::ParamSet& params) {
 		for (const auto& [name, value] : saved) {
 			Param* param = params.find(name);
 			if (param == nullptr) {

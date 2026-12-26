@@ -128,7 +128,7 @@ protected:
 
 TEST_F(SpaceEffectTest, DeclaresTheCameraAndLightParameters)
 {
-	const ParamSet* params = host_->contextParams(kOfxImageEffectContextFilter);
+	const minihost::ParamSet* params = host_->contextParams(kOfxImageEffectContextFilter);
 	ASSERT_NE(params, nullptr);
 	for (const char* key : {"cameraPosition", "cameraTarget", "cameraFocalLength", "light1Kind", "light1Color"}) {
 		EXPECT_NE(params->find(key), nullptr) << key;

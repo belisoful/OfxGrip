@@ -2,21 +2,12 @@
 // Copyright © 2026 Belisoful
 /*!
 	@file  Analysis.hpp
-	@brief The analysis pass of a manifest-based effect: it runs the object trackers and the effect's
-	       per-frame hook over a clip.
-
-	Introduced in OfxGrip 0.3.0. The pass and its records are in the feature `Analysis` since OfxGrip
-	0.5.0.
+	@brief The former place of `adapters/fxgrip/Analysis.hpp`. It stays for one minor release.
 */
 #pragma once
 
-#include <ofxgrip/ofx/features/Analysis.hpp>
+#include <ofxgrip/adapters/fxgrip/Analysis.hpp>
 
 OFXGRIP_NAMESPACE_BEGIN
-
-class Effect;
-
-/*! Runs a pass over the effect's clip. */
-AnalysisResult runAnalysis(Effect& effect, const AnalysisRequest& request);
-
+using namespace fxgrip;
 OFXGRIP_NAMESPACE_END

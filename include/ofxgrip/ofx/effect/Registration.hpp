@@ -13,7 +13,7 @@
 */
 #pragma once
 
-#include <ofxgrip/core/HostProfile.hpp>
+#include <ofxgrip/ofx/host/HostProfile.hpp>
 #include <ofxgrip/core/Services.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 #include <ofxgrip/ofx/effect/PluginRegistry.hpp>
@@ -25,6 +25,8 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
+using EffectMaker = std::function<std::unique_ptr<ImageEffect>()>;
+
 /*! Who an effect is. A project saves the identifier and the major version. */
 struct EffectRegistration {
 	std::string identifier;  /*!< Reverse-DNS, for example `com.example.Gain`. */
@@ -32,13 +34,24 @@ struct EffectRegistration {
 	unsigned minor{0};
 	/*! Older major versions the effect still opens. The host gets a plug-in record for each. */
 	std::vector<unsigned> deprecatedMajors{};
-	/*! Runs in the load action, after the host is probed. */
+	/*! Makes the objects that only describe the effect. Without it they are of the effect's class. */
+	EffectMaker describer{};
+	/*! Runs in the load action, after the host is probed. An `OfxGripException` fails the load. */
 	std::function<void(const HostProfile& host, LogService& log)> onLoad{};
 	/*! Runs in the unload action. */
 	std::function<void()> onUnload{};
 };
 
-using EffectMaker = std::function<std::unique_ptr<ImageEffect>()>;
+/*! One major version of an effect, with a registration and a maker of its own. Its
+    `deprecatedMajors` is not read. */
+struct EffectVersion {
+	EffectRegistration registration;
+	EffectMaker make;
+};
+
+/*! Registers versions that describe themselves differently under one identifier. Returns the index of
+    the first, or -1 when the bundle is full or has the identifier already. */
+int registerEffectVersions(std::vector<EffectVersion> versions);
 
 /*! Returns the index of the current version's slot, or -1 when the bundle is full or has the
     identifier already. */

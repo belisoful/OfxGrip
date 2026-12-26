@@ -388,7 +388,7 @@ void featuresSteps(Session& session)
 		const std::string state = stringValue(*writer, kInstanceStateParameterKey);
 		writer.reset();
 		Tap::shared().note("the older project opens");
-		std::unique_ptr<Instance> older = host.createInstance(kOfxImageEffectContextFilter, Project{}, {}, [&state](ParamSet& params) {
+		std::unique_ptr<Instance> older = host.createInstance(kOfxImageEffectContextFilter, Project{}, {}, [&state](minihost::ParamSet& params) {
 			params.find(kInstanceStateParameterKey)->setStringValue(state);
 			params.find("oldAmount")->setNumericValue({0.25});
 		});

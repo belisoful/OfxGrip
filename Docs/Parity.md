@@ -51,7 +51,7 @@ module (section 5).
 | FxGrip subsystem | OfxGrip counterpart | Status | Remaining |
 | --- | --- | --- | --- |
 | Registrars (`Static`, `Config`, `Class`, `Dynamic`), `FxGripPluginData` | Plug-in table, `mainEntry` trampolines, `EffectManifest` in C++ or JSON | Parity | — |
-| `FxGripTileableEffect` and its categories | `Effect`, `EffectFactory` | Parity | — |
+| `FxGripTileableEffect` and its categories | `Effect`, `EffectFactory` in `adapters/fxgrip/`, over the native `ImageEffect` | Parity | — |
 | `FxGripTileableGenerator` | `EffectKind::Generator` in the manifest and the descriptor; the `Checker` sample and its bundle test | Parity | — |
 | Host seam (`FxGripEffectHost`, `FxGripPluginHost`) | `HostServices`, the C contract, the Rust crate | Parity | — |
 | Extension bus (`FxGripExtension`, `FxGripExtensionSystem`), API-traffic and lifecycle notifications | `EventBus`, `Extension`, `ExtensionSystem`, `EffectFactory::describeBus` | Parity | Every declared event posts. Describe-time events post on the factory's describe bus. Range writes post `ApiSetRangePre` and `ApiSetRange`. FxGrip's group start and end, remove, type query, and menu read events are Replaced: OpenFX defines parameters only at describe, and the manifest answers type and options. |
@@ -220,7 +220,7 @@ lines from the third row to the first. The rows are not yet summed again.
 
 ## 5. The platform modules
 
-OfxGrip has a host-neutral core, the OpenFX adapter, and one platform module per OS. A
+OfxGrip has host-neutral tools, a native OpenFX layer, the FxGrip adapter, and one platform module per OS. A
 subsystem that needs an operating-system library has a seam in `core/` (an interface and a
 registration point) and an implementation in each platform module. The Mac module ports
 FxGrip's code over the same Apple frameworks. The Windows module uses Windows libraries. The

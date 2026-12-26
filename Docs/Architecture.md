@@ -14,15 +14,18 @@ Date: 2026-10-15. Phase 3.
    the C contract over the adapter: manifest building, one callback table per effect, the render
    context, the snapshot, the services, the bundle exports; the Rust crates wrap it
  ────────────────────────────────────────────────────────────────────────────────────────────────
- ofxgrip (the OpenFX adapter, include/ofxgrip/ofx)
-   Plugin     bounded registry, one slot per major (current and deprecated), per-slot
-              setHost/mainEntry trampolines, OFXGRIP_BUNDLE exports
-   PluginSlot one catch boundary, host profile at load, describe events, instance creation
-   InstanceActions  the actions of an instance, shared with the native layer; ManifestEffect and
-              EventBusComponent connect an Effect and its event bus to it
-   Descriptor manifest → OFX descriptor, clips, parameters (registry handling rules applied)
-   Effect     the author base: hooks, parameter objects, framework extensions, snapshot
-              building, RenderContext, EditScope, presets, analysis, createOverlay
+ ofxgrip: the FxGrip adapter (include/ofxgrip/adapters/fxgrip, namespace ofxgrip::fxgrip)
+   Manifest (+ JSON, target presets, presets table) · Flags · Events (bus) · Extension (system) ·
+   HostServices · Parameters · MetaManager · Preset (.fxpreset) · Presets (manager, control) ·
+   ChannelRelay · Regression · Telemetry · KernelManifest (a kernel's records and paths as manifest
+   parameters and capabilities) · the manifest records and former names of the native features
+   Effect     the author base, an ImageEffect that a manifest describes: FxGrip's hooks, parameter
+              objects, framework extensions, RenderContext, EditScope, presets, analysis
+   Plugin     registerEffectFactory: one version per major (current and deprecated)
+   ManifestPlugin (private)  one version: its manifest, the describe events, the declarations the host
+              got; ManifestLowering turns the manifest into native declarations
+   EventBusComponent (private)  the event bus and the features of an Effect as one component
+   OfxHostServices  HostServices over the instance and its ParamSet; one observer posts the Api events
    KernelEffect  an effect whose render dispatches a resolved kernel through the engine, on the
               frame's backend or on a CPU-frame accelerator
    InferenceEffect  an effect whose render runs the source frame through an InferenceBackend
@@ -30,23 +33,26 @@ Date: 2026-10-15. Phase 3.
               placeholder while the backend is not ready or a run fails
    InferenceVideoEffect  a model that writes a whole clip: Idle → Generating → Ready or Failed
               on the generation thread, then frames from the clip; InferenceVideoGenerator
-   Interact   OverlayInteract over the draw suite or OpenGL; the interact trampolines
-   GlFunctions  the OpenGL calls of the overlay fallback as a table, opened at run time on Linux
-   RenderWatermark  the licensing watermark after render, on CPU, Metal, OpenCL, and CUDA frames
-   Analysis   the analysis pass over clipGetImage inside a parameter action
-   OfxHostServices  HostServices over the suites: parameters, persistence, feedback, threads,
-                    time, paths, log
-   Actions · PropertySet · Suites · ResolveExtensions
-   the native layer (Docs/Layering.md step 4), beside the manifest-based effect and sharing its
-   instance objects:
-   api/         typed wrappers over each suite version, typed property keys, the host probe
+   SpaceEffect  a kernel effect with a scene or particles
+ ────────────────────────────────────────────────────────────────────────────────────────────────
+ ofxgrip: the native layer (include/ofxgrip/ofx)
+   features/    licensing, scene capture, physics bake, analysis, versioning, visibility,
+                localization, About, Debug, instance tracking, as components
+   ext/         Resolve: the page, source path, source frame, eye, planar images, no spatial
+                awareness; ChannelNudge, the script that wakes a plug-in's instances
    effect/      ImageEffect (one hook per action), registerEffect, the effect, context, clip, and
                 parameter descriptors, their lowering, ParamSet, ClipInstance, RenderFrame,
-                HostInstance, OverlayInteract, PluginRegistry, requestDialog
+                RenderSnapshot (+ codec), HostInstance, PluginRegistry (one slot per major,
+                trampolines, OFXGRIP_BUNDLE), RenderWatermark, RenderLiveImage, requestDialog
+     NativeSlot (private)  the dispatcher: one catch boundary, host profile at load
+     InstanceActions (private)  the actions of an instance over its components and hooks
    components/  Component, a part of an effect with its own parameters and hooks
-   features/    The features both kinds of effect use, as components (step 5b)
-   ext/Resolve  the page, source path, source frame, eye, planar images, no spatial awareness
- ──────────────────────────────── HostServices (abstract) ──────────────────────────────────────
+   interact/    OverlayInteract over the draw suite or OpenGL; GlFunctions, the OpenGL calls of the
+                fallback as a table, opened at run time on Linux; PointerButtons
+   host/        HostProfile + Quirks (registry table), the host probe
+   api/         Suites, PropertySet, Actions, typed wrappers over each suite version, typed property
+                keys, reserved names, Resolve's property names
+ ────────────────────────────────────────────────────────────────────────────────────────────────
  ofxgrip_kernels · ofxgrip_gpu_metal (macOS) · ofxgrip_gpu_opencl · ofxgrip_gpu_vulkan
  · ofxgrip_gpu_cuda (include/ofxgrip/gpu)
    KernelEngine  the backends by API; a dispatch carries the layout, the plan, the packed
@@ -69,20 +75,11 @@ Date: 2026-10-15. Phase 3.
  ofxgrip_inference (include/ofxgrip/inference)
    InferKitBackend  an InferenceBackend over InferKit's C interface, opened at run time
  ────────────────────────────────────────────────────────────────────────────────────────────────
- ofxgrip_core (the effect model over the tools, include/ofxgrip/core; no OpenFX include)
-   Flags · Manifest (+ JSON, target presets, presets table, About menu) · Rules · Events (bus)
-   Extension (system) · HostServices · Parameters · MetaManager · Preset (.fxpreset) · Presets
-   (manager, control) · ChannelRelay · I18n · About · Debug · InstanceTracker · Regression
-   the framework extensions (Meta, Visibility, Analysis, Presets, About, Debug, I18n,
-   InstanceTracker, Regression, Licensing, Scene, PhysicsBake) · KernelManifest (a kernel's
-   records and paths as manifest parameters and capabilities)
-   HostProfile + Quirks (registry table) · RenderSnapshot (+ codec)
- ────────────────────────────────────────────────────────────────────────────────────────────────
  ofxgrip_stores (the store providers, include/ofxgrip/core)
    FxFactoryLicensing · StoreKitLicensing · StoreKitTransaction · StoreProviders (registration)
  ────────────────────────────────────────────────────────────────────────────────────────────────
  ofxgrip_tools (no host and no effect model, include/ofxgrip/core; no OpenFX include)
-   Types · Error · Value · Codec · Plist · Uuid · SharedFile · FrameData · Services (threads, log,
+   Rules (the visibility expressions) · Types · Error · Value · Codec · Plist · Uuid · SharedFile · FrameData · Services (threads, log,
    paths) · ParameterType · Image (CPU, GpuImage) · ImageCompression (codec IDs, LZ4 block codec,
    envelope, the ImageCodecs seam) · CompressedImage
    KernelLayout · KernelMetadata · KernelTile · KernelValues · KernelCatalog (the D-009 contract)
@@ -96,15 +93,21 @@ Date: 2026-10-15. Phase 3.
 ```
 
 `ofxgrip_tools`, with the GPU and inference libraries, is the GripTruck candidate: it is what
-AEGrip will share once the extraction in the host libraries plan happens. `ofxgrip` is the OpenFX
-adapter and contains no effect logic.
+AEGrip will share once the extraction in the host libraries plan happens. `ofxgrip` holds the native
+layer and the FxGrip adapter, and contains no effect logic. The sources of both that need no OpenFX
+header are in `ofxgrip_core`.
+
+A header that moved leaves a forwarding header at its old path for one minor release. The forwarding
+header of an adapter header also makes the names of `ofxgrip::fxgrip` visible in `ofxgrip`.
 
 The GPU backends, the kernel engine, the inference backend, and the stores link the tools and nothing
 above them. Two checks hold that:
 
-- `cmake/OfxGripCheckLayers.cmake` runs in every build. It fails on an include that points from the
-  tools or the stores to a higher layer, or to an OpenFX header. `cmake/OfxGripLayers.cmake` lists the
-  files of both layers.
+- `cmake/OfxGripCheckLayers.cmake` runs in every build and covers every layer. It fails on an include
+  that points to a higher layer, on an OpenFX header in the tools or the stores, on a store provider
+  included from above the stores, on a private native header or another adapter included from an
+  adapter, and on a forwarding header included from the library. `cmake/OfxGripLayers.cmake` holds the
+  order of the layers and lists the tools and the stores.
 - `ofxgrip_tools_link_test` and `ofxgrip_stores_link_test` link every object of a layer with only the
   layers under it, so a symbol reached through a forward declaration fails the link.
 
@@ -113,9 +116,9 @@ above them. Two checks hold that:
 | OpenFX action | What the adapter does | Events |
 | --- | --- | --- |
 | `setHost`, Load | Fetch and validate suites, build the `HostProfile`, log it, `EffectFactory::onLoad` | Load (describe bus) |
-| Describe | Once per slot let observers edit the parameter list and apply the default selections' target presets, validate the manifest, lower the effect-level properties | AddParameters, Describe (describe bus) |
-| DescribeInContext | Lower the context's clips (`EffectManifest::clipsFor`) and the parameters, append the hidden state parameter and the `Transition` or `SourceTime` double the context requires; a vetoed parameter is left out | DescribeInContext, ApiParameterAddPre, ApiParameterAdd (describe bus) |
-| CreateInstance | Create the `Effect`, bind parameters and clips, load persistence, build the parameter model, load the framework extensions (meta, visibility), load the author's extensions, `onCreate`, flush | CreateInstance (versioning checks and migrates at −19, meta loads at −18, rules apply at −17), FinishSetup, AddedToDocument, Flush |
+| Describe | Once per slot let observers edit the parameter list and apply the default selections' target presets, validate the manifest, localize a copy of it, fill the native `EffectDescriptor` | AddParameters, Describe (describe bus) |
+| DescribeInContext | Declare the context's clips (`EffectManifest::clipsFor`) and the parameters on the native `ContextDescriptor`, which supplies the hidden state parameter and the `Transition` or `SourceTime` double the context requires; a vetoed parameter is left out | DescribeInContext, ApiParameterAddPre, ApiParameterAdd (describe bus) |
+| CreateInstance | Create the `Effect`, give it the declarations the host got, bind parameters and clips, load persistence, build the parameter model, load the framework extensions (meta, visibility), load the author's extensions, `onCreate`, flush | CreateInstance (versioning checks and migrates at −19, meta loads at −18, rules apply at −17), FinishSetup, AddedToDocument, Flush |
 | InstanceChanged | Map the name to an ID (unknown names ignored), `onInstanceChanged`, button clicks, flush | BeginInstanceChanged, InstanceChanged (target presets at −10, rules at 0), ParameterClicked, Flush (meta saves at −14), EndInstanceChanged |
 | SyncPrivateData | Re-apply the rules, commit the persistence blobs into the hidden state parameter | SyncPrivateData |
 | RoD, RoI, IsIdentity, ClipPreferences | Build a snapshot at the action time, call the hook, post the event with the hook's answer, answer or reply default | RegionOfDefinition, RegionsOfInterest, IsIdentity, ClipPreferences |
@@ -174,7 +177,8 @@ answer and may change it.
   `RenderInfo::transition` and `RenderInfo::sourceTime`. An effect that declares the parameter
   itself reads it by ID and cannot write it. A retimer's `Source` input holds the frame at or
   before `sourceTime`, and `inputAt` fetches the next one.
-- Every parameter read and write goes through `ParameterService`, so the `Api…` events fire.
+- Every parameter read and write goes through `ParamSet`. The adapter's observer of it posts the `Api…`
+  events, whether the author, an extension, or a native feature reads or writes.
 - Parameter writes outside `CreateInstance`, `InstanceChanged`, `SyncPrivateData`, an interact, or
   an `EditScope` fail with `WrongPhase`.
 - Both the hard range and the display range are written for every numeric parameter
@@ -193,10 +197,13 @@ answer and may change it.
 ## The native effect
 
 `NativeSlot` (`src/ofx/effect/NativeSlot.cpp`) receives the actions of an `ImageEffect`. It follows
-the rules above, without a manifest or a bus. `InstanceActions` runs the actions of an instance for
-this slot and for `PluginSlot`.
+the rules above and knows no manifest and no bus. A manifest-based `Effect` is an `ImageEffect`, so this
+slot is the only dispatcher. `registerEffectVersions` registers versions that describe themselves
+differently, as the majors of a manifest do.
 
-- Describe and DescribeInContext run on objects made for the call. CreateInstance makes the object the
+- Describe and DescribeInContext run on objects made for the call. `EffectRegistration::describer` can
+  name another class for them, and the adapter does, so an author's object exists only for an
+  instance. CreateInstance makes the object the
   instance keeps, runs `describeInContext` on it, and compares the result with the description.
 - Create, change, and sync run the components first, by priority, then the author's hook. The geometry
   actions run the author's hook first, and each component may replace its answer.
@@ -213,6 +220,9 @@ this slot and for `PluginSlot`.
   another thread has an edit open. This holds for a manifest-based effect too.
 - An exception in a band worker is rethrown on the thread that called `forEachBand`.
 - Each OpenFX action, the overlay entry, and the interpolation entry has one catch boundary.
+- `HostInstance::restored` tells an opened or copied instance from a new one. The versioning feature
+  migrates only a restored instance, because the framework stores state of its own (Q-RESOLVE-041,
+  Q-RESOLVE-005) before the feature runs.
 
 ## State tiers (D-002)
 
@@ -234,7 +244,7 @@ manifest record otherwise; writes need the manager.
 
 A custom parameter holds text. A host that animates custom parameters asks the plug-in for the
 value between two keyframes through the callback the descriptor declares on each animating
-custom parameter. The plug-in slot finds the instance by its parameter set and calls
+custom parameter. The slot finds the instance by its parameter set and calls
 `Effect::interpolateCustom`, whose default (`interpolateCustomText`) blends base64 dictionaries,
 paths, curve sets, gradients, and histogram levels and holds any other text. A host without
 custom animation, or a slot without the callback, declares the parameter static.
@@ -264,7 +274,7 @@ FxPlug's parameter types without an OpenFX counterpart lower to standard types:
 | `PresetsExtension` | The presets controls: lists the presets for the control's first tag, applies the picked one, records the selection by name (`ofxgrip.selectedPreset` in the meta store), handles Reveal and Save. Loaded when the manifest declares a `Presets` control. | CreateInstance −16, InstanceChanged −12 |
 | `Analysis` (a native component, `ofx/features/`) | The `FrameData` store (`ofxgrip.analysis`), its spill directory under the cache folder, and its save on flush. Loaded for an `Analyzer` control or the `analysis` property. | CreateInstance −18, Flush −14 |
 | `About`, `Debug` (native components, `ofx/features/`) | The momentary About and Debug menus (parameters 9993 and 9994, appended by `frameworkParameters`). The debug menu needs `debugMenu` and `EffectFactory::allowsDebugFeatures()`. | InstanceChanged −12 |
-| `Localization` (a native component, `ofx/features/`) | Runtime localization through the bundle's `.strings` table, by an extension named `I18n` on the bus; the plug-in slot localizes a copy of the manifest at describe. Needs `internationalize` and a table in the bundle. | API label, value, and option events |
+| `Localization` (a native component, `ofx/features/`) | Runtime localization through the bundle's `.strings` table, by an extension named `I18n` on the bus; the adapter localizes a copy of the manifest at describe. Needs `internationalize` and a table in the bundle. | API label, value, and option events |
 | `InstanceTracker` (a native component, `ofx/features/`) | The process-wide instance registry (`trackInstances`). | CreateInstance −20, DestroyInstance 10 |
 | `RegressionExtension` | The development-time manifest checks (`regression`). | load |
 
@@ -533,7 +543,7 @@ the codec and length, for state blobs.
 first, drag with the Shift (constrain, snap 45°) and Alt (fine, anchor center) modifiers, draw
 through a `DrawKit`. Parts read and write parameters through the `OverlayParameters` seam, so
 the core tests them without a host. The adapter's `OverlayInteract` creates the effect's control
-over `EffectOverlayParameters`, brackets a drag in one `EditScope`, and draws through the draw
+over the instance's `ParamSet`, brackets a drag in one `EditScope`, and draws through the draw
 suite when the host passes a draw context or through OpenGL otherwise. The OpenGL kit calls
 through a `GlFunctions` table and is a no-op without an OpenGL library or a current context. On
 Linux the table comes from `libGL.so.1` or `libOpenGL.so.0`, and the context check asks GLX and

@@ -10,8 +10,8 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
-#include <ofxgrip/core/HostProfile.hpp>
-#include <ofxgrip/ofx/Suites.hpp>
+#include <ofxgrip/ofx/host/HostProfile.hpp>
+#include <ofxgrip/ofx/api/Suites.hpp>
 #include <ofxgrip/ofx/api/Properties.hpp>
 #include <ofxgrip/ofx/effect/EffectDescriptor.hpp>
 

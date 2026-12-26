@@ -2,7 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/effect/FrameImages.hpp>
 
-#include <ofxgrip/ofx/ResolveExtensions.hpp>
+#include <ofxgrip/ofx/api/ResolveExtensions.hpp>
 
 #include "ofxImageEffect.h"
 

@@ -10,14 +10,15 @@
 	factory scans the kernel at registration, declares the Metal path and the CPU fallback where
 	the kernel builds resolve, and the effect renders through `KernelEffect`.
 */
-#include <ofxgrip/ofx/KernelEffect.hpp>
-#include <ofxgrip/ofx/Plugin.hpp>
+#include <ofxgrip/adapters/fxgrip/KernelEffect.hpp>
+#include <ofxgrip/adapters/fxgrip/Plugin.hpp>
 
 OFXGRIP_DECLARE_KERNEL(Spot);
 
 namespace {
 
 using namespace ofxgrip;
+using namespace ofxgrip::fxgrip;
 
 enum : ParameterId {
 	kAbout = 900,

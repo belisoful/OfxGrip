@@ -2,7 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/effect/Lowering.hpp>
 
-#include <ofxgrip/ofx/Actions.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
 #include <ofxgrip/ofx/api/Names.hpp>
 #include <ofxgrip/ofx/api/SuiteApi.hpp>
 
@@ -297,7 +297,7 @@ Error lowerParam(const ParamDeclaration& d, const HostProfile& host, const Suite
 		}
 		if (d.defaultCoordinates == CoordinateSystem::Normalised) {
 			props.trySet(key::kDefaultCoordinateSystem, std::string(kOfxParamCoordinatesNormalised), rejected);
-		} else if (isPosition(d.doubleType)) {
+		} else if (d.defaultCoordinates == CoordinateSystem::Canonical && isPosition(d.doubleType)) {
 			// Q-NUKE-013: the host's own default is normalized for a position.
 			props.trySet(key::kDefaultCoordinateSystem, std::string(kOfxParamCoordinatesCanonical), rejected);
 		}
@@ -555,6 +555,9 @@ Error lowerContext(const ContextDescriptor& context, const std::string& label, c
 			paged = true;
 			continue;
 		}
+		if (declaration.hostControlled) {
+			continue;
+		}
 		const std::size_t omitted = report.omitted.size();
 		if (Error e = lowerParam(declaration, context.host(), suites, set, customInterpolation, report)) {
 			return e;
@@ -576,14 +579,15 @@ Error lowerContext(const ContextDescriptor& context, const std::string& label, c
 			return e;
 		}
 	}
+	if (Error e = lowerState(suites, set, report)) {
+		return e;
+	}
+	topLevel.emplace_back(kInstanceStateParameterKey);
 	if (const char* required = requiredParameterName(context.context())) {
 		OfxPropertySetHandle handle = nullptr;
 		if (Error e = ParameterApiV1(suites).define(set, kOfxParamTypeDouble, required, handle)) {
 			return e;
 		}
-	}
-	if (Error e = lowerState(suites, set, report)) {
-		return e;
 	}
 	if (!paged && !topLevel.empty() && context.host().capabilities.maxPages > 0) {
 		OfxPropertySetHandle handle = nullptr;

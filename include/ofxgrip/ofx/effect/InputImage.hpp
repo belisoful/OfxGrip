@@ -9,9 +9,9 @@
 #pragma once
 
 #include <ofxgrip/core/Image.hpp>
-#include <ofxgrip/ofx/Actions.hpp>
-#include <ofxgrip/ofx/PropertySet.hpp>
-#include <ofxgrip/ofx/Suites.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
+#include <ofxgrip/ofx/api/PropertySet.hpp>
+#include <ofxgrip/ofx/api/Suites.hpp>
 
 #include <string>
 

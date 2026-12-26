@@ -108,7 +108,7 @@ protected:
 
 TEST_F(ObjectTrackerEffect, LowersToAStaticCustomParameter)
 {
-	const ParamSet* params = host_->contextParams(kOfxImageEffectContextFilter);
+	const minihost::ParamSet* params = host_->contextParams(kOfxImageEffectContextFilter);
 	ASSERT_NE(params, nullptr);
 	const Param* tracker = params->find("tracker");
 	ASSERT_NE(tracker, nullptr);
