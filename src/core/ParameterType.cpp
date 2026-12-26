@@ -9,7 +9,7 @@ OFXGRIP_NAMESPACE_BEGIN
 
 namespace {
 
-constexpr std::array<std::pair<ParameterType, std::string_view>, 37> kTypeNames{{
+constexpr std::array<std::pair<ParameterType, std::string_view>, 38> kTypeNames{{
 	{ParameterType::None, "none"},
 	{ParameterType::Angle, "angle"},
 	{ParameterType::RGBA, "rgba"},
@@ -32,6 +32,7 @@ constexpr std::array<std::pair<ParameterType, std::string_view>, 37> kTypeNames{
 	{ParameterType::Group, "group"},
 	{ParameterType::Point3D, "point3d"},
 	{ParameterType::Blob, "bytes"},
+	{ParameterType::Curves, "curves"},
 	{ParameterType::Section, "section"},
 	{ParameterType::Random, "random"},
 	{ParameterType::Capsule, "capsule"},

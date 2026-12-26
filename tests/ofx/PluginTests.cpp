@@ -1930,6 +1930,160 @@ TEST(ReducedPlayback, TheSizeAtCreationSurvivesOnTheColorPage)
 	EXPECT_EQ(reopenedAtHalf(run, state).projectSize, (Point2D{200, 100}));
 }
 
+namespace {
+
+/*! An instance on Resolve's Edit page, with the calls a plug-in window makes. */
+struct WindowRun {
+	ProjectRun run;
+	std::unique_ptr<Instance> instance;
+	explicit WindowRun(const HostOptions& options = HostOptions::resolve21()) : run(options)
+	{
+		instance = run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit");
+	}
+	OfxHostServices& services() const { return static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData))->ofxServices(); }
+	/*! Sets the gain on this thread, outside every action. */
+	void setGain(double value) const
+	{
+		const EditScope scope(services(), "Edit in the window");
+		EXPECT_TRUE(services().parameters().setCurrent(kGain, Value(value)).ok());
+	}
+	bool wantsSync() const { return services().paramSetProperties().getInt(kOfxPropParamSetNeedsSyncing, 0, 0) != 0; }
+	/*! Opens the project the host saved, as a second instance. */
+	std::unique_ptr<Instance> reopened() const
+	{
+		return run.host->createInstance(kOfxImageEffectContextFilter, projectOfSize(100, 50), "Edit", [this](ParamSet& params) { instance->copySavedTo(params); });
+	}
+	double savedGain() const
+	{
+		const std::unique_ptr<Instance> other = reopened();
+		return other != nullptr ? numericValue(*other, "gain")[0] : -1;
+	}
+};
+
+}  // namespace
+
+TEST(OutsideWrites, AValueSetFromAWindowIsInTheSavedProject)
+{
+	const WindowRun w;
+	ASSERT_NE(w.instance, nullptr);
+	showOneFrame(*w.instance);
+	w.instance->prepareToSave();
+	w.setGain(3);
+	EXPECT_DOUBLE_EQ(numericValue(*w.instance, "gain")[0], 3);
+	// The host shows the value and does not save it (Q-RESOLVE-047).
+	EXPECT_DOUBLE_EQ(w.savedGain(), 1);
+	EXPECT_TRUE(w.instance->prepareToSave());
+	EXPECT_DOUBLE_EQ(w.savedGain(), 3);
+	// The value is written again once.
+	EXPECT_FALSE(w.instance->prepareToSave());
+}
+
+TEST(OutsideWrites, OnlyTheLastValueIsSaved)
+{
+	const WindowRun w;
+	ASSERT_NE(w.instance, nullptr);
+	showOneFrame(*w.instance);
+	for (const double value : {2.0, 4.0, 6.0}) {
+		w.setGain(value);
+	}
+	w.instance->prepareToSave();
+	EXPECT_DOUBLE_EQ(w.savedGain(), 6);
+}
+
+TEST(OutsideWrites, TheWritesAreRepeatedInTheirOrder)
+{
+	const WindowRun w;
+	ASSERT_NE(w.instance, nullptr);
+	showOneFrame(*w.instance);
+	{
+		const EditScope scope(w.services(), "Edit in the window");
+		ASSERT_TRUE(w.services().parameters().set(kGain, 2, Value(4.0)).ok());
+		ASSERT_TRUE(w.services().parameters().setCurrent(kGain, Value(6.0)).ok());
+	}
+	const Param* gain = w.instance->param("gain");
+	const std::vector<Time> keys = gain->keyTimes();
+	const std::vector<double> value = gain->numericValueAt(2);
+	w.instance->prepareToSave();
+	EXPECT_EQ(gain->keyTimes(), keys);
+	EXPECT_EQ(gain->numericValueAt(2), value);
+	const std::unique_ptr<Instance> other = w.reopened();
+	ASSERT_NE(other, nullptr);
+	EXPECT_EQ(other->param("gain")->numericValueAt(2), value);
+}
+
+TEST(OutsideWrites, AChangeTheHostReportsLaterStands)
+{
+	const WindowRun w;
+	ASSERT_NE(w.instance, nullptr);
+	showOneFrame(*w.instance);
+	w.setGain(3);
+	w.instance->setParam("gain", {5});
+	ASSERT_EQ(w.instance->instanceChanged("gain"), kOfxStatOK);
+	w.instance->prepareToSave();
+	EXPECT_DOUBLE_EQ(numericValue(*w.instance, "gain")[0], 5);
+	EXPECT_DOUBLE_EQ(w.savedGain(), 5);
+	// A move of the playhead reports the parameter too, and is no change of its value.
+	w.setGain(7);
+	ASSERT_EQ(w.instance->instanceChanged("gain", 1, kOfxChangeTime), kOfxStatOK);
+	w.instance->prepareToSave();
+	EXPECT_DOUBLE_EQ(w.savedGain(), 7);
+}
+
+TEST(OutsideWrites, AWriteInsideAnActionReplacesTheEarlierOne)
+{
+	const WindowRun w;
+	ASSERT_NE(w.instance, nullptr);
+	showOneFrame(*w.instance);
+	w.setGain(3);
+	{
+		OfxHostServices::PhaseScope scope(w.services(), Phase::InstanceChanged);
+		ASSERT_TRUE(w.services().parameters().setCurrent(kGain, Value(8.0)).ok());
+	}
+	w.instance->prepareToSave();
+	EXPECT_DOUBLE_EQ(numericValue(*w.instance, "gain")[0], 8);
+}
+
+TEST(OutsideWrites, TheSyncWaitsForTheFirstRender)
+{
+	// Q-RESOLVE-045: a request before the first render ends the host.
+	const WindowRun w;
+	ASSERT_NE(w.instance, nullptr);
+	w.setGain(3);
+	EXPECT_FALSE(w.wantsSync());
+	showOneFrame(*w.instance);
+	EXPECT_TRUE(w.instance->prepareToSave());
+	EXPECT_DOUBLE_EQ(w.savedGain(), 3);
+}
+
+TEST(OutsideWrites, TheInstanceStateIsSavedToo)
+{
+	const WindowRun w;
+	ASSERT_NE(w.instance, nullptr);
+	showOneFrame(*w.instance);
+	w.instance->prepareToSave();
+	{
+		const EditScope scope(w.services(), "Store in the window");
+		ASSERT_TRUE(w.services().persistence().store("window", Bytes{4, 2}).ok());
+	}
+	EXPECT_TRUE(w.instance->prepareToSave());
+	const std::unique_ptr<Instance> other = w.reopened();
+	ASSERT_NE(other, nullptr);
+	Bytes stored;
+	ASSERT_TRUE(static_cast<Effect*>(other->props().getPointer(kOfxPropInstanceData))->services().persistence().load("window", stored).ok());
+	EXPECT_EQ(stored, (Bytes{4, 2}));
+}
+
+TEST(OutsideWrites, AHostThatSavesThemIsNotAskedToSync)
+{
+	const WindowRun w(HostOptions::spec());
+	ASSERT_NE(w.instance, nullptr);
+	showOneFrame(*w.instance);
+	w.instance->prepareToSave();
+	w.setGain(3);
+	EXPECT_FALSE(w.wantsSync());
+	EXPECT_DOUBLE_EQ(w.savedGain(), 3);
+}
+
 TEST(ReducedPlayback, AStateTheHostEmptiedIsWrittenAgainOnTheColorPage)
 {
 	ProjectRun run(HostOptions::resolve21());

@@ -147,6 +147,16 @@ namespace {
 /*! The draw calls the current draw action records into; the draw context handle is the vector. */
 thread_local std::vector<DrawCall>* currentDrawCalls = nullptr;
 
+/*! The actions the current thread is inside. */
+thread_local int actionDepth = 0;
+
+struct ActionScope {
+	ActionScope() { ++actionDepth; }
+	~ActionScope() { --actionDepth; }
+	ActionScope(const ActionScope&) = delete;
+	ActionScope& operator=(const ActionScope&) = delete;
+};
+
 /*! The render task the current thread is inside. The output clip's image comes from here. */
 struct RenderTask {
 	Instance* instance{nullptr};
@@ -882,6 +892,7 @@ HostOptions HostOptions::resolve21()
 	o.depths = {"OfxBitDepthByte", "OfxBitDepthShort", "OfxBitDepthFloat"};
 	o.colorPageDropsCreationWrites = true;
 	o.abortsOnEarlySyncRequest = true;
+	o.dropsOutsideWrites = true;
 	o.generatorOutputWithoutComponents = true;
 	// Live scan of 21.1.1 free on 2026-10-14: parametric, OpenGL render, progress V2, and dialog
 	// are absent; interact and the OFX 1.5 draw suite are present; Metal render is "true" on
@@ -1039,6 +1050,7 @@ void MiniHost::clearActionLog()
 
 OfxStatus MiniHost::dispatch(const char* action, const void* handle, PropSet* inArgs, PropSet* outArgs)
 {
+	const ActionScope scope;
 	if (plugin_ == nullptr || plugin_->mainEntry == nullptr) {
 		return kOfxStatErrBadHandle;
 	}
@@ -1347,6 +1359,14 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 		instance->object_->instance = nullptr;
 		return nullptr;
 	}
+	for (const auto& param : instance->object_->params().params()) {
+		instance->recordSaved(*param);
+	}
+	instance->object_->params().pluginWriteObserver = [target = instance.get()](const Param& param) {
+		if (actionDepth > 0 || !target->host_.options().dropsOutsideWrites) {
+			target->recordSaved(param);
+		}
+	};
 	if (overlayEntry_ != nullptr && options_.supportsOverlays) {
 		auto interact = std::make_unique<InteractObject>(instance.get());
 		PropSet& ip = interact->props;
@@ -1411,6 +1431,7 @@ OfxStatus Instance::interactDispatch(const char* action, PropSet* inArgs)
 		return kOfxStatErrBadHandle;
 	}
 	host_.logAction(std::string("interact:") + action);
+	const ActionScope scope;
 	return host_.overlayEntry_(action, interact_->handle(), inArgs ? inArgs->handle() : nullptr, nullptr);
 }
 
@@ -1503,6 +1524,24 @@ OfxStatus Instance::overlayLoseFocus(Time time)
 	PropSet in;
 	fillInteractArgs(in, time);
 	return interactDispatch(kOfxInteractActionLoseFocus, &in);
+}
+
+void Instance::recordSaved(const Param& param)
+{
+	std::unique_ptr<Param> copy = param.instantiate();
+	copy->copyValueFrom(param);
+	std::lock_guard<std::mutex> lock(mutex_);
+	saved_[param.name()] = std::move(copy);
+}
+
+void Instance::copySavedTo(ParamSet& params) const
+{
+	std::lock_guard<std::mutex> lock(mutex_);
+	for (const auto& [name, value] : saved_) {
+		if (Param* target = params.find(name)) {
+			target->copyValueFrom(*value);
+		}
+	}
 }
 
 OfxStatus Instance::dispatch(const char* action, PropSet* inArgs, PropSet* outArgs)
@@ -1668,6 +1707,7 @@ void Instance::setParam(const std::string& name, const std::vector<double>& valu
 		} else {
 			p->setNumericValue(value);
 		}
+		recordSaved(*p);
 	}
 }
 
@@ -1675,6 +1715,7 @@ void Instance::setStringParam(const std::string& name, const std::string& value)
 {
 	if (Param* p = param(name)) {
 		p->setStringValue(value);
+		recordSaved(*p);
 	}
 }
 

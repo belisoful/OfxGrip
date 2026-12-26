@@ -276,7 +276,8 @@ TEST(Manifest, ValidatesRulesAndTargetPresets)
 	TargetPreset toggle;
 	toggle.labels["amount"] = "A";
 	ok.parameters[2].withTargetPreset("true", toggle).withResetValue(Value(false));
-	EXPECT_TRUE(ok.validate().ok()) << ok.validate().describe();
+	const Error valid = ok.validate();
+	EXPECT_TRUE(valid.ok()) << valid.describe();
 	EXPECT_EQ(ok.parameters[2].resetValue, Value(false));
 
 	auto expectInvalid = [](EffectManifest m, const char* why) {
@@ -385,3 +386,22 @@ TEST(Manifest, AnRgbAlphaSourceIsAFloatOrPercent)
 	EXPECT_NE(m.validate().describe().find("Only an RGB"), std::string::npos);
 }
 
+TEST(Manifest, ACurvesParameterDeclaresItsChannels)
+{
+	auto withCurves = [](std::vector<CurveChannel> channels) {
+		EffectManifest m;
+		m.identity.ofxId = "com.example.curves";
+		m.identity.name = "Curves";
+		m.parameters.push_back(ParameterSpec::curvesParam(1, "curves", "Curves", std::move(channels)));
+		return m;
+	};
+	const EffectManifest good = withCurves({{"red", "Red"}, {"hue", "Hue", CurveRole::Shift, CurveDomain::Circular}});
+	const Error valid = good.validate();
+	EXPECT_TRUE(valid.ok()) << valid.describe();
+	EXPECT_FALSE(withCurves({}).validate().ok());
+	EXPECT_FALSE(withCurves({{"", "Unnamed"}}).validate().ok());
+	EXPECT_FALSE(withCurves({{"red", "Red"}, {"red", "Again"}}).validate().ok());
+	EffectManifest misplaced = good;
+	misplaced.parameters[0].type = ParameterType::String;
+	EXPECT_FALSE(misplaced.validate().ok());
+}

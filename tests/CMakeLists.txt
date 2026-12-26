@@ -61,6 +61,8 @@ add_executable(ofxgrip_core_tests
   core/StoreKitTransactionTests.cpp
   core/ColorGamutTests.cpp
   core/CurveTests.cpp
+  core/CurveEditorTests.cpp
+  core/CurveSetEditorTests.cpp
   core/CustomInterpolationTests.cpp
   core/FolderWatcherTests.cpp
   core/FontCatalogTests.cpp
@@ -94,8 +96,13 @@ add_executable(ofxgrip_core_tests
 target_link_libraries(ofxgrip_core_tests PRIVATE OfxGrip::core ofxgrip_test_main)
 if(APPLE)
   # The SceneKit engine's physics test builds its scene content in Objective-C++.
-  target_sources(ofxgrip_core_tests PRIVATE core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm)
-  set_source_files_properties(core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_sources(ofxgrip_core_tests PRIVATE core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm core/ContentViewTests.mm)
+  # The framework's view class, under its own name: a test program is no bundle and has no prefix.
+  file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/classes/OfxGripClassNames.h" CONTENT "")
+  target_include_directories(ofxgrip_core_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/classes")
+  get_property(_framework_class_sources GLOBAL PROPERTY OFXGRIP_MAC_CLASS_SOURCES)
+  target_sources(ofxgrip_core_tests PRIVATE ${_framework_class_sources})
+  set_source_files_properties(core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm core/ContentViewTests.mm ${_framework_class_sources} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endif()
 target_compile_definitions(ofxgrip_core_tests PRIVATE OFXGRIP_KERNEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/kernels")
 gtest_discover_tests(ofxgrip_core_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
@@ -116,8 +123,10 @@ add_executable(ofxgrip_ofx_tests
   ofx/InferenceEffectTests.cpp
   ofx/InferenceTemplateTests.cpp
   ofx/ObjectTrackerEffectTests.cpp
-  ofx/SpaceEffectTests.cpp)
+  ofx/SpaceEffectTests.cpp
+  ofx/KernelCurvesTests.cpp)
 target_link_libraries(ofxgrip_ofx_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost ofxgrip_test_main)
+ofxgrip_add_kernels(TARGET ofxgrip_ofx_tests KERNELS fixtures/kernels/GripInspect.slang)
 # These tests share the support, cache, and log folders (user presets, the trial record, a
 # plug-in's log), so `ctest -j` runs them one at a time.
 gtest_discover_tests(ofxgrip_ofx_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
@@ -137,14 +146,20 @@ ofxgrip_add_plugin(NAME OfxGripNativeProbe
   IDENTIFIER com.belisoful.ofxgrip.test.nativeprobe
   SOURCES integration/NativeProbe/NativeProbe.cpp)
 get_target_property(_native_bundle ofxgrip_plugin_OfxGripNativeProbe OFXGRIP_BUNDLE_DIR)
-target_sources(ofxgrip_integration_tests PRIVATE integration/SpotBundleTests.cpp)
+# The plug-in window with the curve editors, for a live run (Docs/Testing.md).
+ofxgrip_add_plugin(NAME OfxGripCurvesProbe
+  IDENTIFIER com.belisoful.ofxgrip.test.curvesprobe
+  SOURCES integration/CurvesProbe/CurvesProbe.cpp)
+get_target_property(_curves_bundle ofxgrip_plugin_OfxGripCurvesProbe OFXGRIP_BUNDLE_DIR)
+target_sources(ofxgrip_integration_tests PRIVATE integration/SpotBundleTests.cpp integration/CurvesProbeTests.cpp)
 target_compile_definitions(ofxgrip_integration_tests PRIVATE
   OFXGRIP_GAIN_BUNDLE="${_gain_bundle}"
   OFXGRIP_CHECKER_BUNDLE="${_checker_bundle}"
   OFXGRIP_HOSTDUMP_BUNDLE="${_dump_bundle}"
   OFXGRIP_SPOT_BUNDLE="${_spot_bundle}"
-  OFXGRIP_NATIVE_BUNDLE="${_native_bundle}")
-add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripChecker ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSpot ofxgrip_plugin_OfxGripNativeProbe)
+  OFXGRIP_NATIVE_BUNDLE="${_native_bundle}"
+  OFXGRIP_CURVES_BUNDLE="${_curves_bundle}")
+add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripChecker ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSpot ofxgrip_plugin_OfxGripNativeProbe ofxgrip_plugin_OfxGripCurvesProbe)
 if(TARGET ofxgrip_gpu_opencl)
   target_link_libraries(ofxgrip_integration_tests PRIVATE OfxGrip::gpu_opencl)
 endif()

@@ -164,6 +164,9 @@ public:
 	/*! An elliptical outline within a rectangle. */
 	virtual void ellipse(const Point2D& a, const Point2D& b) = 0;
 	virtual void text(const std::string& utf8, const Point2D& position, OverlayTextAlign align) = 0;
+	/*! The width and height `text` covers, in screen pixels. The default estimates them from the
+	    number of characters, for a kit that cannot measure. Introduced in OfxGrip 0.5.0. */
+	virtual Point2D textSize(const std::string& utf8);
 };
 
 /*! One recorded drawing call, for tests. */

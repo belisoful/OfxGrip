@@ -178,3 +178,21 @@ TEST(ManifestJson, AnRgbParameterKeepsItsAlphaSource)
 	EXPECT_DOUBLE_EQ(again.parameters.front().alpha, 1.0);
 }
 
+TEST(ManifestJson, ACurvesParameterKeepsItsChannels)
+{
+	auto read = [](const std::string& curves, EffectManifest& out) {
+		return parseManifestJson(R"({ "identity": { "ofxId": "com.example.curves", "name": "Curves" }, "parameters": [ { "id": 1, "key": "curves", "type": "curves", "curves": )" + curves + " } ] }", out);
+	};
+	EffectManifest m;
+	const Error e = read(R"([ { "key": "luma" }, { "key": "hue", "label": "Hue", "role": "shift", "domain": "circular" } ])", m);
+	ASSERT_TRUE(e.ok()) << e.describe();
+	const std::vector<CurveChannel> channels{{"luma", "luma"}, {"hue", "Hue", CurveRole::Shift, CurveDomain::Circular}};
+	EXPECT_EQ(m.parameters[0].curves, channels);
+	EffectManifest again;
+	ASSERT_TRUE(parseManifestJson(writeManifestJson(m), again).ok());
+	EXPECT_EQ(again.parameters[0].curves, channels);
+	EXPECT_FALSE(read(R"([ { "key": "a", "role": "gamma" } ])", m).ok());
+	EXPECT_FALSE(read(R"([ { "key": "a", "domain": "square" } ])", m).ok());
+	EXPECT_FALSE(read(R"([ "a" ])", m).ok());
+	EXPECT_FALSE(read("3", m).ok());
+}

@@ -154,6 +154,12 @@ answer and may change it.
 - Resolve can abort when an instance asks for a sync before its first render (Q-RESOLVE-045). On
   Resolve every request waits for that render. State stored after creation by an instance that never
   renders is written only by an action that allows writes.
+- Resolve keeps a value the plug-in sets outside an action, such as from its window, in the running
+  instance and leaves it out of the saved project (Q-RESOLVE-047). On Resolve the adapter remembers
+  each such write, asks for a sync, and sets the value again inside `SyncPrivateData`. A later change
+  the host reports, or a later write inside an action, takes its place. The instance state is written
+  again the same way. On the Edit page the picture follows such a write at the next frame change or
+  action, and undo has no step for it.
 - Every snapshot carries the effect duration and the timing of each clip (`RenderInfo::clips`):
   the inclusive frame range, the frame rate, the unmapped range and rate, and the field order.
   A clip frame rate of 0 means the host states none (Q-RESOLVE-040).
@@ -243,6 +249,9 @@ FxPlug's parameter types without an OpenFX counterpart lower to standard types:
 - Gradient → a Custom parameter holding base64 `GradientData`. A kernel that binds a gradient
   reads a 256-texel ramp (`gradientImage`). The engine uploads it through
   `KernelBackend::uploadImage` for a GPU frame and leaves it out of the colourspace conversion.
+- Curves → a Custom parameter holding base64 `CurveSet`. `ParameterSpec::curves` names the channels.
+  A kernel that binds it reads one 256-texel row per channel (`curveSetImage`), uploaded as a
+  gradient's ramp is.
 - Histogram → a Custom parameter holding base64 `HistogramLevels`.
 
 ## The framework extensions (phase 1)

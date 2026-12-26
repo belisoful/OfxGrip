@@ -7172,7 +7172,39 @@
   render OK
 # edit bracket = spec
 # purge = spec
-# save = spec
+# save
+  host OfxActionSyncPrivateData
+  > SyncPrivateData
+  ApiGetFlags inner flags 2
+  ApiGetValue enabled false
+  ApiGetFlags gated flags 4
+  ApiGetValue mode int 1
+  ApiSetFlagsPre gated flags 0
+  ApiSetFlags gated flags 0
+  < SyncPrivateData
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  sync OK
+  changed gated OfxParamPropEnabled: int:0 -> int:1
 # destroy = spec
 # open saved project
   host OfxActionCreateInstance

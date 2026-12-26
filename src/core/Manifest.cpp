@@ -190,6 +190,14 @@ ParameterSpec ParameterSpec::gradientParam(ParameterId id, std::string key, std:
 	return spec;
 }
 
+ParameterSpec ParameterSpec::curvesParam(ParameterId id, std::string key, std::string label, std::vector<CurveChannel> channels, std::string defaultText)
+{
+	ParameterSpec spec = base(id, std::move(key), ParameterType::Curves, std::move(label));
+	spec.curves = std::move(channels);
+	spec.defaultValue = std::move(defaultText);
+	return spec;
+}
+
 ParameterSpec ParameterSpec::histogramParam(ParameterId id, std::string key, std::string label, std::string defaultText)
 {
 	ParameterSpec spec = base(id, std::move(key), ParameterType::Histogram, std::move(label));
@@ -434,6 +442,18 @@ Error EffectManifest::validate() const
 				if (!optionKeys.insert(option.key).second) {
 					return fail("Two options share the key " + option.key, &spec);
 				}
+			}
+		}
+		if ((spec.type == ParameterType::Curves) == spec.curves.empty()) {
+			return fail(spec.curves.empty() ? "A curves parameter declares no curve" : "Only a curves parameter declares curves", &spec);
+		}
+		std::set<std::string> curveKeys;
+		for (const CurveChannel& channel : spec.curves) {
+			if (channel.key.empty()) {
+				return fail("A curve has no key", &spec);
+			}
+			if (!curveKeys.insert(channel.key).second) {
+				return fail("Two curves share the key " + channel.key, &spec);
 			}
 		}
 		const int dims = spec.dimensions();

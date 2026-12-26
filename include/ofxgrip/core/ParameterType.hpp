@@ -43,6 +43,7 @@ enum class ParameterType : std::int16_t {
 	Group = 19,
 	Point3D = 20,
 	Blob = 21,       /*!< A byte-string value. Named `Blob`, as `ValueKind` is, because GCC's -Wshadow objects to `Bytes`. */
+	Curves = 22,     /*!< A `CurveSet`: one curve per channel in `ParameterSpec::curves`. OfxGrip's own kind. */
 
 	Section = 120,
 	Random = 121,

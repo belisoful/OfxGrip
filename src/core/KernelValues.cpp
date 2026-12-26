@@ -38,7 +38,7 @@ unsigned expectedComponents(ParameterType type) noexcept
 
 bool isImageType(ParameterType type) noexcept
 {
-	return type == ParameterType::ImageRef || type == ParameterType::Gradient;
+	return type == ParameterType::ImageRef || type == ParameterType::Gradient || type == ParameterType::Curves;
 }
 
 double scaledComponent(double value, bool pixelUnits, double pixelScaleX) noexcept

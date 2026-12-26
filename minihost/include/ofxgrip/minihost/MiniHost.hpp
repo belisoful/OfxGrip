@@ -82,6 +82,7 @@ struct HostOptions {
 	bool colorPageDropsCreationWrites{false};  /*!< Q-RESOLVE-042: a string set during creation on the Color page is lost. */
 	bool abortsOnEarlySyncRequest{false};      /*!< Q-RESOLVE-045: every action fails once a sync was requested before the first render. */
 	bool generatorOutputWithoutComponents{false}; /*!< Q-RESOLVE-046: a CPU output image states no components when the generator has no input clip. */
+	bool dropsOutsideWrites{false};            /*!< Q-RESOLVE-047: a value set outside an action stays out of the saved project. */
 	bool noNeedsSyncing{false};                /*!< The parameter set lacks `OfxPropParamSetNeedsSyncing`, so every save syncs. */
 	/*! The OpenFX 1.5 colour management style the host description offers, for example
 	    `OfxImageEffectColourManagementFull`. Empty offers none (Q-RESOLVE-028). */
@@ -185,6 +186,10 @@ public:
 	    `syncPrivateData` when `OfxPropParamSetNeedsSyncing` is 1 or absent, then sets the
 	    property to 0. Returns whether it sent the action. */
 	bool prepareToSave();
+	/*! Writes the values a saved project holds into another instance's parameters, for the
+	    `restore` function of `MiniHost::createInstance`. Call `prepareToSave` first, as a host
+	    does. The two differ from the live values only with `HostOptions::dropsOutsideWrites`. */
+	void copySavedTo(ParamSet& params) const;
 	OfxStatus purgeCaches();
 	OfxStatus beginInstanceEdit();
 	OfxStatus endInstanceEdit();
@@ -282,6 +287,7 @@ private:
 	OfxStatus dispatch(const char* action, PropSet* inArgs, PropSet* outArgs);
 	OfxStatus interactDispatch(const char* action, PropSet* inArgs);
 	void fillInteractArgs(PropSet& in, Time time) const;
+	void recordSaved(const Param& param);
 
 	MiniHost& host_;
 	std::vector<std::string> lastFramesNeededRejects_;
@@ -298,6 +304,7 @@ private:
 	Project project_;
 	Time currentTime_{0};
 	mutable std::mutex mutex_;
+	std::map<std::string, std::unique_ptr<Param>> saved_;   /*!< What a saved project holds. */
 	std::vector<std::string> messages_;
 	std::string persistentMessage_;
 	std::vector<double> progress_;

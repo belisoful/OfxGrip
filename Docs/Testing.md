@@ -13,7 +13,7 @@ The layers of the tests, as `Research/Comparison.md` §3.16 and D-004 lay them o
 | Inference tests | `tests/core/InferenceTests.cpp`, `tests/core/InferenceDiskCacheTests.cpp`, `tests/ofx/InferenceEffectTests.cpp`, `tests/inference/` | The seam (passthrough, cache, runner, conversion), the disk tier (keys, the file codec, damaged files, the byte limit, an unwritable folder), the effect template through the mini host with and without the disk tier, and the InferKit adapter against a stand-in library |
 | Adapter contract tests | `tests/ofx/` | Action decoding, property sets, descriptor lowering, and the whole adapter driven in process: a test effect registered with the `PluginRegistry` and run through the mini host (lifecycle events, parameter service and phases, persistence, snapshots, tiled and threaded render, identity, the Resolve profile's quirk paths, the overlay interact through the draw suite and the OpenGL fallback, the OpenGL kit's calls against a recording `GlFunctions` table, licensing through the framework parameters and the watermark on CPU, Metal, and OpenCL frames) |
 | Baseline | `tests/baseline/` (`ofxgrip_baseline_tests`) | What thirteen test plug-ins declare, do, save, and render under every host profile, compared with checked-in records |
-| Artifact and bundle tests | `tests/integration/`, `scripts/validate-bundle.py` | The built `OfxGripGain`, `OfxGripChecker`, `OfxGripHostDump`, and `OfxGripSpot` bundles and the native `OfxGripNativeProbe` test bundle loaded with `dlopen`, described, and rendered across depths, tiles, threads, and profiles, on CPU frames and on Metal and OpenCL frames (compared per pixel); the Rust `OfxGripGainRs` bundle when `OFXGRIP_BUILD_RUST` is on; bundle layout, `Info.plist`, exports, architectures, and on Linux no GPU runtime among the load-time dependencies |
+| Artifact and bundle tests | `tests/integration/`, `scripts/validate-bundle.py` | The built `OfxGripGain`, `OfxGripChecker`, `OfxGripHostDump`, and `OfxGripSpot` bundles and the `OfxGripNativeProbe` and `OfxGripCurvesProbe` test bundles loaded with `dlopen`, described, and rendered across depths, tiles, threads, and profiles, on CPU frames and on Metal and OpenCL frames (compared per pixel); the Rust `OfxGripGainRs` bundle when `OFXGRIP_BUILD_RUST` is on; bundle layout, `Info.plist`, exports, architectures, and on Linux no GPU runtime among the load-time dependencies |
 | Layers | `tests/link/`, `tests/fixtures/layers/`, `cmake/OfxGripCheckLayers.cmake` | The include check runs in every build, and once on a fixture that breaks each of its rules. Two programs link the whole of the tools and of the stores with only the layers under them (`Docs/Layering.md`) |
 | Live probes | `plugins/HostDump`, `scripts/install-bundle.sh` | Run in DaVinci Resolve; results go into `Research/Host Quirks Registry.md` with host version, OS, and date |
 
@@ -36,6 +36,7 @@ description says, which suites are withheld, and which deviations it imitates:
 | `changeInsideParamSet` | Q-RESOLVE-039 |
 | `colorPageDropsCreationWrites` | Q-RESOLVE-042, the write during creation only |
 | `abortsOnEarlySyncRequest` | Q-RESOLVE-045. Every later action fails |
+| `dropsOutsideWrites` | Q-RESOLVE-047. `Instance::copySavedTo` gives what the saved project holds |
 | `destroysEffectBeforeOverlay` | No entry. The order OpenFX leaves open |
 | `supportsParametric`, `dialogSuite` | Vend the parametric suite (curves of straight lines that do not animate) and the dialog suite |
 | `colourManagementStyle` (empty offers none), `colourspace` | Q-RESOLVE-028 |
@@ -236,6 +237,26 @@ the bundle in `build/debug/tests/`.
    stamp. The first creation writes the stamp 42, so a reopened effect that states 0 lost the write.
    `drawn` states the project size and the center of a render, once for each combination.
 6. Add the effect at Half on the Color page, then switch to Full. The disc is in the middle at once.
+
+### The plug-in window
+
+`OfxGripCurvesProbe` (`tests/integration/CurvesProbe`) opens the plug-in's window with a
+`CurveSetEditor`. The build puts the bundle in `build/debug/tests/`.
+
+1. `scripts/install-bundle.sh build/debug/tests/OfxGripCurvesProbe.ofx.bundle`, then start Resolve.
+2. Add "Curves Probe" (group OfxGrip Tests) to a clip and press Edit Curves. A window with four strips
+   opens above Resolve.
+3. Click in the Red strip to add a point, then drag it. On the Color page the viewer changes on
+   release, or during the drag when "Update while dragging" is on. On the Edit page it changes at the
+   next move of the playhead (Q-RESOLVE-047).
+4. Press Delete with a point selected. The point goes, and the clip in the timeline stays.
+5. Resize and close the window, then press the button again. The same curves are shown.
+6. Edit a curve, save the project, and open it again. The curve is there.
+7. Quit with the window open. Resolve quits without a crash.
+8. Read `com.belisoful.ofxgrip.test.curvesprobe.log`. Each edit is one `wrote` line.
+
+Status: run on 2026-12-25 with Resolve 21.1.1 free on macOS, on the Edit page and the Color page.
+Undo has no step for an edit made in the window, so an undo takes back the edit before it.
 
 ### The Resolve baseline
 

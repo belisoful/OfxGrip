@@ -3,10 +3,12 @@
 #include <ofxgrip/core/Curve.hpp>
 
 #include <ofxgrip/core/Codec.hpp>
+#include <ofxgrip/core/Plist.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -408,6 +410,91 @@ Error CurveSet::decode(std::span<const std::uint8_t> bytes, CurveSet& out)
 	}
 	out = std::move(decoded);
 	return Error::none();
+}
+
+Error CurveSet::fromText(std::string_view text, CurveSet& out)
+{
+	out = CurveSet{};
+	if (text.empty()) {
+		return Error::none();
+	}
+	Bytes bytes;
+	if (!base64Decode(text, bytes)) {
+		return Error::make(ErrorCode::Codec, "The text is not base64");
+	}
+	return decode(bytes, out);
+}
+
+std::string CurveSet::toText() const
+{
+	return base64Encode(encode());
+}
+
+// ---- channels -----------------------------------------------------------------------------------
+
+std::string_view toString(CurveRole role) noexcept
+{
+	switch (role) {
+	case CurveRole::Remap: return "remap";
+	case CurveRole::Shift: return "shift";
+	case CurveRole::MultiplierHalf: return "multiplierHalf";
+	case CurveRole::MultiplierOne: return "multiplierOne";
+	}
+	return "remap";
+}
+
+std::string_view toString(CurveDomain domain) noexcept
+{
+	return domain == CurveDomain::Circular ? "circular" : "linear";
+}
+
+bool parseCurveRole(std::string_view text, CurveRole& out) noexcept
+{
+	for (const CurveRole role : {CurveRole::Remap, CurveRole::Shift, CurveRole::MultiplierHalf, CurveRole::MultiplierOne}) {
+		if (text == toString(role)) {
+			out = role;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool parseCurveDomain(std::string_view text, CurveDomain& out) noexcept
+{
+	for (const CurveDomain domain : {CurveDomain::Linear, CurveDomain::Circular}) {
+		if (text == toString(domain)) {
+			out = domain;
+			return true;
+		}
+	}
+	return false;
+}
+
+ImageBuffer curveSetImage(const CurveSet& set, std::span<const CurveChannel> channels, int width)
+{
+	ImageDesc desc;
+	desc.bounds = RectI{0, 0, std::max(width, 1), std::max(static_cast<int>(channels.size()), 1)};
+	desc.regionOfDefinition = desc.bounds;
+	desc.depth = BitDepth::Float;
+	desc.components = Components::RGBA;
+	desc.premultiplication = Premultiplication::Unpremultiplied;
+	ImageBuffer image(desc);
+	const auto columns = static_cast<std::size_t>(desc.bounds.width());
+	// A table entry `j` is the curve at j / (2 * columns), so the odd entries are the texel centers.
+	std::vector<float> table(2 * columns + 1);
+	for (std::size_t row = 0; row < channels.size(); ++row) {
+		const CurveChannel& channel = channels[row];
+		const CurveData* stored = set.curve(channel.key);
+		const CurveData curve = stored != nullptr ? CurveData(stored->points(), channel.role, channel.domain) : CurveData::identity(channel.role, channel.domain);
+		curve.buildLut(table);
+		std::uint8_t* out = image.bytes().data() + row * image.rowBytes();
+		for (std::size_t i = 0; i < columns; ++i) {
+			const float value = table[2 * i + 1];
+			const float texel[4] = {value, value, value, 1.0f};
+			std::memcpy(out + i * sizeof texel, texel, sizeof texel);
+		}
+	}
+	return image;
 }
 
 OFXGRIP_NAMESPACE_END

@@ -101,11 +101,11 @@ native window that hosts the real view on macOS.
 | Analyzer | Push button that starts the analysis pass | Parity | — |
 | TrackingOpacity | A disabled Double that does not animate; `runAnalysis` holds it at 0 for the pass and restores it | Parity | — |
 | Random | Integer from `randomParam`; `rerollButton` declares the reload button, whose click writes a uniform draw in the range | Parity | — |
-| Curve, CurveSet (`FxGripCurveData`, `FxGripCurveLUT`, `FxGripCurveSetData`, editor views) | `Curve`: the curve value, the monotone cubic tables, and the keyed set with its keyframe blend | Partial, Companion | Needs an OpenFX form and a kernel binding for the table. The editor view belongs in the window. |
+| Curve, CurveSet (`FxGripCurveData`, `FxGripCurveLUT`, `FxGripCurveSetData`, editor views) | `Curve`: the curve value, the monotone cubic tables, and the keyed set with its keyframe blend. `curvesParam` lowers to Custom, and a kernel binds it as a texture with one 256-texel row per channel (`curveSetImage`). `CurveEditor` and `CurveSetEditor`: FxGrip's strip and stacked editors as `ViewContent` | Partial, Companion | The kernel binding is tested on the CPU. The editors run in Resolve on the Mac (section 5). Windows needs its view. |
 | LiveImage | Accepted, omitted | Companion | Render publishes frames in memory. OpenFX renders in the host process, so the same route works. |
 | WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. The parameter types are accepted and omitted | Partial, Companion | The views belong in the window. |
 | ObjectTracker parameter, data, and view | `ParameterSpec::trackerParam`: a static Custom parameter holding `ObjectTrackerData` | Partial, Companion | The options view belongs in the window. `includeLeadingFilters` has no OpenFX form: the pass reads the effect's own clip. |
-| `FxGripWindow` extension | `WindowExtension` over the `NativeWindow` seam: one window per instance, fixed or resizable, with a content view that swaps in place. The window closes with the instance, and the extension notices the user's close | Partial, Companion | The Mac panel is tested without a screen. No live host has shown it yet; the HostDump probe used the same panel settings (section 5). Windows needs its window. A plug-in supplies its own view until the framework's views exist. |
+| `FxGripWindow` extension | `WindowExtension` over the `NativeWindow` seam: one window per instance, fixed or resizable, with a content view that swaps in place. The window closes with the instance, and the extension notices the user's close | Partial, Companion | The Mac panel runs in Resolve (section 5). Windows needs its window. |
 
 ### 3.4 Custom values
 
@@ -234,7 +234,7 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 | Text into an image (`FxGripTextImage`) | Text renderer (`TextImage`, Mac and Windows done) | CoreText | GDI, grayscale coverage as alpha | FreeType with fontconfig |
 | Image codecs (`FxGripImageCompression`) | `ImageCodecs` | ImageIO (JPEG, HEIC, AVIF) and Compression (LZFSE, zlib, LZMA), done | WIC (JPEG and HEIC, done; FxGrip's envelope pending) | zlib and liblzma, opened at run time (done) |
 | Inspector window (`FxGripWindow`) | Window (`NativeWindow`, Mac done) | AppKit | Win32 | none |
-| Inspector views | not designed | AppKit | Win32 | none |
+| Inspector views | View content (`ViewContent`: an editor in core C++ that draws through `DrawKit`; Mac view done) | AppKit | Win32 | none |
 | Object tracking (Vision) | Tracker (`ObjectTracker`, `TrackerEngine`; Mac done) | Vision | a model through the inference seam | a model through the inference seam |
 | Space (SceneKit, RealityKit) | Scene engine | SceneKit, RealityKit | section 6 | section 6 |
 | Store licensing (StoreKit) | `LicensingProvider` (`StoreKitLicensingProvider`, Mac done) | StoreKit 2 through FxGrip's wrapper app | Microsoft Store (`Windows.Services.Store`) | none |
@@ -243,7 +243,8 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 The Mac module is the `ofxgrip_mac` static library: Objective-C++ under ARC, in `src/mac/`. It
 defines no Objective-C class. The Mac seams of the tools call into it, and it reads their headers
 without needing one of their symbols. The Mac sources of the stores are in the same folder and belong
-to `ofxgrip_stores`. The other static libraries hold no Objective-C.
+to `ofxgrip_stores`. The other static libraries hold no Objective-C. The framework's one class source
+is `src/mac/ContentView.mm`, the view of every `ViewContent`, which compiles into each bundle.
 
 Open design points:
 
@@ -276,6 +277,11 @@ Open design points:
   - A write from the panel inside an edit block, outside any action, reaches the host on both
     pages. The Fusion page's inspector shows it at once. The Edit page's Inspector shows it at
     the next action that reaches the instance.
+  - `CurveSetEditor` ran in the window on 2026-12-25 (Curves Probe, the Edit and Color pages). Resolve
+    leaves such a write out of the saved project, and the adapter writes it again at the sync
+    (Q-RESOLVE-047). The Color page redraws at once, the Edit page at the next frame change. Neither
+    page has an undo step that takes the write back. The window follows the system's light or dark
+    appearance.
   - Deleting an Edit-page effect keeps the instance alive for Undo, so its window stays open.
     The window closes at destroy (closing the project, quitting).
   Natron and the Windows and Linux hosts still need the same probe.
@@ -341,8 +347,8 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
    temporal access, the compressed image, the overlay parts, keyframed capture, the instance
    channel, the custom-parameter interpolation action, every declared event, the
    parameter-bound extension, describe-time target presets, and the parameter flags.
-3. Give each omitted parameter type an OpenFX form. Done: font menus, paths, gradients, and
-   histogram levels. Their editors beyond the host's own come with the window (item 5).
+3. Give each omitted parameter type an OpenFX form. Done: font menus, paths, gradients, curve sets,
+   and histogram levels. Their editors beyond the host's own come with the window (item 5).
 4. Add the generator sample and the remaining inference templates. Done: the `Checker` sample,
    the image generator, and the clip effect and generator. A clip decoder is not part of the
    framework.

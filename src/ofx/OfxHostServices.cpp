@@ -15,8 +15,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <limits>
+#include <map>
+#include <mutex>
 #include <optional>
 #include <thread>
+#include <utility>
+#include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -33,6 +38,32 @@ struct OfxHostServices::Impl {
 		Error getCurrent(ParameterId id, Value& out) override { return read(id, 0.0, false, out); }
 		Error set(ParameterId id, Time time, const Value& value) override { return write(id, time, true, value); }
 		Error setCurrent(ParameterId id, const Value& value) override { return write(id, 0.0, false, value); }
+
+		/*! Writes the values set outside an action again, inside the action the host sends
+		    before a save. */
+		void repeatOutsideWrites()
+		{
+			OutsideWrites writes;
+			{
+				std::lock_guard<std::mutex> lock(outsideMutex_);
+				writes.swap(outside_);
+			}
+			for (const auto& [id, values] : writes) {
+				const ParameterBinding* b = outer_.binding(id);
+				for (const auto& [time, value] : values) {
+					if (const Error e = store(b, time.value_or(0), time.has_value(), value)) {
+						outer_.log().warning("A value set outside an action may be missing from the saved project: " + e.describe());
+					}
+				}
+			}
+		}
+
+		/*! The host changed the parameter since, so its value stands. */
+		void forgetOutsideWrites(ParameterId id)
+		{
+			std::lock_guard<std::mutex> lock(outsideMutex_);
+			outside_.erase(id);
+		}
 
 		Error getFlags(ParameterId id, HostFlags& out) override
 		{
@@ -387,8 +418,45 @@ struct OfxHostServices::Impl {
 				return Error::none();
 			}
 			const Value& v = pre.value;
+			if (Error e = store(b, time, timed, v)) {
+				return e;
+			}
+			noteWrite(id, timed ? std::optional<Time>(time) : std::nullopt, v);
+			ApiEvent post(EventId::ApiSetValue, id);
+			post.spec = &b->spec;
+			post.time = time;
+			post.value = v;
+			outer_.bus().post(post);
+			return Error::none();
+		}
+
+		/*! Q-RESOLVE-047: a value set outside an action, such as from the plug-in's window, stays
+		    out of the saved project. It is kept until the sync that precedes a save. A write
+		    inside an action replaces it. */
+		void noteWrite(ParameterId id, std::optional<Time> time, const Value& value)
+		{
+			if (!outer_.profile().has(Quirk::OutsideWritesNotSaved)) {
+				return;
+			}
+			const bool outside = outer_.phase() == Phase::None;
+			{
+				std::lock_guard<std::mutex> lock(outsideMutex_);
+				std::vector<std::pair<std::optional<Time>, Value>>& writes = outside_[id];
+				std::erase_if(writes, [&](const auto& write) { return write.first == time; });
+				if (outside) {
+					writes.emplace_back(time, value);
+				}
+			}
+			if (outside) {
+				outer_.requestSync();
+			}
+		}
+
+		/*! Sets the value through the suite, with no event and no phase check. */
+		Error store(const ParameterBinding* b, Time time, bool timed, const Value& v)
+		{
 			const OfxParameterSuiteV1* suite = outer_.suites().parameter;
-			const WriteScope writing(outer_, id);
+			const WriteScope writing(outer_, b->spec.id);
 			OfxStatus status = kOfxStatOK;
 			switch (b->spec.dimensions()) {
 			case 1:
@@ -450,18 +518,19 @@ struct OfxHostServices::Impl {
 			if (Error e = statusToError(status, "paramSetValue")) {
 				return e.with("parameter", b->spec.key);
 			}
-			ApiEvent post(EventId::ApiSetValue, id);
-			post.spec = &b->spec;
-			post.time = time;
-			post.value = v;
-			outer_.bus().post(post);
 			return Error::none();
 		}
 
 		OfxHostServices& outer_;
+		std::mutex outsideMutex_;
+		/*! The last value set outside an action for each time, or for no time, in the order of the
+		    writes: an untimed write after a keyframe can replace it. */
+		using OutsideWrites = std::map<ParameterId, std::vector<std::pair<std::optional<Time>, Value>>>;
+		OutsideWrites outside_;
 	};
 
 	Params params;
+	std::vector<Subscription> subscriptions;
 };
 
 OfxHostServices::OfxHostServices(const Suites& suites,
@@ -486,6 +555,19 @@ OfxHostServices::OfxHostServices(const Suites& suites,
 		host_.state().commit();
 	};
 	EditScope::setHooks(*this, std::move(hooks));
+	if (profile_.has(Quirk::OutsideWritesNotSaved)) {
+		// After the extensions, whose own writes during the sync then stand.
+		impl_->subscriptions.push_back(bus_.subscribe(EventId::SyncPrivateData, std::numeric_limits<int>::max(), [this](Event&) {
+			impl_->params.repeatOutsideWrites();
+		}));
+		impl_->subscriptions.push_back(bus_.subscribe(EventId::InstanceChanged, std::numeric_limits<int>::min(), [this](Event& event) {
+			// The adapter drops the reports of the plug-in's own writes, so any other reason is the host's.
+			const auto& change = static_cast<const ChangeEvent&>(event);
+			if (change.reason != ChangeReason::TimeChanged) {
+				impl_->params.forgetOutsideWrites(change.parameter);
+			}
+		}));
+	}
 }
 
 OfxHostServices::~OfxHostServices()

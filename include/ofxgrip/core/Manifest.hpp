@@ -17,6 +17,7 @@
 */
 #pragma once
 
+#include <ofxgrip/core/Curve.hpp>
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Flags.hpp>
 #include <ofxgrip/core/LicensingSeam.hpp>
@@ -102,6 +103,9 @@ struct ParameterSpec {
 	/*! An RGB parameter's alpha when no source is bound. FxGrip's `FxGripRGBParameter.alpha`.
 	    Introduced in OfxGrip 0.5.0. */
 	double alpha{1.0};
+	/*! The curves of a curves parameter, in the order its editor stacks them and a kernel's texture
+	    rows follow. Introduced in OfxGrip 0.5.0. */
+	std::vector<CurveChannel> curves;
 	std::vector<ParameterSpec> children;   /*!< Declared under a group; flattened at validation. */
 
 	/*! Whether the parameter belongs in the render snapshot: it has a value and lacks `NoState`. */
@@ -146,6 +150,10 @@ struct ParameterSpec {
 	/*! A color gradient. The value is base64 of `GradientData::encode`. Empty text reads as black
 	    to white. Introduced in OfxGrip 0.5.0. */
 	static ParameterSpec gradientParam(ParameterId id, std::string key, std::string label, std::string defaultText = {});
+	/*! A set of curves, one for each channel. The value is base64 of `CurveSet::encode`. Empty text
+	    reads as every channel neutral. A kernel binds it as a texture (`curveSetImage`). Introduced
+	    in OfxGrip 0.5.0. */
+	static ParameterSpec curvesParam(ParameterId id, std::string key, std::string label, std::vector<CurveChannel> channels, std::string defaultText = {});
 	/*! Histogram levels. The value is base64 of `HistogramLevels::encode`. Empty text reads as
 	    levels that change nothing. Introduced in OfxGrip 0.5.0. */
 	static ParameterSpec histogramParam(ParameterId id, std::string key, std::string label, std::string defaultText = {});

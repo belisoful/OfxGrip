@@ -180,6 +180,26 @@ Error readParameter(const Json& j, const std::string& path, ParameterSpec& out)
 			out.options.push_back(std::move(option));
 		}
 	}
+	if (j.contains("curves")) {
+		if (!j["curves"].is_array()) {
+			return fail(path + ".curves", "expected an array");
+		}
+		for (const auto& item : j["curves"]) {
+			if (!item.is_object()) {
+				return fail(path + ".curves", "expected objects");
+			}
+			CurveChannel channel;
+			channel.key = item.value("key", "");
+			channel.label = item.value("label", channel.key);
+			if (!parseCurveRole(item.value("role", "remap"), channel.role)) {
+				return fail(path + ".curves", "unknown role");
+			}
+			if (!parseCurveDomain(item.value("domain", "linear"), channel.domain)) {
+				return fail(path + ".curves", "unknown domain");
+			}
+			out.curves.push_back(std::move(channel));
+		}
+	}
 	if (j.contains("tags")) {
 		for (const auto& t : j["tags"]) {
 			out.tags.push_back(t.get<std::string>());
@@ -348,6 +368,13 @@ Json writeParameter(const ParameterSpec& spec)
 			options.push_back(Json{{"key", o.key}, {"label", o.label}});
 		}
 		j["options"] = options;
+	}
+	if (!spec.curves.empty()) {
+		Json curves = Json::array();
+		for (const CurveChannel& c : spec.curves) {
+			curves.push_back(Json{{"key", c.key}, {"label", c.label}, {"role", toString(c.role)}, {"domain", toString(c.domain)}});
+		}
+		j["curves"] = curves;
 	}
 	if (!spec.tags.empty()) {
 		j["tags"] = spec.tags;

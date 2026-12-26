@@ -3,6 +3,7 @@
 // The Mac window: a floating NSPanel inside the host's process. This module defines no
 // Objective-C class, so the panel's closing arrives through a notification block.
 #include <ofxgrip/core/NativeWindow.hpp>
+#include <ofxgrip/core/ViewContent.hpp>
 
 #import <AppKit/AppKit.h>
 
@@ -13,6 +14,11 @@
 #if !__has_feature(objc_arc)
 #error "src/mac is compiled with -fobjc-arc"
 #endif
+
+/*! What `OGContentView` (src/mac/ContentView.mm) answers. Its class is found by its prefixed name. */
+@interface NSView (OfxGripContent)
+- (void)ofxgripAdoptContent:(const void*)content;
+@end
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -61,7 +67,7 @@ public:
 		// A plain window falls behind Resolve's main window (Docs/Parity.md section 5).
 		panel_.floatingPanel = YES;
 		panel_.hidesOnDeactivate = NO;
-		// The host's keyboard shortcuts keep working until a text field in the panel is clicked.
+		// The host's keyboard shortcuts keep working until a view that needs the keyboard is clicked.
 		panel_.becomesKeyOnlyIfNeeded = YES;
 		panel_.collectionBehavior = NSWindowCollectionBehaviorFullScreenAuxiliary;
 		if (request.maximumSize) {
@@ -164,6 +170,17 @@ NativeView retainPanelView(void* view)
 			CFRelease(held);
 		});
 	});
+}
+
+NativeView makeAppKitView(const std::string& className, const std::shared_ptr<ViewContent>& content, const WindowSize& size)
+{
+	Class viewClass = NSClassFromString([NSString stringWithUTF8String:className.c_str()]);
+	if (![viewClass instancesRespondToSelector:@selector(ofxgripAdoptContent:)]) {
+		return nullptr;
+	}
+	NSView* view = [[viewClass alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
+	[view ofxgripAdoptContent:&content];
+	return retainPanelView((__bridge void*)view);
 }
 
 std::unique_ptr<NativeWindow> makePanelWindow(const WindowRequest& request, std::function<void()> closed)

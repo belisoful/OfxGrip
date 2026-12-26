@@ -66,6 +66,7 @@ enum class Quirk : std::uint16_t {
 	ReducedPlaybackShrinksProject,
 	ColorPageLosesStateWrites,
 	SyncRequestBeforeRenderAborts,
+	OutsideWritesNotSaved,
 
 	// Generic OpenFX host variance (Q-OFX-ANY-001 to 017)
 	LegacyCacheXmlEscaping,

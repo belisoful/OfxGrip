@@ -60,6 +60,8 @@ public:
 	std::vector<Time> keyTimes() const;
 	void deleteKey(Time time);
 	void deleteAllKeys();
+	/*! Takes the value and the keyframes of another parameter of the same type. */
+	void copyValueFrom(const Param& other);
 
 	/*! The control points of one curve of a parametric parameter, ordered by position. A curve
 	    has no animation here, and a curve without points is the identity. */
@@ -102,6 +104,9 @@ public:
 	/*! Called with a parameter's name after the plug-in sets its value through the suite. The
 	    host imitates Q-RESOLVE-039 with it. */
 	std::function<void(const std::string&)> pluginSetObserver;
+	/*! Called with the parameter before `pluginSetObserver`. The host records with it what a saved
+	    project holds (Q-RESOLVE-047). */
+	std::function<void(const Param&)> pluginWriteObserver;
 
 	OfxParamSetHandle handle() noexcept { return reinterpret_cast<OfxParamSetHandle>(this); }
 	static ParamSet* from(OfxParamSetHandle h) noexcept { return reinterpret_cast<ParamSet*>(h); }

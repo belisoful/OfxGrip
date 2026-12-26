@@ -122,6 +122,13 @@ public:
 			host_.requestSync();
 		} else if (host_.losesStateWrites()) {
 			wrote(std::move(text));
+		} else if (HostInstance::threadPhase() == Phase::None && host_.profile().has(Quirk::OutsideWritesNotSaved)) {
+			// Q-RESOLVE-047: the sync writes the state again, inside an action.
+			{
+				std::lock_guard<std::mutex> lock(mutex_);
+				repeat_ = true;
+			}
+			host_.requestSync();
 		}
 		return Error::none();
 	}

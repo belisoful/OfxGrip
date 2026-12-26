@@ -39,6 +39,7 @@ TEST(Descriptor, TheValueTypesFxPlugHostsEditHaveOpenFXForms)
 	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::FontMenu, profile), kOfxParamTypeChoice);
 	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::PathID, profile), kOfxParamTypeCustom);
 	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::Gradient, profile), kOfxParamTypeCustom);
+	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::Curves, profile), kOfxParamTypeCustom);
 	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::Histogram, profile), kOfxParamTypeCustom);
 	profile.capabilities.supportsStrChoice = true;
 	EXPECT_STREQ(ofxParameterTypeFor(ParameterType::FontMenu, profile), kOfxParamTypeStrChoice);

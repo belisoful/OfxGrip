@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/KernelEffect.hpp>
 
+#include <ofxgrip/core/Curve.hpp>
 #include <ofxgrip/core/Gradient.hpp>
 #include <ofxgrip/core/KernelManifest.hpp>
 
@@ -225,20 +226,28 @@ Error KernelEffect::dispatchBuild(RenderContext& context, const CompiledKernel& 
 		}
 	}
 	for (const KernelBinding& binding : kernel->metadata.bindings) {
-		if (binding.type != ParameterType::Gradient) {
+		if (binding.type != ParameterType::Gradient && binding.type != ParameterType::Curves) {
 			continue;
 		}
 		const auto found = valueMap.find(binding.id);
 		const std::string text = found != valueMap.end() && found->second.is<std::string>() ? found->second.as<std::string>() : std::string();
-		GradientData gradient;
-		// An unreadable value leaves the gradient empty, which samples transparent.
-		const Error decoded = GradientData::fromText(text, gradient);
-		static_cast<void>(decoded);
-		auto ramp = std::make_shared<ImageBuffer>(gradientImage(gradient));
+		std::shared_ptr<ImageBuffer> pixels;
+		if (binding.type == ParameterType::Gradient) {
+			GradientData gradient;
+			// An unreadable value leaves the gradient empty, which samples transparent.
+			static_cast<void>(GradientData::fromText(text, gradient));
+			pixels = std::make_shared<ImageBuffer>(gradientImage(gradient));
+		} else {
+			CurveSet curves;
+			// An unreadable value leaves the set empty, which samples every channel's neutral curve.
+			static_cast<void>(CurveSet::fromText(text, curves));
+			const ParameterSpec* spec = manifest().find(binding.id);
+			pixels = std::make_shared<ImageBuffer>(curveSetImage(curves, spec != nullptr ? std::span<const CurveChannel>(spec->curves) : std::span<const CurveChannel>()));
+		}
 		KernelImage image;
 		image.connected = true;
-		image.cpu = ramp->view();
-		image.owner = ramp;
+		image.cpu = pixels->view();
+		image.owner = pixels;
 		image.colorManaged = false;
 		dispatch.keyedImages[binding.id] = std::move(image);
 	}

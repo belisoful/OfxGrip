@@ -14,6 +14,7 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/core/Image.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
 
@@ -124,11 +125,41 @@ public:
 	/*! Reads a set `encode` wrote. Bytes that are not a curve set leave `out` empty and
 	    return an error. */
 	static Error decode(std::span<const std::uint8_t> bytes, CurveSet& out);
+	/*! Reads base64 of `encode`, the text a curves parameter holds. Empty text reads as a set in
+	    which every channel is neutral. */
+	static Error fromText(std::string_view text, CurveSet& out);
+	/*! Base64 of `encode`. */
+	std::string toText() const;
 
 	bool operator==(const CurveSet&) const = default;
 
 private:
 	std::map<std::string, CurveData, std::less<>> curves_;
 };
+
+/*! One curve of a curves parameter: its key in the `CurveSet`, the label its editor shows, and how
+    the filter reads it. */
+struct CurveChannel {
+	std::string key;
+	std::string label;
+	CurveRole role{CurveRole::Remap};
+	CurveDomain domain{CurveDomain::Linear};
+	bool operator==(const CurveChannel&) const = default;
+};
+
+/*! The JSON names: `remap`, `shift`, `multiplierHalf`, `multiplierOne`, and `linear`, `circular`. */
+std::string_view toString(CurveRole role) noexcept;
+std::string_view toString(CurveDomain domain) noexcept;
+bool parseCurveRole(std::string_view text, CurveRole& out) noexcept;
+bool parseCurveDomain(std::string_view text, CurveDomain& out) noexcept;
+
+/*! The texels each curve has in a kernel's curves texture. */
+inline constexpr int kCurveTextureWidth = 256;
+
+/*! The channels' curves as a 32-bit float RGBA image of `width` samples over x 0 to `width`. Row
+    `k` is channel `k`, with the curve's value in red, green, and blue, and alpha 1. A texel holds
+    the curve at its center, as a linear texture samples it. A channel the set does not store gets
+    its neutral curve. */
+ImageBuffer curveSetImage(const CurveSet& set, std::span<const CurveChannel> channels, int width = kCurveTextureWidth);
 
 OFXGRIP_NAMESPACE_END

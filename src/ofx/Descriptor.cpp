@@ -84,6 +84,7 @@ bool animatesOnHost(const ParameterSpec& spec, const HostProfile& profile)
 	case ParameterType::Custom:
 	case ParameterType::PathID:
 	case ParameterType::Gradient:
+	case ParameterType::Curves:
 	case ParameterType::Histogram:
 		return profile.capabilities.supportsCustomAnimation;
 	case ParameterType::FontMenu:
@@ -350,6 +351,7 @@ const char* ofxParameterTypeFor(ParameterType type, const HostProfile& profile) 
 	case ParameterType::Custom:
 	case ParameterType::PathID:
 	case ParameterType::Gradient:
+	case ParameterType::Curves:
 	case ParameterType::Histogram:
 	case ParameterType::ObjectTracker:
 		return kOfxParamTypeCustom;

@@ -8,6 +8,8 @@ set(OFXGRIP_LAYER_TOOLS
   core/ColorGamut
   core/CompressedImage
   core/Curve
+  core/CurveEditor
+  core/CurveSetEditor
   core/CustomInterpolation
   core/Digest
   core/Divider
@@ -62,6 +64,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/Uuid
   core/Value
   core/ValueDictionary
+  core/ViewContent
   core/Watermark
   core/WicCodecs)
 

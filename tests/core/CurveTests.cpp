@@ -8,7 +8,9 @@
 
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <limits>
+#include <vector>
 
 using namespace ofxgrip;
 
@@ -284,4 +286,61 @@ TEST(Curve, SetCodec)
 	Bytes tooMany = CurveSet().encode();
 	tooMany[10] = 0xFF;  // a curve count past the limit
 	EXPECT_EQ(CurveSet::decode(tooMany, decoded).code(), ErrorCode::Codec);
+}
+
+TEST(Curve, SetTextRoundTripsAndEmptyTextIsNeutral)
+{
+	CurveSet set;
+	const std::array<Point2D, 2> points{Point2D{0, 0.2}, Point2D{1, 0.9}};
+	set.setCurve("red", CurveData(points, CurveRole::Remap, CurveDomain::Linear));
+	CurveSet read;
+	ASSERT_TRUE(CurveSet::fromText(set.toText(), read).ok());
+	EXPECT_EQ(read, set);
+	ASSERT_TRUE(CurveSet::fromText("", read).ok());
+	EXPECT_TRUE(read.empty());
+	read = set;
+	EXPECT_EQ(CurveSet::fromText("not base64!", read).code(), ErrorCode::Codec);
+	EXPECT_TRUE(read.empty());
+}
+
+TEST(Curve, RolesAndDomainsReadTheirOwnNames)
+{
+	for (const CurveRole role : {CurveRole::Remap, CurveRole::Shift, CurveRole::MultiplierHalf, CurveRole::MultiplierOne}) {
+		CurveRole read = CurveRole::Remap;
+		EXPECT_TRUE(parseCurveRole(toString(role), read));
+		EXPECT_EQ(read, role);
+	}
+	for (const CurveDomain domain : {CurveDomain::Linear, CurveDomain::Circular}) {
+		CurveDomain read = CurveDomain::Linear;
+		EXPECT_TRUE(parseCurveDomain(toString(domain), read));
+		EXPECT_EQ(read, domain);
+	}
+	CurveRole role = CurveRole::Shift;
+	EXPECT_FALSE(parseCurveRole("gamma", role));
+	EXPECT_EQ(role, CurveRole::Shift);
+}
+
+TEST(Curve, TheKernelImageHasOneRowPerChannel)
+{
+	const std::vector<CurveChannel> channels{{"luma", "Luma", CurveRole::Remap, CurveDomain::Linear}, {"red", "Red", CurveRole::Remap, CurveDomain::Linear}, {"hue", "Hue", CurveRole::Shift, CurveDomain::Circular}};
+	CurveSet set;
+	const std::array<Point2D, 3> points{Point2D{0, 0.1}, Point2D{0.4, 0.7}, Point2D{1, 0.8}};
+	const CurveData red(points, CurveRole::Remap, CurveDomain::Linear);
+	set.setCurve("red", red);
+	const ImageBuffer image = curveSetImage(set, channels, 64);
+	EXPECT_EQ(image.desc().bounds, (RectI{0, 0, 64, 3}));
+	const auto texel = [&](int x, int y, int component) {
+		float value = 0;
+		std::memcpy(&value, image.bytes().data() + static_cast<std::size_t>(y) * image.rowBytes() + static_cast<std::size_t>(x * 4 + component) * sizeof value, sizeof value);
+		return value;
+	};
+	for (int x = 0; x < 64; ++x) {
+		const double center = (x + 0.5) / 64;
+		EXPECT_NEAR(texel(x, 0, 0), center, 1e-5);
+		EXPECT_NEAR(texel(x, 1, 0), red.evaluate(center), 1e-5);
+		EXPECT_EQ(texel(x, 1, 2), texel(x, 1, 0));
+		EXPECT_EQ(texel(x, 2, 0), 0.5f);
+		EXPECT_EQ(texel(x, 2, 3), 1.0f);
+	}
+	EXPECT_EQ(curveSetImage(set, {}, 0).desc().bounds, (RectI{0, 0, 1, 1}));
 }

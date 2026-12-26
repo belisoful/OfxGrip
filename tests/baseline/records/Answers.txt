@@ -1175,7 +1175,16 @@
 # render disconnected = spec
 # edit bracket = spec
 # purge = spec
-# save = spec
+# save
+  host OfxActionSyncPrivateData
+  SyncPrivateData
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
+  sync OK
 # destroy = spec
 # open saved project = spec
 # render opened project = spec

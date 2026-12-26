@@ -111,7 +111,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `Codec`, `Plist`, `Flags`, `Manifest`, `ManifestJson`, `Rules`, `Events`, `Extension`,
   `HostServices`, `Services`, `ParameterType`, `Uuid`, `HostProfile`, `Quirks`, `RenderSnapshot`, `Image`, `Parameters`,
   `MetaManager`, `Preset`, `Presets`, `FrameData`, `I18n`, `About`, `Debug`, `InstanceTracker`,
-  `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Gradient`, `Histogram`, `MacClassNames`, `NativeWindow`,
+  `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Gradient`, `Histogram`, `MacClassNames`, `NativeWindow`, `ViewContent`, `CurveEditor`, `CurveSetEditor`,
   object tracking (`ObjectTracker`, `ObjectTrackerData`, `ObjectTrackerAnalysis`),
   Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`, `SimulationStore`,
   `Fmm`, `InteractionField`, `Scene`, `SceneExtension`, `SceneEngine`, `ParticleEmitter`, `PhysicsBakeExtension`),

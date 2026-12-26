@@ -91,6 +91,19 @@ std::unique_ptr<Param> Param::instantiate() const
 	return out;
 }
 
+void Param::copyValueFrom(const Param& other)
+{
+	if (&other == this) {
+		return;
+	}
+	const std::scoped_lock lock(mutex_, other.mutex_);
+	numeric_ = other.numeric_;
+	text_ = other.text_;
+	numericKeys_ = other.numericKeys_;
+	textKeys_ = other.textKeys_;
+	curves_ = other.curves_;
+}
+
 std::vector<double> Param::numericValueAt(Time time) const
 {
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -484,7 +497,13 @@ struct ParamSuite {
 	}
 	static void notifyPluginSet(Param* p, OfxStatus status)
 	{
-		if (status == kOfxStatOK && p->owner() != nullptr && p->owner()->pluginSetObserver) {
+		if (status != kOfxStatOK || p->owner() == nullptr) {
+			return;
+		}
+		if (p->owner()->pluginWriteObserver) {
+			p->owner()->pluginWriteObserver(*p);
+		}
+		if (p->owner()->pluginSetObserver) {
 			p->owner()->pluginSetObserver(p->name());
 		}
 	}

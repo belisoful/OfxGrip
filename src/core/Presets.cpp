@@ -129,6 +129,7 @@ bool coercePresetValue(const ParameterSpec& spec, const Value& in, Value& out)
 	case ParameterType::FontMenu:
 	case ParameterType::PathID:
 	case ParameterType::Gradient:
+	case ParameterType::Curves:
 	case ParameterType::Histogram:
 	case ParameterType::ObjectTracker:
 	case ParameterType::Banner:

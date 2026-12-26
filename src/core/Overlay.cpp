@@ -145,6 +145,12 @@ double overlayDistanceSquaredToSegment(const Point2D& p, const Point2D& a, const
 
 // ---- recording kit ------------------------------------------------------------------------------
 
+Point2D DrawKit::textSize(const std::string& utf8)
+{
+	const auto characters = std::count_if(utf8.begin(), utf8.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; });
+	return {6.0 * static_cast<double>(characters), 12.0};
+}
+
 OverlayColor RecordingDrawKit::standardColor(OverlayColorRole role)
 {
 	switch (role) {
