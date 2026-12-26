@@ -81,6 +81,10 @@ public:
 	    parameter. `values` starts with the snapshot's. The render, the regions, and the frames call
 	    it. FxGrip's `shaderValuesAtTime:`. Introduced in OfxGrip 0.5.0. */
 	virtual void onKernelValues(const KernelProgram& kernel, const RenderSnapshot& snapshot, KernelValueMap& values);
+	/*! Makes the images of a kernel's `imageref` values, with `setKernelImage`. The render calls it, and
+	    so does the region of definition when a placement shows one. FxGrip's `keyedTextures:`.
+	    Introduced in OfxGrip 0.5.0. */
+	virtual void onKernelImages(const KernelProgram& kernel, const RenderSnapshot& snapshot, KernelImageMap& images);
 	/*! The values a kernel runs with: the snapshot's, after `onKernelValues`. Introduced in OfxGrip
 	    0.5.0. */
 	KernelValueMap kernelValues(const KernelProgram& kernel, const RenderSnapshot& snapshot);

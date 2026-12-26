@@ -4,10 +4,14 @@
 #                      IDENTIFIER com.belisoful.ofxgrip.gain
 #                      SOURCES Gain.cpp
 #                      [LIBRARIES ...]
+#                      [RESOURCES <folder>]
 #                      [FXFACTORY])
 #
 # FXFACTORY adds the NSUpdateSecurityPolicy FxFactory needs to update the bundle in place
 # (FxFactoryLicensingProvider::hostConfigurationProblems checks it).
+#
+# RESOURCES copies what a folder holds into the bundle's Contents/Resources, such as
+# en.lproj/Localizable.strings for the Localization feature.
 #
 # The target is a MODULE library named <NAME>.ofx placed in the OpenFX bundle layout:
 #   <build>/plugins/<NAME>/<NAME>.ofx.bundle/Contents/<Arch>/<NAME>.ofx
@@ -54,7 +58,7 @@ endfunction()
 
 function(ofxgrip_add_plugin)
   set(options FXFACTORY)
-  set(oneValueArgs NAME IDENTIFIER)
+  set(oneValueArgs NAME IDENTIFIER RESOURCES)
   set(multiValueArgs SOURCES LIBRARIES MAC_CLASSES)
   cmake_parse_arguments(OGP "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
   if(NOT OGP_NAME OR NOT OGP_IDENTIFIER)
@@ -155,6 +159,17 @@ function(ofxgrip_add_plugin)
     # The signature seals the Info.plist. A configure that rewrites it (a version change) must
     # relink, so the POST_BUILD step below signs the bundle again.
     set_property(TARGET ${_target} APPEND PROPERTY LINK_DEPENDS "${_bundle_dir}/Contents/Info.plist")
+  endif()
+
+  if(OGP_RESOURCES)
+    get_filename_component(_resources "${OGP_RESOURCES}" ABSOLUTE)
+    file(GLOB_RECURSE _resource_files CONFIGURE_DEPENDS "${_resources}/*")
+    add_custom_command(TARGET ${_target} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_directory "${_resources}" "${_bundle_dir}/Contents/Resources"
+      COMMENT "Copying the resources of ${OGP_NAME}"
+      VERBATIM)
+    # A changed file relinks, so the bundle is copied and signed again.
+    set_property(TARGET ${_target} APPEND PROPERTY LINK_DEPENDS ${_resource_files})
   endif()
 
   if(APPLE)

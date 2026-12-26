@@ -177,6 +177,9 @@ public:
 	    states as full. Returns false where the adapter infers none. Introduced in OfxGrip
 	    0.5.0. */
 	virtual bool resetProjectReference() { return false; }
+	/*! Moves the host's playhead. `Unsupported` where the host cannot, which the default answers.
+	    DaVinci Resolve 21 cannot. Introduced in OfxGrip 0.5.0. */
+	virtual Error movePlayhead(Time time) { (void)time; return Error::make(ErrorCode::Unsupported, "This host does not let a plug-in move the playhead"); }
 };
 
 OFXGRIP_NAMESPACE_END

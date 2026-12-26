@@ -135,6 +135,7 @@ add_executable(ofxgrip_ofx_tests
   ofx/VersioningTests.cpp
   ofx/VisibilityTests.cpp
   ofx/MenuFeatureTests.cpp
+  ofx/EffectWindowTests.cpp
   ofx/InstanceTrackerTests.cpp
   ofx/LocalizationTests.cpp
   ofx/AnalysisTests.cpp
@@ -174,7 +175,8 @@ get_target_property(_native_bundle ofxgrip_plugin_OfxGripNativeProbe OFXGRIP_BUN
 # The plug-in window with the curve editors, for a live run (Docs/Testing.md).
 ofxgrip_add_plugin(NAME OfxGripCurvesProbe
   IDENTIFIER com.belisoful.ofxgrip.test.curvesprobe
-  SOURCES integration/CurvesProbe/CurvesProbe.cpp)
+  SOURCES integration/CurvesProbe/CurvesProbe.cpp
+  RESOURCES integration/CurvesProbe/Resources)
 get_target_property(_curves_bundle ofxgrip_plugin_OfxGripCurvesProbe OFXGRIP_BUNDLE_DIR)
 # The plug-in window with every other view, for a live run (Docs/Testing.md).
 ofxgrip_add_plugin(NAME OfxGripViewsProbe
@@ -255,6 +257,9 @@ endif()
 target_sources(ofxgrip_kernel_tests PRIVATE gpu/KernelColorTests.cpp gpu/KernelSceneTests.cpp gpu/PixelStageTests.cpp gpu/ResampleStageTests.cpp gpu/CudaBackendTests.cpp gpu/CudaDeviceContext.cpp)
 target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::gpu_cuda ${CMAKE_DL_LIBS})
 target_compile_definitions(ofxgrip_kernel_tests PRIVATE OFXGRIP_KERNEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/kernels")
+if(TARGET ofxgrip_gpu_opencl)
+  target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::gpu_opencl)
+endif()
 if(TARGET ofxgrip_gpu_vulkan)
   target_sources(ofxgrip_kernel_tests PRIVATE gpu/VulkanBackendTests.cpp)
   target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::gpu_vulkan)

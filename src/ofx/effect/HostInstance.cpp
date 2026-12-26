@@ -3,6 +3,7 @@
 #include <ofxgrip/ofx/effect/HostInstance.hpp>
 
 #include <ofxgrip/ofx/api/ResolveExtensions.hpp>
+#include <ofxgrip/ofx/api/SuiteApi.hpp>
 #include <ofxgrip/ofx/effect/FileLogger.hpp>
 #include <ofxgrip/ofx/effect/InstanceStateCodec.hpp>
 
@@ -344,6 +345,11 @@ public:
 		return {size.x * k, size.y * k};
 	}
 	bool resetProjectReference() override { return host_.resetProjectReference(); }
+	Error movePlayhead(Time time) override
+	{
+		const TimeLineApiV1 timeline(host_.suites());
+		return timeline.available() ? timeline.goTo(host_.handle(), time) : TimeService::movePlayhead(time);
+	}
 	Point2D projectOffset() override
 	{
 		const double k = host_.canonicalScale();

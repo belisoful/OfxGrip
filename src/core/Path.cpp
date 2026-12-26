@@ -3,6 +3,7 @@
 #include <ofxgrip/core/Path.hpp>
 
 #include <ofxgrip/core/Codec.hpp>
+#include <ofxgrip/core/Plist.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -265,6 +266,24 @@ Error PathData::decode(std::span<const std::uint8_t> bytes, PathData& out)
 	}
 	out = std::move(decoded);
 	return Error::none();
+}
+
+Error PathData::fromText(std::string_view text, PathData& out)
+{
+	out = PathData{};
+	if (text.empty()) {
+		return Error::none();
+	}
+	Bytes bytes;
+	if (!base64Decode(text, bytes)) {
+		return Error::make(ErrorCode::Codec, "The text is not base64");
+	}
+	return decode(bytes, out);
+}
+
+std::string PathData::toText() const
+{
+	return base64Encode(encode());
 }
 
 OFXGRIP_NAMESPACE_END

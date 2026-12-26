@@ -96,6 +96,16 @@ Float4x4 SceneCamera::projection(float aspect) const noexcept
 	return m;
 }
 
+std::optional<CameraRays> cameraRays(const SceneCamera& camera, float aspect) noexcept
+{
+	const Float4x4 projection = camera.projection(aspect);
+	if (projection == Float4x4{}) {
+		return std::nullopt;
+	}
+	const auto turned = [&](const Float4& direction) { return (camera.cameraToWorld * direction).xyz(); };
+	return CameraRays{camera.cameraToWorld.translationPart(), turned({1.0f / projection.columns[0].x, 0, 0, 0}), turned({0, 1.0f / projection.columns[1].y, 0, 0}), turned({0, 0, -1.0f, 0})};
+}
+
 Float4x4 SceneCamera::lookAt(Float3 position, Float3 target, float roll) noexcept
 {
 	Float3 back = position - target;

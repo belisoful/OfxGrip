@@ -75,6 +75,7 @@ add_library(ofxgrip_tools STATIC
   core/MediaView.cpp
   core/Divider.cpp
   core/MacClassNames.cpp
+  core/InstanceWindow.cpp
   core/NativeWindow.cpp
   core/Path.cpp
   core/Timecode.cpp
@@ -254,9 +255,9 @@ else()
   endif()
 endif()
 if(OFXGRIP_OPENCL_FOUND)
-  add_library(ofxgrip_gpu_opencl STATIC gpu/OpenCLBackend.cpp gpu/OpenCLWatermark.cpp gpu/OpenCLLiveImage.cpp gpu/OpenCLPixelStage.cpp gpu/OpenCLResampleStage.cpp)
+  add_library(ofxgrip_gpu_opencl STATIC gpu/OpenCLBackend.cpp gpu/OpenCLWatermark.cpp gpu/OpenCLKernelBackend.cpp gpu/OpenCLLiveImage.cpp gpu/OpenCLPixelStage.cpp gpu/OpenCLResampleStage.cpp)
   add_library(OfxGrip::gpu_opencl ALIAS ofxgrip_gpu_opencl)
-  target_link_libraries(ofxgrip_gpu_opencl PUBLIC OfxGrip::tools PRIVATE ${CMAKE_DL_LIBS})
+  target_link_libraries(ofxgrip_gpu_opencl PUBLIC OfxGrip::tools OfxGrip::kernels PRIVATE ${CMAKE_DL_LIBS})
   if(OFXGRIP_OPENCL_INCLUDE_DIR)
     target_include_directories(ofxgrip_gpu_opencl SYSTEM PRIVATE ${OFXGRIP_OPENCL_INCLUDE_DIR})
   endif()
@@ -318,6 +319,7 @@ add_library(ofxgrip STATIC
   ofx/archetypes/TransitionEffect.cpp
   ofx/components/ChannelSelect.cpp
   ofx/components/ColorSpaceMenu.cpp
+  ofx/components/FontMenu.cpp
   ofx/components/GeneratorExtent.cpp
   ofx/components/MaskMix.cpp
   ofx/components/Shutter.cpp
@@ -358,6 +360,7 @@ add_library(ofxgrip STATIC
   ofx/features/About.cpp
   ofx/features/Analysis.cpp
   ofx/features/Debug.cpp
+  ofx/features/EffectWindow.cpp
   ofx/features/InstanceTracker.cpp
   ofx/features/Localization.cpp
   ofx/features/Menu.cpp

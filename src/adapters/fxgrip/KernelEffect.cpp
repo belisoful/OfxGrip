@@ -103,6 +103,8 @@ void KernelEffect::onPrepareDispatch(KernelDispatch&, const CompiledKernel&) {}
 
 void KernelEffect::onKernelValues(const KernelProgram&, const RenderSnapshot&, KernelValueMap&) {}
 
+void KernelEffect::onKernelImages(const KernelProgram&, const RenderSnapshot&, KernelImageMap&) {}
+
 KernelValueMap KernelEffect::kernelValues(const KernelProgram& kernel, const RenderSnapshot& snapshot)
 {
 	KernelValueMap values = snapshot.values();
@@ -136,7 +138,11 @@ Error KernelEffect::onRegionOfDefinition(const RegionArgs& args, const RenderSna
 		return Error::none();
 	}
 	const KernelPrograms& programs = kernels_->programs();
-	if (const std::optional<RectD> region = kernelRegionOfDefinition(programs, kernelSourceClips(programs, clips()), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, projectRegion(host()), [&](const KernelProgram& kernel) { return kernelValues(kernel, snapshot); })) {
+	if (const std::optional<RectD> region = kernelRegionOfDefinition(programs, kernelSourceClips(programs, clips()), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, projectRegion(host()), [&](const KernelProgram& kernel) { return kernelValues(kernel, snapshot); }, [&](const KernelProgram& kernel) {
+		    KernelImageMap images;
+		    onKernelImages(kernel, snapshot, images);
+		    return images;
+	    })) {
 		regionOfDefinition = *region;
 		handled = true;
 	}
@@ -165,11 +171,14 @@ Error KernelEffect::dispatchKernel(RenderContext& context, std::string_view name
 		return Error::make(ErrorCode::NotFound, "The effect has no such kernel").with("kernel", std::string(name));
 	}
 	const KernelValueMap computed = values == nullptr ? kernelValues(*kernel, context.snapshot) : KernelValueMap{};
+	KernelImageMap images;
+	onKernelImages(*kernel, context.snapshot, images);
 	return runKernel(context, {.program = *kernel,
 	                           .values = values != nullptr ? *values : computed,
 	                           .cacheKey = services().identity().pluginId + "." + kernel->record.name,
 	                           .log = services().log(),
 	                           .cpuAccelerator = cpuAccelerator_,
+	                           .images = std::move(images),
 	                           .prepare = [this, kernel](KernelDispatch& dispatch) { onPrepareDispatch(dispatch, *kernel); }});
 }
 
@@ -255,6 +264,7 @@ void KernelEffectFactory::onLoad(const HostProfile&, LogService& log)
 	// conversion kernel's build.
 	if (declared.colorManagement) {
 		declared.metalRender = declared.metalRender && kernelsConvertColorOn(GpuApi::Metal, &log);
+		declared.openCLRender = declared.openCLRender && kernelsConvertColorOn(GpuApi::OpenCL, &log);
 		declared.cudaRender = declared.cudaRender && kernelsConvertColorOn(GpuApi::Cuda, &log);
 	}
 	declared.cudaStream = declared.cudaStream && declared.cudaRender;

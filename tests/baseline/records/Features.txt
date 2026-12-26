@@ -176,7 +176,7 @@
   type OfxParamTypeChoice
   OfxParamPropAnimates int:1
   OfxParamPropCanUndo int:1
-  OfxParamPropChoiceOption "Default" "????????????" "Warm" "Stored" "????????????" "Reveal User Presets..." "Save Preset"
+  OfxParamPropChoiceOption "Default" "────" "Warm" "Stored" "────" "Reveal User Presets..." "Save Preset"
   OfxParamPropDefault int:0
   OfxParamPropEnabled int:1
   OfxParamPropEvaluateOnChange int:1

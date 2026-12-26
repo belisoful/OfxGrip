@@ -23,6 +23,9 @@
 	A point's default is `default` in canonical coordinates, or `x` and `y` as fractions of the
 	project.
 
+	- `visibleWhen`, `enabledWhen` → the rules that show and enable the parameter (`Rules.hpp`).
+	- `gradientsamples` → the texels of a gradient's texture, 256 when the record has none.
+
 	A record of the `frames` array names a frame of the source clip at another time, and has these
 	keys and no other:
 
@@ -36,6 +39,8 @@
 	the host. The effect sets it with `setKernelValue`, and it is zero until then. It has a `key` that
 	nothing else has and a `type` that holds numbers, and takes `constant`, `allowContinuousConstant`,
 	and `pixelUnits`. A frame, a placement, or a draw area can name it where it can name a parameter.
+	A value of the type `imageref` is an image the effect draws for the render, and binds to a
+	`Texture2D`.
 
 	A record of the `placements` array shows an image parameter's image at a point and a scale, and
 	has these keys and no other:
@@ -57,6 +62,7 @@
 #include <ofxgrip/core/ColorGamut.hpp>
 #include <ofxgrip/core/Curve.hpp>
 #include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/core/Gradient.hpp>
 #include <ofxgrip/core/ParameterType.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
@@ -133,6 +139,9 @@ struct KernelParameter {
 	std::vector<ChoiceOption> options;      /*!< A menu's. */
 	std::vector<CurveChannel> curves;       /*!< A curve set's. */
 	std::vector<std::string> flags;         /*!< The names of the flags the record turns on, in lower case. */
+	std::string visibleWhen;                /*!< The rule that shows the parameter (`Rules.hpp`). Introduced in OfxGrip 0.5.0. */
+	std::string enabledWhen;                /*!< The rule that enables the parameter. Introduced in OfxGrip 0.5.0. */
+	int gradientSamples{kGradientTextureWidth}; /*!< The texels of a gradient's texture: FxGrip's `gradientsamples`. Introduced in OfxGrip 0.5.0. */
 	std::vector<KernelParameter> children;  /*!< The records nested in a group. */
 	std::string json;                       /*!< The whole record as JSON text, its children included. */
 };
@@ -172,6 +181,9 @@ struct KernelMetadata {
 	std::vector<KernelDrawArea> drawAreas;  /*!< In source order. Introduced in OfxGrip 0.5.0. */
 	std::map<std::string, Value> properties; /*!< Other top-level keys, as scalars or JSON text. */
 	int blockCount{0};
+	/*! The words of the parameter records that OfxGrip does not read, as `<parameter>.<word>`.
+	    Introduced in OfxGrip 0.5.0. */
+	std::vector<std::string> unreadWords;
 
 	/*! Scans every metadata block of a source. No block → an empty result and success. A block
 	    that does not parse → `ErrorCode::Codec`; a record that breaks a rule →

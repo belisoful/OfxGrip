@@ -512,6 +512,49 @@ TEST(PluginClickAction, ASelectorNamingAnActionRunsItInPlaceOfTheDefault)
 	PluginRegistry::instance().clear();
 }
 
+TEST(PluginChangeAction, ASelectorNamingAnActionRunsItOnAChange)
+{
+	enum : ParameterId { kSwitch = 620, kUnbound = 621, kLevel = 622 };
+	EffectManifest m = testManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.changeaction";
+	ParameterSpec toggle = ParameterSpec::boolParam(kSwitch, "switch", "Switch", false);
+	toggle.selector = "manageSwitch";
+	m.parameters.push_back(toggle);
+	ParameterSpec unbound = ParameterSpec::boolParam(kUnbound, "unbound", "Unbound", false);
+	unbound.selector = "manageNothing";
+	m.parameters.push_back(unbound);
+	m.parameters.push_back(ParameterSpec::floatParam(kLevel, "level", "Level", 0, 0, 10));
+
+	PluginRegistry::instance().clear();
+	const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<TestEffect>>(m));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/changeaction.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+	ASSERT_NE(instance, nullptr);
+	Effect* effect = static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData));
+	ASSERT_NE(effect, nullptr);
+	std::vector<std::pair<ParameterId, Time>> ran;
+	effect->setChangeAction("manageSwitch", [&](ParameterId id, Time time) {
+		ran.emplace_back(id, time);
+		// Its own entry goes while it runs.
+		effect->setChangeAction("manageSwitch", {});
+		return effect->ofxServices().parameters().set(kLevel, time, Value(4.0));
+	});
+	EXPECT_EQ(instance->instanceChanged("switch", 3, kOfxChangeTime), kOfxStatOK);
+	EXPECT_EQ(instance->instanceChanged("unbound"), kOfxStatOK);
+	EXPECT_EQ(instance->instanceChanged("level"), kOfxStatOK);
+	EXPECT_TRUE(ran.empty());
+	EXPECT_EQ(instance->instanceChanged("switch", 3, kOfxChangeUserEdited), kOfxStatOK);
+	EXPECT_EQ(instance->instanceChanged("switch", 5, kOfxChangeUserEdited), kOfxStatOK);
+	EXPECT_EQ(ran, (std::vector<std::pair<ParameterId, Time>>{{kSwitch, 3}}));
+	EXPECT_EQ(instance->param("level")->numericValueAt(3), std::vector<double>{4});
+	instance.reset();
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
 TEST(PluginRandom, ARerollButtonMustNameARandomParameter)
 {
 	EffectManifest m = testManifest();
@@ -2598,7 +2641,7 @@ constexpr ParameterId kPathParameter = 42;
 
 std::vector<std::string> testFamilies()
 {
-	return {"Gamma", "Alpha", "Beta", "Caf\xC3\xA9"};
+	return {"Gamma", "Alpha", "Beta", "R&B"};
 }
 
 struct FontAndPathRun {

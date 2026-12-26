@@ -100,3 +100,17 @@ TEST(StringTable, FindsTheBundleTableByLanguage)
 	unsetTestEnv("OFXGRIP_LANGUAGE");
 	unsetTestEnv("LC_ALL");
 }
+
+TEST(StringTable, TheSystemsLanguagesComeAfterTheOverride)
+{
+	setSystemLanguagesProvider([] { return std::vector<std::string>{"zh-Hans-CN", "fr-CA", "zh"}; });
+	setTestEnv("OFXGRIP_LANGUAGE", "de");
+	setTestEnv("LC_ALL", "sv_SE.UTF-8");
+	const std::vector<std::string> languages = preferredLanguages();
+	unsetTestEnv("OFXGRIP_LANGUAGE");
+	unsetTestEnv("LC_ALL");
+	setSystemLanguagesProvider(nullptr);
+	ASSERT_GE(languages.size(), 7u);
+	EXPECT_EQ((std::vector<std::string>(languages.begin(), languages.begin() + 7)), (std::vector<std::string>{"de", "zh-Hans-CN", "zh-Hans", "zh", "fr-CA", "fr", "sv"}));
+	EXPECT_EQ(std::count(languages.begin(), languages.end(), "zh"), 1);
+}

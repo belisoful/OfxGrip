@@ -39,6 +39,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/InteractionField
   core/JsonValue
   core/KernelCatalog
+  core/InstanceWindow
   core/KernelLayout
   core/KernelMetadata
   core/KernelGeometry

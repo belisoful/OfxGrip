@@ -10,6 +10,8 @@
 
 	- The bake is saved with the instance under `ofxgrip.physicsBake`. It is read when the instance is
 	  created, and written before the host saves or copies the instance and at a flush, when it changed.
+	- A render cannot write the state. After a render that added steps, the feature asks the host for
+	  the sync that saves them.
 	- Large steps spill to the plug-in's cache folder under `physics`.
 	- A changed simulation signature clears the steps (`SimulationStore::invalidateIfSignatureChanged`).
 */
@@ -37,6 +39,7 @@ public:
 	Error created(ImageEffect& effect) override;
 	Error flush(ImageEffect& effect) override;
 	Error syncPrivateData(ImageEffect& effect) override { return flush(effect); }
+	Error rendered(ImageEffect& effect, RenderFrame& frame) override;
 
 	/*! The store a physics engine memoizes steps into. */
 	SimulationStore& store() noexcept { return store_; }
@@ -50,6 +53,8 @@ private:
 	FrameDataSimulationStore store_;
 	bool loadedFromDocument_{false};
 	bool dirtyOverride_{false};
+	/*! From the request for a sync until the next flush. Guarded by the store's lock. */
+	bool syncRequested_{false};
 };
 
 OFXGRIP_NAMESPACE_END

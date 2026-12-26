@@ -2,11 +2,13 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/archetypes/KernelProgram.hpp>
 
+#include <ofxgrip/ofx/components/FontMenu.hpp>
 #include <ofxgrip/core/Curve.hpp>
 #include <ofxgrip/core/Gradient.hpp>
 #include <ofxgrip/core/KernelGeometry.hpp>
 #include <ofxgrip/ofx/api/Names.hpp>
 #include <ofxgrip/ofx/effect/FrameworkParams.hpp>
+#include <ofxgrip/ofx/features/Visibility.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -102,6 +104,9 @@ void KernelPrograms::logFailures(LogService& log) const
 				log.error("Kernel " + program.record.name + " on " + std::string(toString(api)) + ": " + build.error.describe());
 			}
 		}
+		for (const std::string& word : program.metadata.unreadWords) {
+			log.warning("Kernel " + program.record.name + ": OfxGrip does not read " + word);
+		}
 	}
 }
 
@@ -162,6 +167,7 @@ std::optional<ParamType> paramTypeOf(ParameterType type) noexcept
 	case ParameterType::Curves:
 	case ParameterType::PathID:
 	case ParameterType::Custom: return ParamType::Custom;
+	case ParameterType::PushButton: return ParamType::PushButton;
 	case ParameterType::Group:
 	case ParameterType::Section: return ParamType::Group;
 	default: return std::nullopt;
@@ -207,12 +213,21 @@ void declareRecords(ContextDescriptor& context, const std::vector<KernelParamete
 			context.addClip(record.key).label(record.label).optional();
 			continue;
 		}
+		const auto has = [&](std::string_view flag) { return std::find(record.flags.begin(), record.flags.end(), flag) != record.flags.end(); };
+		if (record.type == ParameterType::FontMenu) {
+			context.add<FontMenu>(FontMenuOptions{.parameter = record.key, .label = record.label, .family = record.defaultValue.is<std::string>() ? record.defaultValue.as<std::string>() : std::string(), .parent = {ParamHandle{parent}}, .id = record.id});
+			std::deque<ParamDeclaration>& declarations = FrameworkParams::declarations(context.params());
+			const auto menu = std::find_if(declarations.begin(), declarations.end(), [&](const ParamDeclaration& each) { return each.name == record.key; });
+			menu->hint = record.hint;
+			menu->secret = has("hidden");
+			menu->enabled = !has("disabled");
+			continue;
+		}
 		const std::optional<ParamType> type = paramTypeOf(record.type);
 		if (!type) {
 			context.params().fail(Error::make(ErrorCode::InvalidParameter, "A kernel's parameter has a type a native effect lacks").with("parameter", record.key).with("type", std::string(toString(record.type))));
 			return;
 		}
-		const auto has = [&](std::string_view flag) { return std::find(record.flags.begin(), record.flags.end(), flag) != record.flags.end(); };
 		ParamDeclaration& declaration = FrameworkParams::declare(context.params(), record.key, *type, record.id);
 		declaration.label = record.label;
 		declaration.hint = record.hint;
@@ -249,16 +264,16 @@ void declareRecords(ContextDescriptor& context, const std::vector<KernelParamete
 KernelImage lookupImage(const KernelProgram& program, const KernelBinding& binding, const KernelValueMap& values)
 {
 	const auto found = values.find(binding.id);
+	const KernelParameter* record = program.metadata.parameter(binding.id);
 	const std::string text = found != values.end() && found->second.is<std::string>() ? found->second.as<std::string>() : std::string();
 	std::shared_ptr<ImageBuffer> pixels;
 	if (binding.type == ParameterType::Gradient) {
 		GradientData gradient;
 		static_cast<void>(GradientData::fromText(text, gradient));
-		pixels = std::make_shared<ImageBuffer>(gradientImage(gradient));
+		pixels = std::make_shared<ImageBuffer>(gradientImage(gradient, record != nullptr ? record->gradientSamples : kGradientTextureWidth));
 	} else {
 		CurveSet curves;
 		static_cast<void>(CurveSet::fromText(text, curves));
-		const KernelParameter* record = program.metadata.parameter(binding.id);
 		pixels = std::make_shared<ImageBuffer>(curveSetImage(curves, record != nullptr ? std::span<const CurveChannel>(record->curves) : std::span<const CurveChannel>()));
 	}
 	KernelImage image;
@@ -270,7 +285,7 @@ KernelImage lookupImage(const KernelProgram& program, const KernelBinding& bindi
 }
 
 /*! Where the destination shows a placed image, from destination pixels to the image's. */
-Transform2D placedPixels(const RenderFrame& frame, const Transform2D& placement, const ImageDesc& image, const ImageDesc& destination)
+Transform2D placedPixels(const RenderFrame& frame, const Transform2D& placement, const ImageDesc& image, Point2D imageScale, const ImageDesc& destination)
 {
 	const Point2D scale = frame.args.renderScale;
 	const std::optional<Transform2D> back = placement.inverse();
@@ -280,15 +295,15 @@ Transform2D placedPixels(const RenderFrame& frame, const Transform2D& placement,
 		return Transform2D{{0, 0, static_cast<double>(b.x1 - b.width()), 0, 0, static_cast<double>(b.y1 - b.height()), 0, 0, 1}};
 	}
 	const Transform2D canonical = Transform2D::scaling({destination.pixelAspect / scale.x, 1.0 / scale.y});
-	return Transform2D::scaling({scale.x / image.pixelAspect, scale.y}) * *back * canonical;
+	return Transform2D::scaling({imageScale.x / image.pixelAspect, imageScale.y}) * *back * canonical;
 }
 
-/*! The canonical region of an image the host rendered. */
-RectD imageRegion(const RenderFrame& frame, const ImageDesc& image)
+/*! The canonical region of an image. */
+RectD imageRegion(const ImageDesc& image, Point2D scale)
 {
 	const RectI& r = image.regionOfDefinition.empty() ? image.bounds : image.regionOfDefinition;
-	const double x = image.pixelAspect / frame.args.renderScale.x;
-	const double y = 1.0 / frame.args.renderScale.y;
+	const double x = image.pixelAspect / scale.x;
+	const double y = 1.0 / scale.y;
 	return {r.x1 * x, r.y1 * y, r.x2 * x, r.y2 * y};
 }
 
@@ -323,14 +338,17 @@ Error runBuild(RenderFrame& frame, const KernelRun& run, const KernelProgram::Bu
 		}
 		return image;
 	};
+	const auto place = [&](ParameterId id, const KernelImage& image, Point2D scale) {
+		if (const KernelPlacement* placement = metadata.placementOf(id); placement != nullptr && image.connected) {
+			const ImageDesc& desc = image.desc();
+			dispatch.placements[id] = placedPixels(frame, kernelPlacementTransform(*placement, run.values, imageRegion(desc, scale)), desc, scale, destination);
+		}
+	};
 	for (const InputImage& input : frame.inputs) {
 		const KernelBinding* binding = metadata.bindingForKey(input.clip);
 		if (binding != nullptr && binding->type == ParameterType::ImageRef) {
 			const KernelImage& image = dispatch.keyedImages[binding->id] = imageOf(input);
-			if (const KernelPlacement* placement = metadata.placementOf(binding->id); placement != nullptr && image.connected) {
-				const ImageDesc& desc = image.desc();
-				dispatch.placements[binding->id] = placedPixels(frame, kernelPlacementTransform(*placement, run.values, imageRegion(frame, desc)), desc, destination);
-			}
+			place(binding->id, image, frame.args.renderScale);
 		} else if (run.sources.empty()) {
 			dispatch.sources.push_back(imageOf(input));
 		}
@@ -352,6 +370,14 @@ Error runBuild(RenderFrame& frame, const KernelRun& run, const KernelProgram::Bu
 			dispatch.keyedImages[binding.id] = lookupImage(run.program, binding, run.values);
 		}
 	}
+	for (const auto& [id, pixels] : run.images) {
+		KernelImage& image = dispatch.keyedImages[id];
+		image.connected = true;
+		image.cpu = pixels->view();
+		image.owner = pixels;
+		image.colorManaged = false;
+		place(id, image, pixels->desc().renderScale);
+	}
 	dispatch.threading = &frame.threading();
 	dispatch.abort = [&frame]() { return frame.abortRequested(); };
 	if (const std::optional<ColorSpace> host = frame.snapshot.colorSpace()) {
@@ -365,15 +391,57 @@ Error runBuild(RenderFrame& frame, const KernelRun& run, const KernelProgram::Bu
 	return KernelEngine::shared().run(dispatch);
 }
 
+void collectRules(const std::vector<KernelParameter>& records, std::vector<VisibilityRule>& out)
+{
+	for (const KernelParameter& record : records) {
+		if (!record.visibleWhen.empty() || !record.enabledWhen.empty()) {
+			out.push_back({record.key, record.visibleWhen, record.enabledWhen});
+		}
+		collectRules(record.children, out);
+	}
+}
+
 }  // namespace
+
+bool setKernelImage(KernelImageMap& images, const KernelMetadata& metadata, std::string_view key, const ImageBuffer& image)
+{
+	const KernelBinding* binding = metadata.bindingForKey(key);
+	if (binding == nullptr || !binding->computed || binding->type != ParameterType::ImageRef) {
+		return false;
+	}
+	ImageDesc desc = image.desc();
+	desc.components = Components::RGBA;
+	desc.depth = BitDepth::Float;
+	auto pixels = std::make_shared<ImageBuffer>(desc);
+	const ImageView from = image.view();
+	const ImageView to = pixels->view();
+	const std::size_t components = componentCount(image.desc().components);
+	const bool alphaOnly = image.desc().components == Components::Alpha;
+	for (int y = desc.bounds.y1; y < desc.bounds.y2; ++y) {
+		for (int x = desc.bounds.x1; x < desc.bounds.x2; ++x) {
+			const std::uint8_t* pixel = from.pixel(x, y);
+			for (std::size_t c = 0; c < 4; ++c) {
+				const float value = alphaOnly ? (c == 3 ? readComponent(pixel, image.desc().depth, 0) : 0.0f) : c < components ? readComponent(pixel, image.desc().depth, c) : 1.0f;
+				writeComponent(to.pixel(x, y), BitDepth::Float, c, value);
+			}
+		}
+	}
+	images[binding->id] = std::move(pixels);
+	return true;
+}
 
 void declareKernels(ContextDescriptor& context, const KernelPrograms& kernels)
 {
+	std::vector<VisibilityRule> rules;
 	for (const KernelProgram& program : kernels.programs()) {
 		declareRecords(context, program.metadata.parameters, {});
+		collectRules(program.metadata.parameters, rules);
 		if (!program.metadata.frames.empty()) {
 			context.clip(kClipSource).temporalAccess();
 		}
+	}
+	if (!rules.empty()) {
+		context.add<Visibility>(rules);
 	}
 }
 
@@ -423,7 +491,7 @@ RectD projectRegion(HostInstance& host)
 	return {offset.x, offset.y, offset.x + size.x, offset.y + size.y};
 }
 
-std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, const std::vector<std::string>& sources, const ClipRegion& regionOf, const RectD& project, const KernelValuesOf& valuesOf)
+std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, const std::vector<std::string>& sources, const ClipRegion& regionOf, const RectD& project, const KernelValuesOf& valuesOf, const KernelImagesOf& imagesOf)
 {
 	bool declared = false;
 	RectD region;
@@ -434,9 +502,17 @@ std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, con
 		}
 		declared = true;
 		const KernelValueMap values = valuesOf(program);
+		const KernelImageMap images = imagesOf ? imagesOf(program) : KernelImageMap{};
 		region = region.unite(kernelDrawBounds(metadata, values));
 		for (const KernelPlacement& placement : metadata.placements) {
-			if (const std::optional<RectD> image = regionOf(metadata.bindingForId(placement.image)->key)) {
+			const KernelBinding& binding = *metadata.bindingForId(placement.image);
+			std::optional<RectD> image;
+			if (!binding.computed) {
+				image = regionOf(binding.key);
+			} else if (const auto made = images.find(binding.id); made != images.end()) {
+				image = imageRegion(made->second->desc(), made->second->desc().renderScale);
+			}
+			if (image) {
 				region = region.unite(kernelPlacementTransform(placement, values, *image).bounds(*image).value_or(RectD{}));
 			}
 		}
@@ -464,6 +540,9 @@ std::optional<ClipRegions> kernelRegionsOfInterest(const KernelPrograms& kernels
 		}
 		const KernelValueMap values = valuesOf(program);
 		for (const KernelPlacement& placement : program.metadata.placements) {
+			if (program.metadata.bindingForId(placement.image)->computed) {
+				continue;
+			}
 			const std::string& clip = program.metadata.bindingForId(placement.image)->key;
 			const std::optional<RectD> image = regionOf(clip);
 			const std::optional<Transform2D> back = image ? kernelPlacementTransform(placement, values, *image).inverse() : std::nullopt;

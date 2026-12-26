@@ -172,6 +172,13 @@ public:
 	void setClickAction(std::string name, ClickAction action);
 	/*! The click action registered under a name, or null. Introduced in OfxGrip 0.5.0. */
 	const ClickAction* clickAction(std::string_view name) const;
+	/*! A change action: the work a parameter runs on a change of its value when its
+	    `ParameterSpec::selector` names it. */
+	using ChangeAction = std::function<Error(ParameterId id, Time time)>;
+	/*! Names a change action (FxGrip's `manage` selector). It runs after `onInstanceChanged`, for a
+	    change the user or the effect made, and not when the playhead moves. An action that writes
+	    its own parameter runs again. An empty action removes the name. Introduced in OfxGrip 0.5.0. */
+	void setChangeAction(std::string name, ChangeAction action);
 	/*! The stored analysis record at or before a time, or none. */
 	std::optional<Bytes> analysisRecordAt(Time time) const;
 	/*! The string table the instance localizes with, when the manifest sets `internationalize`
@@ -291,6 +298,7 @@ private:
 	ChannelRelayExtension* channelRelay_{nullptr};
 	TelemetryExtension* telemetry_{nullptr};
 	std::map<std::string, ClickAction, std::less<>> clickActions_;
+	std::map<std::string, ChangeAction, std::less<>> changeActions_;
 	EffectManifest emptyManifest_;
 };
 

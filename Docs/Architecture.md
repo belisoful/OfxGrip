@@ -37,8 +37,9 @@ Date: 2026-10-15. Phase 3.
  ofxgrip: the native layer (include/ofxgrip/ofx)
    archetypes/  a base class per kind of effect: FilterEffect, GeneratorEffect, TransitionEffect,
                 RetimerEffect, TransformEffect, MultiPlaneEffect, KernelImageEffect,
-                InferenceImageEffect, InferenceImageGenerator, InferenceSequenceEffect,
-                SpaceImageEffect; and what the last five share with the adapter: KernelPrograms,
+                KernelImageGenerator, KernelTransitionEffect, InferenceImageEffect,
+                InferenceImageGenerator, InferenceSequenceEffect,
+                SpaceImageEffect; and what the last seven share with the adapter: KernelPrograms,
                 InferencePass, InferenceClip, SpaceStage
    features/    licensing, scene capture, physics bake, analysis, versioning, visibility,
                 localization, About, Debug, instance tracking, as components
@@ -55,7 +56,7 @@ Date: 2026-10-15. Phase 3.
      InstanceActions (private)  the actions of an instance over its components and hooks
    components/  Component, a part of an effect with its own parameters and hooks; the blocks an
                 author adds: MaskMix, Unpremultiply, ChannelSelect, ColorSpaceMenu,
-                GeneratorExtent, TransformParameters, Shutter
+                FontMenu, GeneratorExtent, TransformParameters, Shutter
    interact/    OverlayInteract over the draw suite or OpenGL; GlFunctions, the OpenGL calls of the
                 fallback as a table, opened at run time on Linux; PointerButtons
    host/        HostProfile + Quirks (registry table), the host probe
@@ -74,6 +75,8 @@ Date: 2026-10-15. Phase 3.
    MetalKernelBackend  the engine's Metal path: function constants, textures, samplers
    OpenCLBackend  a context per cl_command_queue: program cache, buffers, blocking fills;
                  the OpenCL library is opened at run time
+   OpenCLKernelBackend  the engine's OpenCL path: hand-written OpenCL C under a header made
+                 from the kernel's layout
    VulkanBackend  OfxGrip's own compute device behind a loader opened at run time: SPIR-V
                  pipelines, float RGBA uploads, one job per dispatch
    VulkanKernelBackend  the engine's accelerator for CPU frames
@@ -243,6 +246,19 @@ differently, as the majors of a manifest do.
   migrates only a restored instance, because the framework stores state of its own (Q-RESOLVE-041,
   Q-RESOLVE-005) before the feature runs.
 
+- A list that depends on the machine, such as the fonts, can change between the description and an
+  instance. `ContextDescriptor::described` gives a declaration what the host was told, and the
+  `FontMenu` block repeats it.
+- `KernelImageGenerator` adds size controls. An effect that finds its extent another way overrides
+  `userPicksExtent`.
+- An instance's window is an `InstanceWindow`. The `EffectWindow` feature puts it in a native effect, and
+  `WindowExtension` in a manifest-based one.
+- `TimeService::movePlayhead` moves the host's playhead. A host that refuses gives `Unsupported`.
+- `cameraRays` gives the ray of each pixel of a scene's camera, for a kernel that draws geometry of its
+  own. The scene kernel draws the source's plane and particles only.
+- A label keeps its letters outside ASCII. Bytes that are not UTF-8 become `?` on a host whose cache
+  breaks on them.
+
 ## State tiers (D-002)
 
 | Tier | Where |
@@ -298,6 +314,9 @@ FxPlug's parameter types without an OpenFX counterpart lower to standard types:
 | `RegressionExtension` | The development-time manifest checks (`regression`). | load |
 
 The author's extensions load after these, so they observe a current parameter model.
+
+A parameter's `selector` names an action. A button runs the one `Effect::setClickAction` has under the
+name, and another parameter runs the one `Effect::setChangeAction` has when its value changes.
 
 A `ParameterExtension` is an author's extension that owns one parameter, as FxGrip's
 `FxGripParameterExtension` does. Its `declaration()` is the parameter tagged
@@ -401,9 +420,15 @@ aligned), sets the function constants, and commits without waiting. OpenFX frame
 so the tile carries `kGripTileRowsAscend` and `gripImagePixel` reads rows ascending.
 
 A record of the `values` array is a number the effect computes, such as a color derived from a custom
-parameter. The host gets no parameter for it. The effect sets it in `KernelImageEffect::computeValues`,
+parameter. The host gets no parameter for it. The effect sets it in `computeValues`,
 or in `KernelEffect::onKernelValues` with a manifest, and the render, the regions, and the frames read
-the same values. A value the effect does not set is zero.
+the same values. A value the effect does not set is zero. A value of the type `imageref` is an image the
+effect draws on the CPU, such as text. The effect sets it in `computeImages`, or in
+`KernelEffect::onKernelImages`.
+
+A native effect has the parts of the metadata a manifest-based one has: the rules `visibleWhen` and
+`enabledWhen`, buttons, and `gradientsamples`. `ParamSet::handle` names a kernel's parameter. The log
+names each word of a parameter record that OfxGrip does not read.
 
 The metadata also states where a kernel's images and drawing go. All of it is in canonical
 coordinates, so a proxy render needs no case of its own:
@@ -444,13 +469,29 @@ it returns. A module whose SPIR-V version or capabilities the device lacks is re
 capability named. The texel conversions are the CPU backend's, so one SPIR-V build serves every
 depth and layout.
 
-- A `KernelImageEffect` opts in by overriding `cpuAccelerator`, and a `KernelEffectFactory` with
+- A native kernel effect opts in by overriding `cpuAccelerator`, and a `KernelEffectFactory` with
   `setCpuAccelerator(GpuApi::Vulkan)`. The default is the CPU backend.
 - `OFXGRIP_KERNEL_ACCELERATOR` (`vulkan` or `none`), read at the load action, overrides the
   setting. The load action logs the accelerator and opens its device.
 - No device, no SPIR-V build, or a failed accelerated dispatch → the CPU build renders the frame
   and the log says why.
 - macOS reaches Metal through MoltenVK. A machine with no GPU runs Mesa's software driver.
+
+## OpenCL kernels
+
+`slangc` emits no OpenCL C. An author who wants OpenCL frames writes `<kernel>.cl` beside the
+`.slang`, and `ofxgrip_add_kernels` embeds it. The metadata, the parameters, and the bindings stay the
+Slang kernel's. `OpenCLKernelBackend` compiles the source under a header it makes from the C++
+target's layout. The header declares the uniforms as `grip.values`, the textures by their names, each
+specialization constant as a macro, and the functions of the `GripKernel` module.
+`include/ofxgrip/gpu/OpenCLKernelBackend.hpp` lists them.
+
+- Every kernel of an effect has a `.cl` → the effect declares OpenCL to the host.
+- A kernel has none → the host hands the effect other frames.
+- The backend reads and writes the host's buffers in place, in every depth and for RGB frames too. On
+  the Fusion page it copies a source first (Q-RESOLVE-031).
+- Sampling follows the CPU backend, so both read the same texels.
+- The conversion kernel has a `.cl`, so a color-managed effect keeps its OpenCL frames.
 
 ## CUDA (phase 4)
 
@@ -550,6 +591,11 @@ subclass implements with its own decoder. The path of the clip is saved with the
 calls nothing of the host, so a path enters the saved state at the first action after the run.
 
 ## Platforms (phase 4)
+
+- **Resources.** `ofxgrip_add_plugin(... RESOURCES <folder>)` copies a folder into `Contents/Resources`
+  before the bundle is signed.
+- **Language.** String tables follow the user's system languages on macOS and Windows, then `LC_ALL`,
+  `LC_MESSAGES`, and `LANG`. `OFXGRIP_LANGUAGE` comes first.
 
 - **macOS.** One universal binary in `Contents/MacOS`, signed with its resources.
 - **Linux.** `Contents/Linux-x86-64` or `Contents/Linux-aarch64`. A version script exports the

@@ -129,6 +129,12 @@ std::uint64_t pixelFingerprint(const ImageView& image) noexcept;
       bounds. */
 void compositeOver(const ImageView& overlay, float opacity, const ImageView& destination, const RectI& window = {});
 
+/*! The mean of an image's stored values over `window`, the whole image when it is empty: FxGrip's
+    `averageColorOfImageTile:`. The color of a premultiplied image stays premultiplied. An RGB image
+    counts as opaque, and an Alpha image as black. An image without pixels in the window gives zeros.
+    Introduced in OfxGrip 0.5.0. */
+RGBA averageColor(const ImageView& image, const RectI& window = {});
+
 /*! Splits a window into horizontal bands and runs `work` on each through the threading
     callback, polling `abort` between bands. Returns `Cancelled` when aborted. */
 Error processBands(const RectI& window,

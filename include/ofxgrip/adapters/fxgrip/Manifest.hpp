@@ -91,7 +91,7 @@ struct ParameterSpec {
 	/*! Target presets keyed by the option key of a choice, or `"true"` and `"false"` for a
 	    toggle. Applied by the meta extension on a user change (phase 1). */
 	std::map<std::string, TargetPreset> targetPresets;
-	std::string selector;                  /*!< The click action name of a push button. */
+	std::string selector;                  /*!< The name of a button's click action, or of another parameter's change action. */
 	/*! An RGB parameter's alpha source: a Float or Percent parameter, read at the same time into the
 	    render snapshot's RGBA value. FxGrip's `FxGripRGBParameter.alphaParameter`. Introduced in
 	    OfxGrip 0.5.0. */

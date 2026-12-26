@@ -22,11 +22,14 @@ void TransitionEffect::describe(EffectDescriptor& effect)
 {
 	registerKernelBackends();
 	effect.contexts = {EffectKind::Transition};
+	prepare(effect);
 	configure(effect);
+	conclude(effect);
 }
 
 void TransitionEffect::describeInContext(ContextDescriptor& context)
 {
+	prepareContext(context);
 	declare(context);
 }
 

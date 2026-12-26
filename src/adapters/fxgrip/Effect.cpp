@@ -101,6 +101,15 @@ void Effect::setClickAction(std::string name, ClickAction action)
 		clickActions_.erase(name);
 	}
 }
+void Effect::setChangeAction(std::string name, ChangeAction action)
+{
+	if (action) {
+		changeActions_.insert_or_assign(std::move(name), std::move(action));
+	} else {
+		changeActions_.erase(name);
+	}
+}
+
 const Effect::ClickAction* Effect::clickAction(std::string_view name) const
 {
 	const auto found = clickActions_.find(name);
@@ -385,10 +394,19 @@ Error Effect::changed(const InstanceChangedArgs& change)
 		return e;
 	}
 	const ParameterSpec* spec = change.isClip ? nullptr : services_->parameters().spec(event.parameter);
-	if (spec == nullptr || (spec->type != ParameterType::PushButton && spec->type != ParameterType::Analyzer && spec->type != ParameterType::Help)) {
+	if (spec == nullptr) {
 		return Error::none();
 	}
-	return clicked(*spec, change);
+	if (spec->type == ParameterType::PushButton || spec->type == ParameterType::Analyzer || spec->type == ParameterType::Help) {
+		return clicked(*spec, change);
+	}
+	const auto action = changeActions_.find(spec->selector);
+	if (action == changeActions_.end() || change.reason == ChangeReason::TimeChanged) {
+		return Error::none();
+	}
+	// The action can replace its own entry.
+	const ChangeAction run = action->second;
+	return run(spec->id, change.time);
 }
 
 Error Effect::clicked(const ParameterSpec& spec, const InstanceChangedArgs& change)

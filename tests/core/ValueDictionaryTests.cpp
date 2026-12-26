@@ -307,3 +307,15 @@ TEST(ValueDictionary, AShortHistogramArrayReadsAsFxGripsDoes)
 	EXPECT_FALSE(locked.setHistogram(HistogramChannel::Red, ChannelLevels{}));
 	EXPECT_EQ(locked.find(kDictionaryHistogramKey), nullptr);
 }
+
+TEST(ValueDictionary, TextRoundTripsAndEmptyTextIsEmpty)
+{
+	ValueDictionary dictionary;
+	dictionary.set("Hue", Value(0.25));
+	ValueDictionary read;
+	ASSERT_TRUE(ValueDictionary::fromText(dictionary.toText(), read).ok());
+	EXPECT_EQ(read.numberAt("Hue"), 0.25);
+	EXPECT_TRUE(ValueDictionary::fromText("", read).ok());
+	EXPECT_TRUE(read.empty());
+	EXPECT_EQ(ValueDictionary::fromText("?", read).code(), ErrorCode::Codec);
+}

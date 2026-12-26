@@ -173,14 +173,14 @@ Error prepareSceneRaster(const SceneSnapshot& scene, const ImageDesc* source, st
 		const RectI sourceExtent = extentOf(*source);
 		const double sourceAspect = source->pixelAspect > 0 ? source->pixelAspect : 1.0;
 		const Float4x4 toLayer = scene.layerTransform.inverse();
-		const Float3 eye = camera.cameraToWorld.translationPart();
+		const CameraRays rays = cameraRays(camera, aspect).value_or(CameraRays{});
 		out.drawsLayer = !sourceExtent.empty();
 		out.sourceExtent = sourceExtent;
 		out.layerWidth = static_cast<float>(sourceExtent.width() * sourceAspect / std::max(1, sourceExtent.height()));
-		out.eyeInLayer = toLayer.transformPoint(eye);
-		out.rayPerX = turnDirection(toLayer, turnDirection(camera.cameraToWorld, {1.0f / p00, 0, 0}));
-		out.rayPerY = turnDirection(toLayer, turnDirection(camera.cameraToWorld, {0, 1.0f / p11, 0}));
-		out.rayBase = turnDirection(toLayer, turnDirection(camera.cameraToWorld, {0, 0, -1.0f}));
+		out.eyeInLayer = toLayer.transformPoint(rays.eye);
+		out.rayPerX = turnDirection(toLayer, rays.perX);
+		out.rayPerY = turnDirection(toLayer, rays.perY);
+		out.rayBase = turnDirection(toLayer, rays.base);
 	}
 
 	const Float4x4 view = camera.worldToCamera();

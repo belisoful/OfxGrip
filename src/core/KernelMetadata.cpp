@@ -2,12 +2,15 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/KernelMetadata.hpp>
 
+#include <ofxgrip/core/Rules.hpp>
+
 #include "JsonValue.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <initializer_list>
+#include <iterator>
 #include <limits>
 #include <utility>
 
@@ -16,6 +19,8 @@ OFXGRIP_NAMESPACE_BEGIN
 namespace {
 
 using Json = nlohmann::json;
+
+constexpr int kMaximumGradientSamples = 8192;
 
 bool identifierStart(char c)
 {
@@ -152,7 +157,48 @@ Error readControl(const Json& j, const std::string& path, KernelParameter& out)
 			out.curves.push_back(std::move(channel));
 		}
 	}
+	for (const auto& [name, rule] : {std::pair{"visibleWhen", &out.visibleWhen}, std::pair{"enabledWhen", &out.enabledWhen}}) {
+		if (!j.contains(name)) {
+			continue;
+		}
+		if (!j[name].is_string()) {
+			return json::fail(path + "." + name, "expected a rule");
+		}
+		*rule = j[name].get<std::string>();
+		Rule parsed;
+		if (Error e = Rule::parse(*rule, parsed)) {
+			return json::fail(path + "." + name, e.developerMessage());
+		}
+	}
+	if (j.contains("gradientsamples")) {
+		const Json& samples = j["gradientsamples"];
+		if (!samples.is_number_integer() || samples.get<std::int64_t>() < 2 || samples.get<std::int64_t>() > kMaximumGradientSamples) {
+			return json::fail(path + ".gradientsamples", "expected an integer from 2 through " + std::to_string(kMaximumGradientSamples));
+		}
+		out.gradientSamples = samples.get<int>();
+	}
 	return j.contains("flags") ? readFlags(j["flags"], path + ".flags", out.flags) : Error::none();
+}
+
+/*! The words a parameter record can have, here or in a manifest (`ManifestJson.hpp`). A gradient's
+    texture is always 32-bit float, which holds the values of every FxGrip `gradientdepth`. */
+constexpr std::string_view kRecordWords[] = {
+	"allowContinuousConstant", "alpha", "alphaParameter", "constant", "curves", "default", "delta", "description", "digits", "displayRange", "enabledWhen", "flags",
+	"gradientdepth", "gradientdepthtype", "gradientsamples", "hint", "hosts", "id", "increment", "items", "key", "label", "maximum", "meta", "minimum", "name", "options",
+	"parameters", "parent", "parentid", "pixelUnits", "range", "resetvalue", "selector", "slidermax", "slidermin", "tags", "targetPresets", "type", "visibleWhen", "x", "y",
+};
+
+void collectUnreadWords(const std::vector<KernelParameter>& records, std::vector<std::string>& out)
+{
+	for (const KernelParameter& record : records) {
+		const Json words = Json::parse(record.json);
+		for (const auto& [word, value] : words.items()) {
+			if (std::find(std::begin(kRecordWords), std::end(kRecordWords), word) == std::end(kRecordWords)) {
+				out.push_back(record.key + "." + word);
+			}
+		}
+		collectUnreadWords(record.children, out);
+	}
 }
 
 Error readRecord(const Json& j, const std::string& path, KernelParameter& out)
@@ -337,8 +383,8 @@ Error readValues(const std::vector<Json>& records, KernelMetadata& metadata)
 		if (metadata.bindingForKey(value.key) != nullptr) {
 			return Error::make(ErrorCode::InvalidParameter, "A kernel value repeats a key").with("key", value.key);
 		}
-		if (!holdsNumbers(value.type)) {
-			return Error::make(ErrorCode::InvalidParameter, "A kernel value needs a type that holds numbers").with("key", value.key);
+		if (!holdsNumbers(value.type) && value.type != ParameterType::ImageRef) {
+			return Error::make(ErrorCode::InvalidParameter, "A kernel value needs a type that holds numbers, or `imageref`").with("key", value.key);
 		}
 		if (Error e = checkConstant(value)) {
 			return e;
@@ -716,6 +762,7 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 		++result.blockCount;
 	}
 	deriveKeys(result.parameters);
+	collectUnreadWords(result.parameters, result.unreadWords);
 	if (Error e = collectBindings(result.parameters, result.bindings)) {
 		return e;
 	}

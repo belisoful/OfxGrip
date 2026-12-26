@@ -480,8 +480,8 @@ struct HostSuites {
 		if (!image) {
 			return kOfxStatFailed;
 		}
-		const RectI& b = image->desc().bounds;
-		*bounds = {static_cast<double>(b.x1), static_cast<double>(b.y1), static_cast<double>(b.x2), static_cast<double>(b.y2)};
+		const RectD b = toCanonical(image->desc().bounds, image->desc().renderScale, image->desc().pixelAspect);
+		*bounds = {b.x1, b.y1, b.x2, b.y2};
 		return kOfxStatOK;
 	}
 	static OfxStatus getViewName(OfxImageEffectHandle effect, int view, const char** name)
@@ -562,11 +562,8 @@ struct HostSuites {
 		if (!image) {
 			return kOfxStatFailed;
 		}
-		const RectI b = image->desc().bounds;
-		bounds->x1 = b.x1;
-		bounds->y1 = b.y1;
-		bounds->x2 = b.x2;
-		bounds->y2 = b.y2;
+		const RectD b = toCanonical(image->desc().bounds, image->desc().renderScale, image->desc().pixelAspect);
+		*bounds = {b.x1, b.y1, b.x2, b.y2};
 		return kOfxStatOK;
 	}
 	static int abort(OfxImageEffectHandle effect)
@@ -1478,7 +1475,7 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 	p.setString(kOfxPropType, options_.nonConformantInstanceType ? kOfxTypeImageEffect : kOfxTypeImageEffectInstance);
 	p.setString(kOfxImageEffectPropContext, context);
 	if (!options_.noPluginHandleOnInstance) {
-		p.setPointer(kOfxImageEffectPropPluginHandle, plugin_);
+		p.setPointer(kOfxImageEffectPropPluginHandle, descriptor_->handle());
 	}
 	const double width = project.width;
 	const double height = project.height;

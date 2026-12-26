@@ -46,9 +46,18 @@ private:
 	std::map<std::string, std::string> reverse_;
 };
 
-/*! The languages to try, most preferred first: `OFXGRIP_LANGUAGE`, then the language part of
-    `LC_ALL`, `LC_MESSAGES`, or `LANG`, then `en`. Read once at load. */
+/*! The languages to try, most preferred first. Read once at load.
+
+    - `OFXGRIP_LANGUAGE`.
+    - The languages of the user's system settings, on macOS and Windows. A host opened from the desktop
+      has no language in its environment there. `zh-Hans-CN` stands for `zh-Hans-CN`, `zh-Hans`, and
+      `zh`. Introduced in OfxGrip 0.5.0.
+    - The language part of `LC_ALL`, `LC_MESSAGES`, or `LANG`.
+    - `en`. */
 std::vector<std::string> preferredLanguages();
+/*! Replaces the system's languages, for a test. Null restores them. Introduced in OfxGrip 0.5.0. */
+using SystemLanguagesProvider = std::vector<std::string> (*)();
+void setSystemLanguagesProvider(SystemLanguagesProvider provider) noexcept;
 /*! The first table found under a bundle for the languages, then `Base.lproj`, then a bare
     `Localizable.strings` in `Contents/Resources`. None when the bundle has no table. */
 std::optional<StringTable> findStringTable(const std::filesystem::path& bundlePath, const std::vector<std::string>& languages);

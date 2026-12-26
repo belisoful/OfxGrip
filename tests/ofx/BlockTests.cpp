@@ -2,8 +2,10 @@
 // Copyright © 2026 Belisoful
 // The blocks of a native effect, on CPU, Metal, and OpenCL frames of the mini host.
 #include <ofxgrip/core/ColorGamut.hpp>
+#include <ofxgrip/core/FontCatalog.hpp>
 #include <ofxgrip/ofx/components/ChannelSelect.hpp>
 #include <ofxgrip/ofx/components/ColorSpaceMenu.hpp>
+#include <ofxgrip/ofx/components/FontMenu.hpp>
 #include <ofxgrip/ofx/components/MaskMix.hpp>
 #include <ofxgrip/ofx/components/Unpremultiply.hpp>
 #include <ofxgrip/ofx/effect/RenderStage.hpp>
@@ -120,6 +122,50 @@ BlockRig::Script maskMix(MaskMix*& block, MaskMixOptions options = {})
 	script.declare = [&block, options](ContextDescriptor& context) { block = &context.add<MaskMix>(options); };
 	return script;
 }
+
+/*! An effect with a font menu over a list of the test's own. */
+class FontRig {
+public:
+	explicit FontRig(std::vector<std::string> families, HostOptions options = HostOptions::spec())
+	{
+		list() = std::move(families);
+		setFontCatalogProvider([] { return list(); });
+		BlockRig::Script script;
+		script.declare = [this](ContextDescriptor& context) { block = &context.add<FontMenu>(FontMenuOptions{.family = "Beta"}); };
+		script.look = [this](RenderFrame& frame) { rendered = block->family(frame.snapshot); };
+		rig = std::make_unique<BlockRig>(std::move(script), std::move(options));
+	}
+	~FontRig()
+	{
+		rig.reset();
+		setFontCatalogProvider(nullptr);
+	}
+	FontRig(const FontRig&) = delete;
+	FontRig& operator=(const FontRig&) = delete;
+	/*! Opens a project that saved a place in the menu and a family. */
+	void open(int index, const std::string& family)
+	{
+		rig->open([&](minihost::ParamSet& set) {
+			set.find("font")->setNumericValue({static_cast<double>(index)});
+			set.find(fontFamilyParameter("font"))->setStringValue(family);
+		});
+		rig->instance->setInput("Source", flat({0, 0, 0, 1}));
+	}
+	std::string family()
+	{
+		EXPECT_TRUE(rig->render().ok());
+		return rendered;
+	}
+	std::string stored() const { return minihost::stringValue(*rig->instance, fontFamilyParameter("font")); }
+	static std::vector<std::string>& list()
+	{
+		static std::vector<std::string> families;
+		return families;
+	}
+	std::unique_ptr<BlockRig> rig;
+	FontMenu* block{nullptr};
+	std::string rendered;
+};
 
 }  // namespace
 
@@ -489,4 +535,59 @@ TEST(Blocks, AStageThatFailsFailsTheRender)
 	const BlockRig rig(maskMix(block));
 	rig.instance->setParam("mix", {0.5});
 	EXPECT_NE(rig.instance->renderInOpenGL({}), kOfxStatOK);
+}
+
+// ---- FontMenu --------------------------------------------------------------------------------
+
+TEST(FontMenuBlock, ARenderReadsTheFamilyAndTheProjectKeepsItsName)
+{
+	FontRig font({"Gamma", "Alpha", "Beta", "R&B"});
+	// The label sanitizer would change the last name.
+	EXPECT_EQ(font.rig->instance->param("font")->props().getStrings(kOfxParamPropChoiceOption), (std::vector<std::string>{"Alpha", "Beta", "Gamma"}));
+	EXPECT_TRUE(font.rig->secret(fontFamilyParameter("font")));
+	EXPECT_EQ(font.family(), "Beta");
+	EXPECT_EQ(font.stored(), "Beta");
+	EXPECT_EQ(font.rig->edit("font", 2), kOfxStatOK);
+	EXPECT_EQ(font.family(), "Gamma");
+	EXPECT_EQ(font.stored(), "Gamma");
+}
+
+TEST(FontMenuBlock, AProjectFindsItsFamilyInAnotherList)
+{
+	FontRig font({"Alpha", "Beta", "Gamma"});
+	font.open(0, "Gamma");
+	EXPECT_EQ(font.rig->value("font"), 2);
+	EXPECT_EQ(font.family(), "Gamma");
+	font.open(1, "Delta");
+	EXPECT_EQ(font.rig->value("font"), 1) << "the machine lacks the family";
+	EXPECT_EQ(font.stored(), "Delta");
+	font.open(2, "");
+	EXPECT_EQ(font.stored(), "Gamma");
+}
+
+TEST(FontMenuBlock, TheListOfTheHostsDescriptionNamesTheFamilies)
+{
+	FontRig font({"Beta", "Gamma"});
+	FontRig::list() = {"Alpha", "Beta", "Gamma"};
+	font.rig->open();
+	font.rig->instance->setInput("Source", flat({0, 0, 0, 1}));
+	EXPECT_EQ(font.family(), "Beta");
+	EXPECT_EQ(font.rig->edit("font", 1), kOfxStatOK);
+	EXPECT_EQ(font.family(), "Gamma");
+}
+
+TEST(FontMenuBlock, AStringChoiceKeepsTheNameItself)
+{
+	HostOptions options = HostOptions::spec();
+	options.supportsStrChoice = true;
+	FontRig font({"Alpha", "Beta"}, options);
+	EXPECT_EQ(font.rig->instance->param("font")->type(), kOfxParamTypeStrChoice);
+	EXPECT_EQ(font.rig->instance->param(fontFamilyParameter("font")), nullptr);
+	EXPECT_EQ(font.family(), "Beta");
+}
+
+TEST(FontMenuBlock, AMachineWithoutFontsShowsTheDefault)
+{
+	FontRig font({});
+	EXPECT_EQ(font.family(), "Beta");
 }

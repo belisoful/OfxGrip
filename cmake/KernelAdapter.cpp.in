@@ -33,6 +33,7 @@ const unsigned char kSpirv[] = {@OFXGRIP_KERNEL_SPIRV_BYTES@};
 const unsigned char kSpirvLayout[] = {@OFXGRIP_KERNEL_SPIRV_JSON_BYTES@};
 const unsigned char kCudaModule[] = {@OFXGRIP_KERNEL_PTX_BYTES@};
 const unsigned char kCudaLayout[] = {@OFXGRIP_KERNEL_CUDA_JSON_BYTES@};
+const unsigned char kOpenCLSource[] = {@OFXGRIP_KERNEL_OPENCL_BYTES@};
 
 void ofxgripCpuEntry(void* varyingInput, void* entryPointParams, void* globals)
 {
@@ -54,4 +55,5 @@ const ::ofxgrip::EmbeddedKernel ofxgrip_embedded_kernel_@OFXGRIP_KERNEL_NAME@ = 
 	kSpirvLayout, sizeof kSpirvLayout - 1,
 	kCudaModule, sizeof kCudaModule - 1,
 	kCudaLayout, sizeof kCudaLayout - 1,
+	kOpenCLSource, sizeof kOpenCLSource - 1,
 };

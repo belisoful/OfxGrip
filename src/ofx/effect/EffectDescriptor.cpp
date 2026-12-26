@@ -39,6 +39,15 @@ ClipDeclaration& ContextDescriptor::supply(const char* name)
 	return clip;
 }
 
+const ParamDeclaration* ContextDescriptor::described(std::string_view name) const noexcept
+{
+	if (described_ == nullptr) {
+		return nullptr;
+	}
+	const auto found = std::find_if(described_->begin(), described_->end(), [name](const ParamDeclaration& p) { return p.name == name; });
+	return found == described_->end() ? nullptr : &*found;
+}
+
 bool ContextDescriptor::supports(ParamType type) const noexcept
 {
 	return hostParamType(type, host_).has_value();

@@ -143,6 +143,11 @@ public:
 	Bytes encode() const;
 	/*! Reads a dictionary `encode` wrote. Other bytes leave `out` empty and return an error. */
 	static Error decode(std::span<const std::uint8_t> bytes, ValueDictionary& out);
+	/*! Base64 of `encode`, for a custom parameter. Introduced in OfxGrip 0.5.0. */
+	std::string toText() const;
+	/*! Reads base64 of `encode`. Empty text reads as an empty dictionary. Introduced in OfxGrip
+	    0.5.0. */
+	static Error fromText(std::string_view text, ValueDictionary& out);
 
 	bool operator==(const ValueDictionary&) const = default;
 

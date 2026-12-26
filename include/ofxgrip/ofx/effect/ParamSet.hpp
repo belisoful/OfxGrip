@@ -78,6 +78,9 @@ public:
 	const ParamDeclaration* declaration(std::string_view name) const noexcept;
 	/*! Every parameter, in the order it was declared. */
 	std::vector<const ParamDeclaration*> declarations() const;
+	/*! Names a parameter the effect did not declare itself, such as a kernel's. The handle is empty when
+	    no parameter has the name. */
+	ParamHandle handle(std::string_view name) const;
 	/*! Whether the host has the parameter. */
 	bool exists(const ParamHandle& param) const noexcept;
 	/*! The host's handle, or null. */

@@ -155,6 +155,12 @@ const ParamDeclaration* ParamSet::declaration(ParameterId id) const noexcept
 	return entry == nullptr ? nullptr : &entry->declaration;
 }
 
+ParamHandle ParamSet::handle(std::string_view name) const
+{
+	const ParamDeclaration* found = declaration(name);
+	return found != nullptr ? ParamHandle{found->name, found->id} : ParamHandle{};
+}
+
 const ParamDeclaration* ParamSet::declaration(std::string_view name) const noexcept
 {
 	const auto it = byName_.find(name);

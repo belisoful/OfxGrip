@@ -3,9 +3,24 @@
 #include <ofxgrip/core/StringTable.hpp>
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include <utility>
+
+#if defined(__APPLE__)
+#include <CoreFoundation/CoreFoundation.h>
+#elif defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -153,6 +168,60 @@ std::string StringTable::delocalize(std::string_view text) const
 
 // ---- discovery ----------------------------------------------------------------------------------
 
+namespace {
+
+std::atomic<SystemLanguagesProvider>& systemLanguagesOverride() noexcept
+{
+	static std::atomic<SystemLanguagesProvider> provider{nullptr};
+	return provider;
+}
+
+/*! The tags of the user's languages, as `fr-CA`. Empty where the environment alone names them. */
+std::vector<std::string> systemLanguages()
+{
+	std::vector<std::string> tags;
+#if defined(__APPLE__)
+	const CFArrayRef languages = CFLocaleCopyPreferredLanguages();
+	if (languages == nullptr) {
+		return tags;
+	}
+	for (CFIndex i = 0; i < CFArrayGetCount(languages); ++i) {
+		std::array<char, 64> tag{};
+		if (CFStringGetCString(static_cast<CFStringRef>(CFArrayGetValueAtIndex(languages, i)), tag.data(), static_cast<CFIndex>(tag.size()), kCFStringEncodingUTF8)) {
+			tags.emplace_back(tag.data());
+		}
+	}
+	CFRelease(languages);
+#elif defined(_WIN32)
+	ULONG count = 0;
+	ULONG length = 0;
+	if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, nullptr, &length) == 0) {
+		return tags;
+	}
+	std::vector<wchar_t> names(length);
+	if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, names.data(), &length) == 0) {
+		return tags;
+	}
+	// Each name ends in a null, and an empty one ends the list. A tag is ASCII.
+	std::string tag;
+	for (const wchar_t c : names) {
+		if (c != 0) {
+			tag.push_back(static_cast<char>(c));
+		} else if (!tag.empty()) {
+			tags.push_back(std::exchange(tag, {}));
+		}
+	}
+#endif
+	return tags;
+}
+
+}  // namespace
+
+void setSystemLanguagesProvider(SystemLanguagesProvider provider) noexcept
+{
+	systemLanguagesOverride().store(provider);
+}
+
 std::vector<std::string> preferredLanguages()
 {
 	std::vector<std::string> out;
@@ -170,6 +239,16 @@ std::vector<std::string> preferredLanguages()
 		}
 	};
 	add(std::getenv("OFXGRIP_LANGUAGE"));
+	const SystemLanguagesProvider provider = systemLanguagesOverride().load();
+	for (std::string tag : provider != nullptr ? provider() : systemLanguages()) {
+		while (!tag.empty()) {
+			if (std::find(out.begin(), out.end(), tag) == out.end()) {
+				out.push_back(tag);
+			}
+			const std::size_t cut = tag.rfind('-');
+			tag.resize(cut == std::string::npos ? 0 : cut);
+		}
+	}
 	add(std::getenv("LC_ALL"));
 	add(std::getenv("LC_MESSAGES"));
 	add(std::getenv("LANG"));

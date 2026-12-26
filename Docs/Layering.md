@@ -503,10 +503,11 @@ Step 6 added the blocks, the archetypes, and the Nuke and Natron modules:
   effect does not derive from the native archetype. Both hold the same object, which does the work:
   `KernelPrograms` and `runKernel`, `InferencePass`, `InferenceClip`, or `SpaceStage`.
 - The names `KernelEffect`, `InferenceEffect`, and `SpaceEffect` reach the namespace `ofxgrip` through
-  the forwarding headers. The native classes are `KernelImageEffect`, `InferenceImageEffect`,
+  the forwarding headers. The native classes are `KernelImageEffect`, `KernelImageGenerator`,
+  `KernelTransitionEffect`, `InferenceImageEffect`,
   `InferenceImageGenerator`, `InferenceSequenceEffect`, and `SpaceImageEffect`.
-- `FilterEffect` has the hooks `prepare`, `prepareContext`, and `conclude` for a base class between it
-  and an effect. An effect overrides `configure` and `declare`.
+- `FilterEffect`, `GeneratorEffect`, and `TransitionEffect` have the hooks `prepare`, `prepareContext`,
+  and `conclude` for a base class between them and an effect. An effect overrides `configure` and `declare`.
 - A component filters an input before the effect reads it (`rendering`) and changes the output after it
   (`rendered`). `Unpremultiply` and `MaskMix` use the two. A component that has no code for a GPU
   removes that GPU from the descriptor (`rendersOn`).

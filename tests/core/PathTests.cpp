@@ -189,6 +189,20 @@ TEST(Path, BlendsBetweenKeyframes)
 	EXPECT_EQ(from.interpolated(longer, 0.5), longer);
 }
 
+TEST(Path, TextRoundTripsAndEmptyTextIsEmpty)
+{
+	const std::vector<Point2D> corners{{0, 0}, {4, 0}, {4, 3}};
+	const PathData path = PathData::fromLocations(corners, true);
+	PathData read;
+	ASSERT_TRUE(PathData::fromText(path.toText(), read).ok());
+	EXPECT_EQ(read, path);
+	ASSERT_TRUE(PathData::fromText("", read).ok());
+	EXPECT_TRUE(read.empty());
+	read = path;
+	EXPECT_EQ(PathData::fromText("not base64!", read).code(), ErrorCode::Codec);
+	EXPECT_TRUE(read.empty());
+}
+
 TEST(Path, Codec)
 {
 	PathVertex a = vertex(1.5, -2.25, PathStyle::Bezier);

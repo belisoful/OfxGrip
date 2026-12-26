@@ -164,6 +164,125 @@ private:
 	}
 };
 
+/*! `GripInspect` whose ramp has two texels, and shows and takes edits by rules. */
+class Ruled final : public KernelImageEffect {
+public:
+	Ruled() : KernelImageEffect(programs()) {}
+	mutable int rampWidth{0};
+
+protected:
+	void configure(EffectDescriptor& effect) override { effect.label = "Ruled"; }
+	void prepareDispatch(KernelDispatch& dispatch, const KernelProgram&) const override { rampWidth = dispatch.keyedImages.at(12).desc().bounds.width(); }
+
+private:
+	static const KernelPrograms& programs()
+	{
+		static const KernelPrograms kernels = [] {
+			KernelRecord record = kernelRecordFor(OFXGRIP_KERNEL(GripInspect));
+			const auto replace = [&record](const std::string& from, const std::string& to) { record.slangSource.replace(record.slangSource.find(from), from.size(), to); };
+			replace(R"(key: "ramp")", R"(key: "ramp", gradientsamples: 2, enabledWhen: "invert")");
+			replace(R"(key: "count")", R"(key: "count", visibleWhen: "invert")");
+			return KernelPrograms({record});
+		}();
+		return kernels;
+	}
+};
+
+/*! `GripInspect` that draws its mask itself, shows it at the center, and takes its size from it. */
+class Drawn final : public KernelImageGenerator {
+public:
+	Drawn() : KernelImageGenerator(programs()) {}
+	std::optional<RectD> regionOfDefinition(const RegionArgs& args, const RenderSnapshot& snapshot) override
+	{
+		// The base has the project's extent in place of a source.
+		grown = KernelImageGenerator::regionOfDefinition(args, snapshot);
+		return RectD{2, 1, 10, 5};
+	}
+	static inline std::optional<RectD> grown;
+
+protected:
+	bool userPicksExtent() const override { return false; }
+	void configure(EffectDescriptor& effect) override { effect.label = "Drawn"; }
+	void computeImages(const KernelProgram& program, const RenderSnapshot& snapshot, KernelImageMap& images) const override
+	{
+		if (snapshot.integer(5) == 0) {
+			return;
+		}
+		ImageDesc desc;
+		desc.bounds = desc.regionOfDefinition = RectI{0, 0, 4, 4};
+		desc.renderScale = {2, 2};
+		desc.depth = BitDepth::UInt8;
+		desc.components = Components::RGB;
+		ImageBuffer painted(desc);
+		for (int y = 0; y < 4; ++y) {
+			for (int x = 0; x < 4; ++x) {
+				writeComponent(painted.view().pixel(x, y), desc.depth, 0, x < 2 ? 1.0f : 0.0f);
+				writeComponent(painted.view().pixel(x, y), desc.depth, 1, y < 2 ? 1.0f : 0.0f);
+			}
+		}
+		EXPECT_TRUE(setKernelImage(images, program.metadata, "mask", painted));
+		EXPECT_FALSE(setKernelImage(images, program.metadata, "ramp", painted)) << "a parameter's texture";
+		EXPECT_FALSE(setKernelImage(images, program.metadata, "none", painted));
+	}
+
+private:
+	static const KernelPrograms& programs()
+	{
+		static const KernelPrograms kernels = [] {
+			KernelRecord record = kernelRecordFor(OFXGRIP_KERNEL(GripInspect));
+			const std::string mask = R"({ id: 13, type: "imageref", name: "Mask", key: "mask" },)";
+			record.slangSource.erase(record.slangSource.find(mask), mask.size());
+			record.slangSource += R"(
+/* FxGripShader { values: [ { key: "mask", type: "imageref" } ], placements: [ { image: "mask", position: "center" } ] } */
+)";
+			return KernelPrograms({record});
+		}();
+		return kernels;
+	}
+};
+
+/*! `GripInspect` as a generator. */
+class Pattern final : public KernelImageGenerator {
+public:
+	Pattern() : KernelImageGenerator(inspectPrograms()) {}
+
+protected:
+	void configure(EffectDescriptor& effect) override { effect.label = "Pattern"; }
+};
+
+/*! `GripInspect` as a transition that gets the amount in place of the gain. */
+class Passage final : public KernelTransitionEffect {
+public:
+	Passage() : KernelTransitionEffect(programs()) {}
+
+protected:
+	void configure(EffectDescriptor& effect) override { effect.label = "Passage"; }
+
+private:
+	static const KernelPrograms& programs()
+	{
+		static const KernelPrograms kernels = [] {
+			KernelRecord record = kernelRecordFor(OFXGRIP_KERNEL(GripInspect));
+			const std::string gain = R"({ id: 2, type: "float", name: "Gain", key: "gain", default: 1 },)";
+			record.slangSource.erase(record.slangSource.find(gain), gain.size());
+			record.slangSource += R"(
+/* FxGripShader { values: [ { key: "transition", type: "float" } ] } */)";
+			for (KernelImplementation& implementation : record.implementations) {
+				std::string& layout = implementation.layoutJson;
+				for (std::size_t at = layout.find("\"gain\""); at != std::string::npos; at = layout.find("\"gain\"", at)) {
+					layout.replace(at, 6, "\"transition\"");
+				}
+				if (implementation.api == GpuApi::OpenCL) {
+					const std::string value = "grip.values.gain";
+					implementation.source.replace(implementation.source.find(value), value.size(), "grip.values.transition");
+				}
+			}
+			return KernelPrograms({record});
+		}();
+		return kernels;
+	}
+};
+
 class Broken final : public KernelImageEffect {
 public:
 	Broken() : KernelImageEffect(programs()) {}
@@ -404,6 +523,65 @@ TEST(KernelImageEffect, TheRenderReadsTheParametersAndTheClips)
 	onKernelApis(instance, [&](const RenderResult& r) { expectPixel(r, 2, 2, {0.5f, 0.125f, ramp, 5}, 1e-5f); });
 }
 
+TEST(KernelImageGenerator, TheKernelDrawsTheSizeTheUserPicks)
+{
+	EffectRig<Pattern> rig;
+	for (const char* context : {kOfxImageEffectContextGenerator, kOfxImageEffectContextGeneral}) {
+		Instance& instance = rig.open(context);
+		instance.setParam("MODE", {1});
+		onKernelApis(instance, [](const RenderResult& r) {
+			EXPECT_EQ(r.image.desc().bounds, (RectI{0, 0, kWidth, kHeight}));
+			expectPixel(r, 3, 2, {3.5f, 2.5f, 1, 1}, 1e-5f);
+		});
+		instance.setParam("extent", {1});
+		instance.setParam("extentLowerLeft", {2, 1});
+		instance.setParam("extentUpperRight", {8, 5});
+		RectD region;
+		EXPECT_EQ(instance.regionOfDefinition(0, {1, 1}, region), kOfxStatOK);
+		EXPECT_EQ(region, (RectD{2, 1, 8, 5}));
+	}
+}
+
+TEST(KernelImageGenerator, AKernelShowsAnImageTheEffectDraws)
+{
+	EffectRig<Drawn> rig;
+	EXPECT_EQ(rig.host.contextParams(kOfxImageEffectContextGenerator)->find("extent"), nullptr);
+	Instance& instance = rig.open(kOfxImageEffectContextGenerator);
+	instance.setParam("MODE", {6});
+	instance.setParam("center", {5, 3});
+	RectD region;
+	EXPECT_EQ(instance.regionOfDefinition(0, {1, 1}, region), kOfxStatOK);
+	EXPECT_EQ(region, (RectD{2, 1, 10, 5}));
+	onKernelApis(instance, [](const RenderResult& r) { expectPixel(r, 4, 2, {0, 0, 2.5f / 256, 5}, 1e-5f); });
+
+	instance.setParam("count", {1});
+	instance.setParam("center", {20, 3});
+	EXPECT_EQ(instance.regionOfDefinition(0, {1, 1}, region), kOfxStatOK);
+	EXPECT_EQ(Drawn::grown, (RectD{0, 0, 21, kHeight})) << "the image is 2 wide at twice the resolution";
+	instance.setParam("center", {5, 3});
+	onKernelApis(instance, [](const RenderResult& r) {
+		// Each pixel is the middle of four texels of one value. The sampler holds the edge outside.
+		expectPixel(r, 4, 2, {1, 1, 2.5f / 256, 5}, 1e-5f);
+		expectPixel(r, 5, 2, {0, 1, 2.5f / 256, 5}, 1e-5f);
+		expectPixel(r, 4, 3, {1, 0, 2.5f / 256, 5}, 1e-5f);
+		expectPixel(r, 3, 2, {1, 1, 2.5f / 256, 5}, 1e-5f);
+		expectPixel(r, 6, 3, {0, 0, 2.5f / 256, 5}, 1e-5f);
+	});
+}
+
+TEST(KernelTransitionEffect, TheKernelReadsBothClipsAndTheAmount)
+{
+	EffectRig<Passage> rig;
+	EXPECT_EQ(rig.host.contextParams(kOfxImageEffectContextTransition)->find("transition"), nullptr);
+	Instance& instance = rig.open(kOfxImageEffectContextTransition);
+	instance.setInput("SourceFrom", flat({0.75f, 0.5f, 0.25f, 1}));
+	instance.setInput("SourceTo", flat({0.25f, 0.125f, 0, 0.5f}));
+	instance.setParam("Transition", {0.375});
+	onKernelApis(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {8, 0.375f, 1, 1}, 1e-5f); });
+	instance.setParam("MODE", {3});
+	onKernelApis(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {0.5f, 0.375f, 0.25f, 0.5f}, 1e-5f); });
+}
+
 TEST(KernelImageEffect, AKernelReadsTheFramesItDeclares)
 {
 	EffectRig<Difference<InFilter>> rig;
@@ -564,6 +742,39 @@ TEST(KernelImageEffect, AnEffectComputesValuesItsHostHasNoParameterFor)
 	onEveryApi(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {0.5f, 0, 0.25f, 1}, 1e-5f); }, request);
 }
 
+TEST(KernelImageEffect, TheKernelsRulesShowAndEnableItsParameters)
+{
+	EffectRig<Ruled> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	for (const bool on : {false, true, false}) {
+		instance.setParam("invert", {on ? 1.0 : 0.0});
+		ASSERT_EQ(instance.instanceChanged("invert"), kOfxStatOK);
+		EXPECT_EQ(instance.param("ramp")->props().getInt(kOfxParamPropEnabled, -1), on ? 1 : 0);
+		EXPECT_EQ(instance.param("count")->props().getInt(kOfxParamPropSecret, -1), on ? 0 : 1);
+	}
+}
+
+TEST(MiniHostClip, TheRegionOfAReducedImageIsCanonical)
+{
+	EffectRig<Ruled> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	ImageDesc desc;
+	desc.bounds = desc.regionOfDefinition = RectI{2, 0, 12, 8};
+	desc.renderScale = {0.5, 0.25};
+	desc.pixelAspect = 2;
+	instance.setInput("Source", std::make_shared<ImageBuffer>(desc));
+	EXPECT_EQ(rig.effect().clip("Source").regionOfDefinition(0), (RectD{8, 0, 48, 32}));
+}
+
+TEST(KernelImageEffect, AGradientsTextureHasTheSamplesTheKernelStates)
+{
+	EffectRig<Ruled> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	instance.setInput("Source", flat({0, 0, 0, 1}));
+	EXPECT_TRUE(instance.render({}).ok());
+	EXPECT_EQ(rig.effect().rampWidth, 2);
+}
+
 TEST(KernelImageEffect, FramesNeedASourceClip)
 {
 	PluginRegistry::instance().clear();
@@ -602,11 +813,23 @@ TEST(KernelImageEffect, DeclaresTheGpusThatRunIt)
 		Inspect::managed = managed;
 		EffectRig<Inspect> rig;
 		const PropSet& descriptor = *rig.host.descriptorProps();
-		const bool metal = inspectPrograms().loadOn(GpuApi::Metal, nullptr) && (!managed || kernelsConvertColorOn(GpuApi::Metal, nullptr));
-		EXPECT_EQ(descriptor.getString(kOfxImageEffectPropMetalRenderSupported, "false"), metal ? "true" : "false");
-		EXPECT_EQ(descriptor.getString(kOfxImageEffectPropOpenCLRenderSupported, "false"), "false");
+		const auto runsOn = [&](GpuApi api) { return inspectPrograms().loadOn(api, nullptr) && (!managed || kernelsConvertColorOn(api, nullptr)); };
+		EXPECT_EQ(descriptor.getString(kOfxImageEffectPropMetalRenderSupported, "false"), runsOn(GpuApi::Metal) ? "true" : "false");
+		EXPECT_EQ(descriptor.getString(kOfxImageEffectPropOpenCLRenderSupported, "false"), runsOn(GpuApi::OpenCL) ? "true" : "false");
 	}
 	Inspect::managed = false;
+}
+
+TEST(KernelImageGenerator, DeclaresTheGpusThatRunIt)
+{
+	EffectRig<Pattern> rig;
+	const PropSet& descriptor = *rig.host.descriptorProps();
+	const std::string metal = descriptor.getString(kOfxImageEffectPropMetalRenderSupported, "false");
+	const std::string openCL = descriptor.getString(kOfxImageEffectPropOpenCLRenderSupported, "false");
+	// The effect is the one that registers the backends when a bundle holds nothing else.
+	registerKernelBackends();
+	EXPECT_EQ(metal, inspectPrograms().loadOn(GpuApi::Metal, nullptr) ? "true" : "false");
+	EXPECT_EQ(openCL, inspectPrograms().loadOn(GpuApi::OpenCL, nullptr) ? "true" : "false");
 }
 
 TEST(KernelImageEffect, AKernelThatDoesNotReadFailsTheDescription)

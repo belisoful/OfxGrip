@@ -454,7 +454,7 @@ private:
 		}
 		{
 			std::lock_guard<std::mutex> lock(describedMutex_);
-			described_[kind] = {context.clips(), context.params().declarations()};
+			described_[kind] = {context.clips(), std::make_shared<const std::deque<ParamDeclaration>>(context.params().declarations())};
 		}
 		context.prepareForHost();
 		DescribeReport report;
@@ -505,6 +505,7 @@ private:
 		if (parseOfxContext(props.getString(kOfxImageEffectPropContext, std::string(), 0), stated) && std::find(descriptor.contexts.begin(), descriptor.contexts.end(), stated) != descriptor.contexts.end()) {
 			self.context = stated;
 		}
+		self.host.setEffectLabel(descriptor.label);
 		self.bundlePath = bundlePath_;
 		self.colourManagement = descriptor.colourManagement;
 		self.depths = descriptor.depths;
@@ -512,17 +513,21 @@ private:
 		self.multiPlanar = profile_.capabilities.multiPlanar && std::any_of(descriptor.extensionProperties.begin(), descriptor.extensionProperties.end(), [](const ExtensionProperty& p) { return p.name == nuke::kPropMultiPlanar; });
 
 		ContextDescriptor context(self.context, profile_, ids_, bundlePath_);
+		Described told;
+		{
+			std::lock_guard<std::mutex> lock(describedMutex_);
+			if (const auto it = described_.find(self.context); it != described_.end()) {
+				told = it->second;
+			}
+		}
+		context.setDescribed(told.params);
 		effect.describeInContext(context);
 		if (Error e = context.finish()) {
 			return e;
 		}
-		{
-			// A host that reads its descriptor cache may create an instance without a description.
-			std::lock_guard<std::mutex> lock(describedMutex_);
-			const auto it = described_.find(self.context);
-			if (it != described_.end() && it->second != Described{context.clips(), context.params().declarations()}) {
-				return Error::make(ErrorCode::InvalidManifest, "The instance declares other clips or parameters than the description").with("context", std::string(toString(self.context)));
-			}
+		// A host that reads its descriptor cache may create an instance without a description.
+		if (told.params != nullptr && (told.clips != context.clips() || *told.params != context.params().declarations())) {
+			return Error::make(ErrorCode::InvalidManifest, "The instance declares other clips or parameters than the description").with("context", std::string(toString(self.context)));
 		}
 		self.clips = context.clips();
 		self.clipNames = context.clipNames();
@@ -737,8 +742,7 @@ private:
 	/*! What the host was told about a context. */
 	struct Described {
 		std::deque<ClipDeclaration> clips;
-		std::deque<ParamDeclaration> params;
-		bool operator==(const Described&) const = default;
+		std::shared_ptr<const std::deque<ParamDeclaration>> params;
 	};
 
 	const EffectRegistration registration_;

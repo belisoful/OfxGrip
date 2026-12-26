@@ -6,7 +6,8 @@
 # emits: <kernel>.metal, <kernel>.metal.json, <kernel>.cpp, and <kernel>.cpp.json. The optional
 # builds are embedded when their files exist: <kernel>.spv with <kernel>.spirv.json for the Vulkan
 # backend, and <kernel>.ptx with <kernel>.cuda.json for the CUDA backend. The files are checked
-# in, so a build without slangc uses them. When OFXGRIP_SLANGC names a slangc executable, a custom
+# in, so a build without slangc uses them. slangc emits no OpenCL C: an author who wants OpenCL
+# frames writes <kernel>.cl beside the Slang source (ofxgrip/gpu/OpenCLKernelBackend.hpp). When OFXGRIP_SLANGC names a slangc executable, a custom
 # command regenerates the Metal, C++, SPIR-V, and CUDA outputs whenever the Slang source or the
 # GripKernel module is newer. When OFXGRIP_NVCC also names NVIDIA's nvcc, the same command
 # compiles the emitted <kernel>.cu to <kernel>.ptx; no other tool produces the PTX.
@@ -62,6 +63,7 @@ function(ofxgrip_add_kernels)
     set(_cuda "${_kernel_dir}/${_name}.cu")
     set(_cuda_json "${_kernel_dir}/${_name}.cuda.json")
     set(_ptx "${_kernel_dir}/${_name}.ptx")
+    set(_opencl "${_kernel_dir}/${_name}.cl")
 
     if(OFXGRIP_SLANGC)
       set(_outputs "${_metal}" "${_metal_json}" "${_cpp}" "${_cpp_json}" "${_spirv}" "${_spirv_json}" "${_cuda}" "${_cuda_json}")
@@ -83,7 +85,7 @@ function(ofxgrip_add_kernels)
     endforeach()
 
     # The adapter embeds the files at configure time; a regenerated file reconfigures.
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_kernel_abs}" "${_metal}" "${_metal_json}" "${_cpp_json}" "${_spirv}" "${_spirv_json}" "${_ptx}" "${_cuda_json}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_kernel_abs}" "${_metal}" "${_metal_json}" "${_cpp_json}" "${_spirv}" "${_spirv_json}" "${_ptx}" "${_cuda_json}" "${_opencl}")
     set(OFXGRIP_KERNEL_NAME "${_name}")
     set(OFXGRIP_KERNEL_ENTRY "${OGK_ENTRY}")
     set(OFXGRIP_KERNEL_CPP "${_cpp}")
@@ -91,6 +93,7 @@ function(ofxgrip_add_kernels)
     _ofxgrip_file_bytes("${_metal}" OFXGRIP_KERNEL_METAL_BYTES)
     _ofxgrip_file_bytes("${_metal_json}" OFXGRIP_KERNEL_METAL_JSON_BYTES)
     _ofxgrip_file_bytes("${_cpp_json}" OFXGRIP_KERNEL_CPP_JSON_BYTES)
+    _ofxgrip_file_bytes("${_opencl}" OFXGRIP_KERNEL_OPENCL_BYTES)
     # A build is embedded only with its layout: a module without one cannot be bound.
     set(OFXGRIP_KERNEL_SPIRV_BYTES "0")
     set(OFXGRIP_KERNEL_SPIRV_JSON_BYTES "0")
@@ -126,6 +129,9 @@ function(ofxgrip_add_kernels)
       endif()
       if(EXISTS "${_ptx}" AND EXISTS "${_cuda_json}")
         list(APPEND _optional_resources "${_ptx}" "${_cuda_json}")
+      endif()
+      if(EXISTS "${_opencl}")
+        list(APPEND _optional_resources "${_opencl}")
       endif()
       set(_resources "${_bundle_dir}/Contents/Resources/Kernels")
       # PRE_LINK, so the files are in the bundle before ofxgrip_add_plugin's POST_BUILD step seals

@@ -14,6 +14,10 @@
 
 #include "CudaDeviceContext.hpp"
 
+#if defined(OFXGRIP_HAS_OPENCL)
+#include <ofxgrip/gpu/OpenCLBackend.hpp>
+#include <ofxgrip/gpu/OpenCLKernelBackend.hpp>
+#endif
 #if defined(OFXGRIP_HAS_METAL)
 #include <ofxgrip/gpu/MetalBackend.hpp>
 #include <ofxgrip/gpu/MetalKernelBackend.hpp>
@@ -157,7 +161,7 @@ TEST(KernelColor, TheConversionKernelHasABuildPerBackend)
 	ASSERT_NE(metal, nullptr);
 	EXPECT_EQ(metal->layout.form(), KernelBindingForm::Slots);
 	EXPECT_NE(kernelColorBuild(GpuApi::Vulkan), nullptr);
-	EXPECT_EQ(kernelColorBuild(GpuApi::OpenCL), nullptr);
+	EXPECT_NE(kernelColorBuild(GpuApi::OpenCL), nullptr);
 	EXPECT_EQ(kernelColorBuild(GpuApi::OpenGL), nullptr);
 	// The CUDA build exists once an NVIDIA toolchain has compiled the PTX.
 	if (const KernelColorBuild* cuda = kernelColorBuild(GpuApi::Cuda)) {
@@ -408,6 +412,66 @@ TEST(KernelEngine, AKeyedCpuImageUploadsForAGpuDispatch)
 		}
 	}
 }
+
+#if defined(OFXGRIP_HAS_OPENCL)
+
+TEST(KernelEngine, AColorPassOnOpenCLMatchesTheCpu)
+{
+	const std::shared_ptr<opencl::OpenCLContext> context = opencl::OpenCLContext::systemDefault();
+	if (!context) {
+		GTEST_SKIP() << "No OpenCL device";
+	}
+	OpenCLKernelBackend::registerWithEngine();
+	ASSERT_TRUE(KernelEngine::shared().convertsColorOn(GpuApi::OpenCL));
+	const RectI bounds{0, 0, 40, 12};
+	const RectI window{5, 2, 33, 11};
+	const auto upload = [&](const ImageBuffer& buffer) {
+		opencl::OpenCLBuffer memory = context->newBuffer(buffer.bytes().size(), buffer.bytes().data());
+		KernelImage k;
+		k.connected = true;
+		k.gpu.api = GpuApi::OpenCL;
+		k.gpu.queue = context->queue();
+		k.gpu.handle = memory.handle();
+		k.gpu.desc = buffer.desc();
+		k.gpu.rowBytes = static_cast<std::ptrdiff_t>(buffer.rowBytes());
+		return std::make_pair(k, memory);
+	};
+	for (const ColorTransfer transfer : {ColorTransfer::Linear, ColorTransfer::Srgb, ColorTransfer::Rec709, ColorTransfer::Gamma18, ColorTransfer::Gamma22, ColorTransfer::Gamma24, ColorTransfer::Gamma26, ColorTransfer::Pq, ColorTransfer::Hlg}) {
+		ImageBuffer source = image(bounds, BitDepth::Float);
+		fill(source, 0.0f, 1.0f);
+		const KernelColorPass pass = passBetween(ColorSpace{ColorPrimaries::Rec709, transfer}, kLinear2020);
+
+		ImageBuffer cpuOut = image(bounds, BitDepth::Float);
+		KernelDispatch c = convertDispatch(GpuApi::None, redOnly(), true);
+		c.destination = cpuImage(cpuOut);
+		c.sources = {cpuImage(source)};
+		c.window = window;
+		c.color = pass;
+		ASSERT_TRUE(KernelEngine::shared().run(c).ok());
+
+		ImageBuffer gpuOut = image(bounds, BitDepth::Float);
+		const auto [outImage, outBuffer] = upload(gpuOut);
+		const auto [sourceImage, sourceBuffer] = upload(source);
+		KernelDispatch g = convertDispatch(GpuApi::OpenCL, redOnly(), true);
+		g.destination = outImage;
+		g.sources = {sourceImage};
+		g.window = window;
+		g.color = pass;
+		const Error e = KernelEngine::shared().run(g);
+		ASSERT_TRUE(e.ok()) << e.describe();
+		ASSERT_TRUE(context->read(outBuffer.handle(), 0, gpuOut.bytes().size(), gpuOut.bytes().data()).ok());
+		for (int y = bounds.y1; y < bounds.y2; ++y) {
+			for (int x = bounds.x1; x < bounds.x2; ++x) {
+				for (std::size_t ch = 0; ch < 4; ++ch) {
+					ASSERT_NEAR(at(cpuOut, x, y, ch), at(gpuOut, x, y, ch), 0.001f) << "transfer " << static_cast<int>(transfer) << " at " << x << "," << y << " channel " << ch;
+				}
+			}
+		}
+	}
+	EXPECT_GT(context->pooledBytes(), 0u);
+}
+
+#endif
 
 #if defined(OFXGRIP_HAS_METAL)
 

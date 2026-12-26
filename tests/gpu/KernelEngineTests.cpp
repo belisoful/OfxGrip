@@ -22,6 +22,10 @@
 #include <ofxgrip/gpu/MetalBackend.hpp>
 #include <ofxgrip/gpu/MetalKernelBackend.hpp>
 #endif
+#if defined(OFXGRIP_HAS_OPENCL)
+#include <ofxgrip/gpu/OpenCLBackend.hpp>
+#include <ofxgrip/gpu/OpenCLKernelBackend.hpp>
+#endif
 #if defined(OFXGRIP_HAS_VULKAN)
 #include <ofxgrip/gpu/VulkanBackend.hpp>
 #include <ofxgrip/gpu/VulkanKernelBackend.hpp>
@@ -161,6 +165,22 @@ KernelValueMap inspectValues(int mode)
 }  // namespace
 
 namespace {
+
+#if defined(OFXGRIP_HAS_OPENCL)
+/*! A copy of a frame on the device, as a host hands one in. */
+std::pair<KernelImage, opencl::OpenCLBuffer> openCLImage(opencl::OpenCLContext& context, const ImageBuffer& buffer)
+{
+	opencl::OpenCLBuffer memory = context.newBuffer(buffer.bytes().size(), buffer.bytes().data());
+	KernelImage k;
+	k.connected = true;
+	k.gpu.api = GpuApi::OpenCL;
+	k.gpu.queue = context.queue();
+	k.gpu.handle = memory.handle();
+	k.gpu.desc = buffer.desc();
+	k.gpu.rowBytes = static_cast<std::ptrdiff_t>(buffer.rowBytes());
+	return {k, memory};
+}
+#endif
 
 /*! A backend that counts the release calls it gets. */
 class CountingBackend final : public KernelBackend {
@@ -502,11 +522,143 @@ TEST(KernelEngine, MetalBackendMatchesTheCpuBackend)
 	}
 }
 
+#endif
+
+#if defined(OFXGRIP_HAS_OPENCL)
+
+TEST(KernelEngine, OpenCLBackendMatchesTheCpuBackend)
+{
+	const std::shared_ptr<opencl::OpenCLContext> context = opencl::OpenCLContext::systemDefault();
+	if (!context) {
+		GTEST_SKIP() << "No OpenCL device";
+	}
+	OpenCLKernelBackend::registerWithEngine();
+	Prepared cpu(OFXGRIP_KERNEL(GripInspect), GpuApi::None);
+	Prepared gpu(OFXGRIP_KERNEL(GripInspect), GpuApi::OpenCL);
+	ASSERT_NE(gpu.implementation, nullptr);
+	const RectI bounds{0, 0, 24, 6};
+	const Transform2D placement = Transform2D::translation({2, 1}) * Transform2D::scaling({0.75, 0.5});
+	for (const BitDepth depth : {BitDepth::Float, BitDepth::Half, BitDepth::UInt8, BitDepth::UInt16}) {
+		for (const Components components : {Components::RGBA, Components::RGB}) {
+			ImageBuffer first = ramp(bounds, depth, components);
+			ImageBuffer second = ramp({-3, 0, 19, 5}, BitDepth::Float);
+			ImageBuffer mask = ramp({4, 1, 20, 5}, BitDepth::Float, Components::Alpha);
+			ImageBuffer rampImage = ramp(bounds, BitDepth::Float);
+			for (const RectI& window : {bounds, RectI{5, 2, 17, 5}}) {
+				for (int mode = 0; mode <= 9; ++mode) {
+					ImageBuffer cpuOut = image(bounds, depth, components);
+					KernelDispatch c = cpu.dispatch(inspectValues(mode), 0.5);
+					c.destination = cpuImage(cpuOut);
+					c.sources = {cpuImage(first), cpuImage(second)};
+					c.keyedImages[kRamp] = cpuImage(rampImage);
+					c.keyedImages[kMask] = cpuImage(mask);
+					c.imageBounds = {-8, -2, 40, 14};
+					c.placements[kMask] = placement;
+					c.window = window;
+					ASSERT_TRUE(KernelEngine::shared().run(c).ok());
+
+					ImageBuffer gpuOut = image(bounds, depth, components);
+					const auto [outImage, outBuffer] = openCLImage(*context, gpuOut);
+					auto [firstImage, firstBuffer] = openCLImage(*context, first);
+					const auto [secondImage, secondBuffer] = openCLImage(*context, second);
+					const auto [maskImage, maskBuffer] = openCLImage(*context, mask);
+					firstImage.gpu.needsIntermediateCopy = mode == 3;  // Q-RESOLVE-031 path
+					KernelDispatch g = gpu.dispatch(inspectValues(mode), 0.5);
+					g.destination = outImage;
+					g.sources = {firstImage, secondImage};
+					g.keyedImages[kRamp] = cpuImage(rampImage);  // The engine uploads it.
+					g.keyedImages[kMask] = maskImage;
+					g.imageBounds = c.imageBounds;
+					g.placements[kMask] = placement;
+					g.window = window;
+					const Error e = KernelEngine::shared().run(g);
+					ASSERT_TRUE(e.ok()) << e.describe() << " mode " << mode;
+					ASSERT_TRUE(context->read(outBuffer.handle(), 0, gpuOut.bytes().size(), gpuOut.bytes().data()).ok());
+					for (int y = bounds.y1; y < bounds.y2; ++y) {
+						for (int x = bounds.x1; x < bounds.x2; ++x) {
+							for (std::size_t ch = 0; ch < componentCount(components); ++ch) {
+								ASSERT_NEAR(at(cpuOut, x, y, ch), at(gpuOut, x, y, ch), depth == BitDepth::Half ? 0.01f : 0.004f) << "mode " << mode << " depth " << toString(depth) << " at " << x << "," << y << " channel " << ch;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// A texture without an image reads transparent black.
+	ImageBuffer out = image(bounds, BitDepth::Float);
+	const auto [outImage, outBuffer] = openCLImage(*context, out);
+	KernelDispatch g = gpu.dispatch(inspectValues(6));
+	g.destination = outImage;
+	ASSERT_TRUE(KernelEngine::shared().run(g).ok());
+	ASSERT_TRUE(context->read(outBuffer.handle(), 0, out.bytes().size(), out.bytes().data()).ok());
+	EXPECT_EQ(at(out, 5, 3, 0), 0);
+	EXPECT_EQ(at(out, 5, 3, 2), 0);
+	EXPECT_EQ(at(out, 5, 3, 3), 5);
+}
+
+TEST(KernelEngine, OpenCLBackendRefusesWhatItCannotRun)
+{
+	const std::shared_ptr<opencl::OpenCLContext> context = opencl::OpenCLContext::systemDefault();
+	if (!context) {
+		GTEST_SKIP() << "No OpenCL device";
+	}
+	OpenCLKernelBackend backend;
+	Prepared gpu(OFXGRIP_KERNEL(GripInspect), GpuApi::OpenCL);
+	ImageBuffer out = image({0, 0, 8, 8}, BitDepth::Float);
+	const auto [frame, buffer] = openCLImage(*context, out);
+	KernelDispatch d = gpu.dispatch(inspectValues(0));
+	EXPECT_EQ(backend.dispatch(d).code(), ErrorCode::InvalidParameter);
+	d.destination = frame;
+	EXPECT_TRUE(backend.dispatch(d).ok());
+	d.window = {20, 20, 30, 30};
+	EXPECT_TRUE(backend.dispatch(d).ok());
+	d.window = {};
+	d.sources = {cpuImage(out)};
+	EXPECT_EQ(backend.dispatch(d).code(), ErrorCode::InvalidParameter);
+	d.sources.clear();
+	d.destination.gpu.queue = nullptr;
+	EXPECT_EQ(backend.dispatch(d).code(), ErrorCode::MissingHostFeature);
+	d.destination = frame;
+
+	// The compiler's message names the author's line.
+	KernelImplementation broken = *gpu.implementation;
+	broken.source = "GRIP_KERNEL(fxGripKernel)\n{\n    nothing();\n}\n";
+	d.implementation = &broken;
+	d.cacheKey = "Broken";
+	const Error e = backend.dispatch(d);
+	EXPECT_EQ(e.code(), ErrorCode::Render);
+	EXPECT_NE(e.describe().find("nothing"), std::string::npos) << e.describe();
+
+	Prepared metal(OFXGRIP_KERNEL(GripInspect), GpuApi::Metal);
+	d.layout = &metal.layout;
+	EXPECT_EQ(backend.dispatch(d).code(), ErrorCode::InvalidParameter);
+
+	KernelImage scratch;
+	EXPECT_EQ(backend.makeScratch(cpuImage(out), {0, 0, 4, 4}, scratch).code(), ErrorCode::InvalidParameter);
+	EXPECT_EQ(backend.makeScratch(frame, {}, scratch).code(), ErrorCode::InvalidParameter);
+	ImageBuffer bytes = image({0, 0, 4, 4}, BitDepth::UInt8);
+	EXPECT_EQ(backend.uploadImage(frame, bytes.view(), scratch).code(), ErrorCode::InvalidParameter);
+	KernelImage lost = frame;
+	lost.gpu.queue = nullptr;
+	EXPECT_EQ(backend.makeScratch(lost, {0, 0, 4, 4}, scratch).code(), ErrorCode::MissingHostFeature);
+	// A process that ends while the driver compiles a queued kernel can crash (pocl).
+	EXPECT_TRUE(context->finish().ok());
+}
+
+#endif
+
 TEST(KernelEngine, TheShapeFunctionsCoverTheSamePixelsOnEveryBackend)
 {
 #if defined(OFXGRIP_HAS_METAL)
 	if (metal::MetalContext::systemDefault()) {
 		MetalKernelBackend::registerWithEngine();
+	}
+#endif
+#if defined(OFXGRIP_HAS_OPENCL)
+	if (opencl::OpenCLContext::systemDefault()) {
+		OpenCLKernelBackend::registerWithEngine();
 	}
 #endif
 #if defined(OFXGRIP_HAS_VULKAN)
@@ -540,6 +692,17 @@ TEST(KernelEngine, TheShapeFunctionsCoverTheSamePixelsOnEveryBackend)
 			return;
 		}
 #endif
+#if defined(OFXGRIP_HAS_OPENCL)
+		if (api == GpuApi::OpenCL) {
+			const std::shared_ptr<opencl::OpenCLContext> context = opencl::OpenCLContext::systemDefault();
+			const auto [frame, buffer] = openCLImage(*context, out);
+			d.destination = frame;
+			const Error e = KernelEngine::shared().run(d);
+			ASSERT_TRUE(e.ok()) << e.describe();
+			ASSERT_TRUE(context->read(buffer.handle(), 0, out.bytes().size(), out.bytes().data()).ok());
+			return;
+		}
+#endif
 		const Error e = KernelEngine::shared().run(d);
 		ASSERT_TRUE(e.ok()) << e.describe();
 	};
@@ -566,7 +729,7 @@ TEST(KernelEngine, TheShapeFunctionsCoverTheSamePixelsOnEveryBackend)
 	EXPECT_EQ(at(cpu, 5, 12, 1), 0);
 	EXPECT_EQ(at(cpu, 9, 6, 2), 0);
 
-	for (const GpuApi api : {GpuApi::Metal, GpuApi::Vulkan}) {
+	for (const GpuApi api : {GpuApi::Metal, GpuApi::OpenCL, GpuApi::Vulkan}) {
 		const KernelBackend* backend = KernelEngine::shared().backend(api);
 		if (backend == nullptr || !backend->available()) {
 			continue;
@@ -587,6 +750,8 @@ TEST(KernelEngine, TheShapeFunctionsCoverTheSamePixelsOnEveryBackend)
 	EXPECT_EQ(area(none, 1), 0);
 	EXPECT_EQ(area(none, 2), 0);
 }
+
+#if defined(OFXGRIP_HAS_METAL)
 
 TEST(KernelEngine, MetalBackendRendersAWindowAndRefusesBadFrames)
 {

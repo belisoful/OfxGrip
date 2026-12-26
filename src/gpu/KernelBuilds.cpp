@@ -16,7 +16,7 @@ KernelBuilds::KernelBuilds(const EmbeddedKernel& kernel)
 	if (KernelMetadata::scan(record_->slangSource, metadata)) {
 		return;
 	}
-	for (GpuApi api : {GpuApi::None, GpuApi::Metal, GpuApi::Cuda, GpuApi::Vulkan}) {
+	for (GpuApi api : {GpuApi::None, GpuApi::Metal, GpuApi::Cuda, GpuApi::OpenCL, GpuApi::Vulkan}) {
 		KernelBuild build;
 		build.implementation = catalog_.resolve(kernel.name, api, {}, currentOsName());
 		if (build.implementation == nullptr || KernelLayout::parse(build.implementation->layoutJson, build.layout) || KernelBindingPlan::resolve(build.layout, metadata, build.plan)) {

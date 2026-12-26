@@ -84,6 +84,22 @@ struct SceneCamera {
 	bool operator==(const SceneCamera&) const = default;
 };
 
+/*! The rays of a camera through a frame, in world space, for a kernel that draws geometry of its own.
+    The ray of a pixel is `base + perX * x + perY * y`, where `x` and `y` run from −1 to 1 across the
+    frame. `eye + ray * depth` is the point it meets at a distance along the view axis. Introduced in
+    OfxGrip 0.5.0. */
+struct CameraRays {
+	Float3 eye;
+	Float3 perX;
+	Float3 perY;
+	Float3 base;
+	bool operator==(const CameraRays&) const = default;
+};
+
+/*! The rays for a width-over-height aspect, or nothing for a camera without a projection. Introduced
+    in OfxGrip 0.5.0. */
+std::optional<CameraRays> cameraRays(const SceneCamera& camera, float aspect) noexcept;
+
 /*! The scene a render reads. Introduced in OfxGrip 0.5.0. */
 struct SceneSnapshot {
 	/*! The most lights a scene carries. */

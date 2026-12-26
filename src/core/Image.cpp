@@ -326,6 +326,32 @@ std::uint64_t pixelFingerprint(const ImageView& image) noexcept
 	return out == 0 ? 1 : out;
 }
 
+RGBA averageColor(const ImageView& image, const RectI& window)
+{
+	const RectI area = window.empty() ? image.desc.bounds : image.desc.bounds.intersect(window);
+	const std::size_t components = componentCount(image.desc.components);
+	if (area.empty() || components == 0 || image.pixel(area.x1, area.y1) == nullptr) {
+		return {0, 0, 0, 0};
+	}
+	std::array<double, 4> sum{};
+	for (int y = area.y1; y < area.y2; ++y) {
+		for (int x = area.x1; x < area.x2; ++x) {
+			const std::uint8_t* pixel = image.pixel(x, y);
+			for (std::size_t c = 0; c < std::min<std::size_t>(components, 4); ++c) {
+				sum[c] += static_cast<double>(readComponent(pixel, image.desc.depth, c));
+			}
+		}
+	}
+	const double count = static_cast<double>(area.width()) * static_cast<double>(area.height());
+	for (double& channel : sum) {
+		channel /= count;
+	}
+	if (image.desc.components == Components::Alpha) {
+		return {0, 0, 0, sum[0]};
+	}
+	return {sum[0], sum[1], sum[2], components == 4 ? sum[3] : 1.0};
+}
+
 Error processBands(const RectI& window,
                    unsigned bandCount,
                    const std::function<void(unsigned count, const std::function<void(unsigned index)>& fn)>& runParallel,

@@ -37,7 +37,9 @@ inline constexpr const char* kParamTransition = "Transition";
 inline constexpr const char* kParamSourceTime = "SourceTime";
 
 /*! Sanitizes a label for hosts whose plug-in cache writer escapes only quotes (Q-OFX-ANY-001).
-    Strict mode keeps printable ASCII except `<`, `>`, and `&`. */
+    `<`, `>`, `&`, and control characters become spaces. Strict mode also puts a `?` in place of each byte
+    that is not a part of well-formed UTF-8, which the cache's reader refuses. Since OfxGrip 0.5.0 it
+    keeps letters outside ASCII. */
 std::string sanitizeLabel(const std::string& text, bool strict);
 
 OFXGRIP_NAMESPACE_END

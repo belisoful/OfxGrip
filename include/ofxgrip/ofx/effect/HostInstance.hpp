@@ -58,6 +58,9 @@ public:
 	const Suites& suites() const noexcept { return suites_; }
 	const HostProfile& profile() const noexcept { return profile_; }
 	const std::string& pluginId() const noexcept { return pluginId_; }
+	/*! The effect's label in its description. Introduced in OfxGrip 0.5.0. */
+	const std::string& effectLabel() const noexcept { return effectLabel_; }
+	void setEffectLabel(std::string label) { effectLabel_ = std::move(label); }
 	OfxImageEffectHandle handle() const noexcept { return handle_; }
 	/*! The instance's property set. */
 	PropertySet properties() const;
@@ -213,6 +216,7 @@ private:
 	std::atomic<bool> syncAtRender_{false};
 	std::map<std::string, OfxImageClipHandle> clips_;
 	std::string resolvePage_;
+	std::string effectLabel_;
 	std::atomic<std::uint32_t> renderApis_{0};
 	std::mutex noticeMutex_;
 	std::set<std::string> notices_;

@@ -20,6 +20,8 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -104,6 +106,11 @@ public:
 	Bytes encode() const;
 	/*! Reads a path `encode` wrote. Other bytes leave `out` empty and return an error. */
 	static Error decode(std::span<const std::uint8_t> bytes, PathData& out);
+	/*! Reads base64 of `encode`, the text a path parameter holds. Empty text reads as an empty open
+	    path. Introduced in OfxGrip 0.5.0. */
+	static Error fromText(std::string_view text, PathData& out);
+	/*! Base64 of `encode`. Introduced in OfxGrip 0.5.0. */
+	std::string toText() const;
 
 	bool operator==(const PathData&) const = default;
 

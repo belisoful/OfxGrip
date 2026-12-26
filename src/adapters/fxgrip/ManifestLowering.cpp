@@ -8,6 +8,7 @@
 #include <ofxgrip/core/Divider.hpp>
 #include <ofxgrip/adapters/fxgrip/Licensing.hpp>
 #include <ofxgrip/adapters/fxgrip/Presets.hpp>
+#include <ofxgrip/ofx/components/FontMenu.hpp>
 #include <ofxgrip/ofx/api/Actions.hpp>
 #include <ofxgrip/ofx/api/ResolveExtensions.hpp>
 #include <ofxgrip/ofx/effect/FrameworkParams.hpp>
@@ -249,7 +250,7 @@ void declareTyped(const EffectManifest& manifest, const ManifestSources& sources
 
 std::string fontFamilyParameterName(std::string_view key)
 {
-	return "ofxgrip_family_" + std::string(key);
+	return fontFamilyParameter(key);
 }
 
 const char* ofxParameterTypeFor(ParameterType type, const HostProfile& profile) noexcept

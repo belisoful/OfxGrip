@@ -94,6 +94,23 @@ TEST(Scene, LookAtBuildsAnOrthonormalCameraThatFacesTheTarget)
 	EXPECT_NEAR(dot(still.columns[2].xyz(), Float3{0, 0, 1}), 1, 1e-6);
 }
 
+TEST(Scene, ARayMeetsThePointThatProjectsToItsPixel)
+{
+	SceneCamera camera;
+	camera.cameraToWorld = SceneCamera::lookAt({1, 2, 3}, {0.5f, 0, -1}, 0.3f);
+	const float aspect = 1.5f;
+	const std::optional<CameraRays> rays = cameraRays(camera, aspect);
+	ASSERT_TRUE(rays.has_value());
+	const Float3 point{0.25f, 0.5f, -0.75f};
+	const Float4x4 toClip = camera.projection(aspect) * camera.worldToCamera();
+	const Float4 clip = toClip * Float4{point.x, point.y, point.z, 1};
+	const Float3 ray = rays->base + rays->perX * (clip.x / clip.w) + rays->perY * (clip.y / clip.w);
+	EXPECT_LT(distance(rays->eye + ray * clip.w, point), 1e-5f);
+	EXPECT_LT(distance(rays->eye, {1, 2, 3}), 1e-6f);
+	camera.farPlane = camera.nearPlane;
+	EXPECT_FALSE(cameraRays(camera, aspect).has_value());
+}
+
 TEST(Scene, MotionAndFocusComeFromTheSamples)
 {
 	SceneSnapshot scene = sampleScene();

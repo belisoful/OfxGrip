@@ -55,6 +55,19 @@ TEST(PhysicsBakeFeature, SavesStepsAndTheSignatureAndReloadsThem)
 	EXPECT_TRUE(gBake->steps().empty());
 }
 
+TEST(PhysicsBakeFeature, StepsOfARenderReachTheProject)
+{
+	NativeRig rig(baked);
+	rig.instance->prepareToSave();
+	gBake->store().setTransforms(5, body(5));
+	ASSERT_TRUE(rig.instance->render({}).ok());
+	EXPECT_TRUE(rig.instance->prepareToSave()) << "the render asks for a sync";
+	ASSERT_TRUE(rig.instance->render({}).ok());
+	EXPECT_FALSE(rig.instance->prepareToSave()) << "a render without a new step asks for none";
+	rig.openWith(rig.saved());
+	EXPECT_EQ(gBake->steps(), std::vector<long>{5});
+}
+
 TEST(PhysicsBakeFeature, DiscardsAnUnreadableBake)
 {
 	NativeRig rig(baked);

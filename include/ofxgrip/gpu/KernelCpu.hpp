@@ -46,11 +46,15 @@ struct EmbeddedKernel {
 	std::size_t cudaModuleLength;
 	const unsigned char* cudaLayout;
 	std::size_t cudaLayoutLength;
+	/*! The OpenCL C an author wrote beside the Slang source, for the OpenCL backend. Introduced in
+	    OfxGrip 0.5.0; the length is 0 when the kernel has none. */
+	const unsigned char* openCLSource;
+	std::size_t openCLLength;
 };
 
 /*! The catalog record of an embedded kernel: one universal implementation for each build the
-    kernel embeds (Metal source, SPIR-V module, PTX module), and the CPU build when the entry
-    exists. */
+    kernel embeds (Metal source, SPIR-V module, PTX module), a native one for its OpenCL C, and the
+    CPU build when the entry exists. */
 KernelRecord kernelRecordFor(const EmbeddedKernel& kernel);
 
 OFXGRIP_NAMESPACE_END

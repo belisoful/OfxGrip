@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/ValueDictionary.hpp>
 
+#include <ofxgrip/core/Plist.hpp>
 #include <ofxgrip/core/Codec.hpp>
 
 #include <algorithm>
@@ -467,6 +468,21 @@ Error ValueDictionary::decode(std::span<const std::uint8_t> bytes, ValueDictiona
 	decoded.entries_ = *root.map();
 	out = std::move(decoded);
 	return Error::none();
+}
+
+std::string ValueDictionary::toText() const
+{
+	return base64Encode(encode());
+}
+
+Error ValueDictionary::fromText(std::string_view text, ValueDictionary& out)
+{
+	out = ValueDictionary{};
+	Bytes bytes;
+	if (!base64Decode(text, bytes)) {
+		return Error::make(ErrorCode::Codec, "The text is not base64");
+	}
+	return bytes.empty() ? Error::none() : decode(bytes, out);
 }
 
 OFXGRIP_NAMESPACE_END

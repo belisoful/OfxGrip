@@ -149,6 +149,11 @@ public:
 	const HostProfile& host() const noexcept { return host_; }
 	/*! Where the host found the bundle, or empty when it does not tell. */
 	const std::string& bundlePath() const noexcept { return bundlePath_; }
+	/*! A parameter as the host was told about it, or null in the host's own description and for a host
+	    that kept an older one. A component whose declaration depends on the machine repeats it: an
+	    instance that declares anything else is refused. Introduced in OfxGrip 0.5.0. */
+	const ParamDeclaration* described(std::string_view name) const noexcept;
+	void setDescribed(std::shared_ptr<const std::deque<ParamDeclaration>> params) noexcept { described_ = std::move(params); }
 	/*! Whether the host has a parameter type, or a type the framework stores its values in. */
 	bool supports(ParamType type) const noexcept;
 
@@ -196,6 +201,7 @@ private:
 	DescribePurpose purpose_;
 	const HostProfile& host_;
 	std::string bundlePath_;
+	std::shared_ptr<const std::deque<ParamDeclaration>> described_;
 	ParamSetDescriptor params_;
 	std::deque<ClipDeclaration> clips_;
 	std::deque<ClipDeclaration> rejected_;

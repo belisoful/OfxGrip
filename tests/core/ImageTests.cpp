@@ -244,3 +244,26 @@ TEST(PixelFingerprint, FollowsThePixelsAndTheDescriptionAndNotThePadding)
 		EXPECT_EQ(pixelFingerprint(gaps), blank);
 	}
 }
+
+TEST(ImageAverage, IsTheMeanOfTheStoredValuesInAWindow)
+{
+	for (const BitDepth depth : {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float}) {
+		ImageBuffer image(desc(4, 2, depth));
+		for (int x = 0; x < 4; ++x) {
+			for (int y = 0; y < 2; ++y) {
+				writeComponent(image.view().pixel(x, y), depth, 0, x < 2 ? 1.0f : 0.0f);
+				writeComponent(image.view().pixel(x, y), depth, 2, y == 0 ? 1.0f : 0.0f);
+				writeComponent(image.view().pixel(x, y), depth, 3, 1.0f);
+			}
+		}
+		EXPECT_EQ(averageColor(image.view()), (RGBA{0.5, 0, 0.5, 1}));
+		EXPECT_EQ(averageColor(image.view(), {1, 1, 9, 9}), (RGBA{1.0 / 3, 0, 0, 1}));
+		EXPECT_EQ(averageColor(image.view(), {8, 8, 9, 9}), (RGBA{0, 0, 0, 0}));
+	}
+	ImageBuffer rgb(desc(1, 1, BitDepth::Float, Components::RGB));
+	EXPECT_EQ(averageColor(rgb.view()), (RGBA{0, 0, 0, 1}));
+	ImageBuffer alpha(desc(1, 1, BitDepth::Float, Components::Alpha));
+	writeComponent(alpha.view().pixel(0, 0), BitDepth::Float, 0, 0.5f);
+	EXPECT_EQ(averageColor(alpha.view()), (RGBA{0, 0, 0, 0.5}));
+	EXPECT_EQ(averageColor(ImageView{}), (RGBA{0, 0, 0, 0}));
+}

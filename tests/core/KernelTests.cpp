@@ -380,7 +380,7 @@ TEST(KernelMetadata, ReadsTheValuesAnEffectComputes)
 		return KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'float', key: 'p' } ], values: " + list + " } */", broken).ok();
 	};
 	EXPECT_TRUE(scan("[ { key: 'v', type: 'float', constant: true, allowContinuousConstant: true } ]"));
-	for (const char* list : {"3", "[ 3 ]", "[ { type: 'float' } ]", "[ { key: 'v' } ]", "[ { key: 'v v', type: 'float' } ]", "[ { key: 'v', type: 'string' } ]", "[ { key: 'v', type: 'imageref' } ]",
+	for (const char* list : {"3", "[ 3 ]", "[ { type: 'float' } ]", "[ { key: 'v' } ]", "[ { key: 'v v', type: 'float' } ]", "[ { key: 'v', type: 'string' } ]",
 	                         "[ { key: 'p', type: 'float' } ]", "[ { key: 'v', type: 'float' }, { key: 'v', type: 'float' } ]", "[ { key: 'v', type: 'float', constant: true } ]",
 	                         "[ { key: 'v', type: 'rgb', constant: true } ]"}) {
 		EXPECT_FALSE(scan(list)) << list;
@@ -799,6 +799,29 @@ TEST(KernelCatalog, ResolvesTheMostSpecificImplementation)
 	EXPECT_FALSE(declared.cpuRender);
 	EXPECT_EQ(KernelImplementation{}.specificity(), 1);
 	EXPECT_FALSE(currentOsName().empty());
+}
+
+TEST(KernelMetadata, ReadsRulesAndGradientSamplesAndNamesTheWordsItDoesNotRead)
+{
+	KernelMetadata metadata;
+	ASSERT_TRUE(KernelMetadata::scan(R"(/* FxGripShader { parameters: [
+		{ id: 1, type: "toggle", name: "On", key: "on", selector: "manageOn", tags: ["a"] },
+		{ id: 2, type: "group", name: "Look", colorspace: "sRGB", parameters: [
+			{ id: 3, type: "gradient", name: "Ramp", key: "ramp", gradientsamples: 32, gradientdepth: "float", visibleWhen: "on", enabledWhen: "!on", wobble: 1 },
+		] },
+		{ id: 4, type: "gradient", name: "Other", key: "other" },
+	] } */)", metadata).ok());
+	const KernelParameter* ramp = metadata.parameter(3);
+	ASSERT_NE(ramp, nullptr);
+	EXPECT_EQ(ramp->visibleWhen, "on");
+	EXPECT_EQ(ramp->enabledWhen, "!on");
+	EXPECT_EQ(ramp->gradientSamples, 32);
+	EXPECT_EQ(metadata.parameter(4)->gradientSamples, kGradientTextureWidth);
+	EXPECT_EQ(metadata.unreadWords, (std::vector<std::string>{"Look.colorspace", "ramp.wobble"}));
+
+	for (const char* broken : {"visibleWhen: \"on &&\"", "enabledWhen: 3", "gradientsamples: 1", "gradientsamples: 2.5", "gradientsamples: 100000"}) {
+		EXPECT_FALSE(KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: \"gradient\", key: \"ramp\", " + std::string(broken) + " } ] } */", metadata).ok()) << broken;
+	}
 }
 
 TEST(KernelMetadata, AKernelColorSpaceResolvesAgainstTheHosts)

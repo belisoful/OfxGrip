@@ -3,6 +3,7 @@
 // The Curves Probe bundle: its curves parameter reaches the pixels, and its button is safe in a
 // program without a window server. The window itself is a live run (Docs/Testing.md).
 #include <ofxgrip/core/Curve.hpp>
+#include <ofxgrip/core/StringTable.hpp>
 #include <ofxgrip/minihost/BundleLoader.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 
@@ -50,4 +51,11 @@ TEST(CurvesProbeBundle, AStoredCurveChangesOnlyItsChannel)
 		}
 	}
 	host.unload();
+}
+
+TEST(CurvesProbeBundle, TheBuildCopiesTheResourcesOfTheBundle)
+{
+	const std::optional<StringTable> table = findStringTable(OFXGRIP_CURVES_BUNDLE, {"de"});
+	ASSERT_TRUE(table.has_value());
+	EXPECT_EQ(table->localize("Edit Curves"), "Kurven bearbeiten");
 }

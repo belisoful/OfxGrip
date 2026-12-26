@@ -6,6 +6,8 @@
 
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 
+#include <utility>
+
 OFXGRIP_NAMESPACE_BEGIN
 
 Error PhysicsBake::created(ImageEffect& effect)
@@ -20,6 +22,7 @@ Error PhysicsBake::flush(ImageEffect& effect)
 {
 	PersistenceService& state = effect.host().state();
 	return store_.locked([&](FrameData& data) {
+		syncRequested_ = false;
 		if (!data.dirty() && !dirtyOverride_) {
 			return Error::none();
 		}
@@ -30,6 +33,15 @@ Error PhysicsBake::flush(ImageEffect& effect)
 		dirtyOverride_ = false;
 		return Error::none();
 	});
+}
+
+Error PhysicsBake::rendered(ImageEffect& effect, RenderFrame&)
+{
+	const bool request = store_.locked([&](const FrameData& data) { return data.dirty() && !std::exchange(syncRequested_, true); });
+	if (request) {
+		effect.host().requestSync();
+	}
+	return Error::none();
 }
 
 std::vector<long> PhysicsBake::steps() const

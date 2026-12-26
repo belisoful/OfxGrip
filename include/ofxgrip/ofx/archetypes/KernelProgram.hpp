@@ -27,6 +27,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -99,6 +100,15 @@ void declareKernels(ContextDescriptor& context, const KernelPrograms& kernels);
 /*! The values a kernel runs with: the snapshot's, and what the effect computes for it. */
 using KernelValuesOf = std::function<KernelValueMap(const KernelProgram& program)>;
 
+/*! The images an effect makes for a kernel, by the identifiers of their `imageref` values. */
+using KernelImageMap = std::map<ParameterId, std::shared_ptr<ImageBuffer>>;
+using KernelImagesOf = std::function<KernelImageMap(const KernelProgram& program)>;
+/*! Sets the image of an `imageref` value by its key. False when the metadata has no such value.
+    @discussion The kernel gets a copy in 32-bit float RGBA with the values as they are: no color
+    space conversion changes them. The render scale and the pixel aspect of the image's description
+    give its size where a placement shows it. Without an image the texture is unconnected. */
+bool setKernelImage(KernelImageMap& images, const KernelMetadata& metadata, std::string_view key, const ImageBuffer& image);
+
 /*! The frames of `Source` the kernels read for a render at `time`: the current one and each declared
     one. Null when no kernel declares any. */
 std::optional<ClipFrames> kernelFramesNeeded(const KernelPrograms& kernels, Time time, const RenderInfo& info, const KernelValuesOf& valuesOf);
@@ -113,7 +123,7 @@ using ClipRegion = std::function<std::optional<RectD>(const std::string& clip)>;
 /*! The output of kernels that place an image or declare a draw area: the source clips, the images
     where the output shows them, and the areas. An effect without a source clip has the project's
     extent in place of one. Null when no kernel declares either. */
-std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, const std::vector<std::string>& sources, const ClipRegion& regionOf, const RectD& project, const KernelValuesOf& valuesOf);
+std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, const std::vector<std::string>& sources, const ClipRegion& regionOf, const RectD& project, const KernelValuesOf& valuesOf, const KernelImagesOf& imagesOf = {});
 /*! The extent of the instance's project, in canonical coordinates. */
 RectD projectRegion(HostInstance& host);
 /*! The part of each placed image a render of `args.regionOfInterest` shows, with a pixel around it
@@ -133,6 +143,8 @@ struct KernelRun {
 	/*! The clips the kernel's textures without a key read, in order. Empty is every input that has
 	    no key. */
 	std::vector<std::string> sources{};
+	/*! The images the effect made. */
+	KernelImageMap images{};
 	/*! Changes the dispatch before it runs. */
 	std::function<void(KernelDispatch&)> prepare{};
 };

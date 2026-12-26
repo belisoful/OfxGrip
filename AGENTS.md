@@ -113,7 +113,7 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
 - `include/ofxgrip/core/` — the tools, host-neutral headers with no OpenFX include: `Types`, `Error`,
   `Value`, `Codec`, `Plist`, `ParameterType`, `Rules`, `Services`, `Uuid`, `Image`, `FrameData`, `SharedFile`,
   `StringTable`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Divider`, `Gradient`, `Histogram`,
-  `MacClassNames`, `NativeWindow`, `ViewContent`, `CurveEditor`, `CurveSetEditor`, `GradientEditor`,
+  `MacClassNames`, `NativeWindow`, `InstanceWindow`, `ViewContent`, `CurveEditor`, `CurveSetEditor`, `GradientEditor`,
   `HistogramEditor`, `LiveImage`, `TrackerOptionsEditor`, `MediaView`, object tracking (`ObjectTracker`,
   `ObjectTrackerData`), Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`,
   `SimulationStore`, `Fmm`, `InteractionField`, `Scene`, `SceneEngine`, `ParticleEmitter`), the kernel contract
@@ -131,14 +131,15 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   - `effect/` — `ImageEffect`, `Registration`, `PluginRegistry`, the descriptors, `ParamSet`,
     `RenderSnapshot`, `RenderFrame`, `RenderWatermark`, `RenderComposite`, `RenderLiveImage`, the instance objects.
   - `archetypes/` — the base classes: `FilterEffect`, `GeneratorEffect`, `TransitionEffect`,
-    `RetimerEffect`, `TransformEffect`, `MultiPlaneEffect`, `KernelImageEffect`, `InferenceImageEffect`
+    `RetimerEffect`, `TransformEffect`, `MultiPlaneEffect`, `KernelImageEffect`
+    (with the generator and the transition), `InferenceImageEffect`
     (with the generator and the sequence effect), `SpaceImageEffect`. The adapter's effects use the same
     objects under them: `KernelProgram`, `InferencePass`, `InferenceClip`, `SpaceStage`.
   - `components/` — `Component`, `Priority`, and the blocks: `MaskMix`, `Unpremultiply`, `ChannelSelect`,
-    `ColorSpaceMenu`, `GeneratorExtent`, `TransformParameters`, `Shutter`. `interact/` — `OverlayInteract`, `GlFunctions`, `PointerButtons`.
+    `ColorSpaceMenu`, `FontMenu`, `GeneratorExtent`, `TransformParameters`, `Shutter`. `interact/` — `OverlayInteract`, `GlFunctions`, `PointerButtons`.
   - `ext/` — one module per host (`Resolve`, `Nuke`, `Natron`), and `ChannelNudge`.
   - `features/` — `Versioning`, `Visibility`, `About`, `Debug`, `InstanceTracker`, `Localization`, `Analysis`,
-    `PhysicsBake`, `SceneCapture`, `Licensing`.
+    `PhysicsBake`, `SceneCapture`, `Licensing`, `EffectWindow`.
 - `include/ofxgrip/adapters/fxgrip/` — the FxGrip adapter, in namespace `ofxgrip::fxgrip`: `Effect`, `Plugin`,
   `Manifest`, `ManifestJson`, `Flags`, `Descriptor`, `Events`, `Extension`, `ParameterExtension`,
   `HostServices`, `OfxHostServices`, `Parameters`, `MetaManager`, `MetaExtension`, `Preset`, `Presets`,
@@ -153,7 +154,7 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   the libraries with the `cmake` crate), `ofxgrip` (the safe API), `examples/gain-rs`. CMake builds
   and packages it with `-DOFXGRIP_BUILD_RUST=ON`.
 - `include/ofxgrip/gpu/` — the GPU backends: `MetalBackend` and `MetalKernelBackend` (macOS),
-  `OpenCLBackend`, `VulkanBackend` and `VulkanKernelBackend` (OfxGrip's own device, an
+  `OpenCLBackend` and `OpenCLKernelBackend`, `VulkanBackend` and `VulkanKernelBackend` (OfxGrip's own device, an
   accelerator for CPU frames), `CudaDriver` and `CudaKernelBackend` (the driver API, resolved at
   run time), the kernel engine (`KernelEngine`, `CpuKernelBackend`, `KernelCpu`), the
   colourspace conversion around a kernel (`KernelColor`), the Space scene renderer
@@ -214,7 +215,7 @@ Rules of the layering:
   `.json` layouts, and `<name>.ptx` when an NVIDIA toolchain built it) are checked in beside the
   `.slang`. Regenerate with `scripts/ofxgrip-slang.sh` (or configure with
   `-DOFXGRIP_SLANGC=<path>`) after editing a `.slang`; the build embeds the checked-in files
-  and never requires `slangc`.
+  and never requires `slangc`. A `<name>.cl` is written by hand: edit it with its `.slang`.
 - The licensing status an instance renders under comes from the snapshot's license state; the
   watermark goes on after `render()` in the adapter, on CPU, Metal, OpenCL, and CUDA frames.
 - A GPU runtime that may be absent on a user's machine (the OpenCL library, the Vulkan loader,

@@ -45,6 +45,15 @@ KernelRecord kernelRecordFor(const EmbeddedKernel& kernel)
 		cuda.entryPoint = kernel.entryPoint;
 		record.implementations.push_back(std::move(cuda));
 	}
+	if (kernel.openCLSource != nullptr && kernel.openCLLength > 0) {
+		KernelImplementation openCL;
+		openCL.api = GpuApi::OpenCL;
+		openCL.source = text(kernel.openCLSource, kernel.openCLLength);
+		// The backend declares the kernel's arguments from the C++ target's layout.
+		openCL.layoutJson = text(kernel.cppLayout, kernel.cppLayoutLength);
+		openCL.entryPoint = kernel.entryPoint;
+		record.implementations.push_back(std::move(openCL));
+	}
 	if (kernel.cpuEntry != nullptr) {
 		KernelImplementation cpu;
 		cpu.api = GpuApi::None;

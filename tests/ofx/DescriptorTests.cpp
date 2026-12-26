@@ -49,7 +49,13 @@ TEST(Descriptor, SanitizesLabels)
 {
 	EXPECT_EQ(sanitizeLabel("a<b>&c", true), "a b  c");
 	EXPECT_EQ(sanitizeLabel("tab\there", true), "tab here");
-	EXPECT_EQ(sanitizeLabel("caf\xC3\xA9", true), "caf??");
+	EXPECT_EQ(sanitizeLabel("caf\xC3\xA9 \xE8\x89\xB2 \xF0\x9F\x8E\xA8", true), "caf\xC3\xA9 \xE8\x89\xB2 \xF0\x9F\x8E\xA8");
+	// Latin-1, a cut character, an overlong slash, a surrogate, and a value past the last character.
+	EXPECT_EQ(sanitizeLabel("caf\xE9", true), "caf?");
+	EXPECT_EQ(sanitizeLabel("\xE8\x89", true), "??");
+	EXPECT_EQ(sanitizeLabel("\xC0\xAF", true), "??");
+	EXPECT_EQ(sanitizeLabel("\xED\xA0\x80", true), "???");
+	EXPECT_EQ(sanitizeLabel("\xF4\x90\x80\x80\x7F", true), "?????");
 	EXPECT_EQ(sanitizeLabel("caf\xC3\xA9", false), "caf\xC3\xA9");
 }
 
