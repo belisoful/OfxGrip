@@ -7,6 +7,7 @@
 #include <ofxgrip/ofx/Effect.hpp>
 #include <ofxgrip/ofx/RenderWatermark.hpp>
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <utility>
@@ -41,10 +42,17 @@ Error EventBusComponent::post(EventId id)
 	return effect_.bus().post(event);
 }
 
-Error EventBusComponent::created(ImageEffect&)
+void EventBusComponent::openCreation()
 {
 	effect_.loadExtensions(effect_.extensions());
-	post(EventId::CreateInstance);
+	effect_.bus().post(creation_, false, {.last = Versioning::kPriority - 1});
+}
+
+Error EventBusComponent::created(ImageEffect&)
+{
+	if (!creation_.vetoed()) {
+		effect_.bus().post(creation_, false, {.first = Versioning::kPriority});
+	}
 	return Error::none();
 }
 
@@ -163,6 +171,52 @@ Error EventBusComponent::rendered(ImageEffect&, RenderFrame&)
 {
 	post(EventId::Render);
 	return Error::none();
+}
+
+Error EventBusOpening::created(ImageEffect&)
+{
+	bus_.openCreation();
+	return Error::none();
+}
+
+// ---- ManifestVersioning -------------------------------------------------------------------------
+
+namespace {
+
+StoredVersion currentVersion(Effect& effect)
+{
+	return {effect.manifest().schemaVersion, effect.services().identity().pluginVersion};
+}
+
+std::vector<SchemaRenames> renamesOf(const EffectManifest& manifest)
+{
+	std::vector<SchemaRenames> steps;
+	for (const Migration& migration : manifest.migrations) {
+		steps.push_back({migration.fromSchemaVersion, migration.renames});
+	}
+	return steps;
+}
+
+}  // namespace
+
+ManifestVersioning::ManifestVersioning(Effect& effect)
+    : Versioning(currentVersion(effect), renamesOf(effect.manifest()), [&effect](unsigned from, unsigned to, Version version) { return effect.onMigrate(from, to, version); }), effect_(effect)
+{
+}
+
+bool ManifestVersioning::hasParameter(ImageEffect&, const std::string& name) const
+{
+	return effect_.services().parameters().idForKey(name) != kParameterIdNone;
+}
+
+Error ManifestVersioning::rename(ImageEffect&, const std::string& from, const std::string& to)
+{
+	ParameterService& params = effect_.services().parameters();
+	Value value;
+	if (Error e = params.getCurrent(params.idForKey(from), value)) {
+		return e;
+	}
+	return params.setCurrent(params.idForKey(to), value);
 }
 
 // ---- ManifestEffect -----------------------------------------------------------------------------
@@ -300,7 +354,7 @@ Error ManifestEffect::render(RenderFrame& frame)
 	return mark ? applyRenderWatermark(context, *mark) : Error::none();
 }
 
-std::unique_ptr<ImageEffect> attachNativeEffect(Effect& effect)
+std::unique_ptr<ImageEffect> attachNativeEffect(Effect& effect, std::vector<std::unique_ptr<Component>> features)
 {
 	OfxHostServices& services = effect.ofxServices();
 	const Capabilities& capabilities = services.manifest().capabilities;
@@ -315,7 +369,11 @@ std::unique_ptr<ImageEffect> attachNativeEffect(Effect& effect)
 		declaration.mask = clip.isMask;
 		declaration.temporalAccess = clip.temporalAccess;
 	}
-	attachment.components.push_back(std::make_unique<EventBusComponent>(effect));
+	auto bus = std::make_unique<EventBusComponent>(effect);
+	attachment.components = std::move(features);
+	attachment.components.push_back(std::make_unique<EventBusOpening>(*bus));
+	attachment.components.push_back(std::move(bus));
+	std::stable_sort(attachment.components.begin(), attachment.components.end(), [](const auto& a, const auto& b) { return a->priority() < b->priority(); });
 	attachment.bundlePath = services.identity().bundlePath.string();
 	attachment.colourManagement = capabilities.colorManagement;
 	attachment.temporalAccess = capabilities.temporalClipAccess;

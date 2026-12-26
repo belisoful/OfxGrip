@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
-// The three framework extensions over the fake services: meta (seeding, loading, target presets,
-// momentary resets, flush), visibility (rules on create, change, sync), and versioning (records,
-// migrations, failures).
+// Two framework extensions over the fake services: meta (seeding, loading, target presets,
+// momentary resets, flush) and visibility (rules on create, change, sync).
 #include <ofxgrip/core/MetaExtension.hpp>
-#include <ofxgrip/core/VersioningExtension.hpp>
 #include <ofxgrip/core/VisibilityExtension.hpp>
 
 #include "FakeServices.hpp"
@@ -24,7 +22,6 @@ EffectManifest manifest()
 	m.identity.ofxId = "com.test.ext";
 	m.identity.name = "Ext";
 	m.version = Version{2, 1, 0};
-	m.schemaVersion = 3;
 	TargetPreset soft;
 	soft.values["softness"] = Value(0.75);
 	soft.flags["edge"] = {"+hidden", "-disabled"};
@@ -51,13 +48,6 @@ EffectManifest manifest()
 	m.parameters.push_back(ParameterSpec::floatParam(kOld, "old", "Old", 0.1, 0, 1).withFlags(HostFlags(HostFlag::Hidden), AppFlags(AppFlag::NoState)));
 	m.parameters.push_back(ParameterSpec::floatParam(kNew, "new", "New", 0.0, 0, 1));
 	m.parameters.push_back(ParameterSpec::floatParam(kBad, "bad", "Bad", 0.0, 0, 1).withVisibleWhen("mode == ").withEnabledWhen("edge >"));
-	Migration m1;
-	m1.fromSchemaVersion = 1;
-	m1.renames["old"] = "new";
-	m1.renames["ghost"] = "new";
-	Migration m2;
-	m2.fromSchemaVersion = 2;
-	m.migrations = {m2, m1};
 	return m;
 }
 
@@ -259,130 +249,4 @@ TEST(VisibilityExtension, ReportsEvaluationErrors)
 	auto* ext = static_cast<VisibilityExtension*>(system.load(std::make_unique<VisibilityExtension>()));
 	EXPECT_EQ(ext->applyAll().code(), ErrorCode::Value);
 	EXPECT_EQ(ext->applyDependents("softness").code(), ErrorCode::Value);
-}
-
-// ---- VersioningExtension ------------------------------------------------------------------------
-
-TEST(VersioningExtension, RecordsTheCurrentVersionOnAFreshInstance)
-{
-	FakeEffectHost host(manifest());
-	ExtensionSystem system(host);
-	auto* ext = static_cast<VersioningExtension*>(system.load(std::make_unique<VersioningExtension>()));
-	EXPECT_EQ(ext->priority(EventId::CreateInstance), kPriorityFrameworkCapture - 1);
-	EXPECT_EQ(ext->priority(EventId::Flush), kPriorityDefault);
-	host.post(EventId::CreateInstance);
-	EXPECT_FALSE(ext->stored().has_value());
-	EXPECT_FALSE(ext->migrated());
-	Bytes bytes;
-	ASSERT_TRUE(host.fakes().persist.load(VersioningExtension::kPersistenceKey, bytes).ok());
-	StoredVersion v;
-	ASSERT_TRUE(VersioningExtension::decode(bytes, v).ok());
-	EXPECT_EQ(v.schemaVersion, 3u);
-	EXPECT_EQ(v.pluginVersion, (Version{2, 1, 0}));
-	for (std::size_t cut = 0; cut < bytes.size(); ++cut) {
-		EXPECT_FALSE(VersioningExtension::decode(Bytes(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(cut)), v).ok());
-	}
-	Bytes newer = bytes;
-	newer[4] = 9;
-	EXPECT_EQ(VersioningExtension::decode(newer, v).code(), ErrorCode::Codec);
-}
-
-TEST(VersioningExtension, MigratesAnOlderSchemaAndRecordsOnlyOnSuccess)
-{
-	FakeEffectHost host(manifest());
-	host.fakes().persist.blobs[std::string(VersioningExtension::kPersistenceKey)] = VersioningExtension::encode(StoredVersion{1, Version{1, 0, 0}});
-	std::vector<std::string> calls;
-	ExtensionSystem system(host);
-	auto* ext = static_cast<VersioningExtension*>(system.load(std::make_unique<VersioningExtension>([&calls](unsigned from, unsigned to, Version fromVersion) {
-		calls.push_back(std::to_string(from) + "->" + std::to_string(to) + " from " + fromVersion.toString());
-		return Error::none();
-	})));
-	host.post(EventId::CreateInstance);
-	ASSERT_TRUE(ext->stored().has_value());
-	EXPECT_EQ(ext->stored()->schemaVersion, 1u);
-	EXPECT_TRUE(ext->migrated());
-	EXPECT_TRUE(ext->migrationError().ok());
-	EXPECT_EQ(calls, std::vector<std::string>{"1->3 from 1.0.0"});
-	EXPECT_DOUBLE_EQ(host.params().valueRef(kNew).toDouble(), 0.1);
-	EXPECT_TRUE(host.fakes().logService.contains("ghost"));
-	StoredVersion v;
-	ASSERT_TRUE(VersioningExtension::decode(host.fakes().persist.blobs[std::string(VersioningExtension::kPersistenceKey)], v).ok());
-	EXPECT_EQ(v.schemaVersion, 3u);
-
-	// A failing hook leaves the stored version alone.
-	FakeEffectHost failing(manifest());
-	failing.fakes().persist.blobs[std::string(VersioningExtension::kPersistenceKey)] = VersioningExtension::encode(StoredVersion{2, Version{2, 0, 0}});
-	ExtensionSystem system2(failing);
-	auto* ext2 = static_cast<VersioningExtension*>(system2.load(std::make_unique<VersioningExtension>([](unsigned, unsigned, Version) { return Error::make(ErrorCode::Failed, "nope"); })));
-	failing.post(EventId::CreateInstance);
-	EXPECT_FALSE(ext2->migrated());
-	EXPECT_EQ(ext2->migrationError().code(), ErrorCode::Failed);
-	ASSERT_TRUE(VersioningExtension::decode(failing.fakes().persist.blobs[std::string(VersioningExtension::kPersistenceKey)], v).ok());
-	EXPECT_EQ(v.schemaVersion, 2u);
-	EXPECT_TRUE(failing.fakes().logService.contains("Migration failed"));
-
-	// A failing rename write stops the migration.
-	FakeEffectHost locked(manifest());
-	locked.fakes().persist.blobs[std::string(VersioningExtension::kPersistenceKey)] = VersioningExtension::encode(StoredVersion{1, Version{1, 0, 0}});
-	locked.params().writable = false;
-	ExtensionSystem system3(locked);
-	auto* ext3 = static_cast<VersioningExtension*>(system3.load(std::make_unique<VersioningExtension>()));
-	locked.post(EventId::CreateInstance);
-	EXPECT_EQ(ext3->migrationError().code(), ErrorCode::WrongPhase);
-}
-
-TEST(VersioningExtension, HandlesSameNewerAndMissingRecords)
-{
-	// Same version: nothing changes.
-	FakeEffectHost same(manifest());
-	same.fakes().persist.blobs[std::string(VersioningExtension::kPersistenceKey)] = VersioningExtension::encode(StoredVersion{3, Version{2, 1, 0}});
-	ExtensionSystem s1(same);
-	auto* e1 = static_cast<VersioningExtension*>(s1.load(std::make_unique<VersioningExtension>()));
-	same.post(EventId::CreateInstance);
-	EXPECT_FALSE(e1->migrated());
-	EXPECT_EQ(same.fakes().persist.blobs.size(), 1u);
-
-	// A newer schema is left alone with a warning.
-	FakeEffectHost newer(manifest());
-	newer.fakes().persist.blobs[std::string(VersioningExtension::kPersistenceKey)] = VersioningExtension::encode(StoredVersion{9, Version{9, 0, 0}});
-	ExtensionSystem s2(newer);
-	auto* e2 = static_cast<VersioningExtension*>(s2.load(std::make_unique<VersioningExtension>()));
-	newer.post(EventId::CreateInstance);
-	EXPECT_FALSE(e2->migrated());
-	EXPECT_TRUE(newer.fakes().logService.contains("newer schema"));
-
-	// Same schema, older plug-in version: the hook runs with the same schema on both sides.
-	FakeEffectHost patch(manifest());
-	patch.fakes().persist.blobs[std::string(VersioningExtension::kPersistenceKey)] = VersioningExtension::encode(StoredVersion{3, Version{2, 0, 5}});
-	unsigned seenFrom = 99;
-	ExtensionSystem s3(patch);
-	auto* e3 = static_cast<VersioningExtension*>(s3.load(std::make_unique<VersioningExtension>([&seenFrom](unsigned from, unsigned, Version) {
-		seenFrom = from;
-		return Error::none();
-	})));
-	patch.post(EventId::CreateInstance);
-	EXPECT_TRUE(e3->migrated());
-	EXPECT_EQ(seenFrom, 3u);
-
-	// Other state without a version record counts as schema 0.
-	FakeEffectHost legacy(manifest());
-	legacy.fakes().persist.blobs["something"] = Bytes{1};
-	ExtensionSystem s4(legacy);
-	auto* e4 = static_cast<VersioningExtension*>(s4.load(std::make_unique<VersioningExtension>()));
-	legacy.post(EventId::CreateInstance);
-	ASSERT_TRUE(e4->stored().has_value());
-	EXPECT_EQ(e4->stored()->schemaVersion, 0u);
-	EXPECT_TRUE(e4->migrated());
-	EXPECT_DOUBLE_EQ(legacy.params().valueRef(kNew).toDouble(), 0.1);
-
-	// An unreadable record counts as schema 0 too.
-	FakeEffectHost garbage(manifest());
-	garbage.fakes().persist.blobs[std::string(VersioningExtension::kPersistenceKey)] = Bytes{1, 2};
-	ExtensionSystem s5(garbage);
-	auto* e5 = static_cast<VersioningExtension*>(s5.load(std::make_unique<VersioningExtension>()));
-	garbage.post(EventId::CreateInstance);
-	EXPECT_TRUE(e5->migrated());
-	EXPECT_TRUE(garbage.fakes().logService.contains("unreadable"));
-	PlainEvent other(EventId::Render);
-	garbage.bus().post(other);
 }

@@ -190,7 +190,6 @@
   ofxgrip_licensing 9997
   ofxgrip_state 9998
 # extensions
-  Versioning CreateInstance:-19
   Meta CreateInstance:-18 InstanceChanged:-10 Flush:-14
   Visibility CreateInstance:-17 InstanceChanged:0 SyncPrivateData:0
   Debug InstanceChanged:-12

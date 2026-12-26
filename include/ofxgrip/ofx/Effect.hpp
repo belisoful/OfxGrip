@@ -103,10 +103,13 @@ public:
 	Parameter* operator[](std::string_view key) { return param(key); }
 	/*! The instance's meta manager, or null when the manifest sets `manageMeta` to false. */
 	MetaManager* meta();
+	/*! The versioning feature. Valid once attached. Introduced in OfxGrip 0.5.0. */
+	Versioning* versioning() { return versioning_; }
+	/*! The former name of `versioning`. */
+	VersioningExtension* versioningExtension() { return versioning_; }
 	/*! The framework extensions, or null when not loaded. */
 	MetaExtension* metaExtension() { return metaExtension_; }
 	VisibilityExtension* visibilityExtension() { return visibilityExtension_; }
-	VersioningExtension* versioningExtension() { return versioningExtension_; }
 	PresetsExtension* presetsExtension() { return presetsExtension_; }
 	AboutExtension* aboutExtension() { return aboutExtension_; }
 	DebugExtension* debugExtension() { return debugExtension_; }
@@ -225,7 +228,7 @@ private:
 	std::unique_ptr<PresetManager> presets_;
 	MetaExtension* metaExtension_{nullptr};
 	VisibilityExtension* visibilityExtension_{nullptr};
-	VersioningExtension* versioningExtension_{nullptr};
+	Versioning* versioning_{nullptr};
 	PresetsExtension* presetsExtension_{nullptr};
 	AboutExtension* aboutExtension_{nullptr};
 	DebugExtension* debugExtension_{nullptr};

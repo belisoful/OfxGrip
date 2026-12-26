@@ -267,7 +267,6 @@
   ofxgrip_colorspace 9992
   ofxgrip_state 9998
 # extensions
-  Versioning CreateInstance:-19
   Meddler ApiGetValue:20 ApiSetValuePre:-20 ApiSetLabelPre:-20 ApiGetLabel:-20 ApiSetRangePre:-20 RegionsOfInterest:-20 BuildSnapshot:-20
   Meddler1 ApiGetValue:20 ApiSetValuePre:-20 ApiSetLabelPre:-20 ApiGetLabel:-20 ApiSetRangePre:-20 RegionsOfInterest:-20 BuildSnapshot:-20
 # connect

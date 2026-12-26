@@ -58,6 +58,24 @@ TEST(Events, OverrideResultIsCarried)
 	EXPECT_EQ(event.result->toInt(), 42);
 }
 
+TEST(Events, ARangeDeliversToItsPriorities)
+{
+	EventBus bus;
+	std::vector<int> seen;
+	std::vector<Subscription> subs;
+	for (int priority : {10, -20, -19, 20}) {
+		subs.push_back(bus.subscribe(EventId::CreateInstance, priority, [&seen, priority](Event&) { seen.push_back(priority); }));
+	}
+	PlainEvent event(EventId::CreateInstance);
+	bus.post(event, false, {.last = -20});
+	EXPECT_EQ(seen, std::vector<int>{-20});
+	bus.post(event, false, {.first = -19});
+	EXPECT_EQ(seen, (std::vector<int>{-20, -19, 10, 20}));
+	seen.clear();
+	bus.post(event, true, {.first = -19, .last = 10});
+	EXPECT_EQ(seen, (std::vector<int>{10, -19}));
+}
+
 TEST(Events, UnsubscribeOnDestroy)
 {
 	EventBus bus;

@@ -23,7 +23,6 @@ Effect::~Effect()
 	extensions_->unloadAll();
 	metaExtension_ = nullptr;
 	visibilityExtension_ = nullptr;
-	versioningExtension_ = nullptr;
 	presetsExtension_ = nullptr;
 	aboutExtension_ = nullptr;
 	debugExtension_ = nullptr;
@@ -154,7 +153,11 @@ void Effect::attach(std::unique_ptr<OfxHostServices> services, const CreateInsta
 	services_ = std::move(services);
 	services_->setResolvePage(args.resolvePage);
 	parameters_ = std::make_unique<ParameterModel>(services_->parameters());
-	native_ = attachNativeEffect(*this);
+	std::vector<std::unique_ptr<Component>> features;
+	auto versioning = std::make_unique<ManifestVersioning>(*this);
+	versioning_ = versioning.get();
+	features.push_back(std::move(versioning));
+	native_ = attachNativeEffect(*this, std::move(features));
 	loadFrameworkExtensions();
 }
 
@@ -165,8 +168,6 @@ void Effect::loadFrameworkExtensions()
 		auto it = m.properties.find(property);
 		return it == m.properties.end() || it->second.toBool(true);
 	};
-	versioningExtension_ = static_cast<VersioningExtension*>(
-	    extensions_->load(std::make_unique<VersioningExtension>([this](unsigned from, unsigned to, Version fromVersion) { return onMigrate(from, to, fromVersion); })));
 	if (enabled("manageMeta")) {
 		metaExtension_ = static_cast<MetaExtension*>(extensions_->load(std::make_unique<MetaExtension>()));
 		if (metaExtension_ != nullptr) {

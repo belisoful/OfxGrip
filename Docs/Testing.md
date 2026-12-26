@@ -121,6 +121,7 @@ kernel, inference, and Space bases. Each runs one scripted session under the `sp
 `records/<plug-in>.txt` holds, per profile:
 
 - the plug-in, context, clip, and parameter descriptor properties
+- the parameter IDs, and the loaded extensions with the priority of each event they observe
 - the host actions and the bus events in one order, with the values they carry
 - what each step changed in the host's parameters, with the saved state decoded into its blobs
 - captured and applied presets
@@ -242,7 +243,14 @@ plug-ins opens unchanged after the layers move. Record it once, before step 5a, 
 steps 5a, 5b, and 5c.
 
 Status: recorded on 2026-12-25 at `524a687` with Resolve 21.1.1 on macOS. `values.txt` lists every
-value and marks the ones left at their default.
+value and marks the ones left at their default. Compared after step 5a at `eb4c7f0` on the same day and
+host: the values and the three stills are equal. That comparison opened the project from Resolve's
+library, not from the `.drp` file.
+
+The same step was compared with `524a687` in Resolve 21.2.0 on Windows, with the build fix that follows
+`eb4c7f0`, in a separate project: Gain, Spot, and the native test plug-in on the Color page, and the
+Checker on the Edit page. The values and the viewer picture are equal, and changed values survive a
+save and a restart. The other pages were not part of that run.
 
 To record:
 

@@ -157,7 +157,6 @@ add_library(ofxgrip_core STATIC
   core/Parameters.cpp
   core/MetaExtension.cpp
   core/VisibilityExtension.cpp
-  core/VersioningExtension.cpp
   core/WindowExtension.cpp
   core/KernelManifest.cpp
   core/ParameterExtension.cpp
@@ -319,6 +318,7 @@ add_library(ofxgrip STATIC
   ofx/effect/RenderFrame.cpp
   ofx/effect/Replies.cpp
   ofx/ext/Resolve.cpp
+  ofx/features/Versioning.cpp
   ofx/Suites.cpp
   ofx/PropertySet.cpp
   ofx/Actions.cpp

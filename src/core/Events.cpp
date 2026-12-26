@@ -113,7 +113,7 @@ void EventBus::unsubscribe(std::uint64_t token)
 	}
 }
 
-Error EventBus::post(Event& event, bool reverse)
+Error EventBus::post(Event& event, bool reverse, PriorityRange range)
 {
 	std::vector<EventHandler> snapshot;
 	{
@@ -121,7 +121,9 @@ Error EventBus::post(Event& event, bool reverse)
 		const auto& list = handlers_[static_cast<std::size_t>(event.id)];
 		snapshot.reserve(list.size());
 		for (const Entry& entry : list) {
-			snapshot.push_back(entry.handler);
+			if (entry.priority >= range.first && entry.priority <= range.last) {
+				snapshot.push_back(entry.handler);
+			}
 		}
 	}
 	if (reverse) {

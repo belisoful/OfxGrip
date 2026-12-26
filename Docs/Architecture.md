@@ -44,6 +44,7 @@ Date: 2026-10-15. Phase 3.
                 parameter descriptors, their lowering, ParamSet, ClipInstance, RenderFrame,
                 HostInstance, OverlayInteract, PluginRegistry, requestDialog
    components/  Component, a part of an effect with its own parameters and hooks
+   features/    Versioning, a component both kinds of effect use (step 5b)
    ext/Resolve  the page, source path, source frame, eye, planar images, no spatial awareness
  ──────────────────────────────── HostServices (abstract) ──────────────────────────────────────
  ofxgrip_kernels · ofxgrip_gpu_metal (macOS) · ofxgrip_gpu_opencl · ofxgrip_gpu_vulkan
@@ -72,7 +73,7 @@ Date: 2026-10-15. Phase 3.
    Flags · Manifest (+ JSON, target presets, presets table, About menu) · Rules · Events (bus)
    Extension (system) · HostServices · Parameters · MetaManager · Preset (.fxpreset) · Presets
    (manager, control) · ChannelRelay · I18n · About · Debug · InstanceTracker · Regression
-   the framework extensions (Meta, Visibility, Versioning, Analysis, Presets, About, Debug, I18n,
+   the framework extensions (Meta, Visibility, Analysis, Presets, About, Debug, I18n,
    InstanceTracker, Regression, Licensing, Scene, PhysicsBake) · KernelManifest (a kernel's
    records and paths as manifest parameters and capabilities)
    HostProfile + Quirks (registry table) · RenderSnapshot (+ codec)
@@ -114,7 +115,7 @@ above them. Two checks hold that:
 | `setHost`, Load | Fetch and validate suites, build the `HostProfile`, log it, `EffectFactory::onLoad` | Load (describe bus) |
 | Describe | Once per slot let observers edit the parameter list and apply the default selections' target presets, validate the manifest, lower the effect-level properties | AddParameters, Describe (describe bus) |
 | DescribeInContext | Lower the context's clips (`EffectManifest::clipsFor`) and the parameters, append the hidden state parameter and the `Transition` or `SourceTime` double the context requires; a vetoed parameter is left out | DescribeInContext, ApiParameterAddPre, ApiParameterAdd (describe bus) |
-| CreateInstance | Create the `Effect`, bind parameters and clips, load persistence, build the parameter model, load the framework extensions (versioning, meta, visibility), load the author's extensions, `onCreate`, flush | CreateInstance (versioning checks and migrates at −19, meta loads at −18, rules apply at −17), FinishSetup, AddedToDocument, Flush |
+| CreateInstance | Create the `Effect`, bind parameters and clips, load persistence, build the parameter model, load the framework extensions (meta, visibility), load the author's extensions, `onCreate`, flush | CreateInstance (versioning checks and migrates at −19, meta loads at −18, rules apply at −17), FinishSetup, AddedToDocument, Flush |
 | InstanceChanged | Map the name to an ID (unknown names ignored), `onInstanceChanged`, button clicks, flush | BeginInstanceChanged, InstanceChanged (target presets at −10, rules at 0), ParameterClicked, Flush (meta saves at −14), EndInstanceChanged |
 | SyncPrivateData | Re-apply the rules, commit the persistence blobs into the hidden state parameter | SyncPrivateData |
 | RoD, RoI, IsIdentity, ClipPreferences | Build a snapshot at the action time, call the hook, post the event with the hook's answer, answer or reply default | RegionOfDefinition, RegionsOfInterest, IsIdentity, ClipPreferences |
@@ -248,7 +249,7 @@ FxPlug's parameter types without an OpenFX counterpart lower to standard types:
 
 | Extension | Owns | Events and priorities |
 | --- | --- | --- |
-| `VersioningExtension` | The stored schema and plug-in version (`ofxgrip.version`). Runs the manifest's renames and `Effect::onMigrate` when the document is older; records the new version only on success. A deprecated major registers its own plug-in slot. | CreateInstance −19 |
+| `Versioning` (a native component, `ofx/features/`) | The stored schema and plug-in version (`ofxgrip.version`). Runs the manifest's renames and `Effect::onMigrate` when the document is older; records the new version only on success. A deprecated major registers its own plug-in slot. | CreateInstance −19 |
 | `MetaExtension` | The `MetaManager`: tags, meta, the tag index; seeds from the manifest additively, merges the stored copy (stored wins), applies target presets in the order values, flags, tags, meta, labels, snaps momentary controls back to their reset value, saves on flush. Off with the manifest property `manageMeta` = false. | CreateInstance −18, InstanceChanged −10, Flush −14 |
 | `VisibilityExtension` | Parsed `visibleWhen` and `enabledWhen` rules and their dependents; sets `Secret` and `Enabled`. Off with `manageVisibility` = false. | CreateInstance −17, InstanceChanged 0, SyncPrivateData 0 |
 | `PresetsExtension` | The presets controls: lists the presets for the control's first tag, applies the picked one, records the selection by name (`ofxgrip.selectedPreset` in the meta store), handles Reveal and Save. Loaded when the manifest declares a `Presets` control. | CreateInstance −16, InstanceChanged −12 |

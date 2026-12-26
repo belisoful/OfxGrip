@@ -20,6 +20,7 @@
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
 
+#include <climits>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -221,6 +222,12 @@ private:
 	std::uint64_t token_{0};
 };
 
+/*! A part of the delivery order. Both ends belong to it. */
+struct PriorityRange {
+	int first{INT_MIN};
+	int last{INT_MAX};
+};
+
 /*! The bus. One per effect instance. Thread-safe: subscriptions change under a mutex, and
     delivery iterates a snapshot of the handler list, so a handler may subscribe or unsubscribe
     during delivery. */
@@ -234,8 +241,10 @@ public:
 	/*! Subscribes a handler at a priority. The handle keeps the subscription alive. */
 	[[nodiscard]] Subscription subscribe(EventId id, int priority, EventHandler handler);
 	/*! Delivers an event in ascending priority order, or descending when `reverse` is set.
-	    Delivery stops at the first veto. Returns the event's error. */
-	Error post(Event& event, bool reverse = false);
+	    Delivery stops at the first veto. Returns the event's error.
+	    @discussion With a range, only the handlers in it run. A caller that posts one event range
+	    by range stops at a veto itself. The range is new in OfxGrip 0.5.0. */
+	Error post(Event& event, bool reverse = false, PriorityRange range = {});
 	/*! The number of handlers for an event. */
 	std::size_t handlerCount(EventId id) const;
 
