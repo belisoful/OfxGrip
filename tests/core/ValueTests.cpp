@@ -30,6 +30,9 @@ TEST(Value, NumericConversions)
 	EXPECT_EQ(Value(true).toInt(), 1);
 	EXPECT_EQ(Value(1e300).toInt(5), 5);
 	EXPECT_TRUE(Value(1).toBool());
+	EXPECT_EQ(Value("a \"b\"").toText(), "a \"b\"");
+	EXPECT_EQ(Value(1).toText("none"), "none");
+	EXPECT_EQ(Value().toText(), "");
 	EXPECT_FALSE(Value(0.0).toBool(true));
 	EXPECT_TRUE(Value("true").toBool());
 	EXPECT_FALSE(Value("no").toBool(true));

@@ -1030,6 +1030,44 @@ TEST_F(NativeEffect, KeyframesDerivativesAndCopies)
 	EXPECT_EQ(keys, 0u);
 }
 
+TEST_F(NativeEffect, TheFirstKeyframeStandsAloneOnAHostThatAddsOneAtItsOwnTime)
+{
+	// Q-RESOLVE-048: the Fusion page puts a key with the old value at the current time.
+	HostOptions options = HostOptions::resolve21();
+	options.firstKeyAddsKeyNow = true;
+	start(options);
+	Probe& p = *script_.probe;
+	ofxgrip::ParamSet& params = p.params();
+	const HostInstance::PhaseScope scope(Phase::InstanceChanged);
+	// The host's time is apart from the keys, on the first key, and on the last.
+	for (const Time now : {2.0, 0.0, 4.0}) {
+		SCOPED_TRACE(now);
+		instance_->setCurrentTime(now);
+		ASSERT_TRUE(params.deleteAllKeys(p.gain).ok());
+		ASSERT_TRUE(params.set(p.gain, 5).ok());
+		ASSERT_TRUE(params.set(p.gain, 1, 0.0).ok());
+		ASSERT_TRUE(params.set(p.gain, 3, 4.0).ok());
+		std::vector<Time> times;
+		ASSERT_TRUE(params.keyTimes(p.gain, times).ok());
+		EXPECT_EQ(times, (std::vector<Time>{0, 4}));
+		EXPECT_EQ(params.get(p.gain, 0.0), 1);
+		EXPECT_EQ(params.get(p.gain, 4.0), 3);
+	}
+	// A key the user added between two edits stays.
+	{
+		const ofxgrip::ParamSet::Edit edit(params, "Animate");
+		ASSERT_TRUE(params.deleteAllKeys(p.gain).ok());
+		ASSERT_TRUE(params.set(p.gain, 1, 0.0).ok());
+		ASSERT_TRUE(params.set(p.gain, 3, 6.0).ok());
+	}
+	instance_->param("gain")->setNumericValueAt(2, {7});
+	const ofxgrip::ParamSet::Edit edit(params, "Animate");
+	ASSERT_TRUE(params.set(p.gain, 5, 8.0).ok());
+	std::vector<Time> times;
+	ASSERT_TRUE(params.keyTimes(p.gain, times).ok());
+	EXPECT_EQ(times, (std::vector<Time>{0, 2, 6, 8}));
+}
+
 TEST_F(NativeEffect, TheControlsChangeOnTheInstance)
 {
 	ChoiceParam mode;

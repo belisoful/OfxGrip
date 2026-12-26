@@ -5780,6 +5780,9 @@
   host OfxActionBeginInstanceChanged
   host OfxActionInstanceChanged
   host OfxActionEndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
   ApiSetValue rgba @2 rgba(0.1 0.2 0.3 0.4)
   ApiSetLabelPre angle label "Turn <it>"
   ApiSetLabel angle label "Turn <it>"

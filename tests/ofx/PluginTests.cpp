@@ -1815,6 +1815,15 @@ TEST(ClipTiming, OnResolveAnUnmappedRangeOfZeroReadsAsTheMappedRange)
 		const ClipTiming* timing = timingTrace().clip("Source");
 		ASSERT_NE(timing, nullptr);
 		EXPECT_DOUBLE_EQ(timing->unmappedLast, resolve ? 119 : 0) << "resolve=" << resolve;
+
+		// The Fusion page states no rate and a range of 0..0. The timeline's range stands in there.
+		instance->clipProps("Source")->setDoubles(kOfxImageEffectPropFrameRange, {0, 0});
+		instance->clipProps("Source")->setDouble(kOfxImageEffectPropFrameRate, 0);
+		ASSERT_TRUE(instance->render(RenderRequest{}).ok());
+		timing = timingTrace().clip("Source");
+		ASSERT_NE(timing, nullptr);
+		EXPECT_DOUBLE_EQ(timing->last, resolve ? 119 : 0) << "resolve=" << resolve;
+		EXPECT_DOUBLE_EQ(timing->frameRate, 0) << "resolve=" << resolve;
 		instance.reset();
 		host.unload();
 		PluginRegistry::instance().clear();
@@ -2764,6 +2773,24 @@ TEST(FontMenu, ANewInstanceSelectsTheStoredFamilyByName)
 	Value read;
 	ASSERT_TRUE(run.effect()->services().parameters().getCurrent(kFontParameter, read).ok());
 	EXPECT_EQ(read.as<std::string>(), "Gamma");
+}
+
+TEST(FontMenu, AHostThatStatesNoEntriesOnTheInstanceUsesTheDeclaredOnes)
+{
+	// Q-RESOLVE-049: the Fusion page states the entries only after it created the instance.
+	FontAndPathRun run(HostOptions::spec(), [](minihost::ParamSet& set) {
+		set.find("font")->setNumericValue({0});
+		set.find("font")->props().setStrings(kOfxParamPropChoiceOption, {});
+		set.find(fontFamilyParameterName("font"))->setStringValue("Gamma");
+	});
+	ASSERT_NE(run.instance, nullptr);
+	EXPECT_EQ(run.instance->param("font")->numericValueAt(0), (std::vector<double>{2}));
+	Value read;
+	ASSERT_TRUE(run.effect()->services().parameters().getCurrent(kFontParameter, read).ok());
+	EXPECT_EQ(read.toText(), "Gamma");
+	run.instance->setParam("font", {1});
+	EXPECT_EQ(run.instance->instanceChanged("font"), kOfxStatOK);
+	EXPECT_EQ(run.instance->param(fontFamilyParameterName("font"))->stringValueAt(0), "Beta");
 }
 
 TEST(FontMenu, AMissingFamilyKeepsTheMenuAndTheStoredName)

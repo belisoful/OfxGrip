@@ -15,6 +15,7 @@
 #include <ofxgrip/ofx/effect/HostInstance.hpp>
 #include <ofxgrip/ofx/effect/ParamDeclaration.hpp>
 
+#include <cstdint>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -186,6 +187,8 @@ private:
 	Error writable(ParameterId id, const Entry*& out) const;
 	Error fetch(const Entry& entry, std::optional<Time> time, Value& out) const;
 	Error store(const Entry& entry, std::optional<Time> time, const Value& value) const;
+	Error storeKey(const Entry& entry, Time time, const Value& value);
+	void dropAddedKeys(const Entry& entry, const std::vector<Time>& written) const;
 	void followProject(const Entry& entry, Value& value) const;
 	void noteWrite(ParameterId id, std::optional<Time> time, const Value& value);
 	Error changeControl(ParameterId id, ParamControlChange change);
@@ -200,6 +203,13 @@ private:
 	std::vector<ParamObserver*> observers_;
 	mutable std::mutex placedMutex_;
 	PlacedDefaults placed_;
+	/*! The keys written to a parameter since its first one, in one edit. */
+	struct NewKeys {
+		std::uint64_t edit{0};
+		std::vector<Time> times;
+	};
+	std::mutex newKeysMutex_;
+	std::map<ParameterId, NewKeys> newKeys_;
 	std::mutex outsideMutex_;
 	/*! The last value set outside an action for each time, or for no time, in the order of the
 	    writes: an untimed write after a keyframe can replace it. */

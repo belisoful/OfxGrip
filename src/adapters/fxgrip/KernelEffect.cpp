@@ -71,7 +71,8 @@ std::vector<ClipSpec> KernelSet::imageClips() const
 	std::vector<ClipSpec> clips;
 	for (const CompiledKernel& kernel : kernels_) {
 		for (const KernelBinding& binding : kernel.metadata.bindings) {
-			if (binding.type != ParameterType::ImageRef) {
+			// The effect draws a computed image, so no input stands for it.
+			if (binding.type != ParameterType::ImageRef || binding.computed) {
 				continue;
 			}
 			bool present = false;

@@ -252,8 +252,8 @@ struct FrameRange {
 	effect's frames. The range is inclusive: a clip whose `first` is 0 and `last` is 99 holds
 	100 frames. The unmapped values are the clip's own before the host maps it to the effect's
 	frame rate. OpenFX states no retiming speed, start timecode, or drop-frame flag. A frame rate
-	of 0 means the host states no timing for the clip: Resolve's Fusion page reports 0 and a
-	range of 0..0 (Q-RESOLVE-040). */
+	of 0 means the host states no timing for the clip. Resolve's Fusion page reports 0 and a range
+	of 0..0, and the range here is then the timeline's (Q-RESOLVE-040). */
 struct ClipTiming {
 	std::string name;                  /*!< The clip name. */
 	bool connected{false};

@@ -175,10 +175,17 @@ answer and may change it.
   each such write, asks for a sync, and sets the value again inside `SyncPrivateData`. A later change
   the host reports, or a later write inside an action, takes its place. The instance state is written
   again the same way. On the Edit page the picture follows such a write at the next frame change or
-  action, and undo has no step for it.
+  action, and undo has no step for it. A write outside an edit scope is refused there, and the log
+  says so once.
+- Resolve's Fusion page adds a second keyframe beside the first one of a parameter, at the current
+  time with the old value, and it can lose the first one while it reports success (Q-RESOLVE-048).
+  On Resolve `ParamSet` repeats the first write until the host counts a key, and deletes each key
+  the open edit did not write. A key from before the edit stays.
 - Every snapshot carries the effect duration and the timing of each clip (`RenderInfo::clips`):
   the inclusive frame range, the frame rate, the unmapped range and rate, and the field order.
-  A clip frame rate of 0 means the host states none (Q-RESOLVE-040).
+  A clip frame rate of 0 means the host states none (Q-RESOLVE-040). On Resolve a connected clip
+  whose range is then 0..0 takes the range of the effect's time bounds, so an analysis on the Fusion
+  page covers the clip.
 - An input at another time comes from `RenderContext::inputAt`, only for a clip the manifest
   marks temporal (or for every clip when the capability is set). The context holds each image
   until the render returns. The effect declares temporal access to the host when any clip is

@@ -123,6 +123,7 @@ AnalysisResult Analysis::run(ImageEffect& effect, const AnalysisRequest& request
 		data_.clear();
 	}
 	const long count = static_cast<long>(std::floor((last - first) / step)) + 1;
+	host.log().info("Analyzes " + std::to_string(count) + " frames of " + request.clip + " from " + std::to_string(first) + " to " + std::to_string(last));
 	pass.began(request.backward ? last : first);
 	FeedbackService& feedback = host.feedback();
 	feedback.progressStart("Analyzing");

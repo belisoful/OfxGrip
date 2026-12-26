@@ -92,6 +92,7 @@ struct HostOptions {
 	bool abortsOnEarlySyncRequest{false};      /*!< Q-RESOLVE-045: every action fails once a sync was requested before the first render. */
 	bool generatorOutputWithoutComponents{false}; /*!< Q-RESOLVE-046: a CPU output image states no components when the generator has no input clip. */
 	bool dropsOutsideWrites{false};            /*!< Q-RESOLVE-047: a value set outside an action stays out of the saved project. */
+	bool firstKeyAddsKeyNow{false};            /*!< Q-RESOLVE-048: the first key brings another at the current time with the old value. Two writes before it and the first deletion are lost. */
 	bool noNeedsSyncing{false};                /*!< The parameter set lacks `OfxPropParamSetNeedsSyncing`, so every save syncs. */
 	/*! The OpenFX 1.5 colour management style the host description offers, for example
 	    `OfxImageEffectColourManagementFull`. Empty offers none (Q-RESOLVE-028). */

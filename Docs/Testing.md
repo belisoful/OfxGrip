@@ -38,6 +38,7 @@ description says, which suites are withheld, and which deviations it imitates:
 | `colorPageDropsCreationWrites` | Q-RESOLVE-042, the write during creation only |
 | `abortsOnEarlySyncRequest` | Q-RESOLVE-045. Every later action fails |
 | `dropsOutsideWrites` | Q-RESOLVE-047. `Instance::copySavedTo` gives what the saved project holds |
+| `firstKeyAddsKeyNow` | Q-RESOLVE-048. The first two writes of a first key are lost, and so is the first deletion |
 | `destroysEffectBeforeOverlay` | No entry. The order OpenFX leaves open |
 | `supportsParametric`, `dialogSuite` | Vend the parametric suite (curves of straight lines that do not animate) and the dialog suite |
 | `colourManagementStyle` (empty offers none), `colourspace` | Q-RESOLVE-028 |

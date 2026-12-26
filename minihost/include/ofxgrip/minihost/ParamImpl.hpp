@@ -107,6 +107,10 @@ public:
 	/*! Called with the parameter before `pluginSetObserver`. The host records with it what a saved
 	    project holds (Q-RESOLVE-047). */
 	std::function<void(const Param&)> pluginWriteObserver;
+	/*! The instance's time, set with `HostOptions::firstKeyAddsKeyNow`. */
+	std::function<Time()> firstKeyTime;
+	int keysLost{0};
+	int deletionsToLose{0};
 
 	OfxParamSetHandle handle() noexcept { return reinterpret_cast<OfxParamSetHandle>(this); }
 	static ParamSet* from(OfxParamSetHandle h) noexcept { return reinterpret_cast<ParamSet*>(h); }

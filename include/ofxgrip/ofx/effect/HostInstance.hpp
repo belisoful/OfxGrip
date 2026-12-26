@@ -129,6 +129,8 @@ public:
 	    legal. */
 	Error beginEdit(std::string_view name);
 	Error endEdit();
+	/*! Numbers the open edit, from its outermost scope. 0 where none is open. */
+	std::uint64_t editSerial() const noexcept { return editDepth_.load() > 0 ? editSerial_.load() : 0; }
 
 	OfxParamSetHandle paramSet() const noexcept { return paramSet_; }
 	/*! The property set of the parameter set, invalid when the host has none. */
@@ -211,6 +213,7 @@ private:
 	OfxParamHandle contextParameter_{nullptr};
 	static thread_local Phase threadPhase_;
 	std::atomic<int> editDepth_{0};
+	std::atomic<std::uint64_t> editSerial_{0};
 	std::atomic<bool> repeatSync_{false};
 	std::atomic<bool> rendered_{false};
 	std::atomic<bool> syncAtRender_{false};

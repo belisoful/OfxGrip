@@ -29,6 +29,26 @@ ParamHandle familyOf(const ParamSet& params, const ParameterBinding& b)
 	return declaration == nullptr ? ParamHandle{name} : ParamHandle{name, declaration->id};
 }
 
+/*! The families of a font menu, in its order. The host keeps the entries of its description, which
+    can be older than the system's list. Resolve's Fusion page states none while it creates the
+    instance, and the declared ones stand in (Q-RESOLVE-049). */
+std::vector<std::string> familiesOf(const ParamSet& params, const ParameterBinding& b)
+{
+	std::vector<std::string> families = b.properties.getStrings(kOfxParamPropChoiceOption);
+	if (const ParamDeclaration* menu = params.declaration(b.spec.id); families.empty() && menu != nullptr) {
+		for (const ChoiceEntry& entry : menu->options) {
+			families.push_back(entry.label);
+		}
+	}
+	return families;
+}
+
+std::string familyAt(const ParamSet& params, const ParameterBinding& b, int index)
+{
+	const std::vector<std::string> families = familiesOf(params, b);
+	return index >= 0 && static_cast<std::size_t>(index) < families.size() ? families[static_cast<std::size_t>(index)] : std::string();
+}
+
 /*! The value in the kind the parameter holds. A value of another kind becomes zero or text. */
 Value fitted(const ParamDeclaration& param, const Value& value)
 {
@@ -95,7 +115,7 @@ public:
 			return Error::none();
 		}
 		const std::string family = value.is<std::string>() ? value.as<std::string>() : value.toString();
-		const std::vector<std::string> families = b->properties.getStrings(kOfxParamPropChoiceOption);
+		const std::vector<std::string> families = familiesOf(owner_.effect_.params(), *b);
 		const auto found = std::find(families.begin(), families.end(), family);
 		if (found == families.end()) {
 			return Error::make(ErrorCode::Value, "The font is not in the menu").with("parameter", b->spec.key).with("font", family);
@@ -115,7 +135,7 @@ public:
 		event.time = time.value_or(0);
 		event.value = value;
 		if (indexed(param, *b)) {
-			event.value = Value(familyAt(*b, value.toInt(0)));
+			event.value = Value(familyAt(owner_.effect_.params(), *b, value.toInt(0)));
 			if (const ParamHandle family = familyOf(owner_.effect_.params(), *b)) {
 				owner_.effect_.params().write(family.id, std::nullopt, event.value);
 			}
@@ -132,7 +152,7 @@ public:
 		ApiEvent event(EventId::ApiGetValue, param.id);
 		event.spec = &b->spec;
 		event.time = time.value_or(0);
-		event.value = indexed(param, *b) ? Value(familyAt(*b, value.toInt(0))) : std::move(value);
+		event.value = indexed(param, *b) ? Value(familyAt(owner_.effect_.params(), *b, value.toInt(0))) : std::move(value);
 		owner_.bus_.post(event);
 		value = std::move(event.value);
 	}
@@ -194,7 +214,6 @@ public:
 
 private:
 	static bool indexed(const ParamDeclaration& param, const ParameterBinding& b) { return b.spec.type == ParameterType::FontMenu && param.type == ParamType::Choice; }
-	static std::string familyAt(const ParameterBinding& b, int index) { return b.properties.getString(kOfxParamPropChoiceOption, std::string(), index); }
 
 	static EventId eventOf(const ParamControlChange& change, bool before)
 	{
@@ -444,7 +463,7 @@ void OfxHostServices::recordFontFamily(ParameterId id)
 	if (ParameterApiV1(suites()).get(b->handle, &index) || effect_.params().read(family.id, std::nullopt, stored)) {
 		return;
 	}
-	const std::string current = b->properties.getString(kOfxParamPropChoiceOption, std::string(), index);
+	const std::string current = familyAt(effect_.params(), *b, index);
 	if (!current.empty() && stored != Value(current)) {
 		effect_.params().write(family.id, std::nullopt, Value(current));
 	}
@@ -463,7 +482,7 @@ void OfxHostServices::repairFontMenus()
 			recordFontFamily(id);
 			continue;
 		}
-		const std::vector<std::string> families = b.properties.getStrings(kOfxParamPropChoiceOption);
+		const std::vector<std::string> families = familiesOf(effect_.params(), b);
 		const auto found = std::find(families.begin(), families.end(), stored);
 		if (found == families.end()) {
 			log().warning("The font family " + stored + " of " + b.spec.key + " is not installed");

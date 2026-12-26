@@ -8,12 +8,17 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <climits>
 #include <cmath>
+#include <thread>
 
 OFXGRIP_NAMESPACE_BEGIN
 
 namespace {
+
+/*! Two keyframes closer than this are one. */
+constexpr Time kSameKey = 1e-6;
 
 /*! Calls a suite function with one argument per dimension: `call(a)` to `call(a, b, c, d)`. */
 template <typename T, typename Call>
@@ -211,6 +216,9 @@ Error ParamSet::writable(ParameterId id, const Entry*& out) const
 		return e;
 	}
 	if (!host_.canWrite()) {
+		if (HostInstance::threadPhase() == Phase::None) {
+			host_.logOnce("A write of \"" + out->declaration.name + "\" outside an action was refused, because no edit is open. Hold a ParamSet::Edit, or an EditScope in the adapter, around it.");
+		}
 		return Error::make(ErrorCode::WrongPhase, "Parameter writes are not allowed in this phase").with("phase", std::string(toString(HostInstance::threadPhase()))).with("parameter", out->declaration.name);
 	}
 	if (out->declaration.hostControlled) {
@@ -301,6 +309,78 @@ Error ParamSet::store(const Entry& entry, std::optional<Time> time, const Value&
 	default:
 		return Error::make(ErrorCode::Unsupported, "The parameter has no value of its own");
 	}
+}
+
+Error ParamSet::storeKey(const Entry& entry, Time time, const Value& value)
+{
+	// Q-RESOLVE-048: the first key on the Fusion page adds one at the current time with the old
+	// value, and the first key can be lost.
+	if (!host_.profile().has(Quirk::FirstKeyAddsKeyNow)) {
+		return store(entry, time, value);
+	}
+	unsigned count = 0;
+	const bool first = ParameterApiV1(host_.suites()).keyCount(entry.handle, count).ok() && count == 0;
+	const std::uint64_t edit = host_.editSerial();
+	std::vector<Time> written;
+	{
+		std::lock_guard<std::mutex> lock(newKeysMutex_);
+		NewKeys& keys = newKeys_[entry.declaration.id];
+		if (first) {
+			keys = NewKeys{edit, {}};
+		} else if (edit == 0 || keys.edit != edit) {
+			// Keys from before this edit can be the user's.
+			keys = NewKeys{};
+		}
+		if (first || keys.edit != 0) {
+			std::erase_if(keys.times, [time](Time each) { return std::abs(each - time) <= kSameKey; });
+			keys.times.push_back(time);
+			written = keys.times;
+		}
+	}
+	if (Error e = store(entry, time, value)) {
+		return e;
+	}
+	if (first) {
+		// The host can report success and hold no key. It takes one a millisecond later.
+		for (int attempt = 0; attempt < 6 && ParameterApiV1(host_.suites()).keyCount(entry.handle, count).ok() && count == 0; ++attempt) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(1 << attempt));
+			if (Error e = store(entry, time, value)) {
+				return e;
+			}
+		}
+		// The key the host adds can stand at the same time with the old value.
+		if (Error e = store(entry, time, value)) {
+			return e;
+		}
+	}
+	if (!written.empty()) {
+		dropAddedKeys(entry, written);
+	}
+	return Error::none();
+}
+
+void ParamSet::dropAddedKeys(const Entry& entry, const std::vector<Time>& written) const
+{
+	const ParameterApiV1 api(host_.suites());
+	const HostInstance::WriteScope writing(host_, entry.declaration.id);
+	// The host can also lose the deletion, so the count is read again.
+	for (int attempt = 0; attempt < 3; ++attempt) {
+		unsigned count = 0;
+		if (!api.keyCount(entry.handle, count).ok() || count <= written.size()) {
+			return;
+		}
+		std::vector<Time> added;
+		for (unsigned i = 0; i < count; ++i) {
+			Time at = 0;
+			if (api.keyTime(entry.handle, i, at).ok() && std::none_of(written.begin(), written.end(), [at](Time each) { return std::abs(each - at) <= kSameKey; })) {
+				added.push_back(at);
+			}
+		}
+		for (const Time at : added) {
+			static_cast<void>(api.deleteKey(entry.handle, at));
+		}
+	}
+	host_.logOnce("The host keeps a keyframe it added to \"" + entry.declaration.name + "\"");
 }
 
 Error ParamSet::read(ParameterId id, std::optional<Time> time, Value& out) const
@@ -414,7 +494,7 @@ Error ParamSet::write(ParameterId id, std::optional<Time> time, Value value)
 		}
 	}
 	const std::optional<Time> at = paramAnimates(entry->declaration, host_.profile()) ? time : std::nullopt;
-	if (Error e = store(*entry, at, value)) {
+	if (Error e = at ? storeKey(*entry, *at, value) : store(*entry, at, value)) {
 		return e.with("parameter", entry->declaration.name);
 	}
 	noteWrite(id, at, value);

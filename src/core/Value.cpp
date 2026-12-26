@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <sstream>
+#include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -62,6 +63,12 @@ bool Value::toBool(bool fallback) const noexcept
 	default:
 		return fallback;
 	}
+}
+
+std::string Value::toText(std::string fallback) const
+{
+	const std::string* text = tryAs<std::string>();
+	return text != nullptr ? *text : std::move(fallback);
 }
 
 std::string Value::toString() const

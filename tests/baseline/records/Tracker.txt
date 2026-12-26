@@ -513,6 +513,9 @@
   host OfxActionBeginInstanceChanged
   host OfxActionInstanceChanged
   host OfxActionEndInstanceChanged
+  host OfxActionBeginInstanceChanged
+  host OfxActionInstanceChanged
+  host OfxActionEndInstanceChanged
   ApiSetValue center (6 4.5)
   ApiSetValuePre center @1 (8 4.5)
   host OfxActionBeginInstanceChanged

@@ -28,6 +28,7 @@ extern char** environ;  // NOLINT(bugprone-reserved-identifier)
 #include <functional>
 #include <map>
 #include <set>
+#include <tuple>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -384,6 +385,10 @@ public:
 			result.last = range[1];
 		}
 		result.frameRate = props.getDouble(kOfxImageEffectPropFrameRate, 0.0, 0);
+		// Q-RESOLVE-040: the Fusion page states no rate and a range of 0..0. The timeline's range stands in.
+		if (result.connected && result.frameRate == 0.0 && result.first == 0.0 && result.last == 0.0 && host_.profile().has(Quirk::ClipTimingIncomplete)) {
+			std::tie(result.first, result.last) = timeBounds();
+		}
 		std::vector<double> unmapped = props.getDoubles(kOfxImageEffectPropUnmappedFrameRange);
 		// Q-RESOLVE-040: the Edit page states an unmapped range of 0..0 beside the real range.
 		const bool unmappedUnstated = unmapped.size() == 2 && unmapped[0] == 0.0 && unmapped[1] == 0.0 && (result.first != 0.0 || result.last != 0.0);
@@ -596,7 +601,9 @@ bool HostInstance::canWrite() const noexcept
 
 Error HostInstance::beginEdit(std::string_view name)
 {
-	editDepth_++;
+	if (editDepth_++ == 0) {
+		editSerial_++;
+	}
 	if (!canWrite()) {
 		editDepth_--;
 		return Error::make(ErrorCode::WrongPhase, "Parameter writes are not allowed in this phase").with("phase", std::string(toString(threadPhase_)));

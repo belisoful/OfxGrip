@@ -4,6 +4,11 @@
 // (Q-RESOLVE-047). `PluginTests.cpp` covers a manifest-based effect.
 #include "FeatureRig.hpp"
 
+#include <ofxgrip/ofx/effect/FileLogger.hpp>
+
+#include <fstream>
+#include <iterator>
+
 using namespace ofxgrip;
 using namespace ofxgrip::testing;
 
@@ -104,4 +109,23 @@ TEST_F(NativeOutsideWrites, NeedNoSyncOnAHostThatSavesThem)
 	set(3);
 	EXPECT_FALSE(rig_->instance->prepareToSave());
 	EXPECT_DOUBLE_EQ(saved(), 3);
+}
+
+TEST_F(NativeOutsideWrites, WithoutAnEditAreRefusedAndLoggedOnce)
+{
+	start();
+	const std::filesystem::path log = defaultLogDirectory() / "com.belisoful.ofxgrip.test.feature.native.log";
+	const auto refusals = [&log] {
+		std::ifstream in(log);
+		const std::string text((std::istreambuf_iterator<char>(in)), {});
+		std::size_t count = 0;
+		for (std::size_t at = text.find("A write of \"gain\" outside an action"); at != std::string::npos; at = text.find("A write of \"gain\" outside an action", at + 1)) {
+			++count;
+		}
+		return count;
+	};
+	const std::size_t before = refusals();
+	EXPECT_EQ(rig_->effect().params().set(gain_, 3).code(), ErrorCode::WrongPhase);
+	EXPECT_EQ(rig_->effect().params().set(gain_, 4).code(), ErrorCode::WrongPhase);
+	EXPECT_EQ(refusals(), before + 1);
 }

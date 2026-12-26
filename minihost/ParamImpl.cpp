@@ -488,7 +488,20 @@ struct ParamSuite {
 				v[static_cast<std::size_t>(i)] = va_arg(args, double);
 			}
 		}
-		if (timed) {
+		if (timed && p->keyCount() == 0 && p->owner() != nullptr && p->owner()->firstKeyTime) {
+			ParamSet& owner = *p->owner();
+			if (owner.keysLost < 2) {
+				owner.keysLost++;
+				return kOfxStatOK;
+			}
+			const Time now = owner.firstKeyTime();
+			p->setNumericValueAt(now, p->numericValueAt(now));
+			if (now != time) {
+				p->setNumericValueAt(time, v);
+			}
+			owner.keysLost = 0;
+			owner.deletionsToLose = 1;
+		} else if (timed) {
 			p->setNumericValueAt(time, v);
 		} else {
 			p->setNumericValue(v);
@@ -580,6 +593,10 @@ struct ParamSuite {
 	{
 		if (param == nullptr) {
 			return kOfxStatErrBadHandle;
+		}
+		if (ParamSet* owner = Param::from(param)->owner(); owner != nullptr && owner->deletionsToLose > 0) {
+			owner->deletionsToLose--;
+			return kOfxStatOK;
 		}
 		Param::from(param)->deleteKey(time);
 		return kOfxStatOK;

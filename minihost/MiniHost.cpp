@@ -1580,6 +1580,9 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 	for (const auto& param : instance->object_->params().params()) {
 		instance->recordSaved(*param);
 	}
+	if (options().firstKeyAddsKeyNow) {
+		instance->object_->params().firstKeyTime = [target = instance.get()] { return target->currentTime(); };
+	}
 	instance->object_->params().pluginWriteObserver = [target = instance.get()](const Param& param) {
 		if (actionDepth > 0 || !target->host_.options().dropsOutsideWrites) {
 			target->recordSaved(param);

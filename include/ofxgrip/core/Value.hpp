@@ -84,7 +84,10 @@ public:
 	/*! The value as a bool: bool, int, and double (non-zero) convert; a string converts when it is
 	    "true" or "false"; everything else yields `fallback`. */
 	bool toBool(bool fallback = false) const noexcept;
-	/*! A readable rendering, for logs. Bytes render as their length. */
+	/*! The text of a string. Every other kind yields `fallback`. Introduced in OfxGrip 0.5.0. */
+	std::string toText(std::string fallback = {}) const;
+	/*! A readable rendering, for logs. Bytes render as their length, and a string in quotes. Read
+	    a parameter's text with `toText`. */
 	std::string toString() const;
 
 	const Storage& storage() const noexcept { return storage_; }
