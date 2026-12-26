@@ -408,10 +408,55 @@ Error ParamSet::write(ParameterId id, std::optional<Time> time, Value value)
 	if (Error e = store(*entry, at, value)) {
 		return e.with("parameter", entry->declaration.name);
 	}
+	noteWrite(id, at, value);
 	for (ParamObserver* observer : observers_) {
 		observer->afterWrite(entry->declaration, at, value);
 	}
 	return Error::none();
+}
+
+void ParamSet::noteWrite(ParameterId id, std::optional<Time> time, const Value& value)
+{
+	if (!host_.profile().has(Quirk::OutsideWritesNotSaved)) {
+		return;
+	}
+	const bool outside = HostInstance::threadPhase() == Phase::None;
+	{
+		std::lock_guard<std::mutex> lock(outsideMutex_);
+		auto& writes = outside_[id];
+		std::erase_if(writes, [&](const auto& write) { return write.first == time; });
+		if (outside) {
+			writes.emplace_back(time, value);
+		}
+	}
+	if (outside) {
+		host_.requestSync();
+	}
+}
+
+void ParamSet::repeatOutsideWrites()
+{
+	decltype(outside_) writes;
+	{
+		std::lock_guard<std::mutex> lock(outsideMutex_);
+		writes.swap(outside_);
+	}
+	for (const auto& [id, values] : writes) {
+		const Entry* entry = find(id);
+		for (const auto& [time, value] : values) {
+			if (const Error e = store(*entry, time, value)) {
+				host_.log().warning("A value set outside an action may be missing from the saved project: " + e.describe());
+			}
+		}
+	}
+}
+
+void ParamSet::forgetOutsideWrites(std::string_view name)
+{
+	if (const ParamDeclaration* changed = declaration(name)) {
+		std::lock_guard<std::mutex> lock(outsideMutex_);
+		outside_.erase(changed->id);
+	}
 }
 
 Error ParamSet::derivative(const ParamHandle& param, Time time, std::vector<double>& out) const

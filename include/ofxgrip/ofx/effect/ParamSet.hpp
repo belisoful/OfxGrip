@@ -157,6 +157,11 @@ public:
 	    that nobody changed to a project that has grown (Q-RESOLVE-041). Until a call can write the
 	    move, every read gives the moved value. */
 	Error placeDefaults(PlacedDefaults& placed, bool& changed);
+	/*! Sets the values that were set outside an action again, inside the sync that precedes a save
+	    (Q-RESOLVE-047). */
+	void repeatOutsideWrites();
+	/*! The host changed the parameter since, so its value stands. */
+	void forgetOutsideWrites(std::string_view name);
 
 private:
 	struct Entry {
@@ -171,6 +176,7 @@ private:
 	Error fetch(const Entry& entry, std::optional<Time> time, Value& out) const;
 	Error store(const Entry& entry, std::optional<Time> time, const Value& value) const;
 	void followProject(const Entry& entry, Value& value) const;
+	void noteWrite(ParameterId id, std::optional<Time> time, const Value& value);
 	Error writeRange(ParameterId id, bool display, std::vector<double> low, std::vector<double> high);
 	Error changeControl(ParameterId id, ParamControlChange change);
 	Error applyControl(const Entry& entry, const ParamControlChange& change) const;
@@ -184,6 +190,10 @@ private:
 	std::vector<ParamObserver*> observers_;
 	mutable std::mutex placedMutex_;
 	PlacedDefaults placed_;
+	std::mutex outsideMutex_;
+	/*! The last value set outside an action for each time, or for no time, in the order of the
+	    writes: an untimed write after a keyframe can replace it. */
+	std::map<ParameterId, std::vector<std::pair<std::optional<Time>, Value>>> outside_;
 };
 
 OFXGRIP_NAMESPACE_END

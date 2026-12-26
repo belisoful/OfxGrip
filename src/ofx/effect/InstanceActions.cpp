@@ -110,6 +110,10 @@ OfxStatus InstanceActions::changed(ImageEffect& effect, InstanceChangedArgs chan
 {
 	const HostInstance::PhaseScope scope(Phase::InstanceChanged);
 	change.renderScale = toEffectScale(change.renderScale, effect.host().canonicalScale());
+	if (!change.isClip && change.reason != ChangeReason::TimeChanged) {
+		// The dispatcher drops the reports of the plug-in's own writes, so this change is the host's.
+		effect.instance_->params->forgetOutsideWrites(change.name);
+	}
 	Error e;
 	for (const std::unique_ptr<Component>& component : effect.instance_->components) {
 		if (!e) {
@@ -134,6 +138,8 @@ OfxStatus InstanceActions::sync(ImageEffect& effect)
 	}
 	const Error failed = effect.syncPrivateData();
 	e = e ? e : failed;
+	// After the effect, whose own writes during the sync then stand.
+	effect.instance_->params->repeatOutsideWrites();
 	const Error saved = effect.host().state().commit();
 	return finish("The sync", e ? e : saved);
 }

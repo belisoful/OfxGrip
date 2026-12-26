@@ -155,7 +155,7 @@ answer and may change it.
   Resolve every request waits for that render. State stored after creation by an instance that never
   renders is written only by an action that allows writes.
 - Resolve keeps a value the plug-in sets outside an action, such as from its window, in the running
-  instance and leaves it out of the saved project (Q-RESOLVE-047). On Resolve the adapter remembers
+  instance and leaves it out of the saved project (Q-RESOLVE-047). On Resolve the framework remembers
   each such write, asks for a sync, and sets the value again inside `SyncPrivateData`. A later change
   the host reports, or a later write inside an action, takes its place. The instance state is written
   again the same way. On the Edit page the picture follows such a write at the next frame change or
