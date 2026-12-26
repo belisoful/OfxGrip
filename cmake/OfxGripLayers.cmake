@@ -23,6 +23,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/Histogram
   core/HistogramEditor
   core/LiveImage
+  core/TrackerOptionsEditor
   core/Image
   core/ImageCompression
   core/ImageIOCodecs
