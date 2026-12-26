@@ -86,6 +86,7 @@ add_executable(ofxgrip_core_tests
   core/DividerTests.cpp
   core/TelemetryTests.cpp
   core/MacClassNamesTests.cpp
+  core/NativeWindowTests.cpp
   core/PathTests.cpp
   core/TimecodeTests.cpp
   core/UrlWhitelistTests.cpp
@@ -93,8 +94,8 @@ add_executable(ofxgrip_core_tests
 target_link_libraries(ofxgrip_core_tests PRIVATE OfxGrip::core ofxgrip_test_main)
 if(APPLE)
   # The SceneKit engine's physics test builds its scene content in Objective-C++.
-  target_sources(ofxgrip_core_tests PRIVATE core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm)
-  set_source_files_properties(core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_sources(ofxgrip_core_tests PRIVATE core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm)
+  set_source_files_properties(core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endif()
 target_compile_definitions(ofxgrip_core_tests PRIVATE OFXGRIP_KERNEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/kernels")
 gtest_discover_tests(ofxgrip_core_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)

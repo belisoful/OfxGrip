@@ -65,6 +65,7 @@ add_library(ofxgrip_tools STATIC
   core/Histogram.cpp
   core/Divider.cpp
   core/MacClassNames.cpp
+  core/NativeWindow.cpp
   core/Path.cpp
   core/Timecode.cpp
   core/UrlWhitelist.cpp
@@ -94,7 +95,7 @@ if(APPLE)
   set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASSES)
   # The Mac seams of the tools call into it. It reads the tools' headers and needs none of their
   # symbols.
-  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm)
+  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm mac/PanelWindow.mm)
   add_library(OfxGrip::mac ALIAS ofxgrip_mac)
   target_include_directories(ofxgrip_mac PRIVATE "${PROJECT_SOURCE_DIR}/include")
   target_link_libraries(ofxgrip_mac PRIVATE OfxGrip::options)
@@ -157,6 +158,7 @@ add_library(ofxgrip_core STATIC
   core/MetaExtension.cpp
   core/VisibilityExtension.cpp
   core/VersioningExtension.cpp
+  core/WindowExtension.cpp
   core/KernelManifest.cpp
   core/ParameterExtension.cpp
   core/Telemetry.cpp

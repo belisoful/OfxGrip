@@ -105,7 +105,7 @@ native window that hosts the real view on macOS.
 | LiveImage | Accepted, omitted | Companion | Render publishes frames in memory. OpenFX renders in the host process, so the same route works. |
 | WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. The parameter types are accepted and omitted | Partial, Companion | The views belong in the window. |
 | ObjectTracker parameter, data, and view | `ParameterSpec::trackerParam`: a static Custom parameter holding `ObjectTrackerData` | Partial, Companion | The options view belongs in the window. `includeLeadingFilters` has no OpenFX form: the pass reads the effect's own clip. |
-| `FxGripWindow` extension | None | Companion | A window the plug-in opens from a button. The Resolve probe is done (section 5); the window is not built. |
+| `FxGripWindow` extension | `WindowExtension` over the `NativeWindow` seam: one window per instance, fixed or resizable, with a content view that swaps in place. The window closes with the instance, and the extension notices the user's close | Partial, Companion | The Mac panel is tested without a screen. No live host has shown it yet; the HostDump probe used the same panel settings (section 5). Windows needs its window. A plug-in supplies its own view until the framework's views exist. |
 
 ### 3.4 Custom values
 
@@ -233,7 +233,8 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 | Font list (FontMenu) | Font catalog (`FontCatalog`, done) | CoreText | GDI (`EnumFontFamiliesExW`) | fontconfig |
 | Text into an image (`FxGripTextImage`) | Text renderer (`TextImage`, Mac and Windows done) | CoreText | GDI, grayscale coverage as alpha | FreeType with fontconfig |
 | Image codecs (`FxGripImageCompression`) | `ImageCodecs` | ImageIO (JPEG, HEIC, AVIF) and Compression (LZFSE, zlib, LZMA), done | WIC (JPEG and HEIC, done; FxGrip's envelope pending) | zlib and liblzma, opened at run time (done) |
-| Inspector window and its views (`FxGripWindow`) | Window host | AppKit | Win32 | none |
+| Inspector window (`FxGripWindow`) | Window (`NativeWindow`, Mac done) | AppKit | Win32 | none |
+| Inspector views | not designed | AppKit | Win32 | none |
 | Object tracking (Vision) | Tracker (`ObjectTracker`, `TrackerEngine`; Mac done) | Vision | a model through the inference seam | a model through the inference seam |
 | Space (SceneKit, RealityKit) | Scene engine | SceneKit, RealityKit | section 6 | section 6 |
 | Store licensing (StoreKit) | `LicensingProvider` (`StoreKitLicensingProvider`, Mac done) | StoreKit 2 through FxGrip's wrapper app | Microsoft Store (`Windows.Services.Store`) | none |

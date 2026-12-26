@@ -111,7 +111,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   `Codec`, `Plist`, `Flags`, `Manifest`, `ManifestJson`, `Rules`, `Events`, `Extension`,
   `HostServices`, `Services`, `ParameterType`, `Uuid`, `HostProfile`, `Quirks`, `RenderSnapshot`, `Image`, `Parameters`,
   `MetaManager`, `Preset`, `Presets`, `FrameData`, `I18n`, `About`, `Debug`, `InstanceTracker`,
-  `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Gradient`, `Histogram`, `MacClassNames`,
+  `SharedFile`, `ParameterExtension`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Gradient`, `Histogram`, `MacClassNames`, `NativeWindow`,
   object tracking (`ObjectTracker`, `ObjectTrackerData`, `ObjectTrackerAnalysis`),
   Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`, `SimulationStore`,
   `Fmm`, `InteractionField`, `Scene`, `SceneExtension`, `SceneEngine`, `ParticleEmitter`, `PhysicsBakeExtension`),
@@ -123,7 +123,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   (`ImageCompression`, `CompressedImage`), the instance channel (`InstanceChannel`,
   `ChannelRelay`, `ChannelNudge`), and the framework
   extensions (`MetaExtension`, `VisibilityExtension`, `VersioningExtension`,
-  `AnalysisExtension`). `cmake/OfxGripLayers.cmake` lists which of these are tools (the GripTruck
+  `AnalysisExtension`, `WindowExtension`). `cmake/OfxGripLayers.cmake` lists which of these are tools (the GripTruck
   candidates) and which are stores. The rest is the effect model.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
   `Effect`, `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`,

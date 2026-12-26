@@ -35,6 +35,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/LicensingSeam
   core/LinuxCompression
   core/MacClassNames
+  core/NativeWindow
   core/ObjectTracker
   core/ObjectTrackerData
   core/Overlay
