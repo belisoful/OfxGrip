@@ -907,6 +907,7 @@ TEST(KernelEngine, CudaBackendMatchesTheCpuBackendOnADevice)
 		GTEST_SKIP() << "The driver (CUDA " << driver->version() << ") is older than the toolkit that built the PTX (CUDA " << cudaToolkitVersionOf(gpu.implementation->source) << ")";
 	}
 	const RectI bounds{0, 0, 24, 6};
+	const RectI fullImage{-8, -2, 40, 14};
 	for (BitDepth depth : {BitDepth::Float, BitDepth::Half, BitDepth::UInt8, BitDepth::UInt16}) {
 		ImageBuffer first = ramp(bounds, depth);
 		ImageBuffer second = ramp(bounds, BitDepth::Float);
@@ -920,10 +921,11 @@ TEST(KernelEngine, CudaBackendMatchesTheCpuBackendOnADevice)
 		ASSERT_NE(secondFrame.pointer, 0u);
 		ASSERT_NE(maskFrame.pointer, 0u);
 		ASSERT_NE(rampFrame.pointer, 0u);
-		for (int mode : {0, 1, 2, 3, 4, 5, 6, 7, 8}) {
+		for (int mode : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}) {
 			ImageBuffer cpuOut = image(bounds, BitDepth::Float);
 			KernelDispatch onCpu = cpu.dispatch(inspectValues(mode), 0.5);
 			onCpu.destination = cpuImage(cpuOut);
+			onCpu.imageBounds = fullImage;
 			onCpu.sources = {cpuImage(first), cpuImage(second)};
 			onCpu.keyedImages[kRamp] = cpuImage(rampImage);
 			onCpu.keyedImages[kMask] = cpuImage(mask);
@@ -935,6 +937,7 @@ TEST(KernelEngine, CudaBackendMatchesTheCpuBackendOnADevice)
 			ASSERT_NE(outFrame.pointer, 0u);
 			KernelDispatch onGpu = gpu.dispatch(inspectValues(mode), 0.5);
 			onGpu.destination = outFrame.image();
+			onGpu.imageBounds = fullImage;
 			onGpu.sources = {firstFrame.image(), secondFrame.image()};
 			onGpu.keyedImages[kRamp] = rampFrame.image();
 			onGpu.keyedImages[kMask] = maskFrame.image();
