@@ -193,6 +193,10 @@ std::vector<ManifestFeature> Effect::makeFeatures()
 	if (services_->manifest().property("physicsBake", false)) {
 		physicsBake_ = add(std::make_unique<PhysicsBake>(), {{EventId::CreateInstance, PhysicsBake::kPriority}, {EventId::SyncPrivateData, kPriorityFrameworkFlush}, {EventId::Flush, kPriorityFrameworkFlush}});
 	}
+	if (services_->manifest().property("scene", false)) {
+		// The manifest declares the parameters and their rules.
+		add(std::make_unique<SceneCapture>(0), {{EventId::BuildSnapshot, kPriorityDefault}});
+	}
 	const auto menu = [](int priority) { return std::map<EventId, int>{{EventId::CreateInstance, priority}, {EventId::InstanceChanged, priority}, {EventId::DestroyInstance, priority}}; };
 	if (!services_->manifest().about.empty() && services_->binding(kParameterIdAboutMenu) != nullptr) {
 		about_ = add(manifestAbout(*this), menu(About::kPriority));
@@ -232,9 +236,6 @@ void Effect::loadFrameworkExtensions()
 	}
 	if (hasPresetsControl) {
 		presetsExtension_ = static_cast<PresetsExtension*>(extensions_->load(std::make_unique<PresetsExtension>(metaManager)));
-	}
-	if (m.property("scene", false)) {
-		extensions_->load(std::make_unique<SceneExtension>());
 	}
 	if (localization_ != nullptr) {
 		extensions_->load(localizedTraffic(*localization_));
@@ -358,8 +359,7 @@ RenderSnapshot Effect::buildSnapshot(const RenderInfo& info)
 	RenderSnapshotBuilder builder;
 	builder.setInfo(info);
 	fillSnapshot(builder);
-	SnapshotEvent event(builder);
-	bus_->post(event);
+	InstanceActions::addToSnapshot(nativeEffect(), builder);
 	return builder.build();
 }
 

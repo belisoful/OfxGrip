@@ -43,7 +43,7 @@ an OpenFX plug-in no access to the Fusion page's 3D scene.
 
 ## 3. Snapshot
 
-`SceneExtension` stores a `SceneSnapshot` among the render snapshot's extras under
+`SceneCapture` stores a `SceneSnapshot` among the render snapshot's extras under
 `ofxgrip.scene`, read before render like every other value. `sceneFrom` reads it back.
 It holds:
 
@@ -129,7 +129,7 @@ Consequences:
 1. Port the physics core to C++ with its tests: FMM, particle variation, motion, interaction,
    simulation store. No host or engine involved. Done.
 2. Add the scene snapshot and the camera and light parameter set. Probe Nuke and Natron for a
-   host camera. Done: `Scene`, `SceneExtension`, and `addSceneParameters`. The adapter fetches
+   host camera. Done: `Scene`, `SceneCapture`, and `addSceneParameters`. The adapter fetches
    `NukeOfxCameraSuite`, and HostDump 1.8.1 logs it as `camera=` on its suites line. Natron 2.5
    answers `camera=0` (2026-12-06, Windows). A HostDump run in Nuke decides the host route.
 3. Add `SceneEngine` and the kernel renderer for the layer plane and particles. Port FxGrip's

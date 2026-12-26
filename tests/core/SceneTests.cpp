@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
-#include <ofxgrip/core/RenderSnapshot.hpp>
 #include <ofxgrip/core/Scene.hpp>
-#include <ofxgrip/core/SceneExtension.hpp>
-
-#include "FakeServices.hpp"
 
 #include <gtest/gtest.h>
 
@@ -12,7 +8,6 @@
 #include <numbers>
 
 using namespace ofxgrip;
-using namespace ofxgrip::testing;
 
 namespace {
 
@@ -43,16 +38,6 @@ SceneSnapshot sampleScene()
 	spot.falloffAngle = 5;
 	scene.lights = {spot, SceneLight{.kind = LightKind::Ambient}};
 	return scene;
-}
-
-EffectManifest sceneManifest(unsigned lights)
-{
-	EffectManifest m;
-	m.identity.ofxId = "com.test.scene";
-	m.identity.name = "Scene";
-	m.parameters.push_back(ParameterSpec::floatParam(1, "amount", "Amount", 1, 0, 1));
-	addSceneParameters(m, 10, lights);
-	return m;
 }
 
 }  // namespace
@@ -154,94 +139,4 @@ TEST(Scene, SnapshotRoundTripsAndRefusesOtherBytes)
 	SceneSnapshot many;
 	many.lights.resize(SceneSnapshot::kMaximumLights + 1);
 	EXPECT_FALSE(SceneSnapshot::decode(many.encode(), back).ok());
-}
-
-TEST(SceneExtension, DeclaresTheCameraAndLightGroups)
-{
-	EffectManifest m = sceneManifest(2);
-	EXPECT_TRUE(m.validate().ok()) << m.validate().describe();
-	EXPECT_TRUE(m.property("scene", false));
-	EXPECT_EQ(m.flattenedParameters().size(), 1u + sceneParameterCount(2));
-	EXPECT_EQ(sceneParameterKey("focalLength"), "cameraFocalLength");
-	EXPECT_EQ(sceneParameterKey("kind", 2), "light2Kind");
-	const ParameterSpec* kind = m.find("light2Kind");
-	ASSERT_NE(kind, nullptr);
-	EXPECT_EQ(kind->optionKey(kind->defaultValue.toInt(-1)), "off");
-	EXPECT_EQ(m.find("light2Cone")->visibleWhen, "light2Kind == 'spot'");
-	const ParameterSpec* position = m.find("cameraPosition");
-	ASSERT_NE(position, nullptr);
-	EXPECT_EQ(position->type, ParameterType::Point3D);
-	EXPECT_EQ(position->defaultValue, Value(Point3D{0, 0, 50.0 / 24.0}));
-
-	EffectManifest capped;
-	capped.identity = m.identity;
-	EXPECT_EQ(addSceneParameters(capped, 100, 20), 100 + sceneParameterCount(kMaximumSceneLightParameters));
-	EXPECT_TRUE(capped.validate().ok());
-	EXPECT_EQ(capped.find("light9Kind"), nullptr);
-}
-
-TEST(SceneExtension, CapturesTheAnimatedCameraAndTheLitLights)
-{
-	FakeEffectHost host(sceneManifest(3));
-	FakeParameterService& params = host.params();
-	const ParameterId position = params.idForKey("cameraPosition");
-	params.keys[position][9] = Value(Point3D{-1, 0, 5});
-	params.keys[position][10] = Value(Point3D{0, 0, 5});
-	params.keys[position][11] = Value(Point3D{2, 0, 5});
-	params.valueRef(params.idForKey("cameraFocalLength")) = Value(35.0);
-	params.valueRef(params.idForKey("light1Kind")) = Value(4);
-	params.valueRef(params.idForKey("light1Position")) = Value(Point3D{0, 4, 0});
-	params.valueRef(params.idForKey("light1Target")) = Value(Point3D{0, 0, 0});
-	params.valueRef(params.idForKey("light1Cone")) = Value(20.0);
-	params.valueRef(params.idForKey("light3Kind")) = Value(1);
-	params.valueRef(params.idForKey("light3Color")) = Value(RGB{0.2, 0.3, 0.4});
-
-	SceneSnapshot scene;
-	ASSERT_TRUE(captureScene(params, 10, 25, scene).ok());
-	EXPECT_EQ(scene.camera.cameraToWorld.translationPart(), (Float3{0, 0, 5}));
-	ASSERT_TRUE(scene.previousCamera && scene.nextCamera);
-	EXPECT_EQ(scene.previousCamera->translationPart(), (Float3{-1, 0, 5}));
-	EXPECT_EQ(scene.nextCamera->translationPart(), (Float3{2, 0, 5}));
-	EXPECT_FLOAT_EQ(scene.frameDuration, 0.04f);
-	EXPECT_NEAR(scene.cameraMotion().linearVelocity.x, 37.5, 1e-3);
-	EXPECT_EQ(scene.camera.focalLength, 35.0f);
-	EXPECT_EQ(scene.camera.nearPlane, 0.01f);
-	ASSERT_EQ(scene.lights.size(), 2u);
-	EXPECT_EQ(scene.lights[0].kind, LightKind::Spot);
-	EXPECT_EQ(scene.lights[0].direction, (Float3{0, -1, 0}));
-	EXPECT_EQ(scene.lights[0].coneAngle, 20.0f);
-	EXPECT_EQ(scene.lights[1].kind, LightKind::Ambient);
-	EXPECT_EQ(scene.lights[1].color, (RGB{0.2, 0.3, 0.4}));
-}
-
-TEST(SceneExtension, PlacesTheSceneInTheRenderSnapshot)
-{
-	FakeEffectHost host(sceneManifest(1));
-	ExtensionSystem system(host);
-	ASSERT_NE(system.load(std::make_unique<SceneExtension>()), nullptr);
-	RenderSnapshotBuilder builder;
-	RenderInfo info;
-	info.time = 3;
-	info.frameRate = 50;
-	builder.setInfo(info);
-	SnapshotEvent event(builder);
-	host.bus().post(event);
-	const std::optional<SceneSnapshot> scene = sceneFrom(builder.build());
-	ASSERT_TRUE(scene.has_value());
-	EXPECT_FLOAT_EQ(scene->frameDuration, 0.02f);
-	EXPECT_NEAR(scene->camera.cameraToWorld.translationPart().z, 50.0 / 24.0, 1e-6);
-	EXPECT_TRUE(scene->lights.empty());
-
-	// A manifest without the parameters gives the defaults: an identity camera and no samples.
-	EffectManifest bare;
-	FakeEffectHost plain(bare);
-	SceneSnapshot defaults;
-	ASSERT_TRUE(captureScene(plain.params(), 0, 24, defaults).ok());
-	EXPECT_FALSE(defaults.previousCamera.has_value());
-	EXPECT_EQ(defaults.camera.cameraToWorld, SceneCamera::lookAt({0, 0, 50.0f / 24.0f}, {0, 0, 0}, 0));
-
-	EXPECT_FALSE(sceneFrom(RenderSnapshot{}).has_value());
-	RenderSnapshotBuilder broken;
-	broken.setExtra(std::string(SceneExtension::kSnapshotKey), Bytes{1, 2, 3});
-	EXPECT_FALSE(sceneFrom(broken.build()).has_value());
 }

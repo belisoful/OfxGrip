@@ -51,7 +51,7 @@ public:
 	Error flush(ImageEffect& effect) override;
 	Error syncPrivateData(ImageEffect& effect) override;
 	void purgeCaches(ImageEffect&) override;
-	void buildSnapshot(ImageEffect&, RenderSnapshotBuilder& builder) override;
+	void buildSnapshot(ImageEffect& effect, RenderSnapshotBuilder& builder) override;
 	void regionOfDefinition(ImageEffect&, const RegionArgs& args, const RenderSnapshot& snapshot, std::optional<RectD>& answer) override;
 	void regionsOfInterest(ImageEffect&, const RegionArgs& args, const RenderSnapshot& snapshot, std::optional<ClipRegions>& answer) override;
 	void framesNeeded(ImageEffect&, Time time, const RenderSnapshot& snapshot, std::optional<ClipFrames>& answer) override;

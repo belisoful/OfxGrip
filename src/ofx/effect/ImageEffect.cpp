@@ -3,6 +3,7 @@
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 
 #include "EffectInstance.hpp"
+#include "InstanceActions.hpp"
 
 #include <ofxgrip/core/CustomInterpolation.hpp>
 
@@ -60,9 +61,7 @@ RenderSnapshot ImageEffect::snapshotAt(const RenderMoment& moment)
 	builder.setInfo(std::move(info));
 	self.params->readInto(builder, moment.time);
 	buildSnapshot(builder);
-	for (const std::unique_ptr<Component>& component : self.components) {
-		component->buildSnapshot(*this, builder);
-	}
+	InstanceActions::addToSnapshot(*this, builder);
 	return builder.build();
 }
 

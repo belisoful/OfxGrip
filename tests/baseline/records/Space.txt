@@ -747,7 +747,6 @@
   ofxgrip_state 9998
 # extensions
   Meta CreateInstance:-18 InstanceChanged:-10 Flush:-14
-  Scene BuildSnapshot:10
 # connect
   host OfxActionBeginInstanceChanged
   BeginInstanceChanged

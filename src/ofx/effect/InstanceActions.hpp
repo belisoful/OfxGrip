@@ -40,6 +40,9 @@ public:
 	/*! The parameters of a live instance, as its features reach them. */
 	static ParamAccess& paramAccess(ImageEffect& effect);
 
+	/*! Has the components add to a snapshot. */
+	static void addToSnapshot(ImageEffect& effect, RenderSnapshotBuilder& builder);
+
 	/*! Runs the components and then the effect, and saves the state. The components that were
 	    created are destroyed when a later step fails. */
 	Error create(ImageEffect& effect);

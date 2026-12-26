@@ -7,7 +7,7 @@
 
 	Introduced in OfxGrip 0.5.0. This is FxGrip's `FxGripSpaceEffect` with the kernel renderer as
 	its engine. The factory appends the camera and light parameters (`addSceneParameters`), so
-	`SceneExtension` captures the scene into every render snapshot. The factory declares each GPU
+	`SceneCapture` captures the scene into every render snapshot. The factory declares each GPU
 	path on which the scene kernel has a build and this machine loads it.
 
 	A render reads the scene from the snapshot, asks the subclass for the frame's particles in

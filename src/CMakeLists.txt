@@ -150,7 +150,6 @@ add_library(ofxgrip_core STATIC
   core/ChannelRelay.cpp
   core/ChannelNudge.cpp
   core/ObjectTrackerAnalysis.cpp
-  core/SceneExtension.cpp
   core/Regression.cpp
   core/MetaManager.cpp
   core/Rules.cpp
@@ -325,6 +324,7 @@ add_library(ofxgrip STATIC
   ofx/features/Localization.cpp
   ofx/features/Menu.cpp
   ofx/features/PhysicsBake.cpp
+  ofx/features/SceneCapture.cpp
   ofx/features/StoredFrames.cpp
   ofx/features/Versioning.cpp
   ofx/features/Visibility.cpp

@@ -3,7 +3,9 @@
 #include "ManifestEffect.hpp"
 
 #include "effect/InstanceActions.hpp"
+#include "features/SceneReading.hpp"
 
+#include <ofxgrip/core/SceneExtension.hpp>
 #include <ofxgrip/ofx/Effect.hpp>
 #include <ofxgrip/ofx/RenderWatermark.hpp>
 
@@ -159,10 +161,13 @@ void EventBusComponent::purgeCaches(ImageEffect&)
 	throwIf(post(EventId::PurgeCaches));
 }
 
-void EventBusComponent::buildSnapshot(ImageEffect&, RenderSnapshotBuilder& builder)
+void EventBusComponent::buildSnapshot(ImageEffect& effect, RenderSnapshotBuilder& builder)
 {
 	SnapshotEvent event(builder);
-	effect_.bus().post(event);
+	(void)deliver(event, [&](Component& feature) {
+		feature.buildSnapshot(effect, builder);
+		return Error::none();
+	});
 }
 
 void EventBusComponent::regionOfDefinition(ImageEffect&, const RegionArgs& args, const RenderSnapshot&, std::optional<RectD>& answer)
@@ -310,6 +315,11 @@ std::vector<SchemaRenames> renamesOf(const EffectManifest& manifest)
 }
 
 }  // namespace
+
+Error captureScene(ParameterService& parameters, Time time, double frameRate, SceneSnapshot& out)
+{
+	return captureScene(ManifestParamAccess(parameters), time, frameRate, out);
+}
 
 std::unique_ptr<Versioning> manifestVersioning(Effect& effect)
 {

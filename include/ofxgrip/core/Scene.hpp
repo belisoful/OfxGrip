@@ -6,8 +6,8 @@
 
 	Introduced in OfxGrip 0.5.0. This is the engine-neutral scene FxGrip's `FxGripSpaceEffect`
 	captures from the FxPlug 3D and lighting APIs. OpenFX has no camera or light API, so
-	`SceneExtension` reads the scene from the camera and light parameters and places it in the
-	render snapshot under `SceneExtension::kSnapshotKey`.
+	`SceneCapture` reads the scene from the camera and light parameters and places it in the
+	render snapshot under `SceneCapture::kSnapshotKey`.
 
 	- Transforms follow the `SpaceMath` convention: column-major, right-handed, and a camera that
 	  looks down its own −Z axis with +Y up.

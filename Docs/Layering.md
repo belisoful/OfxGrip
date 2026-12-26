@@ -1,7 +1,7 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-steps 1 to 4 and step 5a are done, and step 5b has moved versioning, visibility, the two menus, instance tracking, localization, analysis, and the physics bake. The native test plug-in loads and
+steps 1 to 4 and step 5a are done, and step 5b has moved versioning, visibility, the two menus, instance tracking, localization, analysis, the physics bake, and the scene. The native test plug-in loads and
 renders in Resolve 21.2.0 on Windows, on the Edit, Color, and Fusion pages (2026-12-24). The Resolve
 project of step 1 is recorded (`Docs/Testing.md`). The tools and the stores are separate libraries. Their files keep their old paths
 until step 5c. `Docs/Architecture.md` describes the code as it is today.
@@ -191,7 +191,7 @@ Space is not specific to Final Cut Pro. Its parts go where their dependencies pu
 | Scene model, engine interface, CPU engine | Tools, `core/` |
 | Slang scene renderer (`KernelScene`) | Tools, `gpu/` |
 | SceneKit engine | Tools, the Mac module, behind the engine interface |
-| `SceneExtension`, `PhysicsBake` | `ofx/features` |
+| `SceneCapture`, `PhysicsBake` | `ofx/features` |
 | `SpaceEffect` | `ofx/archetypes` |
 
 ### 3.5 `ofx/ext/<host>`
@@ -466,6 +466,7 @@ these points hold for each:
 | Localization | Yes | `Localization`. The host gets the display strings, and an instance keeps the keys (`Component::described`). On a manifest-based effect the `Api…` events carry the parameter traffic, so an extension named `I18n` localizes them until step 5c. The string table is a tool, `core/StringTable` |
 | Analysis | Yes | `Analysis`, the records and the pass. The pass calls an `AnalysisPass` per frame. On a manifest-based effect that is the object trackers and `Effect::onAnalyzeFrame`. A native effect runs an `ObjectTracker` in its own pass, because the tracker parameter is a type of the manifest |
 | Physics bake | Yes | `PhysicsBake`. The bake is saved as before |
+| Scene | Yes | `SceneCapture`, which declares the camera and the lights on a native effect. `addSceneParameters` declares them in a manifest. `Effect::buildSnapshot` runs the components, so its snapshot has the scene |
 | The others in section 3.4 | No | |
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's

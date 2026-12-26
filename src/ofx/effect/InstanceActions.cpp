@@ -38,6 +38,13 @@ ParamAccess& InstanceActions::paramAccess(ImageEffect& effect)
 	return *effect.instance().access;
 }
 
+void InstanceActions::addToSnapshot(ImageEffect& effect, RenderSnapshotBuilder& builder)
+{
+	for (const std::unique_ptr<Component>& component : effect.instance().components) {
+		component->buildSnapshot(effect, builder);
+	}
+}
+
 OfxStatus InstanceActions::finish(const char* what, const Error& e)
 {
 	if (e && !e.isCancellation()) {
