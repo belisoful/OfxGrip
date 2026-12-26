@@ -316,7 +316,7 @@ std::unique_ptr<ImageEffect> attachNativeEffect(Effect& effect)
 		declaration.temporalAccess = clip.temporalAccess;
 	}
 	attachment.components.push_back(std::make_unique<EventBusComponent>(effect));
-	attachment.bundlePath = services.identity().bundlePath;
+	attachment.bundlePath = services.identity().bundlePath.string();
 	attachment.colourManagement = capabilities.colorManagement;
 	attachment.temporalAccess = capabilities.temporalClipAccess;
 	attachment.depths = capabilities.depths;
