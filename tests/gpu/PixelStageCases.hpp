@@ -76,6 +76,11 @@ inline std::vector<StageCase> stageCases()
 	StageCase& noOriginal = add("no original", PixelOperation::Blend);
 	noOriginal.stage.mix = 0.5f;
 	noOriginal.original = false;
+	add("over", PixelOperation::Over).stage.mix = 0.6f;
+	StageCase& maskedOver = add("masked over", PixelOperation::Over);
+	maskedOver.stage.masked = true;
+	StageCase& overNothing = add("over no original", PixelOperation::Over);
+	overNothing.original = false;
 	return cases;
 }
 

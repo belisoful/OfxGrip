@@ -99,7 +99,7 @@ bundle there (a copy, never a symlink: Q-RESOLVE-025). Resolve caches descriptor
   build the OpenCL backend on Linux and Windows (`OFXGRIP_OPENCL_INCLUDE_DIR` or a system
   package). The OpenCL library, the Vulkan loader, the CUDA driver, InferKit, and
   `FxFactory.framework` on macOS are opened at run time and are never linked. So is OpenGL on Linux, through `GlFunctions`, with no OpenGL
-  header, and so are fontconfig, zlib, and liblzma on Linux, with their interfaces declared in
+  header, and so are fontconfig, FreeType, zlib, and liblzma on Linux, with their interfaces declared in
   the source. The CUDA backend declares the driver's interface itself (`CudaDriver.hpp`) and
   includes no NVIDIA header.
 
@@ -129,7 +129,7 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   - `api/` — `Suites`, `PropertySet`, `Actions`, suite wrappers, property keys, names, `ResolveExtensions`.
   - `host/` — `HostProfile`, `Quirks`, the host probe.
   - `effect/` — `ImageEffect`, `Registration`, `PluginRegistry`, the descriptors, `ParamSet`,
-    `RenderSnapshot`, `RenderFrame`, `RenderWatermark`, `RenderLiveImage`, the instance objects.
+    `RenderSnapshot`, `RenderFrame`, `RenderWatermark`, `RenderComposite`, `RenderLiveImage`, the instance objects.
   - `archetypes/` — the base classes: `FilterEffect`, `GeneratorEffect`, `TransitionEffect`,
     `RetimerEffect`, `TransformEffect`, `MultiPlaneEffect`, `KernelImageEffect`, `InferenceImageEffect`
     (with the generator and the sequence effect), `SpaceImageEffect`. The adapter's effects use the same

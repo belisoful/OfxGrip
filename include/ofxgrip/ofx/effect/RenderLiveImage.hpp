@@ -12,7 +12,8 @@
 	    publisher.publishOutput(1, frame);
 
 	Nothing is copied while no window shows the feed. A Metal frame is copied without a wait. An
-	OpenCL or a CUDA frame makes the render wait for the copy. A live image never fails a render, so a
+	OpenCL or a CUDA frame makes the render wait for the copy. A host also renders thumbnails and proxies,
+	and each replaces the last frame. An effect that shows only full frames checks `renderScale` first. A live image never fails a render, so a
 	frame that cannot be published only answers false.
 */
 #pragma once

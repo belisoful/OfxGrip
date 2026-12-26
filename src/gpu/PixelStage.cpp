@@ -64,12 +64,20 @@ Texel stagePixel(const PixelStage& stage, int x, int y) noexcept
 			color[c] /= color[3];
 		}
 		break;
-	case PixelOperation::Blend: {
+	case PixelOperation::Blend:
+	case PixelOperation::Over: {
 		const Texel before = read(stage.original, x, y);
 		float amount = stage.mix;
 		if (stage.masked) {
 			const float cover = std::clamp(read(stage.mask, x, y)[3], 0.0f, 1.0f);
 			amount *= stage.invertMask ? 1.0f - cover : cover;
+		}
+		if (stage.operation == PixelOperation::Over) {
+			const float keep = 1.0f - color[3] * amount;
+			for (std::size_t c = 0; c < 4; ++c) {
+				color[c] = color[c] * amount + before[c] * keep;
+			}
+			break;
 		}
 		for (std::size_t c = 0; c < 4; ++c) {
 			const float weight = amount * stage.channels[c];
@@ -145,7 +153,8 @@ Error runPixelStage(const PixelStage& stage)
 	values[kMasked] = Value(stage.masked ? 1 : 0);
 	values[kInvertMask] = Value(stage.invertMask ? 1 : 0);
 	values[kImageAlpha] = Value(alphaOnly(stage.image) ? 1 : 0);
-	values[kOriginalAlpha] = Value(alphaOnly(stage.original) ? 1 : 0);
+	// An overlay's result has the layout of the frame under it, also when that frame is not connected.
+	values[kOriginalAlpha] = Value(alphaOnly(stage.original.connected ? stage.original : stage.destination) ? 1 : 0);
 	values[kMaskAlpha] = Value(alphaOnly(stage.mask) ? 1 : 0);
 	KernelDispatch dispatch;
 	dispatch.layout = &build->layout;
@@ -158,9 +167,11 @@ Error runPixelStage(const PixelStage& stage)
 	dispatch.pixelScale = stage.pixelScale;
 	dispatch.destination = stage.destination;
 	dispatch.sources = {stage.image, stage.original, stage.mask};
-	if (stage.image.connected && stage.image.gpu.handle == stage.destination.gpu.handle) {
-		// A kernel does not read the texture it writes.
-		dispatch.sources.front().gpu.needsIntermediateCopy = true;
+	for (KernelImage& source : dispatch.sources) {
+		if (source.connected && source.gpu.handle == stage.destination.gpu.handle) {
+			// A kernel does not read the texture it writes.
+			source.gpu.needsIntermediateCopy = true;
+		}
 	}
 	dispatch.abort = stage.abort;
 	return KernelEngine::shared().run(dispatch);

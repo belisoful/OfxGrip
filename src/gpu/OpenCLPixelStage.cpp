@@ -57,14 +57,18 @@ __kernel void pixelStage(__global const uchar* image, __global const uchar* orig
         color.xyz *= color.w;
     } else if (p.operation == 2) {
         color.xyz = color.w > 0.0f ? color.xyz / color.w : color.xyz;
-    } else if (p.operation == 3) {
+    } else if (p.operation >= 3) {
         const float4 before = stageTexel(original, p.original, x, y);
         float amount = p.mix;
         if (p.masked != 0) {
             const float cover = clamp(stageTexel(mask, p.mask, x, y).w, 0.0f, 1.0f);
             amount *= p.invertMask != 0 ? 1.0f - cover : cover;
         }
-        color = before + (color - before) * (amount * (float4)(p.channels[0], p.channels[1], p.channels[2], p.channels[3]));
+        if (p.operation == 3) {
+            color = before + (color - before) * (amount * (float4)(p.channels[0], p.channels[1], p.channels[2], p.channels[3]));
+        } else {
+            color = color * amount + before * (1.0f - color.w * amount);
+        }
     }
     stageWriteTexel(destination, p.destination, x, y, color);
 }

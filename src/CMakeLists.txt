@@ -373,6 +373,7 @@ add_library(ofxgrip STATIC
   adapters/fxgrip/SpaceEffect.cpp
   ofx/interact/GlFunctions.cpp
   ofx/interact/PointerButtons.cpp
+  ofx/effect/RenderComposite.cpp
   ofx/effect/RenderWatermark.cpp
   ofx/effect/RenderLiveImage.cpp
   adapters/fxgrip/InferenceEffect.cpp

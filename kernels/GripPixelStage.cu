@@ -301,18 +301,21 @@ extern "C" __global__ void gripPixelStage()
 
 #line 65
     int _S25 = __ldg(&globalParams_0->uniforms_0->operation_0);
+
+#line 65
+    float4  _S26;
     if(_S25 == int(1))
     {
 
 #line 66
-        float4  _S26 = color_0;
+        float4  _S27 = color_0;
 
-        float3  _S27 = float3 {_S26.x, _S26.y, _S26.z} * make_float3 (color_0.w);
+        float3  _S28 = float3 {_S27.x, _S27.y, _S27.z} * make_float3 (color_0.w);
 
 #line 68
-        color_0.x = _S27.x;
-        color_0.y = _S27.y;
-        color_0.z = _S27.z;
+        color_0.x = _S28.x;
+        color_0.y = _S28.y;
+        color_0.z = _S28.z;
 
 #line 66
     }
@@ -320,24 +323,24 @@ extern "C" __global__ void gripPixelStage()
     {
 
 #line 66
-        int _S28 = __ldg(&globalParams_0->uniforms_0->operation_0);
+        int _S29 = __ldg(&globalParams_0->uniforms_0->operation_0);
 
 
 
-        if(_S28 == int(2))
+        if(_S29 == int(2))
         {
 
 #line 70
-            float3  _S29;
+            float3  _S30;
 
             if((color_0.w) > 0.0f)
             {
 
 #line 72
-                float4  _S30 = color_0;
+                float4  _S31 = color_0;
 
 #line 72
-                _S29 = float3 {_S30.x, _S30.y, _S30.z} / make_float3 (color_0.w);
+                _S30 = float3 {_S31.x, _S31.y, _S31.z} / make_float3 (color_0.w);
 
 #line 72
             }
@@ -345,21 +348,21 @@ extern "C" __global__ void gripPixelStage()
             {
 
 #line 72
-                float4  _S31 = color_0;
+                float4  _S32 = color_0;
 
 #line 72
-                _S29 = float3 {_S31.x, _S31.y, _S31.z};
+                _S30 = float3 {_S32.x, _S32.y, _S32.z};
 
 #line 72
             }
 
 #line 72
-            float3  _S32 = _S29;
+            float3  _S33 = _S30;
 
 #line 72
-            color_0.x = _S32.x;
-            color_0.y = _S32.y;
-            color_0.z = _S32.z;
+            color_0.x = _S33.x;
+            color_0.y = _S33.y;
+            color_0.z = _S33.z;
 
 #line 70
         }
@@ -367,44 +370,44 @@ extern "C" __global__ void gripPixelStage()
         {
 
 #line 70
-            int _S33 = __ldg(&globalParams_0->uniforms_0->operation_0);
+            int _S34 = __ldg(&globalParams_0->uniforms_0->operation_0);
 
 
 
-            if(_S33 == int(3))
+            if(_S34 >= int(3))
             {
 
 #line 74
-                float2  _S34 = gripTexCoord_0(1U, _S22);
+                float2  _S35 = gripTexCoord_0(1U, _S22);
 
 #line 74
-                int _S35 = __ldg(&globalParams_0->uniforms_0->originalAlpha_0);
+                int _S36 = __ldg(&globalParams_0->uniforms_0->originalAlpha_0);
 
-                float4  before_0 = gripStageTexel_0(globalParams_0->original_0, _S34, _S35);
-
-#line 76
-                float _S36 = __ldg(&globalParams_0->uniforms_0->mix_0);
+                float4  before_0 = gripStageTexel_0(globalParams_0->original_0, _S35, _S36);
 
 #line 76
-                int _S37 = __ldg(&globalParams_0->uniforms_0->masked_0);
+                float _S37 = __ldg(&globalParams_0->uniforms_0->mix_0);
+
+#line 76
+                int _S38 = __ldg(&globalParams_0->uniforms_0->masked_0);
 
 #line 76
                 float amount_0;
 
-                if(_S37 != int(0))
+                if(_S38 != int(0))
                 {
 
 #line 78
-                    float2  _S38 = gripTexCoord_0(2U, _S22);
+                    float2  _S39 = gripTexCoord_0(2U, _S22);
 
 #line 78
-                    int _S39 = __ldg(&globalParams_0->uniforms_0->maskAlpha_0);
+                    int _S40 = __ldg(&globalParams_0->uniforms_0->maskAlpha_0);
 
-                    float cover_0 = clamp_0(gripStageTexel_0(globalParams_0->mask_0, _S38, _S39).w, 0.0f, 1.0f);
+                    float cover_0 = clamp_0(gripStageTexel_0(globalParams_0->mask_0, _S39, _S40).w, 0.0f, 1.0f);
 
 #line 80
-                    int _S40 = __ldg(&globalParams_0->uniforms_0->invertMask_0);
-                    if(_S40 != int(0))
+                    int _S41 = __ldg(&globalParams_0->uniforms_0->invertMask_0);
+                    if(_S41 != int(0))
                     {
 
 #line 81
@@ -422,7 +425,7 @@ extern "C" __global__ void gripPixelStage()
                     }
 
 #line 81
-                    amount_0 = _S36 * amount_0;
+                    amount_0 = _S37 * amount_0;
 
 #line 78
                 }
@@ -430,19 +433,40 @@ extern "C" __global__ void gripPixelStage()
                 {
 
 #line 78
-                    amount_0 = _S36;
+                    amount_0 = _S37;
 
 #line 78
                 }
 
-#line 83
-                float4  _S41 = color_0 - before_0;
+#line 78
+                int _S42 = __ldg(&globalParams_0->uniforms_0->operation_0);
 
 #line 83
-                float4  _S42 = __ldg(&globalParams_0->uniforms_0->channels_0);
+                if(_S42 == int(3))
+                {
 
 #line 83
-                color_0 = before_0 + _S41 * (make_float4 (amount_0) * _S42);
+                    float4  _S43 = color_0 - before_0;
+
+#line 83
+                    float4  _S44 = __ldg(&globalParams_0->uniforms_0->channels_0);
+
+#line 83
+                    _S26 = before_0 + _S43 * (make_float4 (amount_0) * _S44);
+
+#line 83
+                }
+                else
+                {
+
+#line 83
+                    _S26 = color_0 * make_float4 (amount_0) + before_0 * make_float4 (1.0f - color_0.w * amount_0);
+
+#line 83
+                }
+
+#line 83
+                color_0 = _S26;
 
 #line 74
             }
@@ -454,31 +478,53 @@ extern "C" __global__ void gripPixelStage()
     }
 
 #line 66
-    int _S43 = __ldg(&globalParams_0->uniforms_0->imageAlpha_0);
+    int _S45 = __ldg(&globalParams_0->uniforms_0->operation_0);
 
 #line 66
-    float4  _S44;
+    int alphaOnly_1;
 
-#line 85
-    if(_S43 != int(0))
+#line 87
+    if(_S45 == int(4))
     {
 
-#line 85
-        _S44 = make_float4 (color_0.w);
+#line 87
+        int _S46 = __ldg(&globalParams_0->uniforms_0->originalAlpha_0);
 
-#line 85
+#line 87
+        alphaOnly_1 = _S46;
+
+#line 87
     }
     else
     {
 
-#line 85
-        _S44 = color_0;
+#line 87
+        int _S47 = __ldg(&globalParams_0->uniforms_0->imageAlpha_0);
 
-#line 85
+#line 87
+        alphaOnly_1 = _S47;
+
+#line 87
+    }
+    if(alphaOnly_1 != int(0))
+    {
+
+#line 88
+        _S26 = make_float4 (color_0.w);
+
+#line 88
+    }
+    else
+    {
+
+#line 88
+        _S26 = color_0;
+
+#line 88
     }
 
-#line 85
-    surf2Dwrite<float4 >((_S44), (globalParams_0->destination_0), ((_S20)).x * 16, ((_S20)).y, SLANG_CUDA_BOUNDARY_MODE);
+#line 88
+    surf2Dwrite<float4 >((_S26), (globalParams_0->destination_0), ((_S20)).x * 16, ((_S20)).y, SLANG_CUDA_BOUNDARY_MODE);
     return;
 }
 

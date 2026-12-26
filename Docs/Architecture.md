@@ -49,7 +49,8 @@ Date: 2026-10-15. Phase 3.
    effect/      ImageEffect (one hook per action), registerEffect, the effect, context, clip, and
                 parameter descriptors, their lowering, ParamSet, ClipInstance, RenderFrame,
                 RenderSnapshot (+ codec), HostInstance, PluginRegistry (one slot per major,
-                trampolines, OFXGRIP_BUNDLE), RenderWatermark, RenderLiveImage, requestDialog
+                trampolines, OFXGRIP_BUNDLE), RenderWatermark, RenderComposite, RenderLiveImage,
+                requestDialog
      NativeSlot (private)  the dispatcher: one catch boundary, host profile at load
      InstanceActions (private)  the actions of an instance over its components and hooks
    components/  Component, a part of an effect with its own parameters and hooks; the blocks an

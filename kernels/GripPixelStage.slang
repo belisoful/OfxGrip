@@ -71,7 +71,7 @@ void gripPixelStage(uint3 tid : SV_DispatchThreadID)
     {
         color.rgb = color.a > 0.0 ? color.rgb / color.a : color.rgb;
     }
-    else if (uniforms.operation == 3)
+    else if (uniforms.operation >= 3)
     {
         float4 before = gripStageTexel(original, gripTexCoord(tile, 1, imagePixel), uniforms.originalAlpha);
         float amount = uniforms.mix;
@@ -80,7 +80,10 @@ void gripPixelStage(uint3 tid : SV_DispatchThreadID)
             float cover = clamp(gripStageTexel(mask, gripTexCoord(tile, 2, imagePixel), uniforms.maskAlpha).a, 0.0, 1.0);
             amount *= uniforms.invertMask != 0 ? 1.0 - cover : cover;
         }
-        color = before + (color - before) * (amount * uniforms.channels);
+        color = uniforms.operation == 3 ? before + (color - before) * (amount * uniforms.channels)
+                                        : color * amount + before * (1.0 - color.a * amount);
     }
-    destination[tid.xy] = uniforms.imageAlpha != 0 ? float4(color.a) : color;
+    // An overlay may have another layout than the frame under it.
+    int alphaOnly = uniforms.operation == 4 ? uniforms.originalAlpha : uniforms.imageAlpha;
+    destination[tid.xy] = alphaOnly != 0 ? float4(color.a) : color;
 }

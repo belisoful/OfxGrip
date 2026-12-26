@@ -32,6 +32,9 @@ enum class PixelOperation : std::uint8_t {
 	Unpremultiply,
 	/*! Blends from `original` to `image`, per channel, by the mix and the mask. */
 	Blend,
+	/*! Composites `image` over `original` with source-over. Both hold premultiplied color. The mix and
+	    the mask scale the image, and the channels are not read. */
+	Over,
 };
 
 struct PixelStage {
