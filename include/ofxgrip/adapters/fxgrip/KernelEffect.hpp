@@ -73,10 +73,17 @@ public:
 	Error onRegionOfDefinition(const RegionArgs& args, const RenderSnapshot& snapshot, RectD& regionOfDefinition, bool& handled) override;
 	/*! The part of each placed image the render shows. Introduced in OfxGrip 0.5.0. */
 	Error onRegionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot, std::map<std::string, RectD>& regions, bool& handled) override;
-	/*! Runs one kernel over the render context. `values` replaces the snapshot's values when
+	/*! Runs one kernel over the render context. `values` replaces `kernelValues` when
 	    given. The destination is the context's output; the sources are the context's inputs in
 	    clip order, with the `imageref` clips and the declared frames bound by key. */
 	Error dispatchKernel(RenderContext& context, std::string_view kernel, const KernelValueMap* values = nullptr);
+	/*! Sets what a kernel's `values` array declares, with `setKernelValue`, or changes the value of a
+	    parameter. `values` starts with the snapshot's. The render, the regions, and the frames call
+	    it. FxGrip's `shaderValuesAtTime:`. Introduced in OfxGrip 0.5.0. */
+	virtual void onKernelValues(const KernelProgram& kernel, const RenderSnapshot& snapshot, KernelValueMap& values);
+	/*! The values a kernel runs with: the snapshot's, after `onKernelValues`. Introduced in OfxGrip
+	    0.5.0. */
+	KernelValueMap kernelValues(const KernelProgram& kernel, const RenderSnapshot& snapshot);
 	/*! Edits a dispatch before it runs. The default does nothing. */
 	virtual void onPrepareDispatch(KernelDispatch& dispatch, const CompiledKernel& kernel);
 	const KernelSet* kernels() const noexcept { return kernels_; }

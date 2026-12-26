@@ -36,17 +36,24 @@ void KernelImageEffect::prepareContext(ContextDescriptor& context)
 
 std::optional<ClipFrames> KernelImageEffect::framesNeeded(Time time, const RenderSnapshot& snapshot)
 {
-	return kernelFramesNeeded(kernels_, time, snapshot);
+	return kernelFramesNeeded(kernels_, time, snapshot.info(), [&](const KernelProgram& program) { return kernelValues(program, snapshot); });
 }
 
 std::optional<RectD> KernelImageEffect::regionOfDefinition(const RegionArgs& args, const RenderSnapshot& snapshot)
 {
-	return kernelRegionOfDefinition(kernels_, kernelSources(), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, projectRegion(host()), snapshot);
+	return kernelRegionOfDefinition(kernels_, kernelSources(), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, projectRegion(host()), [&](const KernelProgram& program) { return kernelValues(program, snapshot); });
 }
 
 std::optional<ClipRegions> KernelImageEffect::regionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot)
 {
-	return kernelRegionsOfInterest(kernels_, [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, args, snapshot);
+	return kernelRegionsOfInterest(kernels_, [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, args, [&](const KernelProgram& program) { return kernelValues(program, snapshot); });
+}
+
+KernelValueMap KernelImageEffect::kernelValues(const KernelProgram& program, const RenderSnapshot& snapshot) const
+{
+	KernelValueMap values = snapshot.values();
+	computeValues(program, snapshot, values);
+	return values;
 }
 
 std::vector<std::string> KernelImageEffect::kernelSources() const
@@ -66,8 +73,9 @@ Error KernelImageEffect::runKernel(RenderFrame& frame, std::string_view name, co
 	if (program == nullptr) {
 		return Error::make(ErrorCode::NotFound, "The effect has no such kernel").with("kernel", std::string(name));
 	}
+	const KernelValueMap computed = values == nullptr ? kernelValues(*program, frame.snapshot) : KernelValueMap{};
 	return ofxgrip::runKernel(frame, {.program = *program,
-	                                  .values = values != nullptr ? *values : frame.snapshot.values(),
+	                                  .values = values != nullptr ? *values : computed,
 	                                  .cacheKey = host().pluginId() + "." + program->record.name,
 	                                  .log = host().log(),
 	                                  .cpuAccelerator = accelerator_,

@@ -9,6 +9,7 @@
 #include <cstring>
 #include <limits>
 #include <sstream>
+#include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -208,6 +209,16 @@ Error KernelBindingPlan::resolve(const KernelLayout& layout, const KernelMetadat
 	}
 	out = std::move(plan);
 	return Error::none();
+}
+
+bool setKernelValue(KernelValueMap& values, const KernelMetadata& metadata, std::string_view key, Value value)
+{
+	const KernelBinding* binding = metadata.bindingForKey(key);
+	if (binding == nullptr) {
+		return false;
+	}
+	values[binding->id] = std::move(value);
+	return true;
 }
 
 int kernelFrameOffset(const KernelFrame& frame, const KernelValueMap& values) noexcept

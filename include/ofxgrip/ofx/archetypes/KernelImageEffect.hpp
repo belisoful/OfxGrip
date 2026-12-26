@@ -57,7 +57,13 @@ protected:
 	/*! Runs the primary kernel. */
 	Error filter(RenderFrame& frame, const InputImage& source) override;
 
-	/*! Runs a kernel over the frame. `values` replaces the snapshot's. */
+	/*! Sets what a kernel's `values` array declares, with `setKernelValue`, or changes the value of a
+	    parameter. `values` starts with the snapshot's. The render, the regions, and the frames call it. */
+	virtual void computeValues(const KernelProgram& program, const RenderSnapshot& snapshot, KernelValueMap& values) const { (void)program; (void)snapshot; (void)values; }
+	/*! The values a kernel runs with: the snapshot's, after `computeValues`. */
+	KernelValueMap kernelValues(const KernelProgram& program, const RenderSnapshot& snapshot) const;
+	/*! Runs a kernel over the frame. `values` replaces `kernelValues`, and a chain that changes some of
+	    them starts from there. */
 	Error runKernel(RenderFrame& frame, std::string_view name, const KernelValueMap* values = nullptr);
 	/*! Changes a dispatch before it runs. A chain clears `dispatch.color` for a pass that reads
 	    another pass's result. */

@@ -96,9 +96,12 @@ GpuApi openCpuAccelerator(GpuApi setting, LogService* log);
     without that clip fails. */
 void declareKernels(ContextDescriptor& context, const KernelPrograms& kernels);
 
+/*! The values a kernel runs with: the snapshot's, and what the effect computes for it. */
+using KernelValuesOf = std::function<KernelValueMap(const KernelProgram& program)>;
+
 /*! The frames of `Source` the kernels read for a render at `time`: the current one and each declared
     one. Null when no kernel declares any. */
-std::optional<ClipFrames> kernelFramesNeeded(const KernelPrograms& kernels, Time time, const RenderSnapshot& snapshot);
+std::optional<ClipFrames> kernelFramesNeeded(const KernelPrograms& kernels, Time time, const RenderInfo& info, const KernelValuesOf& valuesOf);
 
 /*! The clips the kernels' textures without a key read: every clip that has no kernel's key and is no
     mask, in order. */
@@ -110,12 +113,12 @@ using ClipRegion = std::function<std::optional<RectD>(const std::string& clip)>;
 /*! The output of kernels that place an image or declare a draw area: the source clips, the images
     where the output shows them, and the areas. An effect without a source clip has the project's
     extent in place of one. Null when no kernel declares either. */
-std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, const std::vector<std::string>& sources, const ClipRegion& regionOf, const RectD& project, const RenderSnapshot& snapshot);
+std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, const std::vector<std::string>& sources, const ClipRegion& regionOf, const RectD& project, const KernelValuesOf& valuesOf);
 /*! The extent of the instance's project, in canonical coordinates. */
 RectD projectRegion(HostInstance& host);
 /*! The part of each placed image a render of `args.regionOfInterest` shows, with a pixel around it
     for filtering. An image the region does not show is left out. */
-std::optional<ClipRegions> kernelRegionsOfInterest(const KernelPrograms& kernels, const ClipRegion& regionOf, const RegionArgs& args, const RenderSnapshot& snapshot);
+std::optional<ClipRegions> kernelRegionsOfInterest(const KernelPrograms& kernels, const ClipRegion& regionOf, const RegionArgs& args, const KernelValuesOf& valuesOf);
 
 /*! One run of a kernel. */
 struct KernelRun {

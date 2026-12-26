@@ -338,6 +338,46 @@ TEST(KernelMetadata, ScansSeveralBlocksAndRejectsBrokenOnes)
 	EXPECT_EQ(out.parameters[2].key, "p3");
 }
 
+TEST(KernelMetadata, ReadsTheValuesAnEffectComputes)
+{
+	KernelMetadata out;
+	const Error e = KernelMetadata::scan(R"(/* FxGripShader { parameters: [ { id: 4294967294, type: 'float', key: 'gain' } ],
+		values: [ { key: 'tint', type: 'rgb' }, { key: 'STEPS', type: 'integer', constant: true }, { key: 'reach', type: 'point', pixelUnits: true } ],
+		frames: [ { key: 'previous', offset: -1, offsetParameter: 'STEPS' } ], drawAreas: [ { corners: ['reach', 'reach'] } ] } */)", out);
+	ASSERT_TRUE(e.ok()) << e.describe();
+	EXPECT_EQ(out.parameters.size(), 1u);
+	ASSERT_EQ(out.bindings.size(), 4u);
+	EXPECT_FALSE(out.bindings[0].computed);
+	const KernelBinding* steps = out.bindingForKey("STEPS");
+	ASSERT_NE(steps, nullptr);
+	EXPECT_TRUE(steps->computed);
+	EXPECT_TRUE(steps->constant);
+	EXPECT_TRUE(out.bindingForKey("reach")->pixelUnits);
+	for (std::size_t i = 0; i < out.bindings.size(); ++i) {
+		EXPECT_EQ(out.bindingForId(out.bindings[i].id), &out.bindings[i]) << "every identifier is its own";
+	}
+	EXPECT_EQ(out.constantKeys(), std::vector<std::string>{"STEPS"});
+	EXPECT_EQ(out.frames[0].offsetParameter, steps->id);
+
+	KernelValueMap values;
+	EXPECT_TRUE(setKernelValue(values, out, "STEPS", Value(3)));
+	EXPECT_TRUE(setKernelValue(values, out, "gain", Value(0.5)));
+	EXPECT_FALSE(setKernelValue(values, out, "none", Value(1)));
+	EXPECT_EQ(kernelFrameOffset(out.frames[0], values), -3);
+	EXPECT_EQ(values.at(4294967294u), Value(0.5));
+
+	const auto scan = [](const std::string& list) {
+		KernelMetadata broken;
+		return KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'float', key: 'p' } ], values: " + list + " } */", broken).ok();
+	};
+	EXPECT_TRUE(scan("[ { key: 'v', type: 'float', constant: true, allowContinuousConstant: true } ]"));
+	for (const char* list : {"3", "[ 3 ]", "[ { type: 'float' } ]", "[ { key: 'v' } ]", "[ { key: 'v v', type: 'float' } ]", "[ { key: 'v', type: 'string' } ]", "[ { key: 'v', type: 'imageref' } ]",
+	                         "[ { key: 'p', type: 'float' } ]", "[ { key: 'v', type: 'float' }, { key: 'v', type: 'float' } ]", "[ { key: 'v', type: 'float', constant: true } ]",
+	                         "[ { key: 'v', type: 'rgb', constant: true } ]"}) {
+		EXPECT_FALSE(scan(list)) << list;
+	}
+}
+
 TEST(KernelMetadata, ReadsTheFramesOfEveryBlock)
 {
 	KernelMetadata out;

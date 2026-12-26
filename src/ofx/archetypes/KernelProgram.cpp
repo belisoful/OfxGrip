@@ -377,17 +377,21 @@ void declareKernels(ContextDescriptor& context, const KernelPrograms& kernels)
 	}
 }
 
-std::optional<ClipFrames> kernelFramesNeeded(const KernelPrograms& kernels, Time time, const RenderSnapshot& snapshot)
+std::optional<ClipFrames> kernelFramesNeeded(const KernelPrograms& kernels, Time time, const RenderInfo& info, const KernelValuesOf& valuesOf)
 {
-	const Time current = snapshot.info().sourceTime.value_or(time);
+	const Time current = info.sourceTime.value_or(time);
 	std::vector<FrameRange> ranges;
 	for (const KernelProgram& program : kernels.programs()) {
+		if (program.metadata.frames.empty()) {
+			continue;
+		}
+		const KernelValueMap values = valuesOf(program);
 		for (const KernelFrame& frame : program.metadata.frames) {
 			if (ranges.empty()) {
 				// A retimer's source time can lie between two frames.
-				ranges.push_back(snapshot.info().sourceTime ? FrameRange{std::floor(current), std::ceil(current)} : FrameRange{time, time});
+				ranges.push_back(info.sourceTime ? FrameRange{std::floor(current), std::ceil(current)} : FrameRange{time, time});
 			}
-			const Time at = ranges.front().first + kernelFrameOffset(frame, snapshot.values());
+			const Time at = ranges.front().first + kernelFrameOffset(frame, values);
 			if (std::find(ranges.begin(), ranges.end(), FrameRange{at, at}) == ranges.end()) {
 				ranges.push_back({at, at});
 			}
@@ -419,17 +423,21 @@ RectD projectRegion(HostInstance& host)
 	return {offset.x, offset.y, offset.x + size.x, offset.y + size.y};
 }
 
-std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, const std::vector<std::string>& sources, const ClipRegion& regionOf, const RectD& project, const RenderSnapshot& snapshot)
+std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, const std::vector<std::string>& sources, const ClipRegion& regionOf, const RectD& project, const KernelValuesOf& valuesOf)
 {
 	bool declared = false;
 	RectD region;
 	for (const KernelProgram& program : kernels.programs()) {
 		const KernelMetadata& metadata = program.metadata;
-		declared = declared || !metadata.placements.empty() || !metadata.drawAreas.empty();
-		region = region.unite(kernelDrawBounds(metadata, snapshot.values()));
+		if (metadata.placements.empty() && metadata.drawAreas.empty()) {
+			continue;
+		}
+		declared = true;
+		const KernelValueMap values = valuesOf(program);
+		region = region.unite(kernelDrawBounds(metadata, values));
 		for (const KernelPlacement& placement : metadata.placements) {
 			if (const std::optional<RectD> image = regionOf(metadata.bindingForId(placement.image)->key)) {
-				region = region.unite(kernelPlacementTransform(placement, snapshot.values(), *image).bounds(*image).value_or(RectD{}));
+				region = region.unite(kernelPlacementTransform(placement, values, *image).bounds(*image).value_or(RectD{}));
 			}
 		}
 	}
@@ -445,16 +453,20 @@ std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, con
 	return region.empty() ? std::nullopt : std::optional<RectD>(region);
 }
 
-std::optional<ClipRegions> kernelRegionsOfInterest(const KernelPrograms& kernels, const ClipRegion& regionOf, const RegionArgs& args, const RenderSnapshot& snapshot)
+std::optional<ClipRegions> kernelRegionsOfInterest(const KernelPrograms& kernels, const ClipRegion& regionOf, const RegionArgs& args, const KernelValuesOf& valuesOf)
 {
 	ClipRegions regions;
 	const double x = 1.0 / args.renderScale.x;
 	const double y = 1.0 / args.renderScale.y;
 	for (const KernelProgram& program : kernels.programs()) {
+		if (program.metadata.placements.empty()) {
+			continue;
+		}
+		const KernelValueMap values = valuesOf(program);
 		for (const KernelPlacement& placement : program.metadata.placements) {
 			const std::string& clip = program.metadata.bindingForId(placement.image)->key;
 			const std::optional<RectD> image = regionOf(clip);
-			const std::optional<Transform2D> back = image ? kernelPlacementTransform(placement, snapshot.values(), *image).inverse() : std::nullopt;
+			const std::optional<Transform2D> back = image ? kernelPlacementTransform(placement, values, *image).inverse() : std::nullopt;
 			const std::optional<RectD> shown = back ? back->bounds(args.regionOfInterest) : std::nullopt;
 			if (!shown) {
 				continue;

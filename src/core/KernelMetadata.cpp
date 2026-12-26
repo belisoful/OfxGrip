@@ -258,6 +258,22 @@ void deriveKeys(std::vector<KernelParameter>& list)
 	}
 }
 
+/*! Checks that a record marked constant can fill a specialization constant. */
+Error checkConstant(const KernelParameter& record)
+{
+	if (!record.constant) {
+		return Error::none();
+	}
+	const bool continuous = record.type == ParameterType::Float || record.type == ParameterType::Percent || record.type == ParameterType::Angle;
+	if (parameterTypeDimensions(record.type) != 1) {
+		return Error::make(ErrorCode::InvalidParameter, "A constant parameter must be a scalar").with("key", record.key);
+	}
+	if (continuous && !record.allowContinuousConstant) {
+		return Error::make(ErrorCode::InvalidParameter, "A continuous parameter binds a specialization constant only with allowContinuousConstant").with("key", record.key);
+	}
+	return Error::none();
+}
+
 /*! Collects the bindings of the keyed records, groups flattened, children before their record. */
 Error collectBindings(const std::vector<KernelParameter>& list, std::vector<KernelBinding>& out)
 {
@@ -268,16 +284,67 @@ Error collectBindings(const std::vector<KernelParameter>& list, std::vector<Kern
 		if (parameterTypeIsGroup(record.type) || record.derivedKey) {
 			continue;
 		}
-		if (record.constant) {
-			const bool continuous = record.type == ParameterType::Float || record.type == ParameterType::Percent || record.type == ParameterType::Angle;
-			if (parameterTypeDimensions(record.type) != 1) {
-				return Error::make(ErrorCode::InvalidParameter, "A constant parameter must be a scalar").with("key", record.key);
-			}
-			if (continuous && !record.allowContinuousConstant) {
-				return Error::make(ErrorCode::InvalidParameter, "A continuous parameter binds a specialization constant only with allowContinuousConstant").with("key", record.key);
-			}
+		if (Error e = checkConstant(record)) {
+			return e;
 		}
-		out.push_back({record.id, record.key, record.type, record.constant, record.pixelUnits, record.allowContinuousConstant});
+		out.push_back({record.id, record.key, record.type, record.constant, record.pixelUnits, record.allowContinuousConstant, false});
+	}
+	return Error::none();
+}
+
+bool isIdentifier(std::string_view text)
+{
+	return !text.empty() && identifierStart(text.front()) && std::all_of(text.begin(), text.end(), identifierPart);
+}
+
+/*! Whether a kernel global of the type holds numbers. */
+bool holdsNumbers(ParameterType type)
+{
+	switch (type) {
+	case ParameterType::Float:
+	case ParameterType::Angle:
+	case ParameterType::Percent:
+	case ParameterType::Int:
+	case ParameterType::Toggle:
+	case ParameterType::Menu:
+	case ParameterType::Switch:
+	case ParameterType::Point:
+	case ParameterType::Point3D:
+	case ParameterType::RGB:
+	case ParameterType::RGBA:
+		return true;
+	default:
+		return false;
+	}
+}
+
+/*! Reads the computed values of every block, once all the parameter keys are known. Their identifiers
+    descend from the highest that no parameter has. */
+Error readValues(const std::vector<Json>& records, KernelMetadata& metadata)
+{
+	ParameterId next = kParameterIdNone;
+	std::size_t index = 0;
+	for (const Json& record : records) {
+		KernelParameter value;
+		if (Error e = readRecord(record, "$.values[" + std::to_string(index++) + "]", value)) {
+			return e;
+		}
+		if (!isIdentifier(value.key)) {
+			return Error::make(ErrorCode::InvalidParameter, "A kernel value needs a key that is an identifier").with("key", value.key);
+		}
+		if (metadata.bindingForKey(value.key) != nullptr) {
+			return Error::make(ErrorCode::InvalidParameter, "A kernel value repeats a key").with("key", value.key);
+		}
+		if (!holdsNumbers(value.type)) {
+			return Error::make(ErrorCode::InvalidParameter, "A kernel value needs a type that holds numbers").with("key", value.key);
+		}
+		if (Error e = checkConstant(value)) {
+			return e;
+		}
+		do {
+			--next;
+		} while (metadata.parameter(next) != nullptr);
+		metadata.bindings.push_back({next, value.key, value.type, value.constant, value.pixelUnits, value.allowContinuousConstant, true});
 	}
 	return Error::none();
 }
@@ -301,7 +368,7 @@ Error readFrames(const std::vector<Json>& records, KernelMetadata& metadata)
 		if (record.contains("key") && record["key"].is_string()) {
 			frame.key = record["key"].get<std::string>();
 		}
-		if (frame.key.empty() || !identifierStart(frame.key.front()) || !std::all_of(frame.key.begin(), frame.key.end(), identifierPart)) {
+		if (!isIdentifier(frame.key)) {
 			return invalid("A kernel frame needs a key that is an identifier");
 		}
 		if (metadata.bindingForKey(frame.key) != nullptr || metadata.frameIndexForKey(frame.key) >= 0) {
@@ -587,7 +654,7 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 	KernelMetadata result;
 	const std::vector<std::string> blocks = kernelMetadataBlocks(source);
 	std::map<std::string, int> seen;
-	std::map<std::string, std::vector<Json>> geometry{{"frames", {}}, {"placements", {}}, {"drawAreas", {}}};
+	std::map<std::string, std::vector<Json>> lists{{"values", {}}, {"frames", {}}, {"placements", {}}, {"drawAreas", {}}};
 	for (const std::string& body : blocks) {
 		const std::string json = json5ToJson(body);
 		Json root = Json::parse(json, nullptr, false, true);
@@ -604,7 +671,7 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 				}
 				continue;
 			}
-			if (const auto list = geometry.find(name); list != geometry.end()) {
+			if (const auto list = lists.find(name); list != lists.end()) {
 				if (!value.is_array()) {
 					return Error::make(ErrorCode::InvalidParameter, "A list of the kernel metadata is not an array").with("key", name);
 				}
@@ -650,13 +717,16 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 	if (Error e = collectBindings(result.parameters, result.bindings)) {
 		return e;
 	}
-	if (Error e = readFrames(geometry["frames"], result)) {
+	if (Error e = readValues(lists["values"], result)) {
 		return e;
 	}
-	if (Error e = readPlacements(geometry["placements"], result)) {
+	if (Error e = readFrames(lists["frames"], result)) {
 		return e;
 	}
-	if (Error e = readDrawAreas(geometry["drawAreas"], result)) {
+	if (Error e = readPlacements(lists["placements"], result)) {
+		return e;
+	}
+	if (Error e = readDrawAreas(lists["drawAreas"], result)) {
 		return e;
 	}
 	out = std::move(result);

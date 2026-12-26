@@ -101,6 +101,15 @@ std::vector<ClipSpec> KernelSet::imageClips() const
 
 void KernelEffect::onPrepareDispatch(KernelDispatch&, const CompiledKernel&) {}
 
+void KernelEffect::onKernelValues(const KernelProgram&, const RenderSnapshot&, KernelValueMap&) {}
+
+KernelValueMap KernelEffect::kernelValues(const KernelProgram& kernel, const RenderSnapshot& snapshot)
+{
+	KernelValueMap values = snapshot.values();
+	onKernelValues(kernel, snapshot, values);
+	return values;
+}
+
 Error KernelEffect::render(RenderContext& context)
 {
 	if (kernels_ == nullptr || kernels_->primary() == nullptr) {
@@ -111,7 +120,10 @@ Error KernelEffect::render(RenderContext& context)
 
 Error KernelEffect::onFramesNeeded(Time time, const RenderSnapshot& snapshot, std::map<std::string, std::vector<FrameRange>>& frames, bool& handled)
 {
-	if (std::optional<ClipFrames> needed = kernels_ != nullptr ? kernelFramesNeeded(kernels_->programs(), time, snapshot) : std::nullopt) {
+	if (kernels_ == nullptr) {
+		return Error::none();
+	}
+	if (std::optional<ClipFrames> needed = kernelFramesNeeded(kernels_->programs(), time, snapshot.info(), [&](const KernelProgram& kernel) { return kernelValues(kernel, snapshot); })) {
 		frames = std::move(*needed);
 		handled = true;
 	}
@@ -124,7 +136,7 @@ Error KernelEffect::onRegionOfDefinition(const RegionArgs& args, const RenderSna
 		return Error::none();
 	}
 	const KernelPrograms& programs = kernels_->programs();
-	if (const std::optional<RectD> region = kernelRegionOfDefinition(programs, kernelSourceClips(programs, clips()), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, projectRegion(host()), snapshot)) {
+	if (const std::optional<RectD> region = kernelRegionOfDefinition(programs, kernelSourceClips(programs, clips()), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, projectRegion(host()), [&](const KernelProgram& kernel) { return kernelValues(kernel, snapshot); })) {
 		regionOfDefinition = *region;
 		handled = true;
 	}
@@ -136,7 +148,7 @@ Error KernelEffect::onRegionsOfInterest(const RegionArgs& args, const RenderSnap
 	if (kernels_ == nullptr) {
 		return Error::none();
 	}
-	if (std::optional<ClipRegions> needed = kernelRegionsOfInterest(kernels_->programs(), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, args, snapshot)) {
+	if (std::optional<ClipRegions> needed = kernelRegionsOfInterest(kernels_->programs(), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, args, [&](const KernelProgram& kernel) { return kernelValues(kernel, snapshot); })) {
 		regions = std::move(*needed);
 		handled = true;
 	}
@@ -152,8 +164,9 @@ Error KernelEffect::dispatchKernel(RenderContext& context, std::string_view name
 	if (kernel == nullptr) {
 		return Error::make(ErrorCode::NotFound, "The effect has no such kernel").with("kernel", std::string(name));
 	}
+	const KernelValueMap computed = values == nullptr ? kernelValues(*kernel, context.snapshot) : KernelValueMap{};
 	return runKernel(context, {.program = *kernel,
-	                           .values = values != nullptr ? *values : context.snapshot.values(),
+	                           .values = values != nullptr ? *values : computed,
 	                           .cacheKey = services().identity().pluginId + "." + kernel->record.name,
 	                           .log = services().log(),
 	                           .cpuAccelerator = cpuAccelerator_,

@@ -133,6 +133,37 @@ private:
 	}
 };
 
+/*! `GripInspect` that computes its center, its mode, and how far back its second texture lies from the
+    count. */
+class Computed final : public KernelImageEffect {
+public:
+	Computed() : KernelImageEffect(programs()) {}
+
+protected:
+	void configure(EffectDescriptor& effect) override { effect.label = "Computed"; }
+	void computeValues(const KernelProgram& program, const RenderSnapshot& snapshot, KernelValueMap& values) const override
+	{
+		const int count = snapshot.integer(5);
+		setKernelValue(values, program.metadata, "center", Value(Point2D{count * 2.0, count * 3.0}));
+		setKernelValue(values, program.metadata, "MODE", Value(count > 8 ? 3 : 4));
+		setKernelValue(values, program.metadata, "back", Value(count));
+		setKernelValue(values, program.metadata, "invert", Value(true));
+	}
+
+private:
+	static const KernelPrograms& programs()
+	{
+		static const KernelPrograms kernels = [] {
+			KernelRecord record = kernelRecordFor(OFXGRIP_KERNEL(GripInspect));
+			record.slangSource = R"(/* FxGripShader { parameters: [ { id: 5, type: "integer", name: "Count", key: "count" }, { id: 4, type: "toggle", name: "Invert", key: "invert" } ],
+				values: [ { key: "center", type: "point" }, { key: "MODE", type: "integer", constant: true }, { key: "back", type: "integer" } ],
+				frames: [ { key: "second", offset: -1, offsetParameter: "back" } ], drawAreas: [ { center: "center", radius: "count" } ] } */)";
+			return KernelPrograms({record});
+		}();
+		return kernels;
+	}
+};
+
 class Broken final : public KernelImageEffect {
 public:
 	Broken() : KernelImageEffect(programs()) {}
@@ -509,6 +540,28 @@ TEST(KernelImageEffect, APointInPixelUnitsStartsAtAFractionOfTheProject)
 	RenderRequest half;
 	half.renderScale = {0.5, 0.5};
 	onEveryApi(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {3, 0.75f, 0, 0}, 1e-5f); }, half);
+}
+
+TEST(KernelImageEffect, AnEffectComputesValuesItsHostHasNoParameterFor)
+{
+	EffectRig<Computed> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	instance.setInput("Source", flat({0.75f, 0.5f, 0.25f, 1}));
+	instance.setParam("count", {4});
+	// Mode 4 writes the center, the toggle, and the count.
+	onKernelApis(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {8, 12, 1, 4}, 1e-5f); });
+	std::map<std::string, std::vector<FrameRange>> frames;
+	ASSERT_EQ(instance.framesNeeded(9, frames), kOfxStatOK);
+	EXPECT_EQ(frames["Source"], (std::vector<FrameRange>{{9, 9}, {5, 5}}));
+	RectD region;
+	ASSERT_EQ(instance.regionOfDefinition(0, {1, 1}, region), kOfxStatOK);
+	EXPECT_EQ(region, (RectD{0, 0, 12, 16}));
+	// Mode 3 subtracts the frame nine earlier.
+	instance.setInputAt("Source", 0, flat({0.25f, 0.5f, 0, 0}));
+	instance.setParam("count", {9});
+	RenderRequest request;
+	request.time = 9;
+	onEveryApi(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {0.5f, 0, 0.25f, 1}, 1e-5f); }, request);
 }
 
 TEST(KernelImageEffect, FramesNeedASourceClip)

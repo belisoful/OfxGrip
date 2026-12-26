@@ -390,6 +390,11 @@ textures over the host's buffers (or blits through an intermediate when the row 
 aligned), sets the function constants, and commits without waiting. OpenFX frames are bottom-up,
 so the tile carries `kGripTileRowsAscend` and `gripImagePixel` reads rows ascending.
 
+A record of the `values` array is a number the effect computes, such as a color derived from a custom
+parameter. The host gets no parameter for it. The effect sets it in `KernelImageEffect::computeValues`,
+or in `KernelEffect::onKernelValues` with a manifest, and the render, the regions, and the frames read
+the same values. A value the effect does not set is zero.
+
 The metadata also states where a kernel's images and drawing go. All of it is in canonical
 coordinates, so a proxy render needs no case of its own:
 

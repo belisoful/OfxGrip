@@ -9,7 +9,7 @@
 	source. A metadata block is a block comment whose opener starts a line and is followed by the
 	word `FxGripShader`; the body is JSON5, so it accepts unquoted keys, trailing commas, single
 	quotes, and `//` comments. A source may hold several blocks: their `parameters`,
-	`frames`, `placements`, and `drawAreas` arrays concatenate in source order, and any other top-level key may appear in one block only.
+	`values`, `frames`, `placements`, and `drawAreas` arrays concatenate in source order, and any other top-level key may appear in one block only.
 
 	A parameter record uses the manifest's JSON vocabulary (`ManifestJson.hpp`) plus four keys:
 
@@ -31,6 +31,11 @@
 	- `offset` → the number of frames from the render time, a nonzero integer. A negative offset is
 	  earlier.
 	- `offsetParameter` → the key of an integer parameter the offset is multiplied by. Optional.
+
+	A record of the `values` array is a number the effect computes for the render, with no parameter in
+	the host. The effect sets it with `setKernelValue`, and it is zero until then. It has a `key` that
+	nothing else has and a `type` that holds numbers, and takes `constant`, `allowContinuousConstant`,
+	and `pixelUnits`. A frame, a placement, or a draw area can name it where it can name a parameter.
 
 	A record of the `placements` array shows an image parameter's image at a point and a scale, and
 	has these keys and no other:
@@ -99,6 +104,7 @@ struct KernelBinding {
 	bool constant{false};
 	bool pixelUnits{false};
 	bool allowContinuousConstant{false};
+	bool computed{false};                /*!< A record of `values`: no parameter has the ID. Introduced in OfxGrip 0.5.0. */
 	bool operator==(const KernelBinding&) const = default;
 };
 
@@ -160,7 +166,7 @@ struct KernelDrawArea {
 struct KernelMetadata {
 	KernelColorSpace colorSpace;
 	std::vector<KernelParameter> parameters; /*!< In source order, groups nested. */
-	std::vector<KernelBinding> bindings;    /*!< One per keyed parameter, groups flattened. */
+	std::vector<KernelBinding> bindings;    /*!< One per keyed parameter, groups flattened, then one per computed value. */
 	std::vector<KernelFrame> frames;        /*!< In source order. Introduced in OfxGrip 0.5.0. */
 	std::vector<KernelPlacement> placements; /*!< In source order. Introduced in OfxGrip 0.5.0. */
 	std::vector<KernelDrawArea> drawAreas;  /*!< In source order. Introduced in OfxGrip 0.5.0. */

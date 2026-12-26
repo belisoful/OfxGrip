@@ -127,6 +127,50 @@ TEST(KernelFrames, AManifestEffectReadsTheFramesItsKernelDeclares)
 	PluginRegistry::instance().clear();
 }
 
+namespace {
+
+/*! Computes the fill of mode 8 from the gain. */
+class FillEffect final : public KernelEffect {
+public:
+	void onKernelValues(const KernelProgram& kernel, const RenderSnapshot& snapshot, KernelValueMap& values) override
+	{
+		setKernelValue(values, kernel.metadata, "FILL", Value(snapshot.number(2) / 4));
+		setKernelValue(values, kernel.metadata, "MODE", Value(8));
+	}
+};
+
+}  // namespace
+
+TEST(KernelValues, AManifestEffectComputesValuesForItsKernel)
+{
+	KernelRecord record = kernelRecordFor(OFXGRIP_KERNEL(GripInspect));
+	record.slangSource = "/* FxGripShader { parameters: [ { id: 2, type: 'float', name: 'Gain', key: 'gain', default: 1 } ], "
+	                     "values: [ { key: 'FILL', type: 'float', constant: true, allowContinuousConstant: true }, { key: 'MODE', type: 'integer', constant: true } ] } */";
+	EffectManifest base;
+	base.identity.ofxId = "com.belisoful.ofxgrip.test.kernelvalues";
+	base.identity.uuid = "77777777-7777-4777-8777-777777777777";
+	base.identity.name = "Kernel Values";
+	auto factory = std::make_unique<KernelEffectFactoryFor<FillEffect>>(base, std::vector<KernelRecord>{record});
+	ASSERT_TRUE(factory->error().ok()) << factory->error().describe();
+	EXPECT_EQ(factory->manifest().parameters.size(), 1u);
+	const int index = PluginRegistry::instance().registerFactory(std::move(factory));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	{
+		std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+		ASSERT_NE(instance, nullptr);
+		instance->setInput("Source", makeRampImage(16, 16, BitDepth::Float));
+		instance->setParam("gain", {2});
+		const RenderResult result = instance->render({});
+		ASSERT_TRUE(result.ok());
+		EXPECT_FLOAT_EQ(readComponent(result.image.view().pixel(3, 3), BitDepth::Float, 0), 0.5f);
+	}
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
 TEST(KernelGeometry, AManifestEffectAnswersTheRegionsOfItsPlacements)
 {
 	KernelRecord record = kernelRecordFor(OFXGRIP_KERNEL(GripInspect));

@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -69,6 +70,10 @@ struct KernelBindingPlan {
 
 /*! The values a render packs, keyed by parameter ID. */
 using KernelValueMap = std::map<ParameterId, Value>;
+
+/*! Sets the value of a parameter or a computed value by its key. False when the metadata has no such
+    key. Introduced in OfxGrip 0.5.0. */
+bool setKernelValue(KernelValueMap& values, const KernelMetadata& metadata, std::string_view key, Value value);
 
 /*! How many frames from the render time a declared frame lies: its offset, multiplied by the value of
     its parameter. Introduced in OfxGrip 0.5.0. */
