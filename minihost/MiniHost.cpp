@@ -907,6 +907,7 @@ HostOptions HostOptions::resolve21()
 	o.imageScaleAlwaysOne = true;
 	o.nonConformantInstanceType = true;
 	o.paramCopyNoOp = true;
+	o.convertsNormalisedDefaults = false;
 	o.changeInsideParamSet = true;
 	o.framesNeededSkipsUnconnected = true;
 	o.renderDespiteIdentity = true;
@@ -1254,6 +1255,24 @@ std::vector<std::string> MiniHost::contextProblems() const
 	return out;
 }
 
+/*! A default the plug-in states as a fraction of the project becomes pixels in an instance. */
+static void placeNormalisedDefaults(ParamSet& params, double width, double height)
+{
+	for (const std::unique_ptr<Param>& param : params.params()) {
+		if (param->props().getString(kOfxParamPropDefaultCoordinateSystem) != kOfxParamCoordinatesNormalised) {
+			continue;
+		}
+		std::vector<double> value = param->numericValueAt(0);
+		const std::string measure = param->props().getString(kOfxParamPropDoubleType);
+		if (value.size() == 1) {
+			value[0] *= measure == kOfxParamDoubleTypeY || measure == kOfxParamDoubleTypeYAbsolute ? height : width;
+		} else if (value.size() == 2) {
+			value = {value[0] * width, value[1] * height};
+		}
+		param->setNumericValue(value);
+	}
+}
+
 std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, const Project& project, const std::string& resolvePage, const std::function<void(ParamSet&)>& restore)
 {
 	auto it = contextDescriptors_.find(context);
@@ -1283,6 +1302,9 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 	object->setParams(contextDescriptor.params().instantiate());
 	if (!options_.noNeedsSyncing) {
 		object->params().props().setInt(kOfxPropParamSetNeedsSyncing, 0);
+	}
+	if (options_.convertsNormalisedDefaults) {
+		placeNormalisedDefaults(object->params(), width, height);
 	}
 	if (restore) {
 		restore(object->params());

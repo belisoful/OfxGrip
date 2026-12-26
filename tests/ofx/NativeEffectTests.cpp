@@ -527,7 +527,9 @@ TEST_F(NativeEffect, ANormalizedDefaultIsConvertedOnceWhereTheHostCannot)
 	instance_.reset();
 	host_->unload();
 	start();
-	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{0.5, 0.25}));
+	// This host converts the default itself, and the framework leaves its value alone.
+	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{8, 2}));
+	EXPECT_EQ(instance_->param("center")->keyCount(), 0);
 }
 
 TEST_F(NativeEffect, TheColorPageStateWriteIsRepeated)

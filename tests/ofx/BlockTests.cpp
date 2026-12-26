@@ -6,7 +6,7 @@
 #include <ofxgrip/ofx/components/Unpremultiply.hpp>
 #include <ofxgrip/ofx/effect/RenderStage.hpp>
 
-#include "FeatureRig.hpp"
+#include "PixelRig.hpp"
 
 #include <array>
 #include <cmath>
@@ -14,40 +14,9 @@
 
 using namespace ofxgrip;
 using namespace ofxgrip::minihost;
+using namespace ofxgrip::testing;
 
 namespace {
-
-using Pixel = std::array<float, 4>;
-
-constexpr int kWidth = 12;
-constexpr int kHeight = 6;
-
-std::shared_ptr<ImageBuffer> flat(Pixel color, Components components = Components::RGBA, const RectI& bounds = {0, 0, kWidth, kHeight}, Premultiplication alpha = Premultiplication::Premultiplied)
-{
-	ImageDesc desc;
-	desc.premultiplication = alpha;
-	desc.bounds = bounds;
-	desc.regionOfDefinition = bounds;
-	desc.depth = BitDepth::Float;
-	desc.components = components;
-	auto image = std::make_shared<ImageBuffer>(desc);
-	for (int y = bounds.y1; y < bounds.y2; ++y) {
-		for (int x = bounds.x1; x < bounds.x2; ++x) {
-			for (std::size_t c = 0; c < componentCount(components); ++c) {
-				writeComponent(image->view().pixel(x, y), BitDepth::Float, c, color[c]);
-			}
-		}
-	}
-	return image;
-}
-
-void expectPixel(const RenderResult& result, int x, int y, Pixel expected, float tolerance = 1e-6f)
-{
-	ASSERT_TRUE(result.ok());
-	for (std::size_t c = 0; c < 4; ++c) {
-		EXPECT_NEAR(readComponent(result.image.view().pixel(x, y), result.image.desc().depth, c), expected[c], tolerance) << "at " << x << "," << y << " channel " << c;
-	}
-}
 
 /*! An effect whose own render is one stage from the source to the output. */
 class BlockRig final : public ofxgrip::testing::FeatureRig {
@@ -63,7 +32,7 @@ public:
 		std::function<void(EffectDescriptor&)> describe;
 	};
 
-	explicit BlockRig(Script script, HostOptions options = gpuHost(HostOptions::spec())) : FeatureRig(std::move(options))
+	explicit BlockRig(Script script, HostOptions options = gpuHost()) : FeatureRig(std::move(options))
 	{
 		current() = std::move(script);
 		project.width = kWidth;
@@ -73,12 +42,6 @@ public:
 		registration.identifier = "com.belisoful.ofxgrip.test.blocks";
 		start(registerEffect<Staged>(std::move(registration)));
 		instance->setInput("Source", flat({0.5f, 0.25f, 1, 0.5f}));
-	}
-	static HostOptions gpuHost(HostOptions options)
-	{
-		options.metalRenderSupported = true;
-		options.openCLRenderSupported = true;
-		return options;
 	}
 	ImageEffect& effect() const { return *static_cast<ImageEffect*>(instance->props().getPointer(kOfxPropInstanceData)); }
 	static Script& script() { return current(); }
@@ -90,18 +53,7 @@ public:
 		request.tileSize = tileSize;
 		return instance->render(request);
 	}
-	/*! Runs `check` on the CPU's frame and on the frame of each GPU of this machine. */
-	void onEveryApi(const std::function<void(const RenderResult&)>& check) const
-	{
-		for (const GpuApi api : {GpuApi::None, GpuApi::Metal, GpuApi::OpenCL}) {
-			const RenderResult result = render(api, api == GpuApi::None ? 0 : 5);
-			ASSERT_TRUE(result.ok()) << toString(api);
-			if (result.gpu == api) {
-				SCOPED_TRACE(std::string(toString(api)));
-				check(result);
-			}
-		}
-	}
+	void onEveryApi(const std::function<void(const RenderResult&)>& check) const { ofxgrip::testing::onEveryApi(*instance, check); }
 
 private:
 	class Staged final : public ImageEffect {

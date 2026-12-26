@@ -302,8 +302,16 @@ target_include_directories(ofxgrip_openfx_headers INTERFACE "${PROJECT_SOURCE_DI
 
 add_library(ofxgrip STATIC
   ofx/host/HostProbe.cpp
+  ofx/archetypes/FilterEffect.cpp
+  ofx/archetypes/GeneratorEffect.cpp
+  ofx/archetypes/RetimerEffect.cpp
+  ofx/archetypes/TransformEffect.cpp
+  ofx/archetypes/TransitionEffect.cpp
   ofx/components/ChannelSelect.cpp
+  ofx/components/GeneratorExtent.cpp
   ofx/components/MaskMix.cpp
+  ofx/components/Shutter.cpp
+  ofx/components/TransformParameters.cpp
   ofx/components/Unpremultiply.cpp
   ofx/api/Names.cpp
   ofx/api/SuiteApi.cpp
