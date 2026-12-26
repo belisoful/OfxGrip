@@ -30,6 +30,8 @@
 	- `channelStatus` (a parameter key) → the String or Status parameter that shows the status.
 	- `channelPickup` (default false) → waiting presets apply without a callback. It needs
 	  `channelApplyOnReceive`.
+	- `channelBroadcastLifetime` (seconds, default one day; 0 leaves removal to the sender) → how long
+	  a message for every instance stays in the inbox.
 */
 #pragma once
 
@@ -73,6 +75,7 @@ struct ChannelSettings {
 	std::string statusKey;           /*!< The key of the parameter that shows the status; empty for none. */
 	bool pickup{false};              /*!< Waiting presets apply without a callback. */
 	double pickupInterval{1.0};      /*!< Seconds between two looks at the inbox folder with `pickup`. */
+	double broadcastLifetime{86400}; /*!< Seconds a message for every instance stays; 0 leaves removal to the sender. */
 
 	/*! The settings the manifest's `channel*` properties give. The presence window is three
 	    heartbeats, or 45 seconds without a heartbeat. */
@@ -158,7 +161,10 @@ private:
 	/*! The inbox messages for an instance whose payload reads as a preset, oldest first. */
 	std::vector<WaitingPreset> waitingPresets(const ChannelInstanceRecord& self) const;
 	std::size_t countPending(const std::vector<WaitingPreset>& waiting) const;
-	bool alreadyApplied(const ChannelMessage& message) const;
+	bool alreadyHandled(const ChannelMessage& message) const;
+	/*! A message for every instance that waits when this one loads is for the instances that predate
+	    it. Applying it would overwrite the values of a new or reopened instance. */
+	void leaveEarlierBroadcasts();
 
 	std::shared_ptr<ChannelMailbox> mailbox_;
 	ChannelSettings settings_;
@@ -168,7 +174,7 @@ private:
 	mutable std::mutex recordMutex_;
 	ChannelInstanceRecord record_;
 	bool registered_{false};
-	std::set<std::string> appliedBroadcasts_;
+	std::set<std::string> handledBroadcasts_;
 
 	std::atomic<ChannelLinkStatus> status_{ChannelLinkStatus::Unavailable};
 	std::atomic<std::size_t> pending_{0};

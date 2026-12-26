@@ -470,6 +470,21 @@ Error ChannelMailbox::remove(const ChannelMessage& message) const
 	return ec ? Error::make(ErrorCode::Failed, "The channel message cannot be removed").with("reason", ec.message()) : Error::none();
 }
 
+std::size_t ChannelMailbox::removeStaleBroadcasts(std::string_view pluginUuid, double seconds) const
+{
+	if (seconds <= 0) {
+		return 0;
+	}
+	const std::int64_t at = now();
+	std::size_t removed = 0;
+	for (const ChannelMessage& message : inbox(pluginUuid)) {
+		if (!message.addressed() && static_cast<double>(at - message.date) > seconds * 1000 && remove(message).ok()) {
+			++removed;
+		}
+	}
+	return removed;
+}
+
 std::size_t ChannelMailbox::removeAllMessages() const
 {
 	std::size_t removed = 0;

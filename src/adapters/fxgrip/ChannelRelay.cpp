@@ -18,6 +18,9 @@ ChannelSettings ChannelSettings::fromManifest(const EffectManifest& manifest)
 	s.keyframes = manifest.property("channelKeyframes", true);
 	s.undo = manifest.property("channelUndo", true);
 	s.pickup = manifest.property("channelPickup", false);
+	if (auto it = manifest.properties.find("channelBroadcastLifetime"); it != manifest.properties.end()) {
+		s.broadcastLifetime = std::max(0.0, it->second.toDouble(s.broadcastLifetime));
+	}
 	if (auto it = manifest.properties.find("channelHeartbeat"); it != manifest.properties.end()) {
 		const double seconds = it->second.toDouble(s.heartbeatInterval);
 		s.heartbeatInterval = seconds > 0 ? seconds : 0;
@@ -119,6 +122,7 @@ bool ChannelRelayExtension::load(EffectHost& host, int index)
 	}
 	refreshTimeline();
 	if (mailbox_ != nullptr) {
+		leaveEarlierBroadcasts();
 		ChannelInstanceRecord copy = record();
 		if (mailbox_->writeInstanceRecord(copy).ok()) {
 			std::lock_guard<std::mutex> lock(recordMutex_);
@@ -197,9 +201,9 @@ ChannelLinkStatus ChannelRelayExtension::refreshStatus()
 	return status;
 }
 
-bool ChannelRelayExtension::alreadyApplied(const ChannelMessage& message) const
+bool ChannelRelayExtension::alreadyHandled(const ChannelMessage& message) const
 {
-	return !message.addressed() && appliedBroadcasts_.count(message.id) != 0;
+	return !message.addressed() && handledBroadcasts_.count(message.id) != 0;
 }
 
 std::vector<ChannelRelayExtension::WaitingPreset> ChannelRelayExtension::waitingPresets(const ChannelInstanceRecord& self) const
@@ -219,11 +223,21 @@ std::size_t ChannelRelayExtension::countPending(const std::vector<WaitingPreset>
 	std::lock_guard<std::mutex> lock(recordMutex_);
 	std::size_t count = 0;
 	for (const WaitingPreset& each : waiting) {
-		if (!alreadyApplied(each.message)) {
+		if (!alreadyHandled(each.message)) {
 			++count;
 		}
 	}
 	return count;
+}
+
+void ChannelRelayExtension::leaveEarlierBroadcasts()
+{
+	std::lock_guard<std::mutex> lock(recordMutex_);
+	for (const ChannelMessage& message : mailbox_->inbox(record_.pluginUuid)) {
+		if (!message.addressed()) {
+			handledBroadcasts_.insert(message.id);
+		}
+	}
 }
 
 void ChannelRelayExtension::heartbeat()
@@ -245,6 +259,7 @@ void ChannelRelayExtension::heartbeat()
 	}
 	mailbox_->removeStaleInstanceRecords(settings_.presenceWindow * 4);
 	mailbox_->removeStaleTimelineSizes(kStaleTimelineSizeSeconds);
+	mailbox_->removeStaleBroadcasts(copy.pluginUuid, settings_.broadcastLifetime);
 	refreshStatus();
 	pending_.store(countPending(waitingPresets(copy)));
 }
@@ -269,7 +284,7 @@ std::size_t ChannelRelayExtension::processInbox()
 	for (const auto& [message, preset] : waitingPresets(self)) {
 		{
 			std::lock_guard<std::mutex> lock(recordMutex_);
-			if (alreadyApplied(message)) {
+			if (alreadyHandled(message)) {
 				continue;
 			}
 		}
@@ -297,7 +312,7 @@ std::size_t ChannelRelayExtension::processInbox()
 			mailbox_->remove(message);
 		} else {
 			std::lock_guard<std::mutex> lock(recordMutex_);
-			appliedBroadcasts_.insert(message.id);
+			handledBroadcasts_.insert(message.id);
 		}
 	}
 	pending_.store(countPending(waitingPresets(self)));

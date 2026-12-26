@@ -289,9 +289,13 @@ Run on 2026-12-26 with Resolve 21.1.1 free on macOS:
    the folder. The picture changes at the next move of the playhead (Q-RESOLVE-047).
 4. Repeat on the Color page.
 5. Save the project and open it again. The log's `created with` line counts the curves of the preset.
-6. Quit Resolve with a message for another instance in the folder. Resolve quits without a crash.
+6. Send a preset to every instance, change the curves, save, and open the project again. The message is
+   still in the folder, and the saved curves stay. A new message to every instance applies.
+7. Quit Resolve with a message for another instance in the folder. Resolve quits without a crash.
 
-Status: not run yet.
+Status: run on 2026-12-26 with Resolve 21.1.1 free on macOS, on the Edit page and the Color page, with the
+effect on the clip. A preset applied within about a second, also during playback. The Fusion page, an
+effect on a node, and Windows are not tested.
 
 ### The other views of the window
 

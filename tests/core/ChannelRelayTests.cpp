@@ -87,12 +87,14 @@ TEST(ChannelRelay, ReadsItsSettingsFromTheManifest)
 	EXPECT_EQ(defaults.presenceWindow, 45.0);
 	EXPECT_TRUE(defaults.statusKey.empty());
 	EXPECT_FALSE(defaults.pickup);
+	EXPECT_EQ(defaults.broadcastLifetime, 86400.0);
 	m.properties["channelApplyOnReceive"] = Value(false);
 	m.properties["channelKeyframes"] = Value(false);
 	m.properties["channelUndo"] = Value(false);
 	m.properties["channelHeartbeat"] = Value(5.0);
 	m.properties["channelStatus"] = Value("link");
 	m.properties["channelPickup"] = Value(true);
+	m.properties["channelBroadcastLifetime"] = Value(60.0);
 	ChannelSettings s = ChannelSettings::fromManifest(m);
 	EXPECT_FALSE(s.applyOnReceive);
 	EXPECT_FALSE(s.keyframes);
@@ -101,6 +103,7 @@ TEST(ChannelRelay, ReadsItsSettingsFromTheManifest)
 	EXPECT_EQ(s.presenceWindow, 15.0);
 	EXPECT_EQ(s.statusKey, "link");
 	EXPECT_TRUE(s.pickup);
+	EXPECT_EQ(s.broadcastLifetime, 60.0);
 	m.properties["channelHeartbeat"] = Value(-1.0);
 	EXPECT_EQ(ChannelSettings::fromManifest(m).heartbeatInterval, 0.0);
 	EXPECT_EQ(ChannelSettings::fromManifest(m).presenceWindow, 45.0);
@@ -207,6 +210,42 @@ TEST(ChannelRelay, AppliesInboxPresetsOnWritableCallbacks)
 	EXPECT_EQ(relay.processInbox(), 0u);
 	EXPECT_EQ(params.valueRef(kAmount), Value(0.3));
 	EXPECT_EQ(rig.mailbox->inbox(self.pluginUuid, self.instanceId, self.processId).size(), 1u);
+}
+
+TEST(ChannelRelay, ANewInstanceLeavesEarlierBroadcastsAlone)
+{
+	Rig rig;
+	const std::string uuid = manifest().identity.uuid;
+	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.9).toPlist(), uuid, "", 0, "companion", "Before").ok());
+	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.4).toPlist(), uuid, "com.test.relay#1", currentProcessId(), "companion", "Mine").ok());
+	ChannelRelayExtension relay(rig.mailbox, quietSettings());
+	ASSERT_TRUE(relay.load(rig.host, 0));
+	EXPECT_EQ(relay.processInbox(), 1u);
+	EXPECT_EQ(rig.host.params().valueRef(kAmount), Value(0.4));
+	EXPECT_EQ(rig.mailbox->inbox(uuid).size(), 1u) << "the other instances still need it";
+	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.7).toPlist(), uuid, "", 0, "companion", "After").ok());
+	EXPECT_EQ(relay.processInbox(), 1u);
+	EXPECT_EQ(rig.host.params().valueRef(kAmount), Value(0.7));
+}
+
+TEST(ChannelRelay, RemovesABroadcastAfterItsLifetime)
+{
+	for (const double lifetime : {60.0, 0.0}) {
+		Rig rig;
+		ChannelSettings settings = quietSettings();
+		settings.broadcastLifetime = lifetime;
+		ChannelRelayExtension relay(rig.mailbox, settings);
+		ASSERT_TRUE(relay.load(rig.host, 0));
+		const ChannelInstanceRecord self = relay.record();
+		ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.9).toPlist(), self.pluginUuid, "", 0, "companion", "Everyone").ok());
+		ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.4).toPlist(), self.pluginUuid, self.instanceId, self.processId, "companion", "Mine").ok());
+		rig.now += 60'000;
+		relay.heartbeat();
+		EXPECT_EQ(rig.mailbox->inbox(self.pluginUuid).size(), 2u);
+		rig.now += 1;
+		relay.heartbeat();
+		EXPECT_EQ(rig.mailbox->inbox(self.pluginUuid).size(), lifetime > 0 ? 1u : 2u);
+	}
 }
 
 TEST(ChannelRelay, LeavesTheInboxAloneWhenApplyOnReceiveIsOff)

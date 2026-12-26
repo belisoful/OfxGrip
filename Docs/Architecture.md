@@ -365,7 +365,10 @@ instance's record at load and refreshes it on a heartbeat thread that touches fi
 allows parameter writes only inside certain callbacks, so the relay applies inbox presets on the
 host's thread during `InstanceChanged` and `SyncPrivateData`, each inside an `EditScope`. A
 message addressed to the instance is removed after it applies. A message for every instance
-stays in the inbox, and each instance applies it once. The link status (unavailable, idle,
+stays in the inbox, and each instance that is live when it arrives applies it once. A new or reopened
+instance leaves the earlier ones alone, because they would overwrite the values it starts with. The
+heartbeat removes a message for every instance after `channelBroadcastLifetime` seconds (one day by
+default). The link status (unavailable, idle,
 connected) goes to the String or Status parameter the `channelStatus` property names.
 
 A host calls an instance only when something changes, so an inbox message waits for the next

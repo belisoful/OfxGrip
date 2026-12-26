@@ -163,6 +163,9 @@ public:
 	std::vector<ChannelMessage> outbox() const;
 	/*! Removes a message file. A file already gone is not an error. */
 	Error remove(const ChannelMessage& message) const;
+	/*! Removes a plug-in's messages for every instance that are older than `seconds`. 0 removes none.
+	    Returns the count removed. Introduced in OfxGrip 0.5.0. */
+	std::size_t removeStaleBroadcasts(std::string_view pluginUuid, double seconds) const;
 	/*! Removes every inbox and outbox message. Returns the count removed. */
 	std::size_t removeAllMessages() const;
 
