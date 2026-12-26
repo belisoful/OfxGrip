@@ -6,7 +6,8 @@
 
 	The effect applies a luma curve to all three channels and then one curve to each. "Edit Curves"
 	opens the window with a `CurveSetEditor`. The log states each step a live run checks
-	(Docs/Testing.md).
+	(Docs/Testing.md). The effect also takes presets from its channel inbox without a callback
+	(`channelPickup`).
 */
 #include <ofxgrip/core/CurveSetEditor.hpp>
 #include <ofxgrip/core/WindowExtension.hpp>
@@ -44,7 +45,9 @@ EffectManifest makeManifest()
 	m.identity.shortName = "Curves Probe";
 	m.identity.grouping = "OfxGrip Tests";
 	m.identity.description = "Applies curves edited in the plug-in's window.";
-	m.version = Version{1, 0, 0};
+	m.version = Version{1, 1, 0};
+	m.properties["channel"] = Value(true);
+	m.properties["channelPickup"] = Value(true);
 	m.capabilities.supportsTiles = true;
 	m.capabilities.depths = {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float};
 	m.parameters.push_back(ParameterSpec::buttonParam(kEdit, "edit", "Edit Curves"));
@@ -93,7 +96,7 @@ public:
 		return Error::none();
 	}
 
-	/*! The host's undo, a reset, or a paste moves the open editor. */
+	/*! The host's undo, a reset, a paste, or a preset moves the open editor. */
 	Error onInstanceChanged(const ChangeEvent& change) override
 	{
 		if (change.parameter == kCurves) {

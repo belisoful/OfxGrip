@@ -374,7 +374,18 @@ Resolve's Fusion page a script changes it through `tool:SetInput`, and the chang
 `InstanceChanged`. `writeResolveChannelNudgeScript` writes that script into Resolve's
 `Fusion/Scripts/Utility` folder, where Workspace > Scripts lists it. Resolve's scripting API
 reaches no OpenFX parameter on the Edit or Color page, so instances there apply their inbox at
-their next callback.
+their next callback, or through the pickup.
+
+The manifest property `channelPickup` (default false) applies a waiting preset without a callback:
+
+- The relay's thread looks at the inbox folder about once a second.
+- When a preset waits, the thread posts work to the thread the plug-in's windows belong to
+  (`postToWindowThread`). The work applies the preset inside an `EditScope`, outside any action.
+- While an action runs, or when the host opens no edit block, the preset waits for the next look.
+- Work posted before the instance ends finds the relay gone and does nothing.
+- Resolve treats the write as an edit in the plug-in's window (Q-RESOLVE-047): the picture follows
+  at the next move of the playhead on the Edit and Color pages, and undo has no step for it.
+- Linux has no window thread, so presets keep waiting for a callback there.
 
 ## Analysis (phase 2)
 

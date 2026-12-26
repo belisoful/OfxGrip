@@ -184,7 +184,7 @@ native window that hosts the real view on macOS.
 | --- | --- | --- | --- |
 | FCPXML document model, `FxGripFinalCutPro`, pasteboard | 6,173 | Excluded | Section 7. |
 | `FxGripFCPXMLAPI_v1` capture and apply | `PresetManager::capture` with `PresetCaptureOptions::keyframes`, `PresetManager::apply` | Parity (function) | A `.fxpreset` with a keyframes section in place of an FCPXML document. Section 7. |
-| `FxGripWorkflowMailbox`, `FxGripWorkflowRelay` | 1,382 | Parity (function) | `ChannelMailbox` and `ChannelRelayExtension`. A message carries a preset where FxGrip's carries an FCPXML document. Presets apply on the next callback that allows parameter writes. Section 7. |
+| `FxGripWorkflowMailbox`, `FxGripWorkflowRelay` | 1,382 | Parity (function) | `ChannelMailbox` and `ChannelRelayExtension`. A message carries a preset where FxGrip's carries an FCPXML document. Presets apply on the next callback that allows parameter writes, or without a callback on macOS and Windows with `channelPickup` (off by default). Section 7. |
 | `FxGripWorkflow` framework, `FxGripFinalCutHost` | 1,558 | Excluded | The Resolve counterpart is the scripting bridge (D-007). |
 
 ### 3.10 Units checked on 2026-12-05 with no port planned

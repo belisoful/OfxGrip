@@ -2,7 +2,11 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/adapters/fxgrip/ChannelRelay.hpp>
 
+#include <ofxgrip/core/NativeWindow.hpp>
+
+#include <algorithm>
 #include <chrono>
+#include <exception>
 #include <optional>
 
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
@@ -13,6 +17,7 @@ ChannelSettings ChannelSettings::fromManifest(const EffectManifest& manifest)
 	s.applyOnReceive = manifest.property("channelApplyOnReceive", true);
 	s.keyframes = manifest.property("channelKeyframes", true);
 	s.undo = manifest.property("channelUndo", true);
+	s.pickup = manifest.property("channelPickup", false);
 	if (auto it = manifest.properties.find("channelHeartbeat"); it != manifest.properties.end()) {
 		const double seconds = it->second.toDouble(s.heartbeatInterval);
 		s.heartbeatInterval = seconds > 0 ? seconds : 0;
@@ -29,6 +34,25 @@ namespace {
 /*! A timeline-size statement of another process older than a day is a leftover of an earlier
     host session. */
 constexpr double kStaleTimelineSizeSeconds = 24 * 3600.0;
+
+/*! Holds a flag for a scope. */
+class Turn {
+public:
+	explicit Turn(std::atomic<bool>& taken) : taken_(taken), mine_(!taken.exchange(true)) {}
+	~Turn()
+	{
+		if (mine_) {
+			taken_.store(false);
+		}
+	}
+	Turn(const Turn&) = delete;
+	Turn& operator=(const Turn&) = delete;
+	bool mine() const noexcept { return mine_; }
+
+private:
+	std::atomic<bool>& taken_;
+	bool mine_;
+};
 
 }  // namespace
 
@@ -54,7 +78,11 @@ ChannelRelayExtension::~ChannelRelayExtension()
 
 std::vector<EventId> ChannelRelayExtension::interests() const
 {
-	return {EventId::InstanceChanged, EventId::SyncPrivateData, EventId::DestroyInstance};
+	std::vector<EventId> events{EventId::InstanceChanged, EventId::SyncPrivateData, EventId::DestroyInstance};
+	if (picksUp()) {
+		events.push_back(EventId::AddedToDocument);
+	}
+	return events;
 }
 
 int ChannelRelayExtension::priority(EventId id) const
@@ -105,6 +133,11 @@ bool ChannelRelayExtension::load(EffectHost& host, int index)
 	}
 	refreshStatus();
 	writeStatusParameter();
+	if (picksUp() && mailbox_ != nullptr) {
+		pickup_ = std::make_shared<Pickup>();
+		pickup_->relay = this;
+		prepareWindowThread();
+	}
 	startHeartbeat();
 	return true;
 }
@@ -218,15 +251,21 @@ void ChannelRelayExtension::heartbeat()
 
 std::size_t ChannelRelayExtension::processInbox()
 {
-	if (mailbox_ == nullptr || presets_ == nullptr || processing_) {
+	if (mailbox_ == nullptr || presets_ == nullptr) {
+		return 0;
+	}
+	// A save can call on another thread while a pickup runs.
+	const Turn turn(processing_);
+	if (!turn.mine()) {
+		retryPickup_.store(true);
 		return 0;
 	}
 	const ChannelInstanceRecord self = record();
-	processing_ = true;
 	std::size_t applied = 0;
 	PresetApplyOptions options;
 	options.ignoreKeyframes = !settings_.keyframes;
 	HostServices& services = host()->services();
+	const bool outside = services.phase() == Phase::None;
 	for (const auto& [message, preset] : waitingPresets(self)) {
 		{
 			std::lock_guard<std::mutex> lock(recordMutex_);
@@ -240,8 +279,12 @@ std::size_t ChannelRelayExtension::processInbox()
 		Error error;
 		{
 			std::optional<EditScope> scope;
-			if (settings_.undo) {
+			if (settings_.undo || outside) {
 				scope.emplace(services, "Apply " + (message.name.empty() ? preset.name : message.name), false);
+				if (outside && !scope->open()) {
+					retryPickup_.store(true);
+					break;
+				}
 			}
 			error = presets_->apply(preset, options);
 		}
@@ -258,7 +301,6 @@ std::size_t ChannelRelayExtension::processInbox()
 		}
 	}
 	pending_.store(countPending(waitingPresets(self)));
-	processing_ = false;
 	return applied;
 }
 
@@ -294,6 +336,11 @@ void ChannelRelayExtension::handle(Event& event)
 		stop();
 		return;
 	}
+	prepareWindowThread();
+	if (event.id == EventId::AddedToDocument) {
+		added_.store(true);
+		return;
+	}
 	if (event.id == EventId::InstanceChanged) {
 		const auto* change = dynamic_cast<const ChangeEvent*>(&event);
 		if (change != nullptr && change->parameter == statusId_ && statusId_ != kParameterIdNone) {
@@ -310,7 +357,7 @@ void ChannelRelayExtension::handle(Event& event)
 
 void ChannelRelayExtension::startHeartbeat()
 {
-	if (settings_.heartbeatInterval <= 0 || mailbox_ == nullptr || thread_.joinable()) {
+	if ((settings_.heartbeatInterval <= 0 && pickup_ == nullptr) || mailbox_ == nullptr || thread_.joinable()) {
 		return;
 	}
 	{
@@ -322,20 +369,108 @@ void ChannelRelayExtension::startHeartbeat()
 
 void ChannelRelayExtension::run()
 {
-	const auto interval = std::chrono::duration<double>(settings_.heartbeatInterval);
+	using Clock = std::chrono::steady_clock;
+	const auto seconds = [](double value) { return std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(value)); };
+	const bool beats = settings_.heartbeatInterval > 0;
+	const Clock::duration beat = seconds(settings_.heartbeatInterval);
+	const Clock::duration look = seconds(settings_.pickupInterval);
+	Clock::time_point nextBeat = Clock::now() + beat;
 	std::unique_lock<std::mutex> lock(threadMutex_);
 	while (!stopping_) {
-		if (wake_.wait_for(lock, interval, [this] { return stopping_; })) {
+		Clock::time_point next = pickup_ != nullptr ? Clock::now() + look : nextBeat;
+		if (beats) {
+			next = std::min(next, nextBeat);
+		}
+		if (wake_.wait_until(lock, next, [this] { return stopping_; })) {
 			break;
 		}
 		lock.unlock();
-		heartbeat();
+		if (beats && Clock::now() >= nextBeat) {
+			heartbeat();
+			nextBeat = Clock::now() + beat;
+			if (pendingCount() > 0) {
+				retryPickup_.store(true);
+			}
+		}
+		if (pickup_ != nullptr) {
+			checkInbox();
+		}
 		lock.lock();
+	}
+}
+
+void ChannelRelayExtension::checkInbox()
+{
+	if (!added_.load()) {
+		return;
+	}
+	const ChannelInstanceRecord self = record();
+	std::error_code ec;
+	// Read before the messages, so a message that arrives in between is seen at the next look.
+	const std::filesystem::file_time_type changed = std::filesystem::last_write_time(mailbox_->inboxDirectory(self.pluginUuid), ec);
+	const bool retry = retryPickup_.exchange(false);
+	if (ec || (changed == inboxSeen_ && !retry)) {
+		return;
+	}
+	inboxSeen_ = changed;
+	pending_.store(countPending(waitingPresets(self)));
+	if (pendingCount() > 0) {
+		postPickup();
+	}
+}
+
+void ChannelRelayExtension::postPickup()
+{
+	if (pickup_->posted.exchange(true)) {
+		return;
+	}
+	const bool posted = postToWindowThread([pickup = pickup_] {
+		pickup->posted.store(false);
+		const std::lock_guard<std::recursive_mutex> lock(pickup->mutex);
+		if (pickup->relay != nullptr) {
+			pickup->relay->pickUp();
+		}
+	});
+	if (!posted) {
+		pickup_->posted.store(false);
+	}
+}
+
+void ChannelRelayExtension::pickUp()
+{
+	HostServices& services = host()->services();
+	// The host can run its event loop inside an action.
+	if (services.phase() != Phase::None) {
+		retryPickup_.store(true);
+		return;
+	}
+	try {
+		if (const std::size_t count = processInbox(); count > 0) {
+			services.log().info("Applied " + std::to_string(count) + " waiting channel preset(s) outside an action");
+		}
+	} catch (const std::exception& e) {
+		services.log().warning(std::string("The waiting channel presets did not apply: ") + e.what());
+	}
+}
+
+/*! Windows takes work from another thread only after its window thread has posted once. */
+void ChannelRelayExtension::prepareWindowThread()
+{
+	if (pickup_ == nullptr || windowThreadReady_.load() || !isWindowThread()) {
+		return;
+	}
+	if (postToWindowThread([] {})) {
+		windowThreadReady_.store(true);
+		retryPickup_.store(true);
 	}
 }
 
 void ChannelRelayExtension::stop()
 {
+	if (pickup_ != nullptr) {
+		const std::lock_guard<std::recursive_mutex> lock(pickup_->mutex);
+		pickup_->relay = nullptr;
+	}
 	{
 		std::lock_guard<std::mutex> lock(threadMutex_);
 		stopping_ = true;

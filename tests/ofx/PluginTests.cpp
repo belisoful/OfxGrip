@@ -19,6 +19,8 @@
 
 #include "ofxParam.h"
 
+#include "../WindowThreadPump.hpp"
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -1413,6 +1415,33 @@ TEST_F(Rigged, TheChannelPropertyLinksTheInstanceToACompanion)
 	instance_.reset();
 	EXPECT_FALSE(registered(mailbox));
 }
+
+#if defined(__APPLE__) || defined(_WIN32)
+
+TEST_F(Rigged, TheChannelPickupAppliesAPresetBetweenActions)
+{
+	PluginRegistry::instance().clear();
+	EffectManifest m = riggedManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.pickup";
+	m.identity.uuid = "5F0E6E0B-6D2C-4B63-8E43-0C1C8E6B7A11";
+	m.deprecatedMajors.clear();
+	m.properties["channel"] = Value(true);
+	m.properties["channelHeartbeat"] = Value(0.0);
+	m.properties["channelPickup"] = Value(true);
+	index_ = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<RiggedEffect>>(m));
+	ASSERT_GE(index_, 0);
+	start(0);
+	ChannelRelayExtension* relay = effect()->channelRelay();
+	ASSERT_NE(relay, nullptr);
+	const ChannelInstanceRecord self = relay->record();
+	Preset preset;
+	preset.values[effect()->services().parameters().idForKey("rigSoftness")] = Value(0.125);
+	ASSERT_TRUE(relay->mailbox()->enqueue(preset.toPlist(), self.pluginUuid, self.instanceId, self.processId, "test", "Soft").ok());
+	EXPECT_TRUE(ofxgrip::testing::pumpWindowThreadUntil([&] { return numericValue(*instance_, "rigSoftness")[0] == 0.125; }));
+	EXPECT_TRUE(relay->mailbox()->inbox(self.pluginUuid, self.instanceId, self.processId).empty());
+}
+
+#endif
 
 namespace {
 

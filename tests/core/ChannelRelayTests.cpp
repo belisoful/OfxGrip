@@ -5,6 +5,7 @@
 #include "FakeServices.hpp"
 
 #include "../TestEnvironment.hpp"
+#include "../WindowThreadPump.hpp"
 
 #include <gtest/gtest.h>
 
@@ -85,11 +86,13 @@ TEST(ChannelRelay, ReadsItsSettingsFromTheManifest)
 	EXPECT_EQ(defaults.heartbeatInterval, 15.0);
 	EXPECT_EQ(defaults.presenceWindow, 45.0);
 	EXPECT_TRUE(defaults.statusKey.empty());
+	EXPECT_FALSE(defaults.pickup);
 	m.properties["channelApplyOnReceive"] = Value(false);
 	m.properties["channelKeyframes"] = Value(false);
 	m.properties["channelUndo"] = Value(false);
 	m.properties["channelHeartbeat"] = Value(5.0);
 	m.properties["channelStatus"] = Value("link");
+	m.properties["channelPickup"] = Value(true);
 	ChannelSettings s = ChannelSettings::fromManifest(m);
 	EXPECT_FALSE(s.applyOnReceive);
 	EXPECT_FALSE(s.keyframes);
@@ -97,6 +100,7 @@ TEST(ChannelRelay, ReadsItsSettingsFromTheManifest)
 	EXPECT_EQ(s.heartbeatInterval, 5.0);
 	EXPECT_EQ(s.presenceWindow, 15.0);
 	EXPECT_EQ(s.statusKey, "link");
+	EXPECT_TRUE(s.pickup);
 	m.properties["channelHeartbeat"] = Value(-1.0);
 	EXPECT_EQ(ChannelSettings::fromManifest(m).heartbeatInterval, 0.0);
 	EXPECT_EQ(ChannelSettings::fromManifest(m).presenceWindow, 45.0);
@@ -292,4 +296,152 @@ TEST(ChannelRelay, RefreshesTheRecordOnItsHeartbeatThread)
 	EXPECT_GT(relay->record().lastSeen, first);
 	relay.reset();
 	EXPECT_TRUE(rig.mailbox->instanceRecords().empty());
+}
+
+namespace {
+
+ChannelSettings pickupSettings()
+{
+	ChannelSettings s;
+	s.heartbeatInterval = 0;
+	s.pickup = true;
+	s.pickupInterval = 0.01;
+	return s;
+}
+
+/*! A rig between two actions: parameters take writes only inside an edit block. */
+struct IdleRig : Rig {
+	IdleRig()
+	{
+		EditScope::Hooks hooks;
+		hooks.begin = [this](std::string_view) {
+			if (!opens) {
+				return Error::make(ErrorCode::HostCall, "No edit block");
+			}
+			++scopes;
+			host.fakes().currentPhase = Phase::EditScope;
+			return Error::none();
+		};
+		hooks.end = [this] {
+			host.fakes().currentPhase = Phase::None;
+			return Error::none();
+		};
+		EditScope::setHooks(host.services(), hooks);
+	}
+	~IdleRig() { EditScope::setHooks(host.services(), {}); }
+
+	void enqueue(double amount, const ChannelInstanceRecord& self, const char* name)
+	{
+		ASSERT_TRUE(mailbox->enqueue(amountPreset(amount).toPlist(), self.pluginUuid, self.instanceId, self.processId, "companion", name).ok());
+	}
+	double amount() { return host.params().valueRef(kAmount).toDouble(-1); }
+
+	int scopes{0};
+	bool opens{true};
+};
+
+constexpr std::chrono::milliseconds kQuiet{150};
+
+}  // namespace
+
+#if defined(__APPLE__) || defined(_WIN32)
+
+TEST(ChannelPickup, AppliesAWaitingPresetWithoutACallback)
+{
+	IdleRig rig;
+	ChannelSettings settings = pickupSettings();
+	settings.undo = false;
+	ChannelRelayExtension relay(rig.mailbox, settings);
+	ASSERT_TRUE(relay.load(rig.host, 0));
+	const ChannelInstanceRecord self = relay.record();
+	rig.enqueue(0.9, self, "First");
+
+	// The instance is not complete yet.
+	EXPECT_FALSE(pumpWindowThreadUntil([&] { return rig.amount() == 0.9; }, kQuiet));
+	ASSERT_TRUE(rig.host.post(EventId::AddedToDocument).ok());
+	rig.host.fakes().currentPhase = Phase::None;
+	EXPECT_TRUE(pumpWindowThreadUntil([&] { return rig.amount() == 0.9; }));
+	EXPECT_EQ(rig.scopes, 1) << "a write outside an action needs an edit block, also without undo steps";
+	EXPECT_TRUE(rig.mailbox->inbox(self.pluginUuid).empty());
+
+	rig.enqueue(0.3, self, "Second");
+	EXPECT_TRUE(pumpWindowThreadUntil([&] { return rig.amount() == 0.3; }));
+	relay.stop();
+}
+
+TEST(ChannelPickup, WaitsWhileAnActionRunsOrTheHostOpensNoEditBlock)
+{
+	IdleRig rig;
+	ChannelRelayExtension relay(rig.mailbox, pickupSettings());
+	ASSERT_TRUE(relay.load(rig.host, 0));
+	ASSERT_TRUE(rig.host.post(EventId::AddedToDocument).ok());
+	const ChannelInstanceRecord self = relay.record();
+
+	rig.host.fakes().currentPhase = Phase::Render;
+	rig.enqueue(0.9, self, "Waiting");
+	EXPECT_FALSE(pumpWindowThreadUntil([&] { return rig.amount() == 0.9; }, kQuiet));
+	rig.host.fakes().currentPhase = Phase::None;
+	rig.opens = false;
+	EXPECT_FALSE(pumpWindowThreadUntil([&] { return rig.amount() == 0.9; }, kQuiet));
+	EXPECT_EQ(rig.mailbox->inbox(self.pluginUuid).size(), 1u) << "the message is kept";
+	rig.opens = true;
+	EXPECT_TRUE(pumpWindowThreadUntil([&] { return rig.amount() == 0.9; }));
+	relay.stop();
+}
+
+TEST(ChannelPickup, AppliesABroadcastOnce)
+{
+	IdleRig rig;
+	ChannelRelayExtension relay(rig.mailbox, pickupSettings());
+	ASSERT_TRUE(relay.load(rig.host, 0));
+	ASSERT_TRUE(rig.host.post(EventId::AddedToDocument).ok());
+	rig.host.fakes().currentPhase = Phase::None;
+	const ChannelInstanceRecord self = relay.record();
+	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.9).toPlist(), self.pluginUuid, "", 0, "companion", "Everyone").ok());
+	ASSERT_TRUE(pumpWindowThreadUntil([&] { return rig.amount() == 0.9; }));
+	rig.host.params().valueRef(kAmount) = Value(0.6);
+	// Another message changes the folder, and the broadcast is still in it.
+	ASSERT_TRUE(rig.mailbox->enqueue(amountPreset(0.4).toPlist(), self.pluginUuid, "another#9", self.processId, "companion", "Theirs").ok());
+	EXPECT_FALSE(pumpWindowThreadUntil([&] { return rig.amount() != 0.6; }, kQuiet));
+	relay.stop();
+}
+
+TEST(ChannelPickup, WorkPostedBeforeTheEndFindsTheRelayGone)
+{
+	IdleRig rig;
+	auto relay = std::make_unique<ChannelRelayExtension>(rig.mailbox, pickupSettings());
+	ASSERT_TRUE(relay->load(rig.host, 0));
+	ASSERT_TRUE(rig.host.post(EventId::AddedToDocument).ok());
+	rig.host.fakes().currentPhase = Phase::None;
+	rig.enqueue(0.9, relay->record(), "Late");
+	// The relay's thread posts, and nothing pumps the window thread until the relay is destroyed.
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+	while (relay->pendingCount() == 0 && std::chrono::steady_clock::now() < deadline) {
+		std::this_thread::sleep_for(std::chrono::milliseconds(2));
+	}
+	ASSERT_EQ(relay->pendingCount(), 1u);
+	std::this_thread::sleep_for(std::chrono::milliseconds(20));
+	relay.reset();
+	EXPECT_FALSE(pumpWindowThreadUntil([&] { return rig.amount() == 0.9; }, kQuiet));
+}
+
+#endif
+
+TEST(ChannelPickup, IsOffUnlessTheEffectAsksForIt)
+{
+	for (const bool applies : {true, false}) {
+		IdleRig rig;
+		ChannelSettings settings = pickupSettings();
+		// Without the property, or with an effect that applies its inbox itself.
+		settings.pickup = !applies;
+		settings.applyOnReceive = applies;
+		ChannelRelayExtension relay(rig.mailbox, settings);
+		ASSERT_TRUE(relay.load(rig.host, 0));
+		ASSERT_TRUE(rig.host.post(EventId::AddedToDocument).ok());
+		rig.host.fakes().currentPhase = Phase::None;
+		EXPECT_FALSE(relay.heartbeatRunning());
+		rig.enqueue(0.9, relay.record(), "Waiting");
+		EXPECT_FALSE(pumpWindowThreadUntil([&] { return rig.amount() == 0.9; }, kQuiet));
+		relay.stop();
+	}
 }

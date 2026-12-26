@@ -277,6 +277,22 @@ Run on 2026-12-26 with Resolve 21.1.1 free on macOS:
 - Color page, with the effect on the clip and the option off: the viewer and the thumbnail keep the old
   picture. The viewer changes at the next move of the playhead.
 
+### The preset pickup
+
+"Curves Probe" 1.1 sets `channelPickup`, so a preset in its inbox applies with no action from the host.
+
+1. Install the bundle and start Resolve. Add "Curves Probe" to a clip on the Edit page, and leave the
+   playhead and the parameters alone.
+2. Put a message with a `curves` preset in `OfxGrip/Channel/Inbox/<plug-in UUID>/`
+   (`ChannelMailbox::enqueue`).
+3. The log says `Applied 1 waiting channel preset(s) outside an action`, and an addressed message leaves
+   the folder. The picture changes at the next move of the playhead (Q-RESOLVE-047).
+4. Repeat on the Color page.
+5. Save the project and open it again. The log's `created with` line counts the curves of the preset.
+6. Quit Resolve with a message for another instance in the folder. Resolve quits without a crash.
+
+Status: not run yet.
+
 ### The other views of the window
 
 `OfxGripViewsProbe` (`tests/integration/ViewsProbe`) shows each remaining view in the plug-in's window.
