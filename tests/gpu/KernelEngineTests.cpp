@@ -1060,6 +1060,54 @@ TEST(KernelEngine, CudaBackendMatchesTheCpuBackendOnADevice)
 	EXPECT_EQ(backend.cachedModuleCount(), 0u);
 }
 
+TEST(KernelEngine, CudaShapeFunctionsMatchTheCpuOnADevice)
+{
+	const cuda::CudaDriver* driver = cuda::CudaDriver::system();
+	if (driver == nullptr) {
+		GTEST_SKIP() << "No CUDA driver is installed";
+	}
+	Prepared gpu(OFXGRIP_KERNEL(GripShapes), GpuApi::Cuda);
+	if (gpu.implementation == nullptr) {
+		GTEST_SKIP() << "GripShapes has no PTX build";
+	}
+	ofxgrip::testing::CudaDeviceContext context;
+	if (!context.current()) {
+		GTEST_SKIP() << context.unavailableReason();
+	}
+	CudaKernelBackend backend(driver);
+	ASSERT_TRUE(backend.available());
+	if (!backend.accepts(*gpu.implementation)) {
+		GTEST_SKIP() << "The driver (CUDA " << driver->version() << ") is older than the toolkit that built the PTX (CUDA " << cudaToolkitVersionOf(gpu.implementation->source) << ")";
+	}
+	Prepared cpu(OFXGRIP_KERNEL(GripShapes), GpuApi::None);
+	const RectI bounds{-2, -1, 14, 15};
+	for (const Point2D radii : {Point2D{3.5, 5}, Point2D{4, 0}}) {
+		const KernelValueMap values{{1, Value(Point2D{5.25, 6.5})}, {2, Value(radii)}};
+		ImageBuffer cpuOut = image(bounds, BitDepth::Float);
+		KernelDispatch onCpu = cpu.dispatch(values);
+		onCpu.destination = cpuImage(cpuOut);
+		Error e = KernelEngine::shared().run(onCpu);
+		ASSERT_TRUE(e.ok()) << e.describe();
+
+		ImageBuffer gpuOut = image(bounds, BitDepth::Float);
+		CudaFrame outFrame(*driver, gpuOut);
+		ASSERT_NE(outFrame.pointer, 0u);
+		KernelDispatch onGpu = gpu.dispatch(values);
+		onGpu.destination = outFrame.image();
+		e = backend.dispatch(onGpu);
+		ASSERT_TRUE(e.ok()) << e.describe();
+		outFrame.download(gpuOut);
+		for (int y = bounds.y1; y < bounds.y2; ++y) {
+			for (int x = bounds.x1; x < bounds.x2; ++x) {
+				for (std::size_t ch = 0; ch < 4; ++ch) {
+					ASSERT_NEAR(at(gpuOut, x, y, ch), at(cpuOut, x, y, ch), 1e-4) << "radii " << radii.x << "," << radii.y << " at " << x << "," << y << " channel " << ch;
+				}
+			}
+		}
+	}
+	backend.releaseDeviceState();
+}
+
 TEST(KernelEngine, CudaBackendRendersAWindowAndABlurOnADevice)
 {
 	const cuda::CudaDriver* driver = cuda::CudaDriver::system();
