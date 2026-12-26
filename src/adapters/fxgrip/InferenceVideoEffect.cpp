@@ -11,6 +11,11 @@ InferenceVideoEffect::InferenceVideoEffect() : clip_([this](InferenceVideoState 
 
 InferenceVideoEffect::~InferenceVideoEffect() = default;
 
+void InferenceVideoEffect::prepareContext(ContextDescriptor& context)
+{
+	context.add<SavedInferenceClip>(clip_);
+}
+
 std::map<std::string, InferenceItem> InferenceVideoEffect::generationInputs(Time)
 {
 	return {};
@@ -49,6 +54,9 @@ Error InferenceVideoEffect::render(RenderContext& context)
 {
 	if (context.outputIsGpu() || !context.output.valid()) {
 		return Error::make(ErrorCode::Unsupported, "An inference effect renders CPU frames");
+	}
+	if (Error e = clip_.save(context.services.persistence())) {
+		context.services.log().warning("The clip is not saved with the instance: " + e.describe());
 	}
 	const RectI window = renderWindowOf(context);
 	const std::filesystem::path clip = generatedClip();

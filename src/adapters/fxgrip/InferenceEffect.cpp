@@ -42,12 +42,12 @@ Error InferenceEffect::render(RenderContext& context)
 	if (!backend->isReady()) {
 		return convertInferenceImage(source->view, context.output, window);
 	}
-	return renderFrame(context, window, backend, cacheSignature(context.snapshot, *backend), InferencePass::copying(source->view, inputImageName()));
+	return renderFrame(context, window, backend, cacheSignature(context.snapshot, *backend), source->view, InferencePass::copying(source->view, inputImageName()));
 }
 
-Error InferenceEffect::renderFrame(RenderContext& context, const RectI& window, const std::shared_ptr<InferenceBackend>& backend, const std::string& signature, const RequestBuilder& build)
+Error InferenceEffect::renderFrame(RenderContext& context, const RectI& window, const std::shared_ptr<InferenceBackend>& backend, const std::string& signature, const ImageView& source, const RequestBuilder& build)
 {
-	return pass_.render(context, {.backend = backend, .window = window, .signature = signature, .parameters = inferenceParameters(context.snapshot), .outputName = outputImageName(), .build = build}, context.services.log(), context.services.paths());
+	return pass_.render(context, {.backend = backend, .window = window, .signature = signature, .source = source, .parameters = inferenceParameters(context.snapshot), .outputName = outputImageName(), .build = build}, context.services.log(), context.services.paths());
 }
 
 OFXGRIP_FXGRIP_NAMESPACE_END

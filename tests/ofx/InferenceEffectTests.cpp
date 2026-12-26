@@ -223,6 +223,27 @@ TEST_F(InferenceEffectTest, RendersTheBackendsOutputInEveryDepthAndCachesTheFram
 	EXPECT_EQ(gEffect->inferenceBackend()->identifier(), "passthrough");
 }
 
+TEST_F(InferenceEffectTest, OtherPixelsAtAFrameRunAgainAndLeaveTheOtherFrames)
+{
+	auto dimmer = std::make_shared<Dimmer>();
+	start(dimmer);
+	RenderRequest later;
+	later.time = 3;
+	ASSERT_TRUE(instance_->render(RenderRequest{}).ok());
+	ASSERT_TRUE(instance_->render(later).ok());
+	EXPECT_EQ(dimmer->runs.load(), 2);
+	std::shared_ptr<ImageBuffer> changed = makeRampImage(32, 16, BitDepth::Float);
+	writeComponent(changed->view().pixel(20, 7), BitDepth::Float, 0, 0.9f);
+	instance_->setInputAt("Source", 0, changed);
+	const RenderResult result = instance_->render(RenderRequest{});
+	ASSERT_TRUE(result.ok());
+	EXPECT_NEAR(at(result.image, 20, 7, 0), 0.45f, 0.01f);
+	EXPECT_EQ(dimmer->runs.load(), 3);
+	ASSERT_TRUE(instance_->render(later).ok());
+	EXPECT_EQ(dimmer->runs.load(), 3);
+	EXPECT_EQ(gEffect->inferenceCache().frameCount(), 2u);
+}
+
 TEST_F(InferenceEffectTest, TheDiskTierServesAStoredOutputAndRunsAgainForOtherPixels)
 {
 	auto dimmer = std::make_shared<Dimmer>();

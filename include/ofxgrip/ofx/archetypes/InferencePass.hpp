@@ -8,10 +8,12 @@
 	Introduced in OfxGrip 0.5.0. The inference archetypes stand on it.
 
 	- A frame's output comes from the memory cache, from the disk tier, or from a run.
+	- An output stands for the pixels it was made from. A host can change the source of a frame and
+	  send nothing but the new pixels, so each render compares them.
 	- A run is on the pass's thread. The render waits and polls the host's abort. An aborted render
 	  returns at once, and its run still finishes into the cache.
 	- The disk tier is off by default. It pays for a model that takes seconds per frame, because each
-	  lookup hashes the source.
+	  lookup takes a SHA-256 of the source.
 */
 #pragma once
 
@@ -49,19 +51,22 @@ public:
 	/*! Null while the tier is off or no render has opened it. */
 	std::shared_ptr<InferenceDiskCache> diskCache() const;
 
-	/*! Fills the inputs of a request, and names the image the disk key hashes. */
-	using Builder = std::function<Error(InferenceRequest& request, ImageView& keySource)>;
+	/*! Fills the inputs of a request. */
+	using Builder = std::function<Error(InferenceRequest& request)>;
 	struct Run {
 		std::shared_ptr<InferenceBackend> backend;
 		/*! The part of the output to write. */
 		RectI window;
-		/*! What the output depends on beyond the frame's time (`signature`). */
+		/*! What the output depends on beyond the frame's time and its source (`signature`). Another
+		    signature drops every frame in memory. */
 		std::string signature;
+		/*! The image the model reads. An output serves only renders whose source has the same pixels.
+		    Without pixels, the time and the signature alone name the output. */
+		ImageView source;
 		std::map<std::string, Value> parameters;
 		/*! The result the output is read from. */
 		std::string outputName{"image"};
-		/*! Runs on a cache miss. A key source without pixels keys the disk by the signature and the
-		    layout. */
+		/*! Runs when no stored output serves the render. */
 		Builder build;
 	};
 	Error render(RenderFrame& frame, Run run, LogService& log, PathService& paths);

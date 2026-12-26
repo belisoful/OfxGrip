@@ -104,6 +104,23 @@ TEST(Inference, PassthroughReturnsItsInputImage)
 	EXPECT_EQ(matte.image("matte"), picture);
 }
 
+TEST(InferenceCache, AnotherSourceReplacesItsFrameAndLeavesTheRest)
+{
+	InferenceCache cache;
+	const InferenceImage first = image(8, 8);
+	const InferenceImage second = image(8, 8);
+	cache.store(1, "s", first, 10);
+	cache.store(2, "s", first, 20);
+	EXPECT_EQ(cache.find(1, "s", 10), first);
+	EXPECT_EQ(cache.find(1, "s", 11), nullptr);
+	EXPECT_EQ(cache.find(1, "s"), nullptr);
+	cache.store(1, "s", second, 11);
+	EXPECT_EQ(cache.find(1, "s", 11), second);
+	EXPECT_EQ(cache.find(1, "s", 10), nullptr);
+	EXPECT_EQ(cache.find(2, "s", 20), first);
+	EXPECT_EQ(cache.frameCount(), 2u);
+}
+
 TEST(InferenceCache, KeepsFramesUnderOneSignatureWithinItsLimit)
 {
 	const InferenceImage a = image(8, 8);  // 1024 bytes

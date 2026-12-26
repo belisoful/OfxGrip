@@ -5,12 +5,19 @@
 	@brief A movie file a model generates: the run that makes it, and its state.
 
 	Introduced in OfxGrip 0.5.0. A run takes seconds to minutes and has a thread of its own.
+
+	The clip's path is saved with the instance, and the file stays where the model wrote it. A run
+	ends outside the host's actions, so the path enters the saved state at the next render, change, or
+	sync. A path whose file is gone is kept, because the file can be on a drive that is not
+	connected.
 */
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/Inference.hpp>
+#include <ofxgrip/core/Services.hpp>
 #include <ofxgrip/core/Value.hpp>
+#include <ofxgrip/ofx/components/Component.hpp>
 
 #include <cstdint>
 #include <filesystem>
@@ -18,6 +25,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -31,6 +39,8 @@ enum class InferenceClipState : std::uint8_t {
 
 class InferenceClip {
 public:
+	static constexpr std::string_view kPersistenceKey = "ofxgrip.inferenceClip";
+
 	/*! Runs on the thread that moved the state: the caller's for `begin`, `cancel`, and `reset`, and
 	    the run's when it ends. */
 	using Observer = std::function<void(InferenceClipState state)>;
@@ -57,6 +67,13 @@ public:
 	/*! Returns to idle and forgets the clip. */
 	void reset();
 
+	/*! Stores the clip's path in the instance's state, or removes it once the clip is gone. Does
+	    nothing when the state is up to date. Renders may call it at once. */
+	Error save(PersistenceService& state);
+	/*! Takes the clip a new instance was saved with. The state is then `Ready`. The observer does not
+	    run, because nothing moved. */
+	void restore(PersistenceService& state);
+
 private:
 	void moveTo(InferenceClipState state, double progress, std::filesystem::path clip, Error error);
 	void finish(std::uint64_t token, const std::string& outputName, const Error& error, const InferenceResult& result);
@@ -67,7 +84,21 @@ private:
 	std::filesystem::path clip_;
 	Error error_;
 	std::uint64_t token_{0};
+	std::filesystem::path saved_;
+	bool saving_{false};
 	InferenceRunner runner_;
+};
+
+/*! Saves an effect's clip with the instance and restores it before the effect's `created`. */
+class SavedInferenceClip final : public Component {
+public:
+	explicit SavedInferenceClip(InferenceClip& clip) : clip_(clip) {}
+	Error created(ImageEffect& effect) override;
+	Error flush(ImageEffect& effect) override;
+	Error syncPrivateData(ImageEffect& effect) override { return flush(effect); }
+
+private:
+	InferenceClip& clip_;
 };
 
 /*! The file a clip output names: a path, or a `file://` URL with its percent escapes decoded. Empty

@@ -232,6 +232,11 @@ public:
 	    then the `BuildSnapshot` event. */
 	RenderSnapshot buildSnapshot(const RenderInfo& info) { return snapshotFor(info); }
 
+protected:
+	/*! Adds native components, for a base class between this one and an effect. A component of
+	    priority 0 is created before the event bus and `onCreate`. Introduced in OfxGrip 0.5.0. */
+	virtual void prepareContext(ContextDescriptor& context) { (void)context; }
+
 private:
 	friend class EventBusComponent;
 	friend class ManifestPlugin;

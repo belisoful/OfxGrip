@@ -641,6 +641,26 @@ TEST(InferenceImageEffect, TheModelsImageIsKept)
 	EXPECT_EQ(model->runs, 2);
 }
 
+TEST(InferenceImageEffect, AnotherSourceAtAFrameRunsAgainAndLeavesTheOtherFrames)
+{
+	model = std::make_shared<Model>();
+	EffectRig<Strength> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	instance.setInput("Source", flat({0.125f, 0.25f, 0.5f, 1}));
+	RenderRequest later;
+	later.time = 3;
+	instance.render({});
+	instance.render(later);
+	EXPECT_EQ(model->runs, 2);
+	// An upstream change reaches the effect as other pixels and no action.
+	instance.setInputAt("Source", 0, flat({0.25f, 0.125f, 0.5f, 1}));
+	expectPixel(instance.render({}), 2, 2, {0.5f, 0.25f, 1, 1});
+	EXPECT_EQ(model->runs, 3);
+	expectPixel(instance.render({}), 2, 2, {0.5f, 0.25f, 1, 1});
+	expectPixel(instance.render(later), 2, 2, {0.25f, 0.5f, 1, 1});
+	EXPECT_EQ(model->runs, 3);
+}
+
 TEST(InferenceImageEffect, AModelThatIsNotReadyLeavesTheSource)
 {
 	model = std::make_shared<Model>();
@@ -669,6 +689,100 @@ TEST(InferenceImageGenerator, TheInputsMakeTheImage)
 	expectPixel(instance.render({}), 2, 2, {0, 0, 0, 0});
 	model->ready = false;
 	expectPixel(instance.render({}), 2, 2, {0, 0, 0, 0});
+}
+
+TEST(InferenceSequenceEffect, TheFileIsSavedWithTheInstance)
+{
+	model = std::make_shared<Model>();
+	model->file = "file:///tmp/a%20clip.mov";
+	EffectRig<Movie> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	instance.setInput("Source", flat({0, 1, 0, 1}));
+	instance.instanceChanged("start");
+	ASSERT_TRUE(waitFor([&] { return rig.effect().clip().state() == InferenceClipState::Ready; }));
+	instance.render({});
+
+	Instance& opened = rig.reopen(kOfxImageEffectContextFilter);
+	opened.setInput("Source", flat({0, 1, 0, 1}));
+	EXPECT_EQ(rig.effect().clip().state(), InferenceClipState::Ready);
+	EXPECT_EQ(rig.effect().clip().path(), std::filesystem::path("/tmp/a clip.mov"));
+	EXPECT_EQ(rig.effect().clip().progress(), 1);
+	expectPixel(opened.render({}), 2, 2, {1, 0, 0, 1});
+	EXPECT_EQ(model->runs, 1);
+
+	// A clip the effect let go of does not come back.
+	rig.effect().reset();
+	opened.render({});
+	Instance& again = rig.reopen(kOfxImageEffectContextFilter);
+	again.setInput("Source", flat({0, 1, 0, 1}));
+	EXPECT_EQ(rig.effect().clip().state(), InferenceClipState::Idle);
+	expectPixel(again.render({}), 2, 2, {0, 1, 0, 1});
+}
+
+TEST(InferenceSequenceEffect, ASyncSavesAFileThatNoRenderShowed)
+{
+	model = std::make_shared<Model>();
+	model->file = "/tmp/unseen.mov";
+	EffectRig<Movie> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	instance.instanceChanged("start");
+	ASSERT_TRUE(waitFor([&] { return rig.effect().clip().state() == InferenceClipState::Ready; }));
+	EXPECT_EQ(instance.syncPrivateData(), kOfxStatOK);
+	rig.reopen(kOfxImageEffectContextFilter);
+	EXPECT_EQ(rig.effect().clip().path(), std::filesystem::path("/tmp/unseen.mov"));
+}
+
+TEST(InferenceClip, TheLastClipIsSavedWhileRunsAndSavesOverlap)
+{
+	/*! A state that takes its time. */
+	class SlowState final : public PersistenceService {
+	public:
+		Error store(std::string_view, const Bytes& data) override
+		{
+			std::this_thread::sleep_for(std::chrono::microseconds(50));
+			std::lock_guard<std::mutex> lock(mutex_);
+			text_.assign(data.begin(), data.end());
+			return Error::none();
+		}
+		Error load(std::string_view, Bytes& out) override
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			out.assign(text_.begin(), text_.end());
+			return Error::none();
+		}
+		Error remove(std::string_view) override { return store({}, {}); }
+		std::vector<std::string> keys() override { return {}; }
+		Error commit() override { return Error::none(); }
+
+	private:
+		std::mutex mutex_;
+		std::string text_;
+	};
+	SlowState state;
+	const auto backend = std::make_shared<Model>();
+	InferenceClip clip;
+	std::atomic<bool> done{false};
+	std::vector<std::thread> renders;
+	for (int i = 0; i < 4; ++i) {
+		renders.emplace_back([&] {
+			while (!done) {
+				EXPECT_TRUE(clip.save(state).ok());
+			}
+		});
+	}
+	for (int i = 0; i < 40; ++i) {
+		backend->file = "/tmp/" + std::to_string(i) + ".mov";
+		clip.begin(backend, [] { return InferenceRequest(); }, "video");
+		EXPECT_TRUE(waitFor([&] { return clip.state() == InferenceClipState::Ready; }));
+	}
+	done = true;
+	for (std::thread& render : renders) {
+		render.join();
+	}
+	EXPECT_TRUE(clip.save(state).ok());
+	InferenceClip opened;
+	opened.restore(state);
+	EXPECT_EQ(opened.path(), std::filesystem::path("/tmp/39.mov"));
 }
 
 TEST(InferenceSequenceEffect, ShowsTheFileOnceItIsMade)

@@ -99,10 +99,12 @@ public:
 	InferenceCache(const InferenceCache&) = delete;
 	InferenceCache& operator=(const InferenceCache&) = delete;
 
-	/*! The image stored for a frame under this signature, or null. */
-	InferenceImage find(std::int64_t frame, std::string_view signature);
-	/*! Stores a frame's image. An image larger than the limit is not kept. */
-	void store(std::int64_t frame, std::string_view signature, InferenceImage image);
+	/*! The image stored for a frame under this signature and made from this source, or null.
+	    `source` is the source's `pixelFingerprint`, or zero for an output made from no source. */
+	InferenceImage find(std::int64_t frame, std::string_view signature, std::uint64_t source = 0);
+	/*! Stores a frame's image over the one it had. Another signature clears every frame, and another
+	    source replaces this frame alone. An image larger than the limit is not kept. */
+	void store(std::int64_t frame, std::string_view signature, InferenceImage image, std::uint64_t source = 0);
 	void clear();
 	std::size_t frameCount() const;
 	std::size_t byteCount() const;

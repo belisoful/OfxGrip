@@ -37,6 +37,7 @@ Error PassthroughInferenceBackend::run(const InferenceRequest& request, Inferenc
 struct InferenceCache::Impl {
 	struct Entry {
 		std::int64_t frame;
+		std::uint64_t source;
 		InferenceImage image;
 	};
 	mutable std::mutex mutex;
@@ -61,21 +62,21 @@ InferenceCache::InferenceCache(std::size_t byteLimit) : impl_(std::make_unique<I
 
 InferenceCache::~InferenceCache() = default;
 
-InferenceImage InferenceCache::find(std::int64_t frame, std::string_view signature)
+InferenceImage InferenceCache::find(std::int64_t frame, std::string_view signature, std::uint64_t source)
 {
 	std::lock_guard<std::mutex> lock(impl_->mutex);
 	if (impl_->signature != signature) {
 		return nullptr;
 	}
 	auto it = impl_->byFrame.find(frame);
-	if (it == impl_->byFrame.end()) {
+	if (it == impl_->byFrame.end() || it->second->source != source) {
 		return nullptr;
 	}
 	impl_->entries.splice(impl_->entries.begin(), impl_->entries, it->second);
 	return it->second->image;
 }
 
-void InferenceCache::store(std::int64_t frame, std::string_view signature, InferenceImage image)
+void InferenceCache::store(std::int64_t frame, std::string_view signature, InferenceImage image, std::uint64_t source)
 {
 	if (!image) {
 		return;
@@ -94,7 +95,7 @@ void InferenceCache::store(std::int64_t frame, std::string_view signature, Infer
 	if (size > impl_->limit) {
 		return;
 	}
-	impl_->entries.push_front({frame, std::move(image)});
+	impl_->entries.push_front({frame, source, std::move(image)});
 	impl_->byFrame[frame] = impl_->entries.begin();
 	impl_->bytes += size;
 	while (impl_->bytes > impl_->limit && !impl_->entries.empty()) {

@@ -17,6 +17,10 @@
 	- Once the clip is ready, a render calls `renderFromClip`, which a subclass implements by
 	  decoding the clip's frame. A frame that fails falls back to `renderWithoutClip`.
 
+	The clip's path is saved with the instance. A reopened instance starts out Ready, before
+	`onCreate` runs and without a call of `onGenerationStateChanged`. The file stays where the
+	backend wrote it.
+
 	The per-frame cache is off: the clip is the cache. Begin, cancel, and reset run on the
 	host's thread, inside an action, so the inputs can read parameters.
 */
@@ -70,6 +74,7 @@ public:
 	void resetGeneration() { clip_.reset(); }
 
 protected:
+	void prepareContext(ContextDescriptor& context) override;
 	/*! Runs on the thread that moved the state: the host's thread for begin, cancel, and reset,
 	    and the generation thread when a run ends. Default: nothing. */
 	virtual void onGenerationStateChanged(InferenceVideoState state);

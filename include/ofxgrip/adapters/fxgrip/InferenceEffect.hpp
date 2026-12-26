@@ -5,7 +5,7 @@
 	@brief The effect base that renders its source image through an inference backend.
 
 	Introduced in OfxGrip 0.5.0. This is FxGrip's `FxGripMLImageEffect` on OpenFX. A render
-	reads the frame's output from the instance's cache, or copies the source frame into a
+	reads the output the instance's cache holds for the frame and its source pixels, or copies the source frame into a
 	request, runs the backend on the instance's runner thread, stores the output, and writes it
 	into the render window in the destination's depth and layout. With no engine set the
 	passthrough backend renders the source unchanged. A backend that is not ready renders the
@@ -74,19 +74,19 @@ public:
 	/*! The scalar controls of a frame (seed, strength, a prompt). Default: none. A subclass
 	    reads them from the snapshot. */
 	virtual std::map<std::string, Value> inferenceParameters(const RenderSnapshot& snapshot) const;
-	/*! What a stored frame depends on beyond its time: by default the backend's identifier,
+	/*! What a stored frame depends on beyond its time and its source pixels: by default the backend's identifier,
 	    the render scale, and the frame's parameters. */
 	virtual std::string cacheSignature(const RenderSnapshot& snapshot, const InferenceBackend& backend) const;
 
 protected:
-	/*! Fills a frame's request inputs and names the image the disk key hashes. Introduced in
-	    OfxGrip 0.5.0. */
+	/*! Fills a frame's request inputs. Introduced in OfxGrip 0.5.0. */
 	using RequestBuilder = InferencePass::Builder;
 	/*! One frame through the model: the memory cache, the disk tier, then a run on the runner.
-	    `build` runs only on a cache miss. The output lands in `window` of the destination.
-	    `keySource` with no pixels keys the disk tier by the signature and its layout only.
-	    Introduced in OfxGrip 0.5.0. */
-	Error renderFrame(RenderContext& context, const RectI& window, const std::shared_ptr<InferenceBackend>& backend, const std::string& signature, const RequestBuilder& build);
+	    `source` is the image the model reads, and a stored output serves only a render whose
+	    source has the same pixels. A `source` without pixels leaves the output to the time and
+	    the signature. `build` runs only on a cache miss. The output lands in `window` of the
+	    destination. Introduced in OfxGrip 0.5.0. */
+	Error renderFrame(RenderContext& context, const RectI& window, const std::shared_ptr<InferenceBackend>& backend, const std::string& signature, const ImageView& source, const RequestBuilder& build);
 	/*! The part of the destination a render writes. Introduced in OfxGrip 0.5.0. */
 	static RectI renderWindowOf(const RenderContext& context) noexcept;
 

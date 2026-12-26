@@ -24,7 +24,7 @@ Error InferenceImageEffect::filter(RenderFrame& frame, const InputImage& source)
 	if (!backend->isReady()) {
 		return convertInferenceImage(source.view, frame.output, window);
 	}
-	return pass().render(frame, {.backend = backend, .window = window, .signature = signature(frame.snapshot, *backend), .parameters = modelParameters(frame.snapshot), .outputName = outputName(), .build = InferencePass::copying(source.view, inputName())}, host().log(), host().paths());
+	return pass().render(frame, {.backend = backend, .window = window, .signature = signature(frame.snapshot, *backend), .source = source.view, .parameters = modelParameters(frame.snapshot), .outputName = outputName(), .build = InferencePass::copying(source.view, inputName())}, host().log(), host().paths());
 }
 
 void InferenceImageGenerator::prepare(EffectDescriptor& effect)
@@ -44,11 +44,11 @@ Error InferenceImageGenerator::render(RenderFrame& frame)
 	}
 	std::map<std::string, InferenceItem> inputs = modelInputs(frame.snapshot);
 	const std::string key = signature(frame.snapshot, *backend) + InferencePass::inputsSignature(inputs);
-	const auto build = [&inputs](InferenceRequest& request, ImageView&) {
+	const auto build = [&inputs](InferenceRequest& request) {
 		request.inputs = std::move(inputs);
 		return Error::none();
 	};
-	const Error e = pass().render(frame, {.backend = backend, .window = window, .signature = key, .parameters = modelParameters(frame.snapshot), .outputName = outputName(), .build = build}, host().log(), host().paths());
+	const Error e = pass().render(frame, {.backend = backend, .window = window, .signature = key, .source = {}, .parameters = modelParameters(frame.snapshot), .outputName = outputName(), .build = build}, host().log(), host().paths());
 	if (e.ok() || e.code() == ErrorCode::Cancelled) {
 		return e;
 	}
@@ -71,6 +71,11 @@ void InferenceSequenceEffect::prepare(EffectDescriptor& effect)
 	effect.tiles = false;
 }
 
+void InferenceSequenceEffect::prepareContext(ContextDescriptor& context)
+{
+	context.add<SavedInferenceClip>(clip_);
+}
+
 void InferenceSequenceEffect::begin(Time time)
 {
 	const auto request = [this, time] {
@@ -86,6 +91,9 @@ Error InferenceSequenceEffect::filter(RenderFrame& frame, const InputImage& sour
 {
 	if (frame.outputIsGpu() || !frame.output.valid()) {
 		return Error::make(ErrorCode::Unsupported, "An inference effect renders CPU frames");
+	}
+	if (Error e = clip_.save(host().state())) {
+		host().log().warning("The clip is not saved with the instance: " + e.describe());
 	}
 	const RectI window = InferencePass::window(frame);
 	if (const std::filesystem::path file = clip_.path(); !file.empty()) {

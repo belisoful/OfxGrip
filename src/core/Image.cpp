@@ -3,7 +3,9 @@
 #include <ofxgrip/core/Image.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <cstring>
 
@@ -265,6 +267,63 @@ void compositeOver(const ImageView& overlay, float opacity, const ImageView& des
 			}
 		}
 	}
+}
+
+namespace {
+
+/*! One step of a fingerprint. Two states, or two words, that differ still differ after it. */
+constexpr std::uint64_t mixed(std::uint64_t state, std::uint64_t word) noexcept
+{
+	const std::uint64_t product = (state ^ word) * 0x9E3779B97F4A7C15u;
+	return product ^ (product >> 32);
+}
+
+}  // namespace
+
+std::uint64_t pixelFingerprint(const ImageView& image) noexcept
+{
+	if (!image.valid()) {
+		return 0;
+	}
+	const ImageDesc& desc = image.desc;
+	std::uint64_t head = 1;
+	for (const RectI& rect : {desc.bounds, desc.regionOfDefinition}) {
+		for (const int edge : {rect.x1, rect.y1, rect.x2, rect.y2}) {
+			head = mixed(head, static_cast<std::uint64_t>(edge));
+		}
+	}
+	for (const std::uint64_t kind : {static_cast<std::uint64_t>(desc.depth), static_cast<std::uint64_t>(desc.components), static_cast<std::uint64_t>(desc.premultiplication), static_cast<std::uint64_t>(desc.field)}) {
+		head = mixed(head, kind);
+	}
+	for (const double number : {desc.pixelAspect, desc.renderScale.x, desc.renderScale.y}) {
+		head = mixed(head, std::bit_cast<std::uint64_t>(number));
+	}
+	// Four lanes, because one step waits for the step before it in its lane.
+	std::array<std::uint64_t, 4> lanes{head, head + 1, head + 2, head + 3};
+	const std::size_t rowBytes = desc.minimumRowBytes();
+	for (int y = desc.bounds.y1; y < desc.bounds.y2; ++y) {
+		const std::uint8_t* row = image.pixel(desc.bounds.x1, y);
+		std::size_t at = 0;
+		std::array<std::uint64_t, 4> words{};
+		for (; at + sizeof(words) <= rowBytes; at += sizeof(words)) {
+			std::memcpy(words.data(), row + at, sizeof(words));
+			for (std::size_t lane = 0; lane < lanes.size(); ++lane) {
+				lanes[lane] = mixed(lanes[lane], words[lane]);
+			}
+		}
+		if (at < rowBytes) {
+			words = {};
+			std::memcpy(words.data(), row + at, rowBytes - at);
+			for (std::size_t lane = 0; lane < lanes.size(); ++lane) {
+				lanes[lane] = mixed(lanes[lane], words[lane]);
+			}
+		}
+	}
+	std::uint64_t out = head;
+	for (const std::uint64_t lane : lanes) {
+		out = mixed(out, lane);
+	}
+	return out == 0 ? 1 : out;
 }
 
 Error processBands(const RectI& window,

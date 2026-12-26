@@ -167,6 +167,18 @@ protected:
 			instance_->setInput("Source", makeRampImage(8, 4, BitDepth::Float));
 		}
 	}
+	/*! Saves the instance, closes it, and opens it from what the project holds. */
+	void reopen()
+	{
+		instance_->prepareToSave();
+		Project project;
+		project.width = 8;
+		project.height = 4;
+		std::unique_ptr<Instance> opened = host_->createInstance(kOfxImageEffectContextFilter, project, {}, [this](minihost::ParamSet& params) { instance_->copySavedTo(params); });
+		ASSERT_NE(opened, nullptr);
+		instance_ = std::move(opened);
+		instance_->setInput("Source", makeRampImage(8, 4, BitDepth::Float));
+	}
 	float renderedRed(int x = 5)
 	{
 		RenderResult result = instance_->render(RenderRequest{});
@@ -251,6 +263,28 @@ TEST_F(InferenceTemplateTest, AClipGenerationMovesThroughItsStatesAndTheRenderFo
 	clip.resetGeneration();
 	EXPECT_EQ(clip.generationState(), InferenceVideoState::Idle);
 	EXPECT_TRUE(clip.generatedClip().empty());
+}
+
+TEST_F(InferenceTemplateTest, AGeneratedClipIsSavedWithTheInstance)
+{
+	gPainter->clip = "/tmp/generated.mov";
+	start<ClipEffect>(EffectKind::Filter);
+	effect<ClipEffect>().beginGeneration(0);
+	ASSERT_TRUE(waitFor([&]() { return effect<ClipEffect>().generationState() == InferenceVideoState::Ready; }));
+	EXPECT_FLOAT_EQ(renderedRed(), 1.0f);
+
+	reopen();
+	ClipEffect& clip = effect<ClipEffect>();
+	EXPECT_EQ(clip.generationState(), InferenceVideoState::Ready);
+	EXPECT_EQ(clip.generatedClip(), std::filesystem::path("/tmp/generated.mov"));
+	// Nothing ran, so nothing moved the state.
+	EXPECT_TRUE(clip.seen.empty());
+	EXPECT_FLOAT_EQ(renderedRed(), 1.0f);
+
+	clip.resetGeneration();
+	renderedRed();
+	reopen();
+	EXPECT_EQ(effect<ClipEffect>().generationState(), InferenceVideoState::Idle);
 }
 
 TEST_F(InferenceTemplateTest, ACancelledGenerationIgnoresItsLateResult)

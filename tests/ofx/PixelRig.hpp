@@ -107,6 +107,15 @@ public:
 		EXPECT_NE(instance, nullptr);
 		return *instance;
 	}
+	/*! Saves the instance, closes it, and opens it from what the project holds. */
+	minihost::Instance& reopen(const char* context)
+	{
+		instance->prepareToSave();
+		std::unique_ptr<minihost::Instance> opened = host.createInstance(context, project, {}, [this](minihost::ParamSet& params) { instance->copySavedTo(params); });
+		EXPECT_NE(opened, nullptr);
+		instance = std::move(opened);
+		return *instance;
+	}
 	E& effect() const { return *static_cast<E*>(static_cast<ImageEffect*>(instance->props().getPointer(kOfxPropInstanceData))); }
 
 	minihost::MiniHost host;

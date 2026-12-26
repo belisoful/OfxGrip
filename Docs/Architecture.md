@@ -507,7 +507,11 @@ scalar parameters in, named outputs out, synchronously. The framework links no e
 `InferenceRunner` runs a backend on a thread of its own while the caller waits and polls for an
 abort; an aborted call returns at once and the run still completes. `InferenceCache` keeps each
 frame's output under a signature (the backend, the render scale, the frame's parameters); a new
-signature clears it, and the least recently used frames leave past the byte limit.
+signature clears it, and the least recently used frames leave past the byte limit. Each frame also
+keeps the `pixelFingerprint` of its source. A host can change a frame's source and send no action,
+as Fusion does when a tool before the effect changes, so every render compares the fingerprint. A
+different one runs the model again for that frame and leaves the others. The comparison takes about
+2 ms for an HD float frame.
 `InferenceDiskCache` is the disk tier. It keeps one file per output, named by the SHA-256 of the
 signature and of the source image's description and pixels. The same model, parameters, and
 input pixels give the same key in any instance, document, or process, so an output survives a
@@ -529,7 +533,9 @@ run, it draws `writePlaceholder`. `InferenceVideoEffect` runs its model once per
 off the render path, and the per-frame cache is off. The result's `video` output names the
 clip as a path or a `file://` URL. A render before the clip is ready draws the source, or the
 placeholder in `InferenceVideoGenerator`. A render after it calls `renderFromClip`, which the
-subclass implements with its own decoder.
+subclass implements with its own decoder. The path of the clip is saved with the instance, by
+`SavedInferenceClip` and by each render, and a reopened instance starts out ready. The run's thread
+calls nothing of the host, so a path enters the saved state at the first action after the run.
 
 ## Platforms (phase 4)
 

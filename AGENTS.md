@@ -226,7 +226,8 @@ Rules of the layering:
   device state lives in an object that is never destroyed, and a backend releases it in
   `KernelBackend::releaseDeviceState`, which the adapter calls on the last unload action.
 - A model runs on an `InferenceRunner` thread. The render thread waits, polls the host's abort,
-  and reads the instance's `InferenceCache`. The disk tier (`InferenceDiskCache`) keys an output
+  and reads the instance's `InferenceCache`. That cache serves a frame's output only to a render whose
+  source has the same pixels (`pixelFingerprint`). The disk tier (`InferenceDiskCache`) keys an output
   by the signature and the source pixels, never by a frame number or an instance.
 - A Metal render encodes on the host's queue and commits without waiting. The only process-wide
   state on a render path is the backend's cache of immutable pipelines and reusable scratch

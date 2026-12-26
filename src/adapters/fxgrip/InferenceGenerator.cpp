@@ -31,7 +31,7 @@ Error InferenceGenerator::render(RenderContext& context)
 	}
 	std::map<std::string, InferenceItem> inputs = generatorInputs(context.snapshot);
 	const std::string signature = cacheSignature(context.snapshot, *backend) + inputsSignature(inputs);
-	const Error e = renderFrame(context, window, backend, signature, [&inputs](InferenceRequest& request, ImageView&) {
+	const Error e = renderFrame(context, window, backend, signature, {}, [&inputs](InferenceRequest& request) {
 		request.inputs = std::move(inputs);
 		return Error::none();
 	});

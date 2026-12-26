@@ -111,6 +111,12 @@ float readComponent(const std::uint8_t* pixel, BitDepth depth, std::size_t compo
 /*! Writes one component from a float, clamping and rounding for integer depths. */
 void writeComponent(std::uint8_t* pixel, BitDepth depth, std::size_t component, float value) noexcept;
 
+/*! A number that differs for images that differ in their pixels or their description, up to the
+    chance of 64 bits. Zero for an image without pixels. Introduced in OfxGrip 0.5.0.
+    @discussion It reads several bytes per cycle, so a render can afford it for each frame. It is no
+    digest to save or to exchange: the value depends on the machine's byte order. */
+std::uint64_t pixelFingerprint(const ImageView& image) noexcept;
+
 /*! Composites `overlay` over `destination` with source-over: FxGrip's
     `fxg_compositeCIImage:opacity:`. Introduced in OfxGrip 0.5.0.
     @discussion Both images hold premultiplied color, as OpenFX frames do. The overlay's bounds

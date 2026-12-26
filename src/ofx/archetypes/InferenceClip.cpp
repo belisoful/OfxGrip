@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/archetypes/InferenceClip.hpp>
 
+#include <ofxgrip/ofx/effect/ImageEffect.hpp>
+
 #include <cctype>
 #include <string_view>
 
@@ -175,6 +177,55 @@ void InferenceClip::reset()
 		++token_;
 	}
 	moveTo(InferenceClipState::Idle, -1, {}, Error::none());
+}
+
+Error InferenceClip::save(PersistenceService& state)
+{
+	std::unique_lock<std::mutex> lock(mutex_);
+	if (saving_) {
+		return Error::none();
+	}
+	saving_ = true;
+	Error e;
+	// The state asks the host for a sync, so no lock is held across the store. A clip that moves
+	// meanwhile is stored by the next turn.
+	while (!e && clip_ != saved_) {
+		const std::filesystem::path clip = clip_;
+		lock.unlock();
+		const std::u8string text = clip.u8string();
+		e = text.empty() ? state.remove(kPersistenceKey) : state.store(kPersistenceKey, Bytes(text.begin(), text.end()));
+		lock.lock();
+		if (!e) {
+			saved_ = clip;
+		}
+	}
+	saving_ = false;
+	return e;
+}
+
+void InferenceClip::restore(PersistenceService& state)
+{
+	Bytes stored;
+	if (!state.load(kPersistenceKey, stored).ok() || stored.empty()) {
+		return;
+	}
+	const std::filesystem::path clip(std::u8string(stored.begin(), stored.end()));
+	std::lock_guard<std::mutex> lock(mutex_);
+	state_ = InferenceClipState::Ready;
+	progress_ = 1;
+	clip_ = clip;
+	saved_ = clip;
+}
+
+Error SavedInferenceClip::created(ImageEffect& effect)
+{
+	clip_.restore(effect.host().state());
+	return Error::none();
+}
+
+Error SavedInferenceClip::flush(ImageEffect& effect)
+{
+	return clip_.save(effect.host().state());
 }
 
 OFXGRIP_NAMESPACE_END

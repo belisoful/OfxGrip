@@ -85,12 +85,11 @@ std::string InferencePass::inputsSignature(const std::map<std::string, Inference
 
 InferencePass::Builder InferencePass::copying(const ImageView& source, std::string inputName)
 {
-	return [source, name = std::move(inputName)](InferenceRequest& request, ImageView& keySource) {
+	return [source, name = std::move(inputName)](InferenceRequest& request) {
 		auto input = std::make_shared<ImageBuffer>(source.desc);
 		if (Error e = input->view().copyFrom(source)) {
 			return e;
 		}
-		keySource = input->view();
 		request.inputs[name] = InferenceItem(InferenceImage(std::move(input)));
 		return Error::none();
 	};
@@ -119,35 +118,39 @@ Error InferencePass::render(RenderFrame& frame, Run run, LogService& log, PathSe
 {
 	// Milliframes: two renders of one frame agree, and a fractional time stays distinct.
 	const std::int64_t number = static_cast<std::int64_t>(std::llround(frame.args.time * 1000.0));
+	const std::uint64_t source = cacheEnabled_ ? pixelFingerprint(run.source) : 0;
 	if (cacheEnabled_) {
-		if (InferenceImage stored = cache_.find(number, run.signature)) {
+		if (InferenceImage stored = cache_.find(number, run.signature, source)) {
 			return convertInferenceImage(stored->view(), frame.output, run.window);
 		}
-	}
-	InferenceRequest request;
-	ImageView keySource;
-	keySource.desc = frame.output.desc;
-	if (Error e = run.build(request, keySource)) {
-		return e;
 	}
 	const std::shared_ptr<InferenceDiskCache> disk = cacheEnabled_ ? diskTier(paths) : nullptr;
 	std::string diskKey;
 	if (disk) {
-		diskKey = InferenceDiskCache::key(run.signature, keySource);
+		ImageView key = run.source;
+		if (!key.valid()) {
+			key = {};
+			key.desc = frame.output.desc;
+		}
+		diskKey = InferenceDiskCache::key(run.signature, key);
 		if (InferenceImage stored = disk->find(diskKey)) {
-			cache_.store(number, run.signature, stored);
+			cache_.store(number, run.signature, stored, source);
 			return convertInferenceImage(stored->view(), frame.output, run.window);
 		}
+	}
+	InferenceRequest request;
+	if (Error e = run.build(request)) {
+		return e;
 	}
 	request.parameters = std::move(run.parameters);
 	InferenceRunner::Completion keep;
 	if (cacheEnabled_) {
-		keep = [this, number, signature = run.signature, output = run.outputName, disk, diskKey, &log](const Error& error, const InferenceResult& finished) {
+		keep = [this, number, source, signature = run.signature, output = run.outputName, disk, diskKey, &log](const Error& error, const InferenceResult& finished) {
 			if (!error.ok()) {
 				return;
 			}
 			const InferenceImage image = finished.image(output);
-			cache_.store(number, signature, image);
+			cache_.store(number, signature, image, source);
 			if (disk && image) {
 				if (Error e = disk->store(diskKey, image->view())) {
 					log.warning("The inference output was not kept on disk: " + e.describe());

@@ -77,7 +77,8 @@ protected:
 };
 
 /*! The model makes a movie file from the whole effect, once, and the effect shows the file's frames.
-    The log gets the error of a run that failed.
+    The log gets the error of a run that failed. The file's path is saved with the instance
+    (`InferenceClip`), so `created` can find a clip that is ready.
     An effect starts the run from an action, such as the click of a button. */
 class InferenceSequenceEffect : public FilterEffect {
 public:
@@ -94,6 +95,7 @@ public:
 
 protected:
 	void prepare(EffectDescriptor& effect) override;
+	void prepareContext(ContextDescriptor& context) override;
 	Error filter(RenderFrame& frame, const InputImage& source) override;
 	virtual std::map<std::string, InferenceItem> clipInputs(Time time) { (void)time; return {}; }
 	virtual std::map<std::string, Value> clipParameters(Time time) { (void)time; return {}; }

@@ -168,6 +168,7 @@ void Effect::describe(EffectDescriptor& effect)
 void Effect::describeInContext(ContextDescriptor& context)
 {
 	plugin_->describeInContext(context);
+	prepareContext(context);
 	context.add<EventBusComponent>(*this);
 }
 
