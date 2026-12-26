@@ -9,7 +9,7 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
-ContextDescriptor::ContextDescriptor(EffectKind context, const HostProfile& host, ParameterIds& ids) : context_(context), host_(host), params_(ids)
+ContextDescriptor::ContextDescriptor(EffectKind context, const HostProfile& host, ParameterIds& ids, std::string bundlePath) : context_(context), host_(host), bundlePath_(std::move(bundlePath)), params_(ids)
 {
 	switch (context) {
 	case EffectKind::Filter:
@@ -73,6 +73,13 @@ std::vector<std::string> ContextDescriptor::clipNames() const
 		names.push_back(clip.name);
 	}
 	return names;
+}
+
+void ContextDescriptor::prepareForHost()
+{
+	for (const std::unique_ptr<Component>& component : components_) {
+		component->described(*this);
+	}
 }
 
 Error ContextDescriptor::finish()

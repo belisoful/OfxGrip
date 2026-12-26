@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
-#include <ofxgrip/core/I18n.hpp>
+#include <ofxgrip/core/StringTable.hpp>
 
 #include <algorithm>
 #include <cstdlib>
@@ -212,110 +212,6 @@ std::optional<StringTable> findStringTable(const std::filesystem::path& bundlePa
 		}
 	}
 	return std::nullopt;
-}
-
-namespace {
-
-void localizeParameters(std::vector<ParameterSpec>& list, const StringTable& table)
-{
-	for (ParameterSpec& spec : list) {
-		spec.label = table.localize(spec.label);
-		if (!spec.hint.empty()) {
-			spec.hint = table.localize(spec.hint);
-		}
-		for (ChoiceOption& option : spec.options) {
-			option.label = table.localize(option.label.empty() ? option.key : option.label);
-		}
-		if (spec.type == ParameterType::String && spec.defaultValue.is<std::string>()) {
-			spec.defaultValue = Value(table.localize(spec.defaultValue.as<std::string>()));
-		}
-		for (auto& [host, override] : spec.hosts) {
-			if (override.label) {
-				override.label = table.localize(*override.label);
-			}
-		}
-		localizeParameters(spec.children, table);
-	}
-}
-
-}  // namespace
-
-void localizeManifest(EffectManifest& manifest, const StringTable& table)
-{
-	manifest.identity.name = table.localize(manifest.identity.name);
-	if (!manifest.identity.shortName.empty()) {
-		manifest.identity.shortName = table.localize(manifest.identity.shortName);
-	}
-	if (!manifest.identity.description.empty()) {
-		manifest.identity.description = table.localize(manifest.identity.description);
-	}
-	if (!manifest.identity.grouping.empty()) {
-		manifest.identity.grouping = table.localize(manifest.identity.grouping);
-	}
-	localizeParameters(manifest.parameters, table);
-	manifest.about.name = table.localize(manifest.about.name);
-	if (!manifest.about.mainText.empty()) {
-		manifest.about.mainText = table.localize(manifest.about.mainText);
-	}
-	for (AboutEntry& entry : manifest.about.entries) {
-		if (!entry.label.empty()) {
-			entry.label = table.localize(entry.label);
-		}
-		if (!entry.dialogText.empty()) {
-			entry.dialogText = table.localize(entry.dialogText);
-		}
-	}
-	for (ManifestPreset& preset : manifest.presets) {
-		preset.name = table.localize(preset.name);
-	}
-}
-
-// ---- I18nExtension ------------------------------------------------------------------------------
-
-I18nExtension::I18nExtension(StringTable table) : table_(std::move(table)), switches_() {}
-
-I18nExtension::I18nExtension(StringTable table, Switches switches) : table_(std::move(table)), switches_(switches) {}
-
-std::vector<EventId> I18nExtension::interests() const
-{
-	return {EventId::ApiSetLabelPre, EventId::ApiGetLabel, EventId::ApiSetValuePre, EventId::ApiGetValue, EventId::ApiSetOptionsPre};
-}
-
-void I18nExtension::handle(Event& event)
-{
-	auto& api = static_cast<ApiEvent&>(event);
-	const bool stringParameter = api.spec != nullptr && (api.spec->type == ParameterType::String || api.spec->type == ParameterType::Status || api.spec->type == ParameterType::Banner || api.spec->type == ParameterType::Capsule);
-	switch (event.id) {
-	case EventId::ApiSetLabelPre:
-		if (switches_.localizeNames) {
-			api.label = table_.localize(api.label);
-		}
-		break;
-	case EventId::ApiGetLabel:
-		if (switches_.delocalizeNames) {
-			api.label = table_.delocalize(api.label);
-		}
-		break;
-	case EventId::ApiSetValuePre:
-		if (switches_.localizeValues && stringParameter && api.value.is<std::string>()) {
-			api.value = Value(table_.localize(api.value.as<std::string>()));
-		}
-		break;
-	case EventId::ApiGetValue:
-		if (switches_.delocalizeValues && stringParameter && api.value.is<std::string>()) {
-			api.value = Value(table_.delocalize(api.value.as<std::string>()));
-		}
-		break;
-	case EventId::ApiSetOptionsPre:
-		if (switches_.localizeMenus) {
-			for (ChoiceOption& option : api.options) {
-				option.label = table_.localize(option.label.empty() ? option.key : option.label);
-			}
-		}
-		break;
-	default:
-		break;
-	}
 }
 
 OFXGRIP_NAMESPACE_END

@@ -12,6 +12,7 @@
 #include <ofxgrip/ofx/features/About.hpp>
 #include <ofxgrip/ofx/features/Debug.hpp>
 #include <ofxgrip/ofx/features/InstanceTracker.hpp>
+#include <ofxgrip/ofx/features/Localization.hpp>
 #include <ofxgrip/ofx/features/Versioning.hpp>
 #include <ofxgrip/ofx/features/Visibility.hpp>
 
@@ -77,6 +78,10 @@ std::unique_ptr<Visibility> manifestVisibility(Effect& effect);
 std::unique_ptr<About> manifestAbout(Effect& effect);
 std::unique_ptr<Debug> manifestDebug(Effect& effect);
 std::unique_ptr<InstanceTracker> manifestInstanceTracker(Effect& effect);
+/*! Null without the property `internationalize` or a table in the bundle. */
+std::unique_ptr<Localization> manifestLocalization(Effect& effect);
+/*! The extension that localizes the `Api…` events of the instance. */
+std::unique_ptr<Extension> localizedTraffic(const Localization& localization);
 
 /*! Answers the native hooks with the hooks of an `Effect`. */
 class ManifestEffect final : public ImageEffect {

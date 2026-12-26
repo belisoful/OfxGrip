@@ -41,6 +41,9 @@ public:
 	virtual int priority() const noexcept { return 0; }
 	/*! Declares the component's parameters and clips. */
 	virtual void describe(ContextDescriptor& context) { (void)context; }
+	/*! Runs when a context is complete and before the host gets it. A change reaches the host only.
+	    An instance keeps what the effect declared. */
+	virtual void described(ContextDescriptor& context) { (void)context; }
 
 	virtual Error created(ImageEffect& effect) { (void)effect; return Error::none(); }
 	virtual void destroyed(ImageEffect& effect) noexcept { (void)effect; }

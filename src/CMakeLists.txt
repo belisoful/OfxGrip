@@ -22,6 +22,7 @@ add_library(ofxgrip_tools STATIC
   core/ParameterType.cpp
   core/JsonValue.cpp
   core/SharedFile.cpp
+  core/StringTable.cpp
   core/Image.cpp
   core/ImageCompression.cpp
   core/CompressedImage.cpp
@@ -152,7 +153,6 @@ add_library(ofxgrip_core STATIC
   core/SceneExtension.cpp
   core/AnalysisExtension.cpp
   core/PhysicsBakeExtension.cpp
-  core/I18n.cpp
   core/Regression.cpp
   core/MetaManager.cpp
   core/Rules.cpp
@@ -323,6 +323,7 @@ add_library(ofxgrip STATIC
   ofx/features/About.cpp
   ofx/features/Debug.cpp
   ofx/features/InstanceTracker.cpp
+  ofx/features/Localization.cpp
   ofx/features/Menu.cpp
   ofx/features/Versioning.cpp
   ofx/features/Visibility.cpp
@@ -343,6 +344,7 @@ add_library(ofxgrip STATIC
   ofx/InferenceGenerator.cpp
   ofx/InferenceVideoEffect.cpp
   ofx/ManifestEffect.cpp
+  ofx/ManifestLocalization.cpp
   ofx/ManifestParameters.cpp
   ofx/Plugin.cpp)
 add_library(OfxGrip::ofxgrip ALIAS ofxgrip)

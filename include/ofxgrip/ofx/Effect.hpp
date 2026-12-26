@@ -124,13 +124,17 @@ public:
 	DebugExtension* debugExtension() { return debug_; }
 	/*! The instance tracker, or null without the manifest property `trackInstances`. */
 	InstanceTracker* instanceTracker() { return instanceTracker_; }
+	/*! The localization, or null without the manifest property `internationalize` or a string table in
+	    the bundle. Introduced in OfxGrip 0.5.0. */
+	Localization* localization() { return localization_; }
+	/*! The former name of `localization`. */
+	I18nExtension* i18nExtension() { return localization_; }
 	/*! The framework extensions, or null when not loaded. */
 	MetaExtension* metaExtension() { return metaExtension_; }
 	PresetsExtension* presetsExtension() { return presetsExtension_; }
 	AnalysisExtension* analysisExtension() { return analysisExtension_; }
 	/*! The physics bake, loaded when the manifest sets the `physicsBake` property. */
 	PhysicsBakeExtension* physicsBakeExtension() { return physicsBakeExtension_; }
-	I18nExtension* i18nExtension() { return i18nExtension_; }
 	RegressionExtension* regressionExtension() { return regressionExtension_; }
 	/*! The instance channel relay, or null unless the manifest property `channel` is true.
 	    Introduced in OfxGrip 0.5.0. */
@@ -251,10 +255,10 @@ private:
 	About* about_{nullptr};
 	Debug* debug_{nullptr};
 	InstanceTracker* instanceTracker_{nullptr};
+	Localization* localization_{nullptr};
 	PresetsExtension* presetsExtension_{nullptr};
 	AnalysisExtension* analysisExtension_{nullptr};
 	PhysicsBakeExtension* physicsBakeExtension_{nullptr};
-	I18nExtension* i18nExtension_{nullptr};
 	RegressionExtension* regressionExtension_{nullptr};
 	ChannelRelayExtension* channelRelay_{nullptr};
 	LicensingExtension* licensingExtension_{nullptr};

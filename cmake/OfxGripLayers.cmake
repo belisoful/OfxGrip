@@ -58,6 +58,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/SimulationStore
   core/SpaceMath
   core/SpaceMotion
+  core/StringTable
   core/SystemImageCodecs
   core/TextImage
   core/Timecode

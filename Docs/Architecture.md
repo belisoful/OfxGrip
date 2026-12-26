@@ -264,7 +264,7 @@ FxPlug's parameter types without an OpenFX counterpart lower to standard types:
 | `PresetsExtension` | The presets controls: lists the presets for the control's first tag, applies the picked one, records the selection by name (`ofxgrip.selectedPreset` in the meta store), handles Reveal and Save. Loaded when the manifest declares a `Presets` control. | CreateInstance −16, InstanceChanged −12 |
 | `AnalysisExtension` | The `FrameData` store (`ofxgrip.analysis`), its spill directory under the cache folder, and its save on flush. Loaded for an `Analyzer` control or the `analysis` property. | CreateInstance −18, Flush −14 |
 | `About`, `Debug` (native components, `ofx/features/`) | The momentary About and Debug menus (parameters 9993 and 9994, appended by `frameworkParameters`). The debug menu needs `debugMenu` and `EffectFactory::allowsDebugFeatures()`. | InstanceChanged −12 |
-| `I18nExtension` | Runtime localization through the bundle's `.strings` table; the plug-in slot localizes a copy of the manifest at describe. Needs `internationalize` and a table in the bundle. | API label, value, and option events |
+| `Localization` (a native component, `ofx/features/`) | Runtime localization through the bundle's `.strings` table, by an extension named `I18n` on the bus; the plug-in slot localizes a copy of the manifest at describe. Needs `internationalize` and a table in the bundle. | API label, value, and option events |
 | `InstanceTracker` (a native component, `ofx/features/`) | The process-wide instance registry (`trackInstances`). | CreateInstance −20, DestroyInstance 10 |
 | `RegressionExtension` | The development-time manifest checks (`regression`). | load |
 

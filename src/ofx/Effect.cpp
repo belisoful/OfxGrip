@@ -25,7 +25,6 @@ Effect::~Effect()
 	presetsExtension_ = nullptr;
 	analysisExtension_ = nullptr;
 	physicsBakeExtension_ = nullptr;
-	i18nExtension_ = nullptr;
 	regressionExtension_ = nullptr;
 	channelRelay_ = nullptr;
 }
@@ -182,6 +181,10 @@ std::vector<ManifestFeature> Effect::makeFeatures()
 	if (services_->binding(kParameterIdDebugMenu) != nullptr) {
 		debug_ = add(manifestDebug(*this), menu(Debug::kPriority));
 	}
+	if (std::unique_ptr<Localization> localization = manifestLocalization(*this)) {
+		// The event bus carries its traffic, so no action has a place for it.
+		localization_ = add(std::move(localization), {});
+	}
 	return features;
 }
 
@@ -225,14 +228,8 @@ void Effect::loadFrameworkExtensions()
 	if (m.property("scene", false)) {
 		extensions_->load(std::make_unique<SceneExtension>());
 	}
-	if (m.property("internationalize", false)) {
-		if (std::optional<StringTable> table = findStringTable(services_->identity().bundlePath, preferredLanguages())) {
-			I18nExtension::Switches switches;
-			switches.delocalizeNames = m.property("delocalizeNames", true);
-			switches.delocalizeValues = m.property("delocalizeValues", switches.delocalizeNames);
-			switches.delocalizeMenus = m.property("delocalizeMenus", switches.delocalizeValues);
-			i18nExtension_ = static_cast<I18nExtension*>(extensions_->load(std::make_unique<I18nExtension>(std::move(*table), switches)));
-		}
+	if (localization_ != nullptr) {
+		extensions_->load(localizedTraffic(*localization_));
 	}
 	if (m.property("channel", false)) {
 		channelRelay_ = static_cast<ChannelRelayExtension*>(
@@ -314,7 +311,7 @@ std::optional<Bytes> Effect::analysisRecordAt(Time time) const
 
 const StringTable* Effect::stringTable() const
 {
-	return i18nExtension_ == nullptr ? nullptr : &i18nExtension_->table();
+	return localization_ == nullptr ? nullptr : &localization_->table();
 }
 
 PresetManager& Effect::presets()

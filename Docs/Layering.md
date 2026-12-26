@@ -1,7 +1,7 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-steps 1 to 4 and step 5a are done, and step 5b has moved versioning, visibility, the two menus, and instance tracking. The native test plug-in loads and
+steps 1 to 4 and step 5a are done, and step 5b has moved versioning, visibility, the two menus, instance tracking, and localization. The native test plug-in loads and
 renders in Resolve 21.2.0 on Windows, on the Edit, Color, and Fusion pages (2026-12-24). The Resolve
 project of step 1 is recorded (`Docs/Testing.md`). The tools and the stores are separate libraries. Their files keep their old paths
 until step 5c. `Docs/Architecture.md` describes the code as it is today.
@@ -463,6 +463,7 @@ these points hold for each:
 | About menu | Yes | `About`. The menu is a choice, `ofxgrip_about` |
 | Debug menu | Yes | `Debug`. The menu is a choice, `ofxgrip_debug`. The feature takes the names that stay hidden, which are the `NoDebug` parameters of a manifest |
 | Instance tracking | Yes | `InstanceTracker`. The registry holds `ImageEffect` pointers, and `Effect::from` gives the `Effect` of one. A native effect is grouped by its plug-in identifier |
+| Localization | Yes | `Localization`. The host gets the display strings, and an instance keeps the keys (`Component::described`). On a manifest-based effect the `Api…` events carry the parameter traffic, so an extension named `I18n` localizes them until step 5c. The string table is a tool, `core/StringTable` |
 | The others in section 3.4 | No | |
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's

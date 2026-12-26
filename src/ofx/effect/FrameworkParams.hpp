@@ -3,7 +3,7 @@
 /*!
 	@file  FrameworkParams.hpp
 	@brief Declares the framework's own parameters on a native effect, whose names an author cannot
-	       use.
+	       use, and opens the declarations to a feature.
 */
 #pragma once
 
@@ -13,6 +13,8 @@ OFXGRIP_NAMESPACE_BEGIN
 
 class FrameworkParams {
 public:
+	/*! The declarations, to change what the host is told. */
+	static std::deque<ParamDeclaration>& declarations(ParamSetDescriptor& params) { return params.declarations_; }
 	static ChoiceBuilder addChoice(ParamSetDescriptor& params, const char* name) { return {params, params.declare(name, ParamType::Choice)}; }
 	static BooleanBuilder addBoolean(ParamSetDescriptor& params, const char* name) { return {params, params.declare(name, ParamType::Boolean)}; }
 };

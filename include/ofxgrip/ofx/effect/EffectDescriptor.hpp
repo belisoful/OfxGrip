@@ -36,6 +36,9 @@ enum class SequentialRender : std::uint8_t {
 /*! The effect descriptor. The defaults describe a CPU filter that is safe to render on any
     thread. */
 struct EffectDescriptor {
+	/*! Where the host found the bundle. The framework fills it in before `describe`, and it is empty
+	    when the host does not tell. */
+	std::string bundlePath;
 	std::string label;
 	std::string shortLabel;   /*!< Empty uses `label`. */
 	std::string grouping;     /*!< The menu group. A slash starts a subgroup. */
@@ -119,11 +122,13 @@ private:
     controls. A generator and a general effect start without clips. Every context has `Output`. */
 class ContextDescriptor {
 public:
-	ContextDescriptor(EffectKind context, const HostProfile& host, ParameterIds& ids);
+	ContextDescriptor(EffectKind context, const HostProfile& host, ParameterIds& ids, std::string bundlePath = {});
 
 	EffectKind context() const noexcept { return context_; }
 	/*! The host the effect is described to. Ask `has(Quirk)` and `capabilities`. */
 	const HostProfile& host() const noexcept { return host_; }
+	/*! Where the host found the bundle, or empty when it does not tell. */
+	const std::string& bundlePath() const noexcept { return bundlePath_; }
 	/*! Whether the host has a parameter type, or a type the framework stores its values in. */
 	bool supports(ParamType type) const noexcept;
 
@@ -153,11 +158,14 @@ public:
 
 	/*! Checks the declaration and gives every parameter its identifier. */
 	Error finish();
+	/*! Lets the components change what the host gets. */
+	void prepareForHost();
 
 private:
 	ClipDeclaration& supply(const char* name);
 	EffectKind context_;
 	const HostProfile& host_;
+	std::string bundlePath_;
 	ParamSetDescriptor params_;
 	std::deque<ClipDeclaration> clips_;
 	std::deque<ClipDeclaration> rejected_;

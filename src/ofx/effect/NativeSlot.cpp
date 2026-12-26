@@ -358,6 +358,7 @@ private:
 	/*! The effect's own description. */
 	Error describedEffect(ImageEffect& effect, EffectDescriptor& descriptor) const
 	{
+		descriptor.bundlePath = bundlePath_;
 		effect.describe(descriptor);
 		if (descriptor.label.empty() || descriptor.contexts.empty() || descriptor.depths.empty()) {
 			return Error::make(ErrorCode::InvalidManifest, "An effect needs a label, a context, and a pixel depth").with("effect", registration_->identifier);
@@ -371,6 +372,7 @@ private:
 			// Some hosts describe without a preceding load.
 			return kOfxStatErrMissingHostFeature;
 		}
+		bundlePath_ = effectProperties(handle).getString(kOfxPluginPropFilePath, std::string(), 0);
 		const std::unique_ptr<ImageEffect> effect = prototype();
 		EffectDescriptor descriptor;
 		if (Error e = describedEffect(*effect, descriptor)) {
@@ -378,14 +380,13 @@ private:
 		}
 		bool temporal = false;
 		for (EffectKind kind : descriptor.contexts) {
-			ContextDescriptor context(kind, profile_, ids_);
+			ContextDescriptor context(kind, profile_, ids_, bundlePath_);
 			prototype()->describeInContext(context);
 			if (Error e = context.finish()) {
 				return finish("Describe", e.with("context", std::string(toString(kind))));
 			}
 			temporal = temporal || std::any_of(context.clips().begin(), context.clips().end(), [](const ClipDeclaration& c) { return c.temporalAccess; });
 		}
-		bundlePath_ = effectProperties(handle).getString(kOfxPluginPropFilePath, std::string(), 0);
 		DescribeReport report;
 		const Error e = lowerEffect(descriptor, temporal, profile_, suites_, handle, interactEntry_, report);
 		record(report);
@@ -404,7 +405,7 @@ private:
 		if (!parseOfxContext(stated, kind) || std::find(descriptor.contexts.begin(), descriptor.contexts.end(), kind) == descriptor.contexts.end()) {
 			return finish("Describe-in-context", Error::make(ErrorCode::Unsupported, "The effect does not support the context").with("context", stated));
 		}
-		ContextDescriptor context(kind, profile_, ids_);
+		ContextDescriptor context(kind, profile_, ids_, bundlePath_);
 		effect->describeInContext(context);
 		if (Error e = context.finish()) {
 			return finish("Describe-in-context", e);
@@ -413,6 +414,7 @@ private:
 			std::lock_guard<std::mutex> lock(describedMutex_);
 			described_[kind] = {context.clips(), context.params().declarations()};
 		}
+		context.prepareForHost();
 		DescribeReport report;
 		const Error e = lowerContext(context, descriptor.label, suites_, handle, customInterpolation_, report);
 		record(report);
@@ -468,7 +470,7 @@ private:
 		self.depths = descriptor.depths;
 		self.temporalAccess = descriptor.temporalAccess;
 
-		ContextDescriptor context(self.context, profile_, ids_);
+		ContextDescriptor context(self.context, profile_, ids_, bundlePath_);
 		effect.describeInContext(context);
 		if (Error e = context.finish()) {
 			return e;
