@@ -246,9 +246,11 @@ the bundle in `build/debug/tests/`.
 1. `scripts/install-bundle.sh build/debug/tests/OfxGripCurvesProbe.ofx.bundle`, then start Resolve.
 2. Add "Curves Probe" (group OfxGrip Tests) to a clip and press Edit Curves. A window with four strips
    opens above Resolve.
-3. Click in the Red strip to add a point, then drag it. On the Color page the viewer changes on
-   release, or during the drag when "Update while dragging" is on. On the Edit page it changes at the
-   next move of the playhead (Q-RESOLVE-047).
+3. Click in the Red strip to add a point, then drag it. On the Color page in Resolve 21.1.1
+   on macOS the viewer changes on release, or during the drag when "Update while dragging" is on. In
+   Resolve 21.2.0 on Windows 10 the thumbnails change on release, and the viewer changes at the next
+   move of the playhead. On the Edit page the viewer changes at the next move of the playhead
+   (Q-RESOLVE-047).
 4. Press Delete with a point selected. The point goes, and the clip in the timeline stays. Then press
    Command-Z and Shift-Command-Z (Control-Z and Control-Y on Windows) in the window. The point comes
    back and goes again, and Resolve's own history does not move. With nothing left to undo in the
@@ -258,8 +260,9 @@ the bundle in `build/debug/tests/`.
 7. Quit with the window open. Resolve quits without a crash.
 8. Read `com.belisoful.ofxgrip.test.curvesprobe.log`. Each edit is one `wrote` line.
 
-Status: run on 2026-12-25 with Resolve 21.1.1 free on macOS, on the Edit page and the Color page.
-Undo has no step for an edit made in the window, so an undo takes back the edit before it.
+Status: run on 2026-12-25 with Resolve 21.1.1 free on macOS and with Resolve 21.2.0 free on
+Windows 10, on the Edit page and the Color page. Undo has no step for an edit made in the window, so
+an undo takes back the edit before it.
 
 ### The Resolve baseline
 

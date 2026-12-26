@@ -7,6 +7,7 @@
 #include <ofxgrip/gpu/CpuKernelBackend.hpp>
 #include <ofxgrip/gpu/CudaDriver.hpp>
 #include <ofxgrip/gpu/CudaKernelBackend.hpp>
+#include <ofxgrip/gpu/CudaLiveImage.hpp>
 #include <ofxgrip/gpu/CudaWatermark.hpp>
 #include <ofxgrip/gpu/KernelCpu.hpp>
 #include <ofxgrip/gpu/KernelEngine.hpp>
@@ -845,8 +846,8 @@ struct CudaFrame {
 
 }  // namespace
 
-// The three tests below run on a real device. They skip on a machine without an NVIDIA driver
-// and on a driver older than the toolkit that built the fixture kernels' PTX.
+// The tests below run on a real device. They skip on a machine without an NVIDIA driver, and the
+// kernel tests on a driver older than the toolkit that built the fixture kernels' PTX.
 
 TEST(KernelEngine, CudaBackendMatchesTheCpuBackendOnADevice)
 {
@@ -1136,4 +1137,42 @@ TEST(KernelEngine, CudaWatermarkMatchesTheCpuCompositeOnADevice)
 			ASSERT_EQ(std::memcmp(a.pixel(0, y), b.pixel(0, y), expected.desc().minimumRowBytes()), 0) << toString(depth) << " row " << y;
 		}
 	}
+}
+
+TEST(KernelEngine, CudaLiveImageMatchesTheCpuSnapshotOnADevice)
+{
+	const cuda::CudaDriver* driver = cuda::CudaDriver::system();
+	if (driver == nullptr) {
+		GTEST_SKIP() << "No CUDA driver is installed";
+	}
+	ofxgrip::testing::CudaDeviceContext context;
+	if (!context.current()) {
+		GTEST_SKIP() << context.unavailableReason();
+	}
+	const auto feed = std::make_shared<LiveImageFeed>(2);
+	const auto strip = std::make_shared<LiveImageView>(feed);
+	strip->movedToWindow(true);
+	// The first frame keeps its size, and the second is scaled down.
+	for (const RectI& bounds : {RectI{-3, 4, 97, 64}, RectI{0, 0, 960, 540}}) {
+		for (BitDepth depth : {BitDepth::Float, BitDepth::Half, BitDepth::UInt8, BitDepth::UInt16}) {
+			for (Components components : {Components::RGBA, Components::RGB, Components::Alpha}) {
+				SCOPED_TRACE(::testing::Message() << bounds.width() << " wide, " << toString(depth) << ", " << toString(components));
+				ImageBuffer source = ramp(bounds, depth, components);
+				CudaFrame device(*driver, source, 48);
+				ASSERT_NE(device.pointer, 0u);
+				feed->clear();
+				ASSERT_TRUE(feed->publish(0, source.view()));
+				const Error e = cuda::cudaLiveImage(*feed, 1, device.image().gpu, driver);
+				ASSERT_TRUE(e.ok()) << e.describe();
+				const auto expected = feed->frame(0);
+				const auto actual = feed->frame(1);
+				ASSERT_NE(expected, nullptr);
+				ASSERT_NE(actual, nullptr);
+				EXPECT_EQ(actual->source, source.desc());
+				EXPECT_EQ(actual->pixels.desc(), expected->pixels.desc());
+				EXPECT_TRUE(actual->pixels.bytes() == expected->pixels.bytes());
+			}
+		}
+	}
+	strip->movedToWindow(false);
 }

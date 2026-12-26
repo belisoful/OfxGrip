@@ -101,11 +101,11 @@ native window that hosts the real view on macOS.
 | Analyzer | Push button that starts the analysis pass | Parity | — |
 | TrackingOpacity | A disabled Double that does not animate; `runAnalysis` holds it at 0 for the pass and restores it | Parity | — |
 | Random | Integer from `randomParam`; `rerollButton` declares the reload button, whose click writes a uniform draw in the range | Parity | — |
-| Curve, CurveSet (`FxGripCurveData`, `FxGripCurveLUT`, `FxGripCurveSetData`, editor views) | `Curve`: the curve value, the monotone cubic tables, and the keyed set with its keyframe blend. `curvesParam` lowers to Custom, and a kernel binds it as a texture with one 256-texel row per channel (`curveSetImage`). `CurveEditor` and `CurveSetEditor`: FxGrip's strip and stacked editors as `ViewContent` | Partial, Companion | The kernel binding is tested on the CPU. The editors run in Resolve on the Mac (section 5), and have not run in a Windows host. |
-| LiveImage | `LiveImageFeed`: the latest frame per slot, published from any render thread and scaled to a snapshot, only while a view is in a window. `LiveImageView`: the captioned strip as `ViewContent`. The parameter type is accepted and omitted | Partial, Companion | `LiveImagePublisher` publishes a render's frames from the CPU, Metal, OpenCL, and CUDA; the CUDA copy is tested on the fake driver only. The view has not run in a host. |
+| Curve, CurveSet (`FxGripCurveData`, `FxGripCurveLUT`, `FxGripCurveSetData`, editor views) | `Curve`: the curve value, the monotone cubic tables, and the keyed set with its keyframe blend. `curvesParam` lowers to Custom, and a kernel binds it as a texture with one 256-texel row per channel (`curveSetImage`). `CurveEditor` and `CurveSetEditor`: FxGrip's strip and stacked editors as `ViewContent` | Partial, Companion | The kernel binding is tested on the CPU. `CurveSetEditor` runs in Resolve on the Mac and on Windows (section 5). |
+| LiveImage | `LiveImageFeed`: the latest frame per slot, published from any render thread and scaled to a snapshot, only while a view is in a window. `LiveImageView`: the captioned strip as `ViewContent`. The parameter type is accepted and omitted | Partial, Companion | `LiveImagePublisher` publishes a render's frames from the CPU, Metal, OpenCL, and CUDA; the CUDA copy matches the CPU's on an RTX 5070 Ti, on the default stream. The view has not run in a host. |
 | WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. `MediaView`: a web page, a hosted video, or a movie in the system's player, held to a list of sites. Site data stays in memory, and WebM plays in the web view. The parameter types are accepted and omitted | Partial, Companion | The view has not run in a host, and Windows needs its view. |
 | ObjectTracker parameter, data, and view | `ParameterSpec::trackerParam`: a static Custom parameter holding `ObjectTrackerData`. `TrackerOptionsEditor`: the options and the analysis state as `ViewContent` | Partial, Companion | The view has not run in a host. `includeLeadingFilters` has no OpenFX form: the pass reads the effect's own clip. |
-| `FxGripWindow` extension | `WindowExtension` over the `NativeWindow` seam: one window per instance, fixed or resizable, with a content view that swaps in place. The window closes with the instance, and the extension notices the user's close | Partial, Companion | The Mac panel runs in Resolve (section 5). The Windows tool window has not run in a host. |
+| `FxGripWindow` extension | `WindowExtension` over the `NativeWindow` seam: one window per instance, fixed or resizable, with a content view that swaps in place. The window closes with the instance, and the extension notices the user's close | Partial, Companion | The Mac panel and the Windows tool window run in Resolve (section 5). |
 
 ### 3.4 Custom values
 
@@ -284,15 +284,22 @@ Open design points:
     the next action that reaches the instance.
   - `CurveSetEditor` ran in the window on 2026-12-25 (Curves Probe, the Edit and Color pages). Resolve
     leaves such a write out of the saved project, and the adapter writes it again at the sync
-    (Q-RESOLVE-047). The Color page redraws at once, the Edit page at the next frame change. Neither
-    page has an undo step that takes the write back. The window follows the system's light or dark
-    appearance.
+    (Q-RESOLVE-047). The Edit page redraws at the next frame change. The Color page redraws at once in
+    Resolve 21.1.1 on macOS. In Resolve 21.2.0 on Windows 10 only its thumbnails redraw at once, and
+    its viewer redraws at the next frame change, with the render cache off and the timeline at full
+    playback resolution. The cause is open. Neither page has an undo step that takes the write back.
+    The window follows the system's light or dark appearance.
   - `CurveSetEditor` keeps an undo history of its own for that reason, with the platform's keys and
     menu rows. The keys ran on 2026-12-25 on the Edit page (Resolve 21.1.1, macOS), with Resolve in
-    the background: its own history does not move, also with nothing left to undo in the window.
+    the background: its own history does not move, also with nothing left to undo in the window. They
+    ran on the same day in Resolve 21.2.0 on Windows 10. On the Edit page Resolve's history list does
+    not move. On the Color page the node and its effect stay.
+  - The Windows tool window ran in Resolve 21.2.0 on Windows 10 on 2026-12-25, on the Edit and Color
+    pages. Resolve's main window owns it, so it stays above that window, and it runs on that window's
+    thread. A curve drawn on either page survives a save and a restart.
   - Deleting an Edit-page effect keeps the instance alive for Undo, so its window stays open.
     The window closes at destroy (closing the project, quitting).
-  Natron and the Windows and Linux hosts still need the same probe.
+  Natron and the Linux hosts still need the same probe.
 - **Swift.** RealityKit and StoreKit 2 parts are Swift behind an Objective-C access point, as
   FxGrip does with `FxGripStoreKitRegistration.m`.
 
