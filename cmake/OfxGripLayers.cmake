@@ -69,6 +69,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/SystemImageCodecs
   core/TextImage
   core/Timecode
+  core/Transform2D
   core/Types
   core/UrlWhitelist
   core/Uuid

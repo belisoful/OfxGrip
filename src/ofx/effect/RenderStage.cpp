@@ -8,6 +8,7 @@
 #if defined(OFXGRIP_HAS_OPENCL)
 #include <ofxgrip/gpu/OpenCLBackend.hpp>
 #include <ofxgrip/gpu/OpenCLPixelStage.hpp>
+#include <ofxgrip/gpu/OpenCLResampleStage.hpp>
 #endif
 
 #include <utility>
@@ -57,6 +58,34 @@ Error runRenderStage(RenderFrame& frame, PixelStage stage)
 	return runPixelStage(stage);
 }
 
+Error runRenderStage(RenderFrame& frame, ResampleStage stage)
+{
+	if (frame.args.openGLEnabled) {
+		return Error::make(ErrorCode::Unsupported, "An OpenGL render has no images for a resampling stage");
+	}
+	if (!stage.destination.connected) {
+		stage.destination = stageOutput(frame);
+		stage.window = frame.args.renderWindow;
+	}
+	stage.threading = &frame.threading();
+	stage.abort = [&frame] { return frame.abortRequested(); };
+#if defined(OFXGRIP_HAS_OPENCL)
+	if (stage.destination.isGpu() && stage.destination.gpu.api == GpuApi::OpenCL) {
+		return opencl::openCLResampleStage(stage);
+	}
+#endif
+	return runResampleStage(stage);
+}
+
+Error clearOutput(RenderFrame& frame)
+{
+	// A blend with nothing, entirely.
+	PixelStage stage;
+	stage.operation = PixelOperation::Blend;
+	stage.mix = 0;
+	return runRenderStage(frame, std::move(stage));
+}
+
 bool renderStageRunsOn(GpuApi api) noexcept
 {
 #if defined(OFXGRIP_HAS_OPENCL)
@@ -64,7 +93,7 @@ bool renderStageRunsOn(GpuApi api) noexcept
 		return true;
 	}
 #endif
-	return pixelStageRunsOn(api);
+	return pixelStageRunsOn(api) && resampleStageRunsOn(api);
 }
 
 Error makeStageImage(const KernelImage& like, KernelImage& out)

@@ -77,6 +77,7 @@ add_library(ofxgrip_tools STATIC
   core/NativeWindow.cpp
   core/Path.cpp
   core/Timecode.cpp
+  core/Transform2D.cpp
   core/UrlWhitelist.cpp
   core/ValueDictionary.cpp
   core/ViewContent.cpp
@@ -213,7 +214,8 @@ add_library(ofxgrip_kernels STATIC
   gpu/KernelCpu.cpp
   gpu/KernelColor.cpp
   gpu/KernelScene.cpp
-  gpu/PixelStage.cpp)
+  gpu/PixelStage.cpp
+  gpu/ResampleStage.cpp)
 add_library(OfxGrip::kernels ALIAS ofxgrip_kernels)
 target_link_libraries(ofxgrip_kernels PUBLIC OfxGrip::tools)
 target_include_directories(ofxgrip_kernels SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/external/slang-prelude")
@@ -223,6 +225,8 @@ ofxgrip_add_kernels(TARGET ofxgrip_kernels KERNELS "${PROJECT_SOURCE_DIR}/kernel
 ofxgrip_add_kernels(TARGET ofxgrip_kernels KERNELS "${PROJECT_SOURCE_DIR}/kernels/GripScene.slang" ENTRY gripSceneKernel)
 # The stage of the native blocks (gpu/PixelStage.cpp).
 ofxgrip_add_kernels(TARGET ofxgrip_kernels KERNELS "${PROJECT_SOURCE_DIR}/kernels/GripPixelStage.slang" ENTRY gripPixelStage)
+# The stage of the native transform effect (gpu/ResampleStage.cpp).
+ofxgrip_add_kernels(TARGET ofxgrip_kernels KERNELS "${PROJECT_SOURCE_DIR}/kernels/GripResample.slang" ENTRY gripResample)
 
 if(APPLE)
   target_sources(ofxgrip_gpu_metal PRIVATE gpu/MetalKernelBackend.cpp)
@@ -249,7 +253,7 @@ else()
   endif()
 endif()
 if(OFXGRIP_OPENCL_FOUND)
-  add_library(ofxgrip_gpu_opencl STATIC gpu/OpenCLBackend.cpp gpu/OpenCLWatermark.cpp gpu/OpenCLLiveImage.cpp gpu/OpenCLPixelStage.cpp)
+  add_library(ofxgrip_gpu_opencl STATIC gpu/OpenCLBackend.cpp gpu/OpenCLWatermark.cpp gpu/OpenCLLiveImage.cpp gpu/OpenCLPixelStage.cpp gpu/OpenCLResampleStage.cpp)
   add_library(OfxGrip::gpu_opencl ALIAS ofxgrip_gpu_opencl)
   target_link_libraries(ofxgrip_gpu_opencl PUBLIC OfxGrip::tools PRIVATE ${CMAKE_DL_LIBS})
   if(OFXGRIP_OPENCL_INCLUDE_DIR)

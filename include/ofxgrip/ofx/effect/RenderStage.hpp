@@ -2,7 +2,7 @@
 // Copyright © 2026 Belisoful
 /*!
 	@file  RenderStage.hpp
-	@brief Runs a pixel stage on the images of a render, wherever the host put them.
+	@brief Runs a pixel or a resampling stage on the images of a render, wherever the host put them.
 
 	Introduced in OfxGrip 0.5.0. A component uses it for its part of a render. The images are CPU,
 	Metal, OpenCL, or CUDA frames, and all of one render's are of one kind.
@@ -11,6 +11,7 @@
 
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/gpu/PixelStage.hpp>
+#include <ofxgrip/gpu/ResampleStage.hpp>
 #include <ofxgrip/ofx/effect/RenderFrame.hpp>
 
 #include <memory>
@@ -25,6 +26,11 @@ KernelImage stageOutput(const RenderFrame& frame);
 /*! Runs `stage` with the threads, the abort, and the render scale of `frame`. A stage without an
     image and a destination works on the frame's output in place, over the render window. */
 Error runRenderStage(RenderFrame& frame, PixelStage stage);
+/*! The same for a resampling stage. A stage without a destination writes the frame's output, over the
+    render window. */
+Error runRenderStage(RenderFrame& frame, ResampleStage stage);
+/*! Makes the output transparent over the render window. */
+Error clearOutput(RenderFrame& frame);
 
 /*! Whether `runRenderStage` serves the API on this machine. */
 bool renderStageRunsOn(GpuApi api) noexcept;
