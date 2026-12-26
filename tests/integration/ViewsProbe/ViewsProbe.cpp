@@ -8,6 +8,9 @@
 	gradient. The window shows one view at a time: the gradient, histogram, and tracker editors, the
 	live images of the render, and a web page or a video from "Address". The log states each step a
 	live run checks (Docs/Testing.md).
+
+	"Views Probe Metal" is the same effect with Metal frames. A Metal frame is the source at half
+	brightness, and its live images are copied from the host's Metal buffers.
 */
 #include <ofxgrip/core/GradientEditor.hpp>
 #include <ofxgrip/core/HistogramEditor.hpp>
@@ -17,6 +20,8 @@
 #include <ofxgrip/core/WindowExtension.hpp>
 #include <ofxgrip/ofx/Plugin.hpp>
 #include <ofxgrip/ofx/effect/RenderLiveImage.hpp>
+#include <ofxgrip/ofx/effect/RenderStage.hpp>
+#include <ofxgrip/ofx/effect/KernelBackends.hpp>
 
 #include <algorithm>
 #include <array>
@@ -86,6 +91,17 @@ EffectManifest makeManifest()
 	return m;
 }
 
+EffectManifest makeMetalManifest()
+{
+	EffectManifest m = makeManifest();
+	m.identity.ofxId = "com.belisoful.ofxgrip.test.viewsprobemetal";
+	m.identity.uuid = "0D6B1C4E-9A57-4E32-8F1C-73A2B5D9E604";
+	m.identity.name = "Views Probe Metal";
+	m.identity.shortName = "Views Probe Metal";
+	m.capabilities.metalRender = pixelStageRunsOn(GpuApi::Metal);
+	return m;
+}
+
 class ViewsProbe final : public Effect {
 public:
 	void loadExtensions(ExtensionSystem& system) override
@@ -127,8 +143,11 @@ public:
 
 	Error render(RenderContext& context) override
 	{
-		if (context.outputIsGpu() || context.inputs.empty() || !context.inputs[0].connected) {
-			return Error::make(ErrorCode::Unsupported, "The views probe renders CPU frames of a connected source");
+		if (context.inputs.empty() || !context.inputs[0].connected) {
+			return Error::make(ErrorCode::Unsupported, "The views probe needs a connected source");
+		}
+		if (context.outputIsGpu()) {
+			return renderOnGpu(context);
 		}
 		GradientData gradient;
 		HistogramLevels levels;
@@ -173,6 +192,22 @@ public:
 	}
 
 private:
+	Error renderOnGpu(RenderContext& context)
+	{
+		const bool sourceShown = live_.publish(0, context.inputs[0]);
+		PixelStage stage;
+		stage.operation = PixelOperation::Blend;
+		stage.mix = 0.5f;
+		stage.image = stageImage(&context.inputs[0]);
+		stage.destination = stageOutput(context);
+		const Error e = runRenderStage(context, std::move(stage));
+		const bool outputShown = !e && live_.publishOutput(1, context);
+		if (sourceShown || outputShown) {
+			note(std::string("published") + (sourceShown ? " source" : "") + (outputShown ? " output" : "") + " from " + std::string(toString(context.outputGpu.api)) + " at " + std::to_string(context.args.time));
+		}
+		return e;
+	}
+
 	// ---- The views ------------------------------------------------------------------------------
 
 	void showGradient()
@@ -338,7 +373,9 @@ private:
 
 void registerPlugins()
 {
+	registerKernelBackends();
 	PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<ViewsProbe>>(makeManifest()));
+	PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<ViewsProbe>>(makeMetalManifest()));
 }
 
 }  // namespace

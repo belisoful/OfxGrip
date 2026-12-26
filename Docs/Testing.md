@@ -269,6 +269,14 @@ Status: run on 2026-12-25 with Resolve 21.1.1 free on macOS and with Resolve 21.
 Windows 10, on the Edit page and the Color page. Undo has no step for an edit made in the window, so
 an undo takes back the edit before it.
 
+Run on 2026-12-26 with Resolve 21.1.1 free on macOS:
+
+- Fusion page: the viewer changes at once. Undo and Redo in Resolve follow the edit. The curves survive
+  a save and a reopen, also with the window open. With "Update while dragging" on, each write of a drag
+  is an undo step of its own.
+- Color page, with the effect on the clip and the option off: the viewer and the thumbnail keep the old
+  picture. The viewer changes at the next move of the playhead.
+
 ### The other views of the window
 
 `OfxGripViewsProbe` (`tests/integration/ViewsProbe`) shows each remaining view in the plug-in's window.
@@ -291,8 +299,14 @@ The build puts the bundle in `build/debug/tests/`.
 9. Save, quit with the window open, and open the project again. The log's `created` line states the
    stored gradient, levels, and tracker.
 
-Status: run on 2026-12-25 with Resolve 21.1.1 free on macOS. Playback on the timeline with the live
-images open and a resize by hand were not part of the run.
+"Views Probe Metal" in the same bundle renders on Metal at half brightness and shows the live images of
+the source and the output. The log states `First render on metal`.
+
+Status: run on 2026-12-25 with Resolve 21.1.1 free on macOS. A resize by hand was not part of the run.
+
+"Views Probe Metal" ran on 2026-12-26 with the same Resolve, on the Edit page. Both pictures are the
+right way up, follow the playhead, and change continuously during playback. Two windows are open at once.
+They stay correct on the Color page.
 
 Run on 2026-12-26 with Resolve 21.2.0 free on Windows 10, with steps 1 to 6 and 9, playback with the
 live images open, and a resize by hand. The stored gradient, levels, and tracker survive the restart.

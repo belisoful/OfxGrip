@@ -293,8 +293,11 @@ Open design points:
     thumbnails at once. Its viewer redraws at the next frame change in Resolve 21.2.0 on Windows 10,
     with "Update while dragging" on and off, the render cache off, and the timeline at full playback
     resolution. In Resolve 21.1.1 on macOS the viewer redrew at once in one run, with the option off,
-    and at the next frame change in a later run, with the option on. The cause is open.
+    and at the next frame change in a later run, with the option on. On 2026-12-26 it redrew at the
+    next frame change with the option off, so the option is not the cause. The cause is open.
     Neither page has an undo step that takes the write back. The window follows the system's light or dark appearance.
+  - On the Fusion page (2026-12-26, Resolve 21.1.1 on macOS) the viewer redraws at once, Undo and Redo
+    follow the edit, and the curves survive a save and a reopen.
   - `CurveSetEditor` keeps an undo history of its own for that reason, with the platform's keys and
     menu rows. The keys ran on 2026-12-25 on the Edit and Color pages (Resolve 21.1.1, macOS), and
     the menu rows on the Edit page: Resolve's own history does not move, also with nothing left to
@@ -305,7 +308,8 @@ Open design points:
     thread. A curve drawn on either page survives a save and a restart.
   - `GradientEditor`, `HistogramEditor`, `TrackerOptionsEditor`, `LiveImageView`, and `MediaView` ran in
     the window on 2026-12-25 (Views Probe, Resolve 21.1.1 on the Mac). The editors were used on the Edit
-    page, and the live images on the Edit and Color pages. Edits reach the picture at the next move of
+    page, and the live images on the Edit and Color pages. The live images of a Metal render ran on
+    2026-12-26, also during playback. Edits reach the picture at the next move of
     the playhead and survive a save and a restart. An open window takes the sizes of the next
     `present`, from its upper left corner.
   - Deleting an Edit-page effect keeps the instance alive for Undo, so its window stays open.

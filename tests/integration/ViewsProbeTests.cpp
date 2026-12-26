@@ -22,7 +22,7 @@ TEST(ViewsProbeBundle, TheStoredLevelsAndGradientReachThePixels)
 	Bundle bundle;
 	const Error e = bundle.open(OFXGRIP_VIEWS_BUNDLE);
 	ASSERT_TRUE(e.ok()) << e.describe();
-	ASSERT_EQ(bundle.pluginCount(), 1);
+	ASSERT_EQ(bundle.pluginCount(), 2);
 	MiniHost host(HostOptions::resolve21());
 	bundle.setHost(host.ofxHost());
 	ASSERT_EQ(host.load(bundle.plugin(0), OFXGRIP_VIEWS_BUNDLE), kOfxStatOK);
@@ -50,6 +50,33 @@ TEST(ViewsProbeBundle, TheStoredLevelsAndGradientReachThePixels)
 		const std::array<float, 4> mapped = pixel();
 		EXPECT_NEAR(mapped[0], mapped[1], 1e-5) << "black to white is gray";
 		EXPECT_NE(mapped[0], edited[0]);
+	}
+	host.unload();
+}
+
+TEST(ViewsProbeBundle, AMetalFrameIsTheSourceAtHalfBrightness)
+{
+	Bundle bundle;
+	const Error e = bundle.open(OFXGRIP_VIEWS_BUNDLE);
+	ASSERT_TRUE(e.ok()) << e.describe();
+	MiniHost host(HostOptions::resolve21());
+	bundle.setHost(host.ofxHost());
+	ASSERT_EQ(host.load(bundle.plugin(1), OFXGRIP_VIEWS_BUNDLE), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	{
+		std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+		ASSERT_NE(instance, nullptr);
+		const std::shared_ptr<ImageBuffer> source = makeRampImage(32, 32, BitDepth::Float);
+		instance->setInput("Source", source);
+		RenderRequest request;
+		request.gpu = GpuApi::Metal;
+		const RenderResult result = instance->render(request);
+		if (result.gpu == GpuApi::Metal) {
+			ASSERT_TRUE(result.ok());
+			for (std::size_t c = 0; c < 3; ++c) {
+				EXPECT_NEAR(readComponent(result.image.view().pixel(20, 9), BitDepth::Float, c), 0.5f * readComponent(source->view().pixel(20, 9), BitDepth::Float, c), 1e-4f);
+			}
+		}
 	}
 	host.unload();
 }
