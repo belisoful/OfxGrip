@@ -74,17 +74,6 @@ void drawChecker(DrawKit& kit, const RectD& r)
 	}
 }
 
-/*! A horizontal ramp of colors, one rectangle a band. */
-template <typename ColorAt>
-void drawRamp(DrawKit& kit, const RectD& r, int bands, const ColorAt& colorAt)
-{
-	const double width = r.x2 - r.x1;
-	for (int band = 0; band < bands; ++band) {
-		kit.setColor(shown(colorAt((band + 0.5) / bands)));
-		kit.rectangle({r.x1 + width * band / bands, r.y1}, {r.x1 + width * (band + 1) / bands, r.y2});
-	}
-}
-
 void leftCenteredText(DrawKit& kit, const std::string& text, const Point2D& at)
 {
 	kit.text(text, {at.x, at.y - kit.textSize(text).y / 2}, OverlayTextAlign::LeftBottom);
@@ -446,8 +435,7 @@ void GradientEditor::draw(DrawKit& kit)
 	kit.rectangle({0, 0}, {size().width, size().height});
 	const RectD ramp = rampBounds();
 	drawChecker(kit, ramp);
-	const int bands = std::clamp(static_cast<int>(ramp.x2 - ramp.x1), 1, 512);
-	drawRamp(kit, ramp, bands, [this](double at) { return gradient_.colorAt(at); });
+	drawRamp(kit, ramp, [this](double at) { return shown(gradient_.colorAt(at)); });
 	kit.setColor(gray(1.0f, 0.25f));
 	outline(kit, ramp);
 	drawStops(kit);
@@ -510,7 +498,7 @@ void GradientEditor::drawSliders(DrawKit& kit) const
 		if (i != kComponents - 1) {
 			base.a = 1;
 		}
-		drawRamp(kit, track, 32, [&](double at) { return withComponent(base, i, at); });
+		drawRamp(kit, track, [&](double at) { return shown(withComponent(base, i, at)); });
 		const double value = component(color, i);
 		const double x = track.x1 + std::clamp(value, 0.0, 1.0) * (track.x2 - track.x1);
 		kit.setColor(gray(1.0f));

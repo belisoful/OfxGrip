@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -175,11 +176,41 @@ void DrawKit::image(const ImageView& image, const Point2D& a, const Point2D& b)
 	}
 }
 
-void RecordingDrawKit::image(const ImageView&, const Point2D& a, const Point2D& b)
+void drawRamp(DrawKit& kit, const RectD& bounds, const std::function<OverlayColor(double)>& colorAt)
+{
+	const int columns = static_cast<int>(std::clamp(std::ceil(bounds.x2 - bounds.x1), 0.0, 1024.0));
+	if (columns == 0 || !(bounds.y2 > bounds.y1)) {
+		return;
+	}
+	ImageDesc desc;
+	desc.bounds = {0, 0, columns, 1};
+	desc.regionOfDefinition = desc.bounds;
+	desc.depth = BitDepth::UInt8;
+	desc.components = Components::RGBA;
+	desc.premultiplication = Premultiplication::Premultiplied;
+	ImageBuffer ramp(desc);
+	for (int x = 0; x < columns; ++x) {
+		const OverlayColor color = colorAt((x + 0.5) / columns);
+		std::uint8_t* pixel = ramp.view().pixel(x, 0);
+		writeComponent(pixel, desc.depth, 0, color.r * color.a);
+		writeComponent(pixel, desc.depth, 1, color.g * color.a);
+		writeComponent(pixel, desc.depth, 2, color.b * color.a);
+		writeComponent(pixel, desc.depth, 3, color.a);
+	}
+	kit.image(ramp.view(), {bounds.x1, bounds.y1}, {bounds.x2, bounds.y2});
+}
+
+void RecordingDrawKit::image(const ImageView& image, const Point2D& a, const Point2D& b)
 {
 	DrawRecord r;
 	r.op = "image";
 	r.points = {a, b};
+	if (image.valid()) {
+		r.image = ImageBuffer(image.desc);
+		for (int y = image.desc.bounds.y1; y < image.desc.bounds.y2; ++y) {
+			std::memcpy(r.image.view().pixel(image.desc.bounds.x1, y), image.pixel(image.desc.bounds.x1, y), image.desc.minimumRowBytes());
+		}
+	}
 	records.push_back(std::move(r));
 }
 

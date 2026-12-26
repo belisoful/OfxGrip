@@ -174,6 +174,12 @@ public:
 	virtual void image(const ImageView& image, const Point2D& a, const Point2D& b);
 };
 
+/*! Fills a rectangle with a horizontal ramp. `colorAt` gives the color from 0 at the left edge to 1 at
+    the right one.
+    @discussion The ramp is one image. Rectangles side by side would each be antialiased at the edge they
+    share, and what lies behind them would show there. Introduced in OfxGrip 0.5.0. */
+void drawRamp(DrawKit& kit, const RectD& bounds, const std::function<OverlayColor(double)>& colorAt);
+
 /*! One recorded drawing call, for tests. */
 struct DrawRecord {
 	std::string op;                   /*!< `color`, `width`, `stipple`, `lines`, `strip`, `loop`, `rect`, `polygon`, `ellipse`, `text`, `image`. */
@@ -183,6 +189,8 @@ struct DrawRecord {
 	OverlayStipple stipple{OverlayStipple::Solid};
 	std::string text;
 	OverlayTextAlign align{OverlayTextAlign::LeftBottom};
+	/*! The pixels of an `image`. */
+	ImageBuffer image;
 };
 
 /*! A kit that records every call. */

@@ -259,20 +259,16 @@ TEST_F(GradientEditorTest, ItDrawsTheRampTheRenderSamples)
 	RecordingDrawKit kit;
 	editor.draw(kit);
 	const RectD ramp = editor.rampBounds();
-	OverlayColor current;
-	std::vector<OverlayColor> bands;
-	for (const DrawRecord& record : kit.records) {
-		if (record.op == "color") {
-			current = record.color;
-		} else if (record.op == "rect" && record.points[0].y == ramp.y1 && record.points[1].y == ramp.y2) {
-			bands.push_back(current);
-		}
-	}
-	// The checker's base comes first.
-	ASSERT_EQ(bands.size(), 201u);
+	const auto drawn = std::find_if(kit.records.begin(), kit.records.end(), [&](const DrawRecord& record) { return record.op == "image" && record.points[0].y == ramp.y1 && record.points[1].y == ramp.y2; });
+	ASSERT_NE(drawn, kit.records.end());
+	EXPECT_EQ(drawn->points[0].x, ramp.x1);
+	EXPECT_EQ(drawn->points[1].x, ramp.x2);
+	const ImageView pixels = drawn->image.view();
+	ASSERT_EQ(pixels.desc.bounds.width(), 200);
 	const RGBA expected = editor.gradient().colorAt(50.5 / 200);
-	EXPECT_NEAR(bands[51].r, expected.r, 1e-6);
-	EXPECT_NEAR(bands[51].g, expected.g, 1e-6);
+	EXPECT_NEAR(readComponent(pixels.pixel(50, 0), BitDepth::UInt8, 0), expected.r * expected.a, 0.5 / 255);
+	EXPECT_NEAR(readComponent(pixels.pixel(50, 0), BitDepth::UInt8, 1), expected.g * expected.a, 0.5 / 255);
+	EXPECT_NEAR(readComponent(pixels.pixel(50, 0), BitDepth::UInt8, 3), expected.a, 0.5 / 255);
 }
 
 TEST_F(GradientEditorTest, AnUnsizedOrEmptyEditorIsSafe)

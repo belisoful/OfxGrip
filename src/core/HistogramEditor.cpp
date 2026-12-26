@@ -345,14 +345,12 @@ void HistogramEditor::draw(DrawKit& kit)
 	kit.lineStrip(line);
 
 	const RectD output = outputBounds();
-	constexpr int bands = 64;
-	for (int band = 0; band < bands; ++band) {
-		const auto tone = static_cast<float>(band) / (bands - 1);
-		const OverlayColor full = channelColor(channel_);
-		const bool colored = channel_ != HistogramChannel::RGB && channel_ != HistogramChannel::Alpha;
-		kit.setColor(colored ? OverlayColor{full.r * tone, full.g * tone, full.b * tone, 1.0f} : gray(tone));
-		kit.rectangle({output.x1 + width * band / bands, output.y1}, {output.x1 + width * (band + 1) / bands, output.y2});
-	}
+	const OverlayColor full = channelColor(channel_);
+	const bool colored = channel_ != HistogramChannel::RGB && channel_ != HistogramChannel::Alpha;
+	drawRamp(kit, output, [&](double at) {
+		const auto tone = static_cast<float>(at);
+		return colored ? OverlayColor{full.r * tone, full.g * tone, full.b * tone, 1.0f} : gray(tone);
+	});
 
 	for (const HistogramLevel level : kLevels) {
 		const Point2D at = markerPosition(level);

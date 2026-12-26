@@ -658,3 +658,19 @@ TEST(Overlay, ATrackerRegionIsABodyFourCornersAndAnOptionalDial)
 	EXPECT_EQ(region.hitTest({50, 30}, g), 4);
 	EXPECT_EQ(region.hitTest({30 + 40, 20}, g), 6) << "the dial tip";
 }
+
+TEST(DrawKit, ARampIsOnePremultipliedImage)
+{
+	RecordingDrawKit kit;
+	drawRamp(kit, {10, 5, 13.5, 9}, [](double at) { return OverlayColor{1, static_cast<float>(at), 0, 0.5f}; });
+	ASSERT_EQ(kit.records.size(), 1u);
+	EXPECT_EQ(kit.records[0].op, "image");
+	EXPECT_EQ(kit.records[0].points[1].x, 13.5);
+	const ImageView pixels = kit.records[0].image.view();
+	ASSERT_EQ(pixels.desc.bounds.width(), 4);
+	EXPECT_NEAR(readComponent(pixels.pixel(0, 0), BitDepth::UInt8, 0), 0.5f, 0.003f);
+	EXPECT_NEAR(readComponent(pixels.pixel(3, 0), BitDepth::UInt8, 1), 0.4375f, 0.003f);
+	EXPECT_NEAR(readComponent(pixels.pixel(3, 0), BitDepth::UInt8, 3), 0.5f, 0.003f);
+	drawRamp(kit, {10, 5, 10, 9}, [](double) { return OverlayColor{}; });
+	EXPECT_EQ(kit.records.size(), 1u) << "no width draws nothing";
+}
