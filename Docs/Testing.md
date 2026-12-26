@@ -296,11 +296,10 @@ images open and a resize by hand were not part of the run.
 
 Run on 2026-12-26 with Resolve 21.2.0 free on Windows 10, with steps 1 to 6 and 9, playback with the
 live images open, and a resize by hand. The stored gradient, levels, and tracker survive the restart.
-The web and video view does not exist on Windows, so steps 7 and 8 show an empty window. Three
-observations:
+The web and video view does not exist on Windows, so steps 7 and 8 show an empty window. The gradient's
+ramp, the color sliders, and the histogram's output bar are free of stripes in a window of 360 points
+and in one of 1070 points (`ae72ed6`). Two behaviors are intended:
 
-- The gradient's ramp and the histogram's output bar show thin stripes when a band is not a whole
-  number of pixels wide. The ramp does so in a window wider than about 530 points.
 - The live images show the last render of any size. A thumbnail Resolve renders after the viewer's
   frame replaces it until the next render.
 - Quitting Resolve with the window open calls `onClosed`, as a close by the user does.
