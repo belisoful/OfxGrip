@@ -265,6 +265,7 @@ void CurveEditor::mouseDown(const ViewMouse& mouse)
 	dragPosition_ = mouse.position;
 	lastMouse_ = mouse.position;
 	dragging_ = true;
+	atPress_ = curve_;
 	if (hit) {
 		selected_ = hit;
 		dragStart_ = curve_.points()[*hit];
@@ -310,8 +311,7 @@ void CurveEditor::mouseDragged(const ViewMouse& mouse)
 
 void CurveEditor::mouseUp(const ViewMouse&)
 {
-	if (dragging_) {
-		dragging_ = false;
+	if (std::exchange(dragging_, false) && curve_ != atPress_) {
 		notify(true);
 	}
 }

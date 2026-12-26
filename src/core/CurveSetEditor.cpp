@@ -99,7 +99,7 @@ void CurveSetEditor::show(const CurveSet& set)
 void CurveSetEditor::store(const CurveChannel& channel, const CurveData& curve, bool commit)
 {
 	set_.setCurve(channel.key, curve);
-	// A click that only selects a point also commits.
+	// A reset of a neutral curve also commits.
 	if (commit && set_ != committed_) {
 		undo_.push_back(std::exchange(committed_, set_));
 		if (undo_.size() > kUndoDepth) {

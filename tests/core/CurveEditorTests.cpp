@@ -167,7 +167,22 @@ TEST_F(CurveEditorTest, AClickOnAPointSelectsItWithoutEditing)
 	editor.mouseDown({{at.x + 5, at.y}, {}, 1});
 	EXPECT_EQ(editor.selectedPoint(), 1u);
 	EXPECT_EQ(editor.curve().points().size(), 3u);
+	editor.mouseUp({});
 	EXPECT_TRUE(edits.empty());
+	EXPECT_TRUE(commits.empty());
+}
+
+TEST_F(CurveEditorTest, ADragBackToTheStartCommitsNothing)
+{
+	addMiddlePoint(editor);
+	const CurveData before = editor.curve();
+	press(editor, {0.5, 0.5});
+	dragTo(editor, {0.6, 0.7});
+	dragTo(editor, {0.5, 0.5});
+	editor.mouseUp({});
+	EXPECT_EQ(editor.curve(), before);
+	EXPECT_EQ(edits.size(), 2u);
+	EXPECT_TRUE(commits.empty());
 }
 
 TEST_F(CurveEditorTest, AClickJustOutsideTheHitRadiusAddsAPoint)

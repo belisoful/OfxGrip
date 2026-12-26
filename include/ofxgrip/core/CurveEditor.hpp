@@ -169,6 +169,7 @@ private:
 	std::optional<std::size_t> selected_;
 	std::optional<std::size_t> hovered_;
 	bool dragging_{false};
+	CurveData atPress_;
 	/*! Where the dragged point is taken to be. A slowed drag moves it less than the mouse. */
 	Point2D dragPosition_;
 	Point2D lastMouse_;

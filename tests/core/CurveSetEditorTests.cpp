@@ -169,7 +169,7 @@ TEST_F(CurveSetEditorTest, ADragIsOneUndoStepAndASelectionIsNone)
 	editor.mouseDragged(at(1, {0.4, 0.6}));
 	editor.mouseUp(at(1, {0.4, 0.6}));
 	addPoint(1, {0.4, 0.6});
-	EXPECT_EQ(commits.size(), 2u);
+	EXPECT_EQ(commits.size(), 1u);
 	EXPECT_TRUE(editor.undo());
 	EXPECT_TRUE(editor.curves().empty());
 	EXPECT_FALSE(editor.canUndo());
@@ -203,9 +203,12 @@ TEST_F(CurveSetEditorTest, OnlyAChangeFromElsewhereEmptiesTheHistory)
 
 TEST_F(CurveSetEditorTest, TheHistoryIsLimited)
 {
+	double y = 1;
 	for (std::size_t i = 0; i <= CurveSetEditor::kUndoDepth; ++i) {
-		editor.editor(1).setCurve(CurveData(std::vector<Point2D>{{0, 0.001 * static_cast<double>(i + 1)}, {1, 1}}, CurveRole::Remap, CurveDomain::Linear));
-		addPoint(1, {1, 1});
+		editor.mouseDown(at(1, {1, y}));
+		y -= 0.005;
+		editor.mouseDragged(at(1, {1, y}));
+		editor.mouseUp(at(1, {1, y}));
 	}
 	std::size_t steps = 0;
 	while (editor.undo()) {
