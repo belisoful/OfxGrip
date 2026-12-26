@@ -354,7 +354,6 @@
 # extensions
   Meta CreateInstance:-18 InstanceChanged:-10 Flush:-14
   Presets CreateInstance:-16 InstanceChanged:-12
-  PhysicsBake CreateInstance:-18 SyncPrivateData:-14 Flush:-14
   Scene BuildSnapshot:10
   I18n ApiSetLabelPre:10 ApiGetLabel:10 ApiSetValuePre:10 ApiGetValue:10 ApiSetOptionsPre:10
   ChannelRelay InstanceChanged:20 SyncPrivateData:10 DestroyInstance:10

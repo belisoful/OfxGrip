@@ -70,7 +70,6 @@ add_executable(ofxgrip_core_tests
   core/ObjectTrackerTests.cpp
   core/ObjectTrackerDataTests.cpp
   core/ObjectTrackerAnalysisTests.cpp
-  core/PhysicsBakeExtensionTests.cpp
   core/SimulationStoreTests.cpp
   core/SpaceMotionTests.cpp
   core/SceneTests.cpp
@@ -126,6 +125,7 @@ add_executable(ofxgrip_ofx_tests
   ofx/InstanceTrackerTests.cpp
   ofx/LocalizationTests.cpp
   ofx/AnalysisTests.cpp
+  core/PhysicsBakeExtensionTests.cpp
   ofx/LicensingEffectTests.cpp
   ofx/InferenceEffectTests.cpp
   ofx/InferenceTemplateTests.cpp

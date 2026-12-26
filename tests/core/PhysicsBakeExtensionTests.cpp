@@ -1,33 +1,24 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
+// The physics bake on a native effect and on a manifest-based one, through the mini host.
 #include <ofxgrip/core/PhysicsBakeExtension.hpp>
+#include <ofxgrip/ofx/features/PhysicsBake.hpp>
 
-#include "FakeServices.hpp"
+#include "../ofx/FeatureRig.hpp"
 
-#include "../TestEnvironment.hpp"
-
-#include <gtest/gtest.h>
-
-#include <filesystem>
 #include <thread>
-#include <vector>
 
 using namespace ofxgrip;
 using namespace ofxgrip::testing;
 
 namespace {
 
-EffectManifest bakeManifest()
-{
-	EffectManifest m;
-	m.identity.ofxId = "com.test.physics";
-	m.identity.name = "Physics";
-	return m;
-}
+PhysicsBake* gBake = nullptr;
 
-std::filesystem::path cacheFolder()
+void baked(ContextDescriptor& context)
 {
-	return std::filesystem::temp_directory_path() / ("ofxgrip-physicsbake-" + currentTestTag());
+	context.params().addDouble("gravity").defaultValue(9.8).range(0, 100);
+	gBake = &context.add<PhysicsBake>();
 }
 
 BodyTransforms body(float x)
@@ -35,87 +26,83 @@ BodyTransforms body(float x)
 	return {{"box", Float4x4::translation({x, 0, 0})}};
 }
 
+const std::string kKey(PhysicsBake::kPersistenceKey);
+
 }  // namespace
 
-TEST(PhysicsBakeExtension, SavesStepsAndTheSignatureAndReloadsThem)
+TEST(PhysicsBakeFeature, SavesStepsAndTheSignatureAndReloadsThem)
 {
-	const EffectManifest m = bakeManifest();
-	FakeEffectHost host(m);
-	host.fakes().pathService.cache = cacheFolder();
-	ExtensionSystem system(host);
-	auto* bake = static_cast<PhysicsBakeExtension*>(system.load(std::make_unique<PhysicsBakeExtension>()));
-	ASSERT_NE(bake, nullptr);
-	EXPECT_EQ(bake->priority(EventId::CreateInstance), kPriorityFrameworkCapture);
-	EXPECT_EQ(bake->priority(EventId::Flush), kPriorityFrameworkFlush);
-	EXPECT_EQ(bake->priority(EventId::Render), kPriorityDefault);
-	host.post(EventId::CreateInstance);
-	EXPECT_FALSE(bake->loadedFromDocument());
-	EXPECT_TRUE(bake->steps().empty());
-	host.post(EventId::Flush);
-	const std::string key(PhysicsBakeExtension::kPersistenceKey);
-	ASSERT_EQ(host.fakes().persist.blobs.count(key), 1u);
+	NativeRig rig(baked);
+	EXPECT_FALSE(gBake->loadedFromDocument());
+	EXPECT_TRUE(gBake->steps().empty());
+	const std::map<std::string, Bytes> fresh = rig.saved();
+	ASSERT_EQ(fresh.count(kKey), 1u);
+	gBake->store().invalidateIfSignatureChanged("g=9.8");
+	gBake->store().setTransforms(0, body(0));
+	gBake->store().setTransforms(3, body(3));
+	EXPECT_EQ(gBake->steps(), (std::vector<long>{0, 3}));
+	ASSERT_EQ(rig.instance->syncPrivateData(), kOfxStatOK);
+	const std::map<std::string, Bytes> blobs = rig.saved();
+	EXPECT_NE(blobs.at(kKey), fresh.at(kKey));
 
-	bake->store().invalidateIfSignatureChanged("g=9.8");
-	bake->store().setTransforms(0, body(0));
-	bake->store().setTransforms(3, body(3));
-	EXPECT_EQ(bake->steps(), (std::vector<long>{0, 3}));
-	EXPECT_EQ(bake->priority(EventId::SyncPrivateData), kPriorityFrameworkFlush);
-	const Bytes before = host.fakes().persist.blobs[key];
-	host.post(EventId::SyncPrivateData);
-	EXPECT_NE(host.fakes().persist.blobs[key], before);
-
-	FakeEffectHost again(m);
-	again.fakes().pathService.cache = cacheFolder();
-	again.fakes().persist.blobs = host.fakes().persist.blobs;
-	ExtensionSystem system2(again);
-	auto* reopened = static_cast<PhysicsBakeExtension*>(system2.load(std::make_unique<PhysicsBakeExtension>()));
-	again.post(EventId::CreateInstance);
-	EXPECT_TRUE(reopened->loadedFromDocument());
-	EXPECT_EQ(reopened->steps(), (std::vector<long>{0, 3}));
-	EXPECT_EQ(reopened->store().transformsAt(3), body(3));
-	reopened->store().invalidateIfSignatureChanged("g=9.8");
-	EXPECT_EQ(reopened->steps().size(), 2u);
-	reopened->store().invalidateIfSignatureChanged("g=1.6");
-	EXPECT_TRUE(reopened->steps().empty());
+	rig.openWith(blobs);
+	EXPECT_TRUE(gBake->loadedFromDocument());
+	EXPECT_EQ(gBake->steps(), (std::vector<long>{0, 3}));
+	EXPECT_EQ(gBake->store().transformsAt(3), body(3));
+	gBake->store().invalidateIfSignatureChanged("g=9.8");
+	EXPECT_EQ(gBake->steps().size(), 2u);
+	gBake->store().invalidateIfSignatureChanged("g=1.6");
+	EXPECT_TRUE(gBake->steps().empty());
 }
 
-TEST(PhysicsBakeExtension, DiscardsAnUnreadableBakeWithAWarning)
+TEST(PhysicsBakeFeature, DiscardsAnUnreadableBake)
 {
-	FakeEffectHost host(bakeManifest());
-	host.fakes().pathService.cache = cacheFolder();
-	host.fakes().persist.blobs[std::string(PhysicsBakeExtension::kPersistenceKey)] = Bytes{1, 2};
-	ExtensionSystem system(host);
-	auto* bake = static_cast<PhysicsBakeExtension*>(system.load(std::make_unique<PhysicsBakeExtension>()));
-	host.post(EventId::CreateInstance);
-	EXPECT_FALSE(bake->loadedFromDocument());
-	EXPECT_TRUE(host.fakes().logService.contains("unreadable"));
-	EXPECT_EQ(bake->name(), "PhysicsBake");
+	NativeRig rig(baked);
+	rig.openWith({{kKey, Bytes{1, 2}}});
+	EXPECT_FALSE(gBake->loadedFromDocument());
+	EXPECT_TRUE(gBake->steps().empty());
+	EXPECT_NE(rig.saved().at(kKey), (Bytes{1, 2}));
 }
 
-TEST(PhysicsBakeExtension, SavesWhileRenderThreadsWriteSteps)
+TEST(PhysicsBakeFeature, SavesWhileRenderThreadsWriteSteps)
 {
-	FakeEffectHost host(bakeManifest());
-	host.fakes().pathService.cache = cacheFolder();
-	ExtensionSystem system(host);
-	auto* bake = static_cast<PhysicsBakeExtension*>(system.load(std::make_unique<PhysicsBakeExtension>()));
-	host.post(EventId::CreateInstance);
+	NativeRig rig(baked);
 	std::vector<std::thread> renders;
 	for (int t = 0; t < 3; ++t) {
-		renders.emplace_back([bake, t]() {
+		renders.emplace_back([t]() {
 			for (long step = 0; step < 40; ++step) {
-				bake->store().setTransforms(step * 3 + t, body(static_cast<float>(step)));
+				gBake->store().setTransforms(step * 3 + t, body(static_cast<float>(step)));
 			}
 		});
 	}
 	for (int i = 0; i < 20; ++i) {
-		host.post(EventId::Flush);
+		rig.edit("gravity", i);
 	}
 	for (std::thread& r : renders) {
 		r.join();
 	}
-	host.post(EventId::Flush);
+	rig.edit("gravity", 1);
 	FrameData stored;
-	ASSERT_TRUE(FrameData::decode(host.fakes().persist.blobs[std::string(PhysicsBakeExtension::kPersistenceKey)], {}, stored).ok());
+	ASSERT_TRUE(FrameData::decode(rig.saved().at(kKey), {}, stored).ok());
 	EXPECT_EQ(stored.size(), 120u);
-	EXPECT_EQ(bake->steps().size(), 120u);
+	EXPECT_EQ(gBake->steps().size(), 120u);
+}
+
+TEST(PhysicsBakeFeature, AManifestEffectHasItByAProperty)
+{
+	EffectManifest m;
+	m.parameters.push_back(ParameterSpec::floatParam(1, "gain", "Gain", 1, 0, 2));
+	{
+		ManifestRig rig(m);
+		EXPECT_EQ(rig.effect().physicsBake(), nullptr);
+	}
+	m.properties["physicsBake"] = Value(true);
+	ManifestRig rig(m);
+	PhysicsBake* bake = rig.effect().physicsBake();
+	ASSERT_NE(bake, nullptr);
+	EXPECT_EQ(rig.effect().physicsBakeExtension(), bake);
+	bake->store().setTransforms(5, body(5));
+	ASSERT_EQ(rig.instance->syncPrivateData(), kOfxStatOK);
+	rig.openWith(rig.saved());
+	EXPECT_EQ(rig.effect().physicsBake()->steps(), std::vector<long>{5});
 }

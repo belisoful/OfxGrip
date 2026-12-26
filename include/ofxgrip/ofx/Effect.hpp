@@ -134,11 +134,14 @@ public:
 	Analysis* analysisFeature() { return analysis_; }
 	/*! The former name of `analysisFeature`. */
 	AnalysisExtension* analysisExtension() { return analysis_; }
+	/*! The physics bake, or null without the manifest property `physicsBake`. Introduced in OfxGrip
+	    0.5.0. */
+	PhysicsBake* physicsBake() { return physicsBake_; }
+	/*! The former name of `physicsBake`. */
+	PhysicsBakeExtension* physicsBakeExtension() { return physicsBake_; }
 	/*! The framework extensions, or null when not loaded. */
 	MetaExtension* metaExtension() { return metaExtension_; }
 	PresetsExtension* presetsExtension() { return presetsExtension_; }
-	/*! The physics bake, loaded when the manifest sets the `physicsBake` property. */
-	PhysicsBakeExtension* physicsBakeExtension() { return physicsBakeExtension_; }
 	RegressionExtension* regressionExtension() { return regressionExtension_; }
 	/*! The instance channel relay, or null unless the manifest property `channel` is true.
 	    Introduced in OfxGrip 0.5.0. */
@@ -261,8 +264,8 @@ private:
 	InstanceTracker* instanceTracker_{nullptr};
 	Localization* localization_{nullptr};
 	Analysis* analysis_{nullptr};
+	PhysicsBake* physicsBake_{nullptr};
 	PresetsExtension* presetsExtension_{nullptr};
-	PhysicsBakeExtension* physicsBakeExtension_{nullptr};
 	RegressionExtension* regressionExtension_{nullptr};
 	ChannelRelayExtension* channelRelay_{nullptr};
 	LicensingExtension* licensingExtension_{nullptr};

@@ -23,7 +23,6 @@ Effect::~Effect()
 	extensions_->unloadAll();
 	metaExtension_ = nullptr;
 	presetsExtension_ = nullptr;
-	physicsBakeExtension_ = nullptr;
 	regressionExtension_ = nullptr;
 	channelRelay_ = nullptr;
 }
@@ -191,6 +190,9 @@ std::vector<ManifestFeature> Effect::makeFeatures()
 	if (analyzes(*services_)) {
 		analysis_ = add(std::make_unique<Analysis>(), {{EventId::CreateInstance, Analysis::kPriority}, {EventId::Flush, kPriorityFrameworkFlush}});
 	}
+	if (services_->manifest().property("physicsBake", false)) {
+		physicsBake_ = add(std::make_unique<PhysicsBake>(), {{EventId::CreateInstance, PhysicsBake::kPriority}, {EventId::SyncPrivateData, kPriorityFrameworkFlush}, {EventId::Flush, kPriorityFrameworkFlush}});
+	}
 	const auto menu = [](int priority) { return std::map<EventId, int>{{EventId::CreateInstance, priority}, {EventId::InstanceChanged, priority}, {EventId::DestroyInstance, priority}}; };
 	if (!services_->manifest().about.empty() && services_->binding(kParameterIdAboutMenu) != nullptr) {
 		about_ = add(manifestAbout(*this), menu(About::kPriority));
@@ -230,9 +232,6 @@ void Effect::loadFrameworkExtensions()
 	}
 	if (hasPresetsControl) {
 		presetsExtension_ = static_cast<PresetsExtension*>(extensions_->load(std::make_unique<PresetsExtension>(metaManager)));
-	}
-	if (m.property("physicsBake", false)) {
-		physicsBakeExtension_ = static_cast<PhysicsBakeExtension*>(extensions_->load(std::make_unique<PhysicsBakeExtension>()));
 	}
 	if (m.property("scene", false)) {
 		extensions_->load(std::make_unique<SceneExtension>());
