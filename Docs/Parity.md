@@ -74,7 +74,7 @@ module (section 5).
 | Object model, groups, subscripts | `Parameter`, `ParameterModel` | Parity | — |
 | `FxGripParameterData` mirror (hidden 9998) | The manifest answers type, flags, parent, options, and selector | Replaced | — |
 | Meta and tags (`FxGripMetaManager`, `MetaAPI_v1`, `TagsAPI_v1`) | `MetaManager`, `MetaExtension` | Parity | — |
-| Target presets, declarative visibility | `MetaExtension`, `Rules`, `VisibilityExtension`, `EffectManifest::applyTargetPresetDefaults` | Parity | A target preset applies on a user change, and the default selection's preset applies to the declarations at the first describe. |
+| Target presets, declarative visibility | `MetaExtension`, `Rules`, `Visibility`, `EffectManifest::applyTargetPresetDefaults` | Parity | A target preset applies on a user change, and the default selection's preset applies to the declarations at the first describe. |
 | Info, Bounds, Grouping, Dynamic parameter APIs | `Parameter` accessors, `ParameterService` | Parity | — |
 | Flag cache, the flags DontDisplayInDashboard, Invalid, CurveEditorHidden, and DontRemapColors | `parseFlags` accepts `dontdisplay`, `curveeditorhidden`, and `dontremapcolors` and drops them (`ParsedFlags::ignored`) | Replaced | OpenFX has no dashboard, no per-parameter keyframe-editor visibility, and no colour management of parameter values. The flag cache and the Invalid sentinel are FxGrip bookkeeping: `ParameterService::getFlags` reads the host each time. |
 | RGB with a linked alpha parameter (`FxGripRGBParameter`) | `rgbParam` with `alphaParameter`, a Float or Percent source checked at validation, or a static `alpha`; the render snapshot holds the RGBA | Parity | — |

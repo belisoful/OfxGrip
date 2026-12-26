@@ -36,22 +36,56 @@ ChangeEvent changeEvent(Effect& effect, EventId id, const InstanceChangedArgs& c
 
 // ---- EventBusComponent --------------------------------------------------------------------------
 
+EventBusComponent::EventBusComponent(Effect& effect, std::vector<ManifestFeature> features) : effect_(effect), features_(std::move(features))
+{
+	for (const ManifestFeature& feature : features_) {
+		for (const auto& [event, priority] : feature.places) {
+			placed_[event].emplace_back(priority, feature.component.get());
+		}
+	}
+	for (auto& [event, placed] : placed_) {
+		std::stable_sort(placed.begin(), placed.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+	}
+}
+
 Error EventBusComponent::post(EventId id)
 {
 	PlainEvent event(id);
 	return effect_.bus().post(event);
 }
 
-void EventBusComponent::openCreation()
+template <typename Run>
+Error EventBusComponent::deliver(Event& event, const Run& run)
 {
-	effect_.loadExtensions(effect_.extensions());
-	effect_.bus().post(creation_, false, {.last = Versioning::kPriority - 1});
+	Error failed;
+	PriorityRange observers;
+	const auto post = [&] {
+		if (!event.vetoed()) {
+			effect_.bus().post(event, false, observers);
+		}
+	};
+	if (const auto placed = placed_.find(event.id); placed != placed_.end()) {
+		for (const auto& [priority, component] : placed->second) {
+			if (priority > observers.first) {
+				observers.last = priority - 1;
+				post();
+			}
+			const Error e = run(*component);
+			failed = failed ? failed : e;
+			observers.first = priority;
+		}
+	}
+	observers.last = PriorityRange{}.last;
+	post();
+	return failed;
 }
 
-Error EventBusComponent::created(ImageEffect&)
+Error EventBusComponent::created(ImageEffect& effect)
 {
-	if (!creation_.vetoed()) {
-		effect_.bus().post(creation_, false, {.first = Versioning::kPriority});
+	effect_.loadExtensions(effect_.extensions());
+	PlainEvent event(EventId::CreateInstance);
+	if (Error e = deliver(event, [&](Component& feature) { return feature.created(effect); })) {
+		effect_.services().log().error("A feature did not start: " + e.describe());
 	}
 	return Error::none();
 }
@@ -74,10 +108,11 @@ Error EventBusComponent::changesBegan(ImageEffect&)
 	return post(EventId::BeginInstanceChanged);
 }
 
-Error EventBusComponent::changed(ImageEffect&, const InstanceChangedArgs& change)
+Error EventBusComponent::changed(ImageEffect& effect, const InstanceChangedArgs& change)
 {
 	ChangeEvent event = changeEvent(effect_, EventId::InstanceChanged, change);
-	return effect_.bus().post(event);
+	const Error failed = deliver(event, [&](Component& feature) { return feature.changed(effect, change); });
+	return event.vetoed() ? event.error : failed;
 }
 
 Error EventBusComponent::changesEnded(ImageEffect&)
@@ -90,10 +125,10 @@ Error EventBusComponent::flush(ImageEffect&)
 	return post(EventId::Flush);
 }
 
-Error EventBusComponent::syncPrivateData(ImageEffect&)
+Error EventBusComponent::syncPrivateData(ImageEffect& effect)
 {
-	post(EventId::SyncPrivateData);
-	return Error::none();
+	PlainEvent event(EventId::SyncPrivateData);
+	return deliver(event, [&](Component& feature) { return feature.syncPrivateData(effect); });
 }
 
 void EventBusComponent::purgeCaches(ImageEffect&)
@@ -173,15 +208,58 @@ Error EventBusComponent::rendered(ImageEffect&, RenderFrame&)
 	return Error::none();
 }
 
-Error EventBusOpening::created(ImageEffect&)
-{
-	bus_.openCreation();
-	return Error::none();
-}
-
-// ---- ManifestVersioning -------------------------------------------------------------------------
+// ---- the features -------------------------------------------------------------------------------
 
 namespace {
+
+/*! The parameters behind a manifest, so the `Api…` events fire. */
+class ManifestParamAccess final : public ParamAccess {
+public:
+	explicit ManifestParamAccess(ParameterService& params) : params_(params) {}
+
+	bool has(std::string_view name) const override { return params_.idForKey(name) != kParameterIdNone; }
+	Error read(std::string_view name, std::optional<Time> time, Value& out) const override
+	{
+		const ParameterId id = params_.idForKey(name);
+		return time ? params_.get(id, *time, out) : params_.getCurrent(id, out);
+	}
+	/*! Copies the current value. The keyframes stay behind. */
+	Error copy(std::string_view to, std::string_view from) override
+	{
+		Value value;
+		if (Error e = params_.getCurrent(params_.idForKey(from), value)) {
+			return e;
+		}
+		return params_.setCurrent(params_.idForKey(to), value);
+	}
+	std::optional<int> optionIndex(std::string_view name, std::string_view option) const override
+	{
+		const ParameterSpec* spec = params_.spec(params_.idForKey(name));
+		const int index = spec == nullptr ? -1 : spec->optionIndex(option);
+		return index < 0 ? std::nullopt : std::optional<int>(index);
+	}
+	Error control(std::string_view name, Control& out) const override
+	{
+		HostFlags flags;
+		if (Error e = params_.getFlags(params_.idForKey(name), flags)) {
+			return e;
+		}
+		out = {flags.has(HostFlag::Hidden), !flags.has(HostFlag::Disabled)};
+		return Error::none();
+	}
+	Error setControl(std::string_view name, const Control& control) override
+	{
+		const ParameterId id = params_.idForKey(name);
+		const ParameterSpec* spec = params_.spec(id);
+		HostFlags flags = spec == nullptr ? HostFlags() : spec->hostFlags;
+		flags.set(HostFlag::Hidden, control.secret);
+		flags.set(HostFlag::Disabled, !control.enabled);
+		return params_.setFlags(id, flags);
+	}
+
+private:
+	ParameterService& params_;
+};
 
 StoredVersion currentVersion(Effect& effect)
 {
@@ -199,24 +277,21 @@ std::vector<SchemaRenames> renamesOf(const EffectManifest& manifest)
 
 }  // namespace
 
-ManifestVersioning::ManifestVersioning(Effect& effect)
-    : Versioning(currentVersion(effect), renamesOf(effect.manifest()), [&effect](unsigned from, unsigned to, Version version) { return effect.onMigrate(from, to, version); }), effect_(effect)
+std::unique_ptr<Versioning> manifestVersioning(Effect& effect)
 {
+	return std::make_unique<Versioning>(currentVersion(effect), renamesOf(effect.manifest()), [&effect](unsigned from, unsigned to, Version version) { return effect.onMigrate(from, to, version); });
 }
 
-bool ManifestVersioning::hasParameter(ImageEffect&, const std::string& name) const
+std::unique_ptr<Visibility> manifestVisibility(Effect& effect)
 {
-	return effect_.services().parameters().idForKey(name) != kParameterIdNone;
-}
-
-Error ManifestVersioning::rename(ImageEffect&, const std::string& from, const std::string& to)
-{
-	ParameterService& params = effect_.services().parameters();
-	Value value;
-	if (Error e = params.getCurrent(params.idForKey(from), value)) {
-		return e;
+	const ParameterService& params = effect.services().parameters();
+	std::vector<VisibilityRule> rules;
+	for (const ParameterId id : params.ids()) {
+		if (const ParameterSpec* spec = params.spec(id); spec != nullptr) {
+			rules.push_back({spec->key, spec->visibleWhen, spec->enabledWhen});
+		}
 	}
-	return params.setCurrent(params.idForKey(to), value);
+	return std::make_unique<Visibility>(rules);
 }
 
 // ---- ManifestEffect -----------------------------------------------------------------------------
@@ -354,7 +429,7 @@ Error ManifestEffect::render(RenderFrame& frame)
 	return mark ? applyRenderWatermark(context, *mark) : Error::none();
 }
 
-std::unique_ptr<ImageEffect> attachNativeEffect(Effect& effect, std::vector<std::unique_ptr<Component>> features)
+std::unique_ptr<ImageEffect> attachNativeEffect(Effect& effect, std::vector<ManifestFeature> features)
 {
 	OfxHostServices& services = effect.ofxServices();
 	const Capabilities& capabilities = services.manifest().capabilities;
@@ -369,11 +444,8 @@ std::unique_ptr<ImageEffect> attachNativeEffect(Effect& effect, std::vector<std:
 		declaration.mask = clip.isMask;
 		declaration.temporalAccess = clip.temporalAccess;
 	}
-	auto bus = std::make_unique<EventBusComponent>(effect);
-	attachment.components = std::move(features);
-	attachment.components.push_back(std::make_unique<EventBusOpening>(*bus));
-	attachment.components.push_back(std::move(bus));
-	std::stable_sort(attachment.components.begin(), attachment.components.end(), [](const auto& a, const auto& b) { return a->priority() < b->priority(); });
+	attachment.components.push_back(std::make_unique<EventBusComponent>(effect, std::move(features)));
+	attachment.params = std::make_unique<ManifestParamAccess>(services.parameters());
 	attachment.bundlePath = services.identity().bundlePath.string();
 	attachment.colourManagement = capabilities.colorManagement;
 	attachment.temporalAccess = capabilities.temporalClipAccess;

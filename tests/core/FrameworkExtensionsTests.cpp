@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
-// Two framework extensions over the fake services: meta (seeding, loading, target presets,
-// momentary resets, flush) and visibility (rules on create, change, sync).
+// The meta extension over the fake services: seeding, loading, target presets, momentary resets,
+// flush.
 #include <ofxgrip/core/MetaExtension.hpp>
-#include <ofxgrip/core/VisibilityExtension.hpp>
 
 #include "FakeServices.hpp"
 
@@ -172,81 +171,4 @@ TEST(MetaExtension, MomentaryControlsSnapBackToTheResetValue)
 	params.writes.clear();
 	ASSERT_TRUE(host.change("momentary").ok());
 	EXPECT_TRUE(params.writes.empty());
-}
-
-// ---- VisibilityExtension ------------------------------------------------------------------------
-
-TEST(VisibilityExtension, AppliesRulesOnCreateChangeAndSync)
-{
-	FakeEffectHost host(manifest());
-	ExtensionSystem system(host);
-	auto* ext = static_cast<VisibilityExtension*>(system.load(std::make_unique<VisibilityExtension>()));
-	ASSERT_NE(ext, nullptr);
-	EXPECT_EQ(ext->priority(EventId::CreateInstance), kPriorityFrameworkReconstruct);
-	EXPECT_EQ(ext->priority(EventId::InstanceChanged), VisibilityExtension::kPriorityRules);
-	EXPECT_EQ(ext->priority(EventId::Flush), kPriorityDefault);
-	EXPECT_EQ(ext->ruled(), (std::vector<ParameterId>{kSoftness, kEdge, kAmount}));
-	EXPECT_EQ(ext->parseFailures().size(), 1u);
-	EXPECT_TRUE(host.fakes().logService.contains("visibleWhen on bad ignored"));
-	EXPECT_TRUE(host.fakes().logService.contains("enabledWhen on bad ignored"));
-	FakeParameterService& params = host.params();
-
-	host.post(EventId::CreateInstance);
-	EXPECT_TRUE(params.flagsOf(kSoftness).has(HostFlag::Hidden));   // mode is hard
-	EXPECT_FALSE(params.flagsOf(kEdge).has(HostFlag::Disabled));    // !bypass && amount > 0
-	EXPECT_FALSE(params.flagsOf(kAmount).has(HostFlag::Hidden));
-	EXPECT_FALSE(params.flagsOf(kAmount).has(HostFlag::Disabled));
-
-	params.valueRef(kMode) = Value(0);
-	params.flagWrites.clear();
-	host.change("mode");
-	EXPECT_FALSE(params.flagsOf(kSoftness).has(HostFlag::Hidden));
-	EXPECT_EQ(params.flagWrites, std::vector<std::string>{"softness"});
-
-	params.valueRef(kBypass) = Value(true);
-	host.change("bypass");
-	EXPECT_TRUE(params.flagsOf(kEdge).has(HostFlag::Disabled));
-	EXPECT_TRUE(params.flagsOf(kAmount).has(HostFlag::Disabled));
-	EXPECT_FALSE(params.flagsOf(kAmount).has(HostFlag::Hidden));
-
-	// A change of an unreferenced key or a clip applies nothing.
-	params.flagWrites.clear();
-	host.change("softness");
-	ChangeEvent clip(EventId::InstanceChanged, kParameterIdNone, "Source", 0, ChangeReason::UserEdited);
-	host.bus().post(clip);
-	EXPECT_TRUE(params.flagWrites.empty());
-
-	params.valueRef(kBypass) = Value(false);
-	params.valueRef(kAmount) = Value(0.0);
-	host.post(EventId::SyncPrivateData);
-	EXPECT_TRUE(params.flagsOf(kEdge).has(HostFlag::Disabled));
-	EXPECT_FALSE(params.flagsOf(kAmount).has(HostFlag::Disabled));
-	EXPECT_TRUE(ext->applyDependents("nothing").ok());
-	EXPECT_TRUE(ext->applyAll().ok());
-}
-
-TEST(VisibilityExtension, LowersVisibilityToEnabledWhereSecretIsPermanent)
-{
-	FakeEffectHost host(manifest());
-	host.fakes().hostProfile.override(Quirk::SecretIsPermanent, true);
-	ExtensionSystem system(host);
-	system.load(std::make_unique<VisibilityExtension>());
-	FakeParameterService& params = host.params();
-	host.post(EventId::CreateInstance);
-	EXPECT_FALSE(params.flagsOf(kSoftness).has(HostFlag::Hidden));
-	EXPECT_TRUE(params.flagsOf(kSoftness).has(HostFlag::Disabled));
-	params.valueRef(kMode) = Value(0);
-	host.change("mode");
-	EXPECT_FALSE(params.flagsOf(kSoftness).has(HostFlag::Disabled));
-}
-
-TEST(VisibilityExtension, ReportsEvaluationErrors)
-{
-	EffectManifest m = manifest();
-	m.parameters.push_back(ParameterSpec::floatParam(50, "ref", "Ref", 0, 0, 1).withVisibleWhen("softness == 'text'"));
-	FakeEffectHost host(m);
-	ExtensionSystem system(host);
-	auto* ext = static_cast<VisibilityExtension*>(system.load(std::make_unique<VisibilityExtension>()));
-	EXPECT_EQ(ext->applyAll().code(), ErrorCode::Value);
-	EXPECT_EQ(ext->applyDependents("softness").code(), ErrorCode::Value);
 }

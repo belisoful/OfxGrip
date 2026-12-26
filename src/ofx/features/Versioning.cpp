@@ -2,7 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/features/Versioning.hpp>
 
-#include <ofxgrip/ofx/effect/ImageEffect.hpp>
+#include "../effect/InstanceActions.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -13,12 +13,6 @@ namespace {
 
 constexpr std::string_view kMagic = "OGVR";
 constexpr std::uint16_t kCodecVersion = 1;
-
-ParamHandle handleOf(const ParamSet& params, const std::string& name)
-{
-	const ParamDeclaration* declaration = params.declaration(name);
-	return declaration == nullptr ? ParamHandle{} : ParamHandle{declaration->name, declaration->id};
-}
 
 }  // namespace
 
@@ -92,32 +86,22 @@ Error Versioning::created(ImageEffect& effect)
 
 Error Versioning::migrate(ImageEffect& effect, const StoredVersion& from)
 {
+	ParamAccess& params = InstanceActions::paramAccess(effect);
 	for (const SchemaRenames& step : steps_) {
 		if (step.fromSchemaVersion < from.schemaVersion || step.fromSchemaVersion >= current_.schemaVersion) {
 			continue;
 		}
 		for (const auto& [oldName, newName] : step.renames) {
-			if (!hasParameter(effect, oldName) || !hasParameter(effect, newName)) {
+			if (!params.has(oldName) || !params.has(newName)) {
 				effect.host().log().warning("Rename " + oldName + " → " + newName + " skipped: a side is not declared on this host");
 				continue;
 			}
-			if (Error e = rename(effect, oldName, newName)) {
+			if (Error e = params.copy(newName, oldName)) {
 				return e.with("migration", oldName + " → " + newName);
 			}
 		}
 	}
 	return hook_ ? hook_(from.schemaVersion, current_.schemaVersion, from.pluginVersion) : Error::none();
-}
-
-bool Versioning::hasParameter(ImageEffect& effect, const std::string& name) const
-{
-	return effect.params().exists(handleOf(effect.params(), name));
-}
-
-Error Versioning::rename(ImageEffect& effect, const std::string& from, const std::string& to)
-{
-	ParamSet& params = effect.params();
-	return params.copy(handleOf(params, to), handleOf(params, from));
 }
 
 OFXGRIP_NAMESPACE_END

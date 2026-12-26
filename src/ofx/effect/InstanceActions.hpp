@@ -7,6 +7,8 @@
 */
 #pragma once
 
+#include "ParamAccess.hpp"
+
 #include <ofxgrip/core/Services.hpp>
 #include <ofxgrip/ofx/Actions.hpp>
 #include <ofxgrip/ofx/PropertySet.hpp>
@@ -28,12 +30,15 @@ public:
 		EffectKind context{EffectKind::Filter};
 		std::deque<ClipDeclaration> clips;
 		std::vector<std::unique_ptr<Component>> components;
+		std::unique_ptr<ParamAccess> params;
 		std::string bundlePath;
 		bool colourManagement{false};
 		bool temporalAccess{false};
 		std::vector<BitDepth> depths;
 	};
 	static void attach(ImageEffect& effect, HostInstance& host, Attachment attachment);
+	/*! The parameters of a live instance, as its features reach them. */
+	static ParamAccess& paramAccess(ImageEffect& effect);
 
 	/*! Runs the components and then the effect, and saves the state. The components that were
 	    created are destroyed when a later step fails. */

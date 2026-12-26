@@ -30,6 +30,12 @@ void InstanceActions::attach(ImageEffect& effect, HostInstance& host, Attachment
 	self.temporalAccess = attachment.temporalAccess;
 	self.depths = std::move(attachment.depths);
 	self.params = std::make_unique<ParamSet>(host, std::deque<ParamDeclaration>{});
+	self.access = std::move(attachment.params);
+}
+
+ParamAccess& InstanceActions::paramAccess(ImageEffect& effect)
+{
+	return *effect.instance().access;
 }
 
 OfxStatus InstanceActions::finish(const char* what, const Error& e)

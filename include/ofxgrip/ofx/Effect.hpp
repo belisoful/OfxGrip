@@ -76,6 +76,7 @@ struct ClipPreferencesEvent : Event {
 };
 
 class ImageEffect;
+struct ManifestFeature;
 
 /*! The effect base. */
 class Effect : public EffectHost {
@@ -107,9 +108,13 @@ public:
 	Versioning* versioning() { return versioning_; }
 	/*! The former name of `versioning`. */
 	VersioningExtension* versioningExtension() { return versioning_; }
+	/*! The visibility rules, or null when the manifest sets `manageVisibility` to false. Introduced
+	    in OfxGrip 0.5.0. */
+	Visibility* visibility() { return visibility_; }
+	/*! The former name of `visibility`. */
+	VisibilityExtension* visibilityExtension() { return visibility_; }
 	/*! The framework extensions, or null when not loaded. */
 	MetaExtension* metaExtension() { return metaExtension_; }
-	VisibilityExtension* visibilityExtension() { return visibilityExtension_; }
 	PresetsExtension* presetsExtension() { return presetsExtension_; }
 	AboutExtension* aboutExtension() { return aboutExtension_; }
 	DebugExtension* debugExtension() { return debugExtension_; }
@@ -217,6 +222,9 @@ public:
 	Error flush();
 
 private:
+	std::vector<ManifestFeature> makeFeatures();
+	/*! Whether the framework runs a part that a manifest property can turn off. */
+	bool manages(const char* property) const;
 	void loadFrameworkExtensions();
 
 	std::unique_ptr<EventBus> bus_;
@@ -227,8 +235,8 @@ private:
 	std::unique_ptr<ParameterModel> parameters_;
 	std::unique_ptr<PresetManager> presets_;
 	MetaExtension* metaExtension_{nullptr};
-	VisibilityExtension* visibilityExtension_{nullptr};
 	Versioning* versioning_{nullptr};
+	Visibility* visibility_{nullptr};
 	PresetsExtension* presetsExtension_{nullptr};
 	AboutExtension* aboutExtension_{nullptr};
 	DebugExtension* debugExtension_{nullptr};

@@ -67,12 +67,6 @@ public:
 	static Bytes encode(const StoredVersion& version);
 	static Error decode(const Bytes& bytes, StoredVersion& out);
 
-protected:
-	/*! Whether the instance has a parameter of this name. */
-	virtual bool hasParameter(ImageEffect& effect, const std::string& name) const;
-	/*! Gives a renamed parameter the value and the keyframes of the old one. */
-	virtual Error rename(ImageEffect& effect, const std::string& from, const std::string& to);
-
 private:
 	Error migrate(ImageEffect& effect, const StoredVersion& from);
 

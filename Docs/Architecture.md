@@ -44,7 +44,7 @@ Date: 2026-10-15. Phase 3.
                 parameter descriptors, their lowering, ParamSet, ClipInstance, RenderFrame,
                 HostInstance, OverlayInteract, PluginRegistry, requestDialog
    components/  Component, a part of an effect with its own parameters and hooks
-   features/    Versioning, a component both kinds of effect use (step 5b)
+   features/    Versioning and Visibility, components both kinds of effect use (step 5b)
    ext/Resolve  the page, source path, source frame, eye, planar images, no spatial awareness
  ──────────────────────────────── HostServices (abstract) ──────────────────────────────────────
  ofxgrip_kernels · ofxgrip_gpu_metal (macOS) · ofxgrip_gpu_opencl · ofxgrip_gpu_vulkan
@@ -260,7 +260,7 @@ FxPlug's parameter types without an OpenFX counterpart lower to standard types:
 | --- | --- | --- |
 | `Versioning` (a native component, `ofx/features/`) | The stored schema and plug-in version (`ofxgrip.version`). Runs the manifest's renames and `Effect::onMigrate` when the document is older; records the new version only on success. A deprecated major registers its own plug-in slot. | CreateInstance −19 |
 | `MetaExtension` | The `MetaManager`: tags, meta, the tag index; seeds from the manifest additively, merges the stored copy (stored wins), applies target presets in the order values, flags, tags, meta, labels, snaps momentary controls back to their reset value, saves on flush. Off with the manifest property `manageMeta` = false. | CreateInstance −18, InstanceChanged −10, Flush −14 |
-| `VisibilityExtension` | Parsed `visibleWhen` and `enabledWhen` rules and their dependents; sets `Secret` and `Enabled`. Off with `manageVisibility` = false. | CreateInstance −17, InstanceChanged 0, SyncPrivateData 0 |
+| `Visibility` (a native component, `ofx/features/`) | Parsed `visibleWhen` and `enabledWhen` rules and their dependents; sets `Secret` and `Enabled`. Off with `manageVisibility` = false. | CreateInstance −17, InstanceChanged 0, SyncPrivateData 0 |
 | `PresetsExtension` | The presets controls: lists the presets for the control's first tag, applies the picked one, records the selection by name (`ofxgrip.selectedPreset` in the meta store), handles Reveal and Save. Loaded when the manifest declares a `Presets` control. | CreateInstance −16, InstanceChanged −12 |
 | `AnalysisExtension` | The `FrameData` store (`ofxgrip.analysis`), its spill directory under the cache folder, and its save on flush. Loaded for an `Analyzer` control or the `analysis` property. | CreateInstance −18, Flush −14 |
 | `AboutExtension`, `DebugExtension` | The momentary About and Debug menus (parameters 9993 and 9994, appended by `frameworkParameters`). The debug menu needs `debugMenu` and `EffectFactory::allowsDebugFeatures()`. | InstanceChanged −12 |

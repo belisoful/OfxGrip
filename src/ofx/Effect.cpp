@@ -22,7 +22,6 @@ Effect::~Effect()
 {
 	extensions_->unloadAll();
 	metaExtension_ = nullptr;
-	visibilityExtension_ = nullptr;
 	presetsExtension_ = nullptr;
 	aboutExtension_ = nullptr;
 	debugExtension_ = nullptr;
@@ -153,29 +152,41 @@ void Effect::attach(std::unique_ptr<OfxHostServices> services, const CreateInsta
 	services_ = std::move(services);
 	services_->setResolvePage(args.resolvePage);
 	parameters_ = std::make_unique<ParameterModel>(services_->parameters());
-	std::vector<std::unique_ptr<Component>> features;
-	auto versioning = std::make_unique<ManifestVersioning>(*this);
-	versioning_ = versioning.get();
-	features.push_back(std::move(versioning));
-	native_ = attachNativeEffect(*this, std::move(features));
+	native_ = attachNativeEffect(*this, makeFeatures());
 	loadFrameworkExtensions();
+}
+
+std::vector<ManifestFeature> Effect::makeFeatures()
+{
+	std::vector<ManifestFeature> features;
+	const auto add = [&features](auto feature, std::map<EventId, int> places) {
+		auto* made = feature.get();
+		features.push_back({std::move(feature), std::move(places)});
+		return made;
+	};
+	versioning_ = add(manifestVersioning(*this), {{EventId::CreateInstance, Versioning::kPriority}});
+	if (manages("manageVisibility")) {
+		// A target preset at -10 may change what a rule reads.
+		visibility_ = add(manifestVisibility(*this), {{EventId::CreateInstance, Visibility::kPriority}, {EventId::InstanceChanged, 0}, {EventId::SyncPrivateData, 0}});
+	}
+	return features;
+}
+
+bool Effect::manages(const char* property) const
+{
+	const std::map<std::string, Value>& properties = services_->manifest().properties;
+	const auto found = properties.find(property);
+	return found == properties.end() || found->second.toBool(true);
 }
 
 void Effect::loadFrameworkExtensions()
 {
 	const EffectManifest& m = services_->manifest();
-	auto enabled = [&m](const char* property) {
-		auto it = m.properties.find(property);
-		return it == m.properties.end() || it->second.toBool(true);
-	};
-	if (enabled("manageMeta")) {
+	if (manages("manageMeta")) {
 		metaExtension_ = static_cast<MetaExtension*>(extensions_->load(std::make_unique<MetaExtension>()));
 		if (metaExtension_ != nullptr) {
 			parameters_->setMetaManager(&metaExtension_->manager());
 		}
-	}
-	if (enabled("manageVisibility")) {
-		visibilityExtension_ = static_cast<VisibilityExtension*>(extensions_->load(std::make_unique<VisibilityExtension>()));
 	}
 	MetaManager* metaManager = metaExtension_ == nullptr ? nullptr : &metaExtension_->manager();
 	presets_ = std::make_unique<PresetManager>(*this, metaManager);

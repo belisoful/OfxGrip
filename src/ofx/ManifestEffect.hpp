@@ -10,34 +10,41 @@
 #include <ofxgrip/ofx/components/Component.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 #include <ofxgrip/ofx/features/Versioning.hpp>
+#include <ofxgrip/ofx/features/Visibility.hpp>
 
+#include <map>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
 
 class Effect;
 
-/*! Posts each action of an instance on the effect's event bus. An observer's veto of an answer is
-    thrown, and one of a change or a flush is returned.
-    @discussion The observers of `CreateInstance` that come before the native features get it from an
-    `EventBusOpening`, and this component posts it to the others. */
+/*! A feature of a manifest-based effect, and its place among the observers of each event it acts
+    on. A hook without a place here never runs. */
+struct ManifestFeature {
+	std::unique_ptr<Component> component;
+	std::map<EventId, int> places;  /*!< The priority per event. It runs before the observers there. */
+};
+
+/*! Posts each action of an instance on the effect's event bus, and runs the features between the
+    observers. An observer's veto of an answer is thrown, and one of a change or a flush is returned.
+    A veto keeps the event from the observers after it, and stops no feature. */
 class EventBusComponent final : public Component {
 public:
-	explicit EventBusComponent(Effect& effect) : effect_(effect) {}
+	EventBusComponent(Effect& effect, std::vector<ManifestFeature> features);
 
 	int priority() const noexcept override { return kPriorityDefault; }
-	/*! Loads the author's extensions and posts `CreateInstance` to the observers before the native
-	    features. A veto keeps the event from the observers after them, and stops no feature. */
-	void openCreation();
-	Error created(ImageEffect&) override;
+	/*! Loads the author's extensions first. The instance stays when a feature fails. */
+	Error created(ImageEffect& effect) override;
 	void destroyed(ImageEffect&) noexcept override;
 	Error changesBegan(ImageEffect&) override;
-	Error changed(ImageEffect&, const InstanceChangedArgs& change) override;
+	Error changed(ImageEffect& effect, const InstanceChangedArgs& change) override;
 	Error changesEnded(ImageEffect&) override;
 	Error flush(ImageEffect&) override;
-	Error syncPrivateData(ImageEffect&) override;
+	Error syncPrivateData(ImageEffect& effect) override;
 	void purgeCaches(ImageEffect&) override;
 	void buildSnapshot(ImageEffect&, RenderSnapshotBuilder& builder) override;
 	void regionOfDefinition(ImageEffect&, const RegionArgs& args, const RenderSnapshot& snapshot, std::optional<RectD>& answer) override;
@@ -51,33 +58,18 @@ public:
 
 private:
 	Error post(EventId id);
+	/*! Posts an event and runs the features that have a place in it. Returns the first error of a
+	    feature. */
+	template <typename Run>
+	Error deliver(Event& event, const Run& run);
+
 	Effect& effect_;
-	PlainEvent creation_{EventId::CreateInstance};
+	std::vector<ManifestFeature> features_;
+	std::map<EventId, std::vector<std::pair<int, Component*>>> placed_;
 };
 
-/*! Runs `EventBusComponent::openCreation` before every other component. */
-class EventBusOpening final : public Component {
-public:
-	explicit EventBusOpening(EventBusComponent& bus) : bus_(bus) {}
-	int priority() const noexcept override { return kPriorityFirst - 1; }
-	Error created(ImageEffect&) override;
-
-private:
-	EventBusComponent& bus_;
-};
-
-/*! The versioning feature over a manifest's parameters. */
-class ManifestVersioning final : public Versioning {
-public:
-	explicit ManifestVersioning(Effect& effect);
-
-protected:
-	bool hasParameter(ImageEffect&, const std::string& name) const override;
-	Error rename(ImageEffect&, const std::string& from, const std::string& to) override;
-
-private:
-	Effect& effect_;
-};
+std::unique_ptr<Versioning> manifestVersioning(Effect& effect);
+std::unique_ptr<Visibility> manifestVisibility(Effect& effect);
 
 /*! Answers the native hooks with the hooks of an `Effect`. */
 class ManifestEffect final : public ImageEffect {
@@ -107,6 +99,6 @@ private:
 
 /*! Makes the native side of an effect whose host services exist, with the event bus and `features`
     as its components. */
-std::unique_ptr<ImageEffect> attachNativeEffect(Effect& effect, std::vector<std::unique_ptr<Component>> features);
+std::unique_ptr<ImageEffect> attachNativeEffect(Effect& effect, std::vector<ManifestFeature> features);
 
 OFXGRIP_NAMESPACE_END

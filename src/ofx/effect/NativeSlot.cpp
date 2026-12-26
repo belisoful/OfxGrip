@@ -494,6 +494,7 @@ private:
 		self.host.bindClips(self.clipNames);
 		self.host.bindState();
 		self.params = std::make_unique<ParamSet>(self.host, context.params().declarations());
+		self.access = std::make_unique<NativeParamAccess>(*self.params);
 		if (descriptor.sequentialRender != SequentialRender::No) {
 			// Q-RESOLVE-013: some hosts have the property on the instance only.
 			props.trySetInt(kOfxImageEffectInstancePropSequentialRender, static_cast<int>(descriptor.sequentialRender));

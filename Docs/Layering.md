@@ -1,7 +1,7 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-steps 1 to 4 and step 5a are done, and step 5b has moved versioning. The native test plug-in loads and
+steps 1 to 4 and step 5a are done, and step 5b has moved versioning and visibility. The native test plug-in loads and
 renders in Resolve 21.2.0 on Windows, on the Edit, Color, and Fusion pages (2026-12-24). The Resolve
 project of step 1 is recorded (`Docs/Testing.md`). The tools and the stores are separate libraries. Their files keep their old paths
 until step 5c. `Docs/Architecture.md` describes the code as it is today.
@@ -439,20 +439,23 @@ Step 5a gave both dispatchers one implementation of the instance actions, `Insta
 Step 5b moves one feature per change. A feature that moved is a component in `ofx/features`, and
 these points hold for each:
 
-- The FxGrip side of the feature is a subclass or a constructor argument in `ManifestEffect.cpp`. It
-  reads the manifest and goes through `ParameterService`, so the `Api…` events still fire.
+- The FxGrip side of the feature is a function in `ManifestEffect.cpp` that makes it from the manifest.
+- The feature reads and writes parameters by name through `ParamAccess`, a private interface. A native
+  effect answers it from its `ParamSet`, and a manifest-based one from `ParameterService`, so the
+  `Api…` events still fire. Step 5c removes the second answer.
 - The old header under `core/` forwards to the new one, with the old class name as an alias. The
   class is no longer an `Extension`, so `ExtensionSystem` does not list it and code that loaded one
   itself does not compile.
-- Every feature keeps its place among the observers of the bus. An event with a moved feature in the
-  middle is posted in priority ranges (`PriorityRange`). `EventBusOpening` posts `CreateInstance` to
-  the observers before the features, and `EventBusComponent` to the others.
+- Every feature keeps its place among the observers of the bus. `Effect::makeFeatures` gives each one a
+  priority per event, and `EventBusComponent` runs it between the observers, which get the event in
+  priority ranges (`PriorityRange`). At its own priority the feature runs first.
 - An observer's veto stops the observers after it. It no longer stops a feature that moved.
 - The baseline records lose the line that lists the feature as an extension. No other line changes.
 
 | Feature | Moved | Notes |
 | --- | --- | --- |
 | Versioning | Yes | `Versioning`. On a native effect a rename copies the keyframes too. On a manifest-based effect it copies the current value, as before |
+| Visibility | Yes | `Visibility`, with rules by parameter name. A native effect names a choice's option by its label |
 | The others in section 3.4 | No | |
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's

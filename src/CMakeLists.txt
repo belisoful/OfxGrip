@@ -161,7 +161,6 @@ add_library(ofxgrip_core STATIC
   core/Rules.cpp
   core/Parameters.cpp
   core/MetaExtension.cpp
-  core/VisibilityExtension.cpp
   core/WindowExtension.cpp
   core/KernelManifest.cpp
   core/ParameterExtension.cpp
@@ -315,6 +314,7 @@ add_library(ofxgrip STATIC
   ofx/effect/Lowering.cpp
   ofx/effect/NativeSlot.cpp
   ofx/effect/OverlayInteract.cpp
+  ofx/effect/ParamAccess.cpp
   ofx/effect/ParamDeclaration.cpp
   ofx/effect/ParamSet.cpp
   ofx/effect/ParamSetDescriptor.cpp
@@ -324,6 +324,7 @@ add_library(ofxgrip STATIC
   ofx/effect/Replies.cpp
   ofx/ext/Resolve.cpp
   ofx/features/Versioning.cpp
+  ofx/features/Visibility.cpp
   ofx/Suites.cpp
   ofx/PropertySet.cpp
   ofx/Actions.cpp

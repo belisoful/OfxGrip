@@ -6,6 +6,8 @@
 */
 #pragma once
 
+#include "ParamAccess.hpp"
+
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -19,6 +21,8 @@ struct ImageEffect::Instance {
 	std::vector<std::string> clipNames;
 	/*! Null until the host's parameter set is bound. */
 	std::unique_ptr<ParamSet> params;
+	/*! What the features read and write. Set with `params`. */
+	std::unique_ptr<ParamAccess> access;
 	std::vector<std::unique_ptr<Component>> components;
 	std::string bundlePath;
 	bool colourManagement{false};

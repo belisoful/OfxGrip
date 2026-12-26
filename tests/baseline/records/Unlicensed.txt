@@ -191,7 +191,6 @@
   ofxgrip_state 9998
 # extensions
   Meta CreateInstance:-18 InstanceChanged:-10 Flush:-14
-  Visibility CreateInstance:-17 InstanceChanged:0 SyncPrivateData:0
   Debug InstanceChanged:-12
   Licensing CreateInstance:-16 InstanceChanged:-13 BuildSnapshot:10 Render:20 DestroyInstance:10
 # connect
