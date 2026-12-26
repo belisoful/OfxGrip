@@ -323,13 +323,17 @@ The bundles of `OfxGrip-Examples` show every native archetype in a live host.
 Status: run on 2026-12-26 with Resolve 21.1.1 free on macOS, with debug bundles of `80fc85a`, on Fusion
 clips. Exposure, Ramp, Speed, Move, Vignette, Soft Focus, Clouds, Light Leak, VectorScale, and Wipe match
 the computed values. Snow draws, and was compared by eye. After a save and a restart, every still but Light
-Leak's is identical. The run found two errors. Both are fixed since, with tests in the mini host, and the
-fixes have not run in Resolve:
+Leak's is identical. The run found two errors. Both are fixed in `853b378`, with tests in the mini host:
 
 - Soft Focus kept drawing an earlier output after its source changed. The memory cache of
   `InferencePass` found a frame by its number and the signature alone. Fusion does not tell an effect that
   the tools before it changed.
 - Light Leak drew its source after a restart. `InferenceClip` did not save the clip it made.
+
+Both fixes ran in Resolve on the same day and host, with a debug bundle of `853b378`. Soft Focus follows a
+new source color and the return to the first one. Light Leak draws its clip after a save and a restart. The
+stills match the computed values. One still after the restart showed the clip before it, and twelve repeated
+exports did not.
 
 Speed gets the `SourceTime` of the retimer context in Fusion, so its own Speed parameter is absent there.
 VectorScale leaves the color alone, because Resolve has no planes. The Edit and Color pages, a transition
