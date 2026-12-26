@@ -83,8 +83,10 @@ fn main() {
         if has_opengl {
             println!("cargo:rustc-link-lib=dylib=opengl32");
         }
-        println!("cargo:rustc-link-lib=dylib=user32");
-        println!("cargo:rustc-link-lib=dylib=gdi32");
+        // The system libraries of ofxgrip_tools (src/CMakeLists.txt).
+        for library in ["gdi32", "user32", "ole32", "oleaut32", "windowscodecs", "d2d1", "dwrite", "dwmapi", "comctl32"] {
+            println!("cargo:rustc-link-lib=dylib={library}");
+        }
     } else {
         println!("cargo:rustc-link-lib=dylib=stdc++");
         println!("cargo:rustc-link-lib=dylib=pthread");
