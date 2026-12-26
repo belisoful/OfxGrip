@@ -335,8 +335,9 @@ TEST(Unpremultiply, TheEffectReadsColorWithoutTheAlphaProduct)
 	std::vector<Pixel> seen;
 	const BlockRig rig(unpremultiply(seen));
 	const Pixel divided{1, 0.5f, 2, 0.5f};
-	rig.onEveryApi([](const RenderResult& r) { expectPixel(r, 1, 1, kSourcePixel, 1e-5f); });
+	expectPixel(rig.render(), 1, 1, kSourcePixel, 1e-5f);
 	EXPECT_EQ(seen, (std::vector<Pixel>{divided, divided, kSourcePixel}));
+	rig.onEveryApi([](const RenderResult& r) { expectPixel(r, 1, 1, kSourcePixel, 1e-5f); });
 	EXPECT_EQ(rig.instance->paramNames(), (std::vector<std::string>{"unpremultiply", kInstanceStateParameterKey}));
 
 	seen.clear();

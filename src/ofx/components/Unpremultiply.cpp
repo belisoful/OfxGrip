@@ -41,7 +41,7 @@ Error Unpremultiply::rendering(ImageEffect&, RenderFrame& frame)
 		return Error::none();
 	}
 	for (const std::string& clip : options_.clips) {
-		const Error e = frame.filterInput(clip, [&frame](InputImage& image, std::shared_ptr<void>& owner) {
+		const Error filtered = frame.filterInput(clip, [&frame](InputImage& image, std::shared_ptr<void>& owner) {
 			if (descOf(image).premultiplication != Premultiplication::Premultiplied || descOf(image).components != Components::RGBA) {
 				return Error::none();
 			}
@@ -57,8 +57,8 @@ Error Unpremultiply::rendering(ImageEffect&, RenderFrame& frame)
 			owner = stage.destination.owner;
 			return runRenderStage(frame, std::move(stage));
 		});
-		if (e) {
-			return e;
+		if (filtered) {
+			return filtered;
 		}
 	}
 	return Error::none();
