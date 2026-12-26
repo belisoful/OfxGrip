@@ -153,6 +153,11 @@ void Effect::attach(std::unique_ptr<OfxHostServices> services, const CreateInsta
 	services_->setResolvePage(args.resolvePage);
 	parameters_ = std::make_unique<ParameterModel>(services_->parameters());
 	native_ = attachNativeEffect(*this, makeFeatures());
+	services_->setFlush([this] {
+		if (const Error e = flush()) {
+			services_->log().warning("The instance state was not saved: " + e.describe());
+		}
+	});
 	loadFrameworkExtensions();
 }
 

@@ -25,6 +25,7 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -148,6 +149,9 @@ public:
 	    manifest. Set before `attach`. Introduced in OfxGrip 0.4.0. */
 	void setLicensingProvider(std::shared_ptr<LicensingProvider> provider) { licensingProvider_ = std::move(provider); }
 	const std::shared_ptr<LicensingProvider>& licensingProvider() const noexcept { return licensingProvider_; }
+	/*! What saves the instance when an `EditScope` closes. Without it the scope posts `Flush` and
+	    commits the state. Set at `attach`. Introduced in OfxGrip 0.5.0. */
+	void setFlush(std::function<void()> flush) { flush_ = std::move(flush); }
 	/*! `HostInstance::canonicalScale`. Introduced in OfxGrip 0.5.0. */
 	double canonicalScale() { return host_.canonicalScale(); }
 	/*! Forgets the reference of `canonicalScale`, in memory and in the state. Returns false on a
@@ -179,6 +183,7 @@ private:
 	std::vector<ClipSpec> inputClips_;
 	bool debugAllowed_{true};
 	std::shared_ptr<LicensingProvider> licensingProvider_;
+	std::function<void()> flush_;
 	std::unique_ptr<Impl> impl_;
 };
 

@@ -550,6 +550,10 @@ OfxHostServices::OfxHostServices(const Suites& suites,
 		return host_.endEdit();
 	};
 	hooks.flush = [this]() {
+		if (flush_) {
+			flush_();
+			return;
+		}
 		PlainEvent event(EventId::Flush);
 		bus_.post(event);
 		host_.state().commit();

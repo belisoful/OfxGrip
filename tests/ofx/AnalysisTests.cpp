@@ -169,3 +169,18 @@ TEST_F(AnalysisFeature, AManifestEffectSavesWhatAnEarlierObserverOfTheFlushWrote
 	EXPECT_EQ(stored.frames(), std::vector<long>{4});
 	effect = nullptr;
 }
+
+TEST_F(AnalysisFeature, AManifestEffectSavesWhenAnEditCloses)
+{
+	EffectManifest m;
+	m.properties["analysis"] = Value(true);
+	m.parameters.push_back(ParameterSpec::floatParam(1, "gain", "Gain", 1, 0, 2));
+	ManifestRig rig(m);
+	rig.effect().analysis()->set(4, Bytes{4});
+	{
+		const EditScope edit = rig.effect().edit("Analyze");
+	}
+	FrameData stored;
+	ASSERT_TRUE(FrameData::decode(rig.saved().at(std::string(Analysis::kPersistenceKey)), {}, stored).ok());
+	EXPECT_EQ(stored.frames(), std::vector<long>{4});
+}
