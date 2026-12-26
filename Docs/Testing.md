@@ -289,6 +289,35 @@ Status: run on 2026-12-25 with Resolve 21.1.1 free on macOS. Playback on the tim
 images open and a resize by hand were not part of the run. Not run on Windows, where the web and video
 view does not exist.
 
+### The examples
+
+The bundles of `OfxGrip-Examples` show every native archetype in a live host.
+
+1. Build the examples and install each bundle with `scripts/install-bundle.sh`.
+2. Make a project at 1920 x 1080 with one Fusion clip per effect, and feed each effect a Background tool.
+   Set the tool's depth to 32-bit float. Its default is 8-bit, which rounds the source by more than the
+   comparison allows.
+3. Export a still of each clip and compare it with the values the effect computes. The step of a still
+   is 1/1024.
+4. Save, quit, open the project again, and compare once more. The first export after opening can show the
+   clip before, so export twice.
+5. Keep the radius of Soft Focus at 5 or less in a debug build. Resolve gives a frame ten seconds, and
+   the frames that wait behind a slow one fail too.
+
+Status: run on 2026-12-26 with Resolve 21.1.1 free on macOS, with debug bundles of `80fc85a`, on Fusion
+clips. Exposure, Ramp, Speed, Move, Vignette, Soft Focus, Clouds, Light Leak, VectorScale, and Wipe match
+the computed values. Snow draws, and was compared by eye. After a save and a restart, every still but Light
+Leak's is identical. The run found two errors:
+
+- Soft Focus keeps drawing an earlier output after its source changes. The memory cache of
+  `InferencePass` finds a frame by its number and the signature, and the signature does not cover the source
+  pixels. Fusion does not tell an effect that the tools before it changed.
+- Light Leak draws its source after a restart. `InferenceClip` does not save the clip it made.
+
+Speed gets the `SourceTime` of the retimer context in Fusion, so its own Speed parameter is absent there.
+VectorScale leaves the color alone, because Resolve has no planes. The Edit and Color pages, a transition
+between two clips, and Windows were not part of the run.
+
 ### The Resolve baseline
 
 This is the manual half of the baseline. It checks that a project saved in Resolve by the current
