@@ -128,7 +128,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   candidates) and which are stores. The rest is the effect model.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
   `Effect`, `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`,
-  `InferenceVideoEffect`, `Interact`, `GlFunctions`, `RenderWatermark`,
+  `InferenceVideoEffect`, `Interact`, `GlFunctions`, `RenderWatermark`, `RenderLiveImage`,
   `Analysis`, `Plugin`, `OfxHostServices`, `ResolveExtensions`, `PointerButtons`. The native layer
   (`Docs/Layering.md`) is in five folders under it: `api/` (suite wrappers, property keys, names,
   the host probe), `effect/` (`ImageEffect`, `Registration`, the descriptors, `ParamSet`, and the
@@ -145,8 +145,8 @@ paraphrase their code. The official OpenFX headers are a separate case.
   run time), the kernel engine (`KernelEngine`, `CpuKernelBackend`, `KernelCpu`), the
   colourspace conversion around a kernel (`KernelColor`), the Space scene renderer
   (`KernelScene`), the
-  watermarks (`MetalWatermark`, `OpenCLWatermark`, `CudaWatermark`), and the live image copy
-  (`MetalLiveImage`). Opaque handles only; no
+  watermarks (`MetalWatermark`, `OpenCLWatermark`, `CudaWatermark`), and the live image copies
+  (`MetalLiveImage`, `OpenCLLiveImage`, `CudaLiveImage`). Opaque handles only; no
   Metal, OpenCL, Vulkan, or CUDA header is included from a public header.
 - `include/ofxgrip/inference/` — `InferKitBackend`, the inference backend over InferKit's C
   interface.

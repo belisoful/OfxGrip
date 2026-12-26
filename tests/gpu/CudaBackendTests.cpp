@@ -6,6 +6,7 @@
 // an NVIDIA GPU, and none proves the pixels a real kernel writes.
 #include <ofxgrip/gpu/CudaDriver.hpp>
 #include <ofxgrip/gpu/CudaKernelBackend.hpp>
+#include <ofxgrip/gpu/CudaLiveImage.hpp>
 #include <ofxgrip/gpu/CudaWatermark.hpp>
 #include <ofxgrip/gpu/KernelCpu.hpp>
 #include <ofxgrip/core/KernelMetadata.hpp>
@@ -927,4 +928,42 @@ TEST_F(CudaBackend, WatermarkCompositesBetweenTwoCopies)
 	fake_.calls.clear();
 	fake_.failAfter = 1;
 	EXPECT_EQ(cudaWatermark(frame, window, {70, 70}, {}, mark, &driver_).code(), ErrorCode::Render);
+}
+
+TEST_F(CudaBackend, ALiveImageIsTheOneTheCpuPublishes)
+{
+	const auto shared = std::make_shared<LiveImageFeed>(2, 32);
+	LiveImageFeed& feed = *shared;
+	const auto strip = std::make_shared<LiveImageView>(shared);
+	const RectI bounds{-3, 4, 97, 64};
+	DeviceFrame device(bounds, BitDepth::Half, Components::RGBA, 24);
+	device.fill();
+	const GpuImage frame = device.image(reinterpret_cast<void*>(std::uintptr_t{0x7000})).gpu;
+	// Nothing touches the driver while no view shows the feed.
+	EXPECT_TRUE(cudaLiveImage(feed, 0, frame, &driver_).ok());
+	EXPECT_EQ(fake_.synchronizations, 0);
+	strip->movedToWindow(true);
+	const Error e = cudaLiveImage(feed, 0, frame, &driver_);
+	ASSERT_TRUE(e.ok()) << e.describe();
+	EXPECT_EQ(fake_.synchronizations, 1);
+	ASSERT_TRUE(feed.publish(1, device.view()));
+	ASSERT_NE(feed.frame(0), nullptr);
+	EXPECT_EQ(feed.frame(0)->pixels.bytes(), feed.frame(1)->pixels.bytes());
+	EXPECT_EQ(feed.frame(0)->source, device.desc);
+
+	EXPECT_EQ(cudaLiveImage(feed, 2, frame, &driver_).code(), ErrorCode::BadIndex);
+	GpuImage bad = frame;
+	bad.api = GpuApi::Metal;
+	EXPECT_EQ(cudaLiveImage(feed, 0, bad, &driver_).code(), ErrorCode::Format);
+	bad = frame;
+	bad.rowBytes = 8;
+	EXPECT_EQ(cudaLiveImage(feed, 0, bad, &driver_).code(), ErrorCode::Format);
+	CudaDriver partial;
+	EXPECT_EQ(cudaLiveImage(feed, 0, frame, &partial).code(), ErrorCode::MissingHostFeature);
+	for (const char* call : {"streamSynchronize", "memcpy2D"}) {
+		fake_.calls.clear();
+		fake_.failOn = call;
+		fake_.failAfter = 0;
+		EXPECT_EQ(cudaLiveImage(feed, 0, frame, &driver_).code(), ErrorCode::Render) << call;
+	}
 }

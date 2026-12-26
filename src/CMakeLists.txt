@@ -244,7 +244,7 @@ else()
   endif()
 endif()
 if(OFXGRIP_OPENCL_FOUND)
-  add_library(ofxgrip_gpu_opencl STATIC gpu/OpenCLBackend.cpp gpu/OpenCLWatermark.cpp)
+  add_library(ofxgrip_gpu_opencl STATIC gpu/OpenCLBackend.cpp gpu/OpenCLWatermark.cpp gpu/OpenCLLiveImage.cpp)
   add_library(OfxGrip::gpu_opencl ALIAS ofxgrip_gpu_opencl)
   target_link_libraries(ofxgrip_gpu_opencl PUBLIC OfxGrip::tools PRIVATE ${CMAKE_DL_LIBS})
   if(OFXGRIP_OPENCL_INCLUDE_DIR)
@@ -280,7 +280,7 @@ endif()
 # driver library at run time. The library builds on every platform so the backend's tests run
 # against a fake driver; a plug-in links it only where a CUDA host exists.
 
-add_library(ofxgrip_gpu_cuda STATIC gpu/CudaDriver.cpp gpu/CudaKernelBackend.cpp gpu/CudaWatermark.cpp)
+add_library(ofxgrip_gpu_cuda STATIC gpu/CudaDriver.cpp gpu/CudaKernelBackend.cpp gpu/CudaWatermark.cpp gpu/CudaLiveImage.cpp)
 add_library(OfxGrip::gpu_cuda ALIAS ofxgrip_gpu_cuda)
 target_link_libraries(ofxgrip_gpu_cuda PUBLIC OfxGrip::tools OfxGrip::kernels PRIVATE ${CMAKE_DL_LIBS})
 target_compile_definitions(ofxgrip_gpu_cuda PUBLIC OFXGRIP_HAS_CUDA=1)
@@ -345,6 +345,7 @@ add_library(ofxgrip STATIC
   ofx/Interact.cpp
   ofx/PointerButtons.cpp
   ofx/RenderWatermark.cpp
+  ofx/RenderLiveImage.cpp
   ofx/InferenceEffect.cpp
   ofx/InferenceGenerator.cpp
   ofx/InferenceVideoEffect.cpp

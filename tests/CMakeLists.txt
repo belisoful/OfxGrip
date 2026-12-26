@@ -137,7 +137,8 @@ add_executable(ofxgrip_ofx_tests
   ofx/InferenceTemplateTests.cpp
   ofx/ObjectTrackerEffectTests.cpp
   ofx/SpaceEffectTests.cpp
-  ofx/KernelCurvesTests.cpp)
+  ofx/KernelCurvesTests.cpp
+  ofx/RenderLiveImageTests.cpp)
 target_link_libraries(ofxgrip_ofx_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost ofxgrip_test_main)
 ofxgrip_add_kernels(TARGET ofxgrip_ofx_tests KERNELS fixtures/kernels/GripInspect.slang)
 # These tests share the support, cache, and log folders (user presets, the trial record, a
@@ -244,7 +245,7 @@ ofxgrip_add_kernels(TARGET ofxgrip_kernel_tests KERNELS fixtures/kernels/GripBlu
 gtest_discover_tests(ofxgrip_kernel_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 
 if(TARGET ofxgrip_gpu_opencl)
-  add_executable(ofxgrip_opencl_tests gpu/OpenCLBackendTests.cpp)
+  add_executable(ofxgrip_opencl_tests gpu/OpenCLBackendTests.cpp gpu/OpenCLLiveImageTests.cpp)
   target_link_libraries(ofxgrip_opencl_tests PRIVATE OfxGrip::gpu_opencl ofxgrip_test_main)
   gtest_discover_tests(ofxgrip_opencl_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
   # A machine without OpenCL: the program names a library that does not exist before anything
