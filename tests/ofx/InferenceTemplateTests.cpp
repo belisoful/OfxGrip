@@ -208,6 +208,10 @@ TEST(InferenceTemplates, AClipOutputNamesAPathOrAFileURL)
 	EXPECT_EQ(clipPathFromOutput(Value(std::string("/tmp/clip.mov"))), std::filesystem::path("/tmp/clip.mov"));
 	EXPECT_EQ(clipPathFromOutput(Value(std::string("file:///tmp/my%20clip.mov"))), std::filesystem::path("/tmp/my clip.mov"));
 	EXPECT_EQ(clipPathFromOutput(Value(std::string("file:///C:/clips/a.mp4"))), std::filesystem::path("C:/clips/a.mp4"));
+	// The text is UTF-8 on every platform.
+	const std::filesystem::path accented(u8"/tmp/caf\u00e9 \u52d5\u753b.mov");
+	EXPECT_EQ(clipPathFromOutput(Value(std::string("/tmp/caf\xC3\xA9 \xE5\x8B\x95\xE7\x94\xBB.mov"))), accented);
+	EXPECT_EQ(clipPathFromOutput(Value(std::string("file:///tmp/caf%C3%A9%20%E5%8B%95%E7%94%BB.mov"))), accented);
 	EXPECT_TRUE(clipPathFromOutput(Value(std::string("https://example.com/a.mp4"))).empty());
 	EXPECT_TRUE(clipPathFromOutput(Value(3.0)).empty());
 }

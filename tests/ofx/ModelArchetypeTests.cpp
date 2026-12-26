@@ -732,6 +732,20 @@ TEST(InferenceSequenceEffect, ASyncSavesAFileThatNoRenderShowed)
 	EXPECT_EQ(rig.effect().clip().path(), std::filesystem::path("/tmp/unseen.mov"));
 }
 
+TEST(InferenceSequenceEffect, APathOutsideAsciiSurvivesASaveAndAnOpen)
+{
+	model = std::make_shared<Model>();
+	model->file = "/tmp/caf\xC3\xA9 \xE5\x8B\x95\xE7\x94\xBB.mov";
+	EffectRig<Movie> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	instance.instanceChanged("start");
+	ASSERT_TRUE(waitFor([&] { return rig.effect().clip().state() == InferenceClipState::Ready; }));
+	const std::filesystem::path expected(u8"/tmp/caf\u00e9 \u52d5\u753b.mov");
+	EXPECT_EQ(rig.effect().clip().path(), expected);
+	rig.reopen(kOfxImageEffectContextFilter);
+	EXPECT_EQ(rig.effect().clip().path(), expected);
+}
+
 TEST(InferenceClip, TheLastClipIsSavedWhileRunsAndSavesOverlap)
 {
 	/*! A state that takes its time. */

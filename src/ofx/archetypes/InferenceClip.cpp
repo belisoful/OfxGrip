@@ -43,6 +43,12 @@ std::string percentDecoded(std::string_view text)
 	return out;
 }
 
+/*! A path of UTF-8 text. A path of a `std::string` reads the ANSI code page on Windows. */
+std::filesystem::path pathFromUtf8(std::string_view text)
+{
+	return std::filesystem::path(std::u8string(text.begin(), text.end()));
+}
+
 }  // namespace
 
 std::filesystem::path clipPathFromOutput(const Value& output)
@@ -58,12 +64,12 @@ std::filesystem::path clipPathFromOutput(const Value& output)
 		if (path.size() >= 3 && path[0] == '/' && std::isalpha(static_cast<unsigned char>(path[1])) && path[2] == ':') {
 			path.erase(0, 1);
 		}
-		return std::filesystem::path(path);
+		return pathFromUtf8(path);
 	}
 	if (text.find("://") != std::string::npos) {
 		return {};
 	}
-	return std::filesystem::path(text);
+	return pathFromUtf8(text);
 }
 
 InferenceClip::~InferenceClip()
