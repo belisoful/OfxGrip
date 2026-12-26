@@ -117,14 +117,14 @@ paraphrase their code. The official OpenFX headers are a separate case.
   Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`, `SimulationStore`,
   `Fmm`, `InteractionField`, `Scene`, `SceneEngine`, `ParticleEmitter`),
   `Regression`, the kernel contract (`KernelLayout`, `KernelMetadata`, `KernelTile`,
-  `KernelValues`, `KernelCatalog`, `KernelManifest`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`Licensing`,
-  `LicensingSeam`, `LicensingProviders`, `StoreProviders`, `FxFactoryLicensing`, `StoreKitLicensing`, `StoreKitTransaction`, `Watermark`, `Digest`), the inference seam (`Inference`,
+  `KernelValues`, `KernelCatalog`, `KernelManifest`), the overlay model (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing
+  (`LicensingSeam`, `LicensingProviders`, `StoreProviders`, `FxFactoryLicensing`, `StoreKitLicensing`, `StoreKitTransaction`, `Watermark`, `Digest`), the inference seam (`Inference`,
   `InferenceDiskCache`), the value and math modules ported from FxGrip (`ColorGamut`,
   `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`, `CustomInterpolation`), the compressed image
   (`ImageCompression`, `CompressedImage`), the instance channel (`InstanceChannel`,
   `ChannelRelay`, `ChannelNudge`), and the framework
   extensions (`MetaExtension`, `WindowExtension`).
-  `VersioningExtension`, `VisibilityExtension`, `AnalysisExtension`, `PhysicsBakeExtension`, `SceneExtension`, `About`, `Debug`, `InstanceTracker`, and `I18n` forward to the native features. `cmake/OfxGripLayers.cmake` lists which of these are tools (the GripTruck
+  `VersioningExtension`, `VisibilityExtension`, `AnalysisExtension`, `PhysicsBakeExtension`, `SceneExtension`, `About`, `Debug`, `InstanceTracker`, `Licensing`, and `I18n` forward to the native features. `cmake/OfxGripLayers.cmake` lists which of these are tools (the GripTruck
   candidates) and which are stores. The rest is the effect model.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
   `Effect`, `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`,
@@ -133,7 +133,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   (`Docs/Layering.md`) is in five folders under it: `api/` (suite wrappers, property keys, names,
   the host probe), `effect/` (`ImageEffect`, `Registration`, the descriptors, `ParamSet`, and the
   instance objects both kinds of effect share), `components/` (`Component`), `features/`
-  (`Versioning`, `Visibility`, `About`, `Debug`, `InstanceTracker`, `Localization`, `Analysis`, `PhysicsBake`, `SceneCapture`), and `ext/` (one module per host).
+  (`Versioning`, `Visibility`, `About`, `Debug`, `InstanceTracker`, `Localization`, `Analysis`, `PhysicsBake`, `SceneCapture`, `Licensing`), and `ext/` (one module per host).
 - `include/ofxgrip/c/ofxgrip_c.h`, `src/c/` — the C contract. It is additive: a point release adds
   functions and never changes or removes one.
 - `rust/` — the Cargo workspace: `ofxgrip-sys` (raw bindings; links `OFXGRIP_BUILD_DIR` or builds

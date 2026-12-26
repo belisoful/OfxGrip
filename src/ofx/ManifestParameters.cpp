@@ -4,6 +4,7 @@
 // effect.
 #include <ofxgrip/core/About.hpp>
 #include <ofxgrip/core/Debug.hpp>
+#include <ofxgrip/core/Licensing.hpp>
 #include <ofxgrip/core/SceneExtension.hpp>
 
 #include "features/SceneReading.hpp"
@@ -89,6 +90,19 @@ ParameterId addSceneParameters(EffectManifest& manifest, ParameterId firstId, un
 	}
 	manifest.properties["scene"] = Value(true);
 	return id;
+}
+
+ParameterSpec licenseStatusParameter(ParameterId id, std::string key)
+{
+	ParameterSpec spec = ParameterSpec::boolParam(id, std::move(key), "Product Licensed", false);
+	spec.hostFlags = HostFlag::Hidden | HostFlag::NotAnimatable | HostFlag::NoEvaluateOnChange | HostFlag::NoUndo | HostFlag::DontSave;
+	spec.appFlags = AppFlag::NoState | AppFlag::PresetNoValue | AppFlag::PresetNoTags | AppFlag::PresetNoMeta;
+	return spec;
+}
+
+ParameterSpec licensingMenuParameter(const LicensingSpec& spec, const LicensingProvider* provider, ParameterId id, std::string key)
+{
+	return menuRecord(id, std::move(key), "Licensing", Licensing::rows(spec, provider));
 }
 
 OFXGRIP_NAMESPACE_END

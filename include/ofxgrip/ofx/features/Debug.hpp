@@ -11,9 +11,9 @@
 */
 #pragma once
 
-#include <ofxgrip/core/Licensing.hpp>
 #include <ofxgrip/core/Manifest.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
+#include <ofxgrip/ofx/features/Licensing.hpp>
 
 #include <set>
 #include <string>

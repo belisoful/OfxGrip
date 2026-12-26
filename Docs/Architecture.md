@@ -558,7 +558,7 @@ Catmull-Rom curve through point parameters.
 ## Licensing (phase 3)
 
 The manifest's `licensing` block names a provider from the `LicensingProviders` registry. The
-`LicensingExtension` caches the provider's status so a render never waits on a store, mirrors it
+`Licensing` feature (`ofx/features/`) caches the provider's status so a render never waits on a store, mirrors it
 into a hidden toggle, puts the license state and the entitlement into every snapshot, and offers
 the provider's actions through one momentary menu. After `render()` the adapter applies the
 watermark the status calls for (`RenderWatermark`): the CPU composite in the core, the Metal
@@ -567,7 +567,7 @@ CUDA frame, placed on the whole frame so tiles line up. The
 built-in providers are `static` (a status set in code), `trial` (days from first run, recorded in
 the support folder), and `file` (an HMAC-SHA256-signed license file). The store
 providers `fxfactory` and `storekit` register beside them under their own names (D-010).
-`StoreProviders.cpp` is the one source that includes them, and the extension's source calls it when
+`StoreProviders.cpp` is the one source that includes them, and the feature's source calls it when
 the plug-in loads.
 
 ## Rules

@@ -15,7 +15,7 @@
 #include <ofxgrip/core/Events.hpp>
 #include <ofxgrip/core/HostProfile.hpp>
 #include <ofxgrip/core/HostServices.hpp>
-#include <ofxgrip/core/Licensing.hpp>
+#include <ofxgrip/core/LicensingSeam.hpp>
 #include <ofxgrip/core/Manifest.hpp>
 #include <ofxgrip/ofx/PropertySet.hpp>
 #include <ofxgrip/ofx/Suites.hpp>

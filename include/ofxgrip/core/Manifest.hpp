@@ -268,7 +268,7 @@ struct AboutMenu {
 };
 
 /*! The manifest's licensing declaration. Introduced in OfxGrip 0.4.0. An empty `provider`
-    declares no licensing and loads no licensing extension. */
+    declares no licensing and adds no licensing. */
 struct LicensingSpec {
 	std::string provider;                 /*!< The registry name of the provider. */
 	std::string productId;                /*!< Empty means the manifest UUID. */

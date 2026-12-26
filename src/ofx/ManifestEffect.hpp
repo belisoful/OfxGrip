@@ -7,11 +7,13 @@
 #pragma once
 
 #include <ofxgrip/core/Events.hpp>
+#include <ofxgrip/core/Extension.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 #include <ofxgrip/ofx/features/About.hpp>
 #include <ofxgrip/ofx/features/Debug.hpp>
 #include <ofxgrip/ofx/features/InstanceTracker.hpp>
+#include <ofxgrip/ofx/features/Licensing.hpp>
 #include <ofxgrip/ofx/features/Localization.hpp>
 #include <ofxgrip/ofx/features/Versioning.hpp>
 #include <ofxgrip/ofx/features/Visibility.hpp>
@@ -25,6 +27,7 @@
 OFXGRIP_NAMESPACE_BEGIN
 
 class Effect;
+class OfxHostServices;
 
 /*! A feature of a manifest-based effect, and its place among the observers of each event it acts
     on. A hook without a place here never runs. */
@@ -77,6 +80,7 @@ std::unique_ptr<Versioning> manifestVersioning(Effect& effect);
 std::unique_ptr<Visibility> manifestVisibility(Effect& effect);
 std::unique_ptr<About> manifestAbout(Effect& effect);
 std::unique_ptr<Debug> manifestDebug(Effect& effect);
+std::unique_ptr<Licensing> manifestLicensing(OfxHostServices& services);
 std::unique_ptr<InstanceTracker> manifestInstanceTracker(Effect& effect);
 /*! Null without the property `internationalize` or a table in the bundle. */
 std::unique_ptr<Localization> manifestLocalization(Effect& effect);

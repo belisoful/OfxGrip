@@ -139,6 +139,10 @@ public:
 	PhysicsBake* physicsBake() { return physicsBake_; }
 	/*! The former name of `physicsBake`. */
 	PhysicsBakeExtension* physicsBakeExtension() { return physicsBake_; }
+	/*! The licensing, or null when the manifest declares no provider. Introduced in OfxGrip 0.5.0. */
+	Licensing* licensing() { return licensing_; }
+	/*! The former name of `licensing`. */
+	LicensingExtension* licensingExtension() { return licensing_; }
 	/*! The framework extensions, or null when not loaded. */
 	MetaExtension* metaExtension() { return metaExtension_; }
 	PresetsExtension* presetsExtension() { return presetsExtension_; }
@@ -149,8 +153,6 @@ public:
 	/*! The telemetry extension, or null unless the manifest property `googleanalytics` names a
 	    measurement identifier. Introduced in OfxGrip 0.5.0. */
 	TelemetryExtension* telemetry() { return telemetry_; }
-	/*! The licensing extension, or null when the manifest declares no provider (phase 3). */
-	LicensingExtension* licensingExtension() { return licensingExtension_; }
 	/*! The preset service (phase 2). Valid once attached. */
 	PresetManager& presets();
 	/*! The analysis store, or null when the effect declares no analyzer and no `analysis`
@@ -265,10 +267,10 @@ private:
 	Localization* localization_{nullptr};
 	Analysis* analysis_{nullptr};
 	PhysicsBake* physicsBake_{nullptr};
+	Licensing* licensing_{nullptr};
 	PresetsExtension* presetsExtension_{nullptr};
 	RegressionExtension* regressionExtension_{nullptr};
 	ChannelRelayExtension* channelRelay_{nullptr};
-	LicensingExtension* licensingExtension_{nullptr};
 	TelemetryExtension* telemetry_{nullptr};
 	std::map<std::string, ClickAction, std::less<>> clickActions_;
 	EffectManifest emptyManifest_;

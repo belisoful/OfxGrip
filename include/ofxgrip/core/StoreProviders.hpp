@@ -14,9 +14,9 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
-/*! Adds the store providers to the registry's built-in providers and returns true. The licensing
-    extension's source calls it when the program loads, so every plug-in has the stores by name. A
-    program that links `OfxGrip::stores` without the extension calls it itself. Further calls do
+/*! Adds the store providers to the registry's built-in providers and returns true. The source of
+    the `Licensing` feature calls it when the program loads, so every plug-in with licensing has the
+    stores by name. A program that links `OfxGrip::stores` without the feature calls it itself. Further calls do
     nothing. Introduced in OfxGrip 0.5.0. */
 bool registerStoreLicensingProviders();
 

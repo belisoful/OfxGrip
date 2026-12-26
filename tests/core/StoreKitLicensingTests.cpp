@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/LicensingProviders.hpp>
 #include <ofxgrip/core/StoreKitLicensing.hpp>
+#include <ofxgrip/core/StoreProviders.hpp>
 
 #include "StoreKitFixtures.hpp"
 
@@ -298,6 +299,7 @@ TEST(StoreKitLicensing, BuildsTheWrapperAppUrls)
 
 TEST(StoreKitLicensing, TheRegistryCreatesItFromTheSettings)
 {
+	registerStoreLicensingProviders();
 	const std::filesystem::path file = recordsFile();
 	writeText(file, kWrapperAppRecords);
 	LicensingSettings settings;

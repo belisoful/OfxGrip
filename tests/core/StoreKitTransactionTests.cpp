@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Digest.hpp>
-#include <ofxgrip/core/Licensing.hpp>
+#include <ofxgrip/core/LicensingSeam.hpp>
 #include <ofxgrip/core/Plist.hpp>
 #include <ofxgrip/core/StoreKitTransaction.hpp>
 

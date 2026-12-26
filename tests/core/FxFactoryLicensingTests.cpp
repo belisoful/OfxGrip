@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/FxFactoryLicensing.hpp>
 #include <ofxgrip/core/LicensingProviders.hpp>
+#include <ofxgrip/core/StoreProviders.hpp>
 
 #include "../TestEnvironment.hpp"
 
@@ -284,6 +285,7 @@ TEST(FxFactoryLicensing, ReadsTheBundleInfoPlist)
 
 TEST(FxFactoryLicensing, TheRegistryCreatesItUnderItsName)
 {
+	registerStoreLicensingProviders();
 	const std::shared_ptr<LicensingProvider> provider = LicensingProviders::create("FxFactory");
 	ASSERT_NE(provider, nullptr);
 	EXPECT_EQ(provider->name(), "fxfactory");

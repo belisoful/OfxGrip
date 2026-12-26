@@ -158,8 +158,7 @@ add_library(ofxgrip_core STATIC
   core/WindowExtension.cpp
   core/KernelManifest.cpp
   core/ParameterExtension.cpp
-  core/Telemetry.cpp
-  core/Licensing.cpp)
+  core/Telemetry.cpp)
 add_library(OfxGrip::core ALIAS ofxgrip_core)
 target_link_libraries(ofxgrip_core PUBLIC OfxGrip::tools OfxGrip::stores PRIVATE nlohmann_json::nlohmann_json)
 
@@ -323,6 +322,7 @@ add_library(ofxgrip STATIC
   ofx/features/InstanceTracker.cpp
   ofx/features/Localization.cpp
   ofx/features/Menu.cpp
+  ofx/features/Licensing.cpp
   ofx/features/PhysicsBake.cpp
   ofx/features/SceneCapture.cpp
   ofx/features/StoredFrames.cpp

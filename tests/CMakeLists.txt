@@ -128,6 +128,7 @@ add_executable(ofxgrip_ofx_tests
   ofx/SceneCaptureTests.cpp
   core/PhysicsBakeExtensionTests.cpp
   ofx/LicensingEffectTests.cpp
+  ofx/LicensingFeatureTests.cpp
   ofx/InferenceEffectTests.cpp
   ofx/InferenceTemplateTests.cpp
   ofx/ObjectTrackerEffectTests.cpp

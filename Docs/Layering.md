@@ -1,7 +1,7 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-steps 1 to 4 and step 5a are done, and step 5b has moved versioning, visibility, the two menus, instance tracking, localization, analysis, the physics bake, and the scene. The native test plug-in loads and
+steps 1 to 4 and step 5a are done, and step 5b has moved versioning, visibility, the two menus, instance tracking, localization, analysis, the physics bake, the scene, and licensing. The native test plug-in loads and
 renders in Resolve 21.2.0 on Windows, on the Edit, Color, and Fusion pages (2026-12-24). The Resolve
 project of step 1 is recorded (`Docs/Testing.md`). The tools and the stores are separate libraries. Their files keep their old paths
 until step 5c. `Docs/Architecture.md` describes the code as it is today.
@@ -467,6 +467,7 @@ these points hold for each:
 | Analysis | Yes | `Analysis`, the records and the pass. The pass calls an `AnalysisPass` per frame. On a manifest-based effect that is the object trackers and `Effect::onAnalyzeFrame`. A native effect runs an `ObjectTracker` in its own pass, because the tracker parameter is a type of the manifest |
 | Physics bake | Yes | `PhysicsBake`. The bake is saved as before |
 | Scene | Yes | `SceneCapture`, which declares the camera and the lights on a native effect. `addSceneParameters` declares them in a manifest. `Effect::buildSnapshot` runs the components, so its snapshot has the scene |
+| Licensing | Yes | `Licensing`, for a `LicensedProduct`. The instances with one declaration share a provider. The framework draws the watermark. On a manifest-based effect the mark stays before the `Render` event |
 | The others in section 3.4 | No | |
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's

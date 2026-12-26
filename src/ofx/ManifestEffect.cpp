@@ -6,6 +6,7 @@
 #include "features/SceneReading.hpp"
 
 #include <ofxgrip/core/SceneExtension.hpp>
+#include <ofxgrip/ofx/Descriptor.hpp>
 #include <ofxgrip/ofx/Effect.hpp>
 #include <ofxgrip/ofx/RenderWatermark.hpp>
 
@@ -300,6 +301,18 @@ private:
 	ParameterService& params_;
 };
 
+/*! Runs the rows the manifest's menu was declared with. */
+class ManifestLicensing final : public Licensing {
+public:
+	ManifestLicensing(const EffectManifest& manifest, std::shared_ptr<LicensingProvider> provider, const ParameterSpec* menu)
+	    : Licensing(manifest.licensing, {manifest.identity.uuid, manifest.identity.name, manifest.version}, std::move(provider))
+	{
+		if (menu != nullptr) {
+			rows_ = menu->options;
+		}
+	}
+};
+
 StoredVersion currentVersion(Effect& effect)
 {
 	return {effect.manifest().schemaVersion, effect.services().identity().pluginVersion};
@@ -353,6 +366,11 @@ std::unique_ptr<Debug> manifestDebug(Effect& effect)
 		}
 	}
 	return std::make_unique<Debug>(std::move(keepHidden), !effect.manifest().licensing.empty());
+}
+
+std::unique_ptr<Licensing> manifestLicensing(OfxHostServices& services)
+{
+	return std::make_unique<ManifestLicensing>(services.manifest(), services.licensingProvider(), services.parameters().spec(kParameterIdLicensingMenu));
 }
 
 std::unique_ptr<InstanceTracker> manifestInstanceTracker(Effect& effect)
@@ -488,7 +506,7 @@ Error ManifestEffect::render(RenderFrame& frame)
 		// The `Render` event follows a cancelled render too.
 		return e.isCancellation() ? Error::none() : e;
 	}
-	LicensingExtension* licensing = effect_.licensingExtension();
+	const Licensing* licensing = effect_.licensing();
 	const std::optional<WatermarkConfiguration> mark = licensing == nullptr ? std::nullopt : licensing->watermarkFor(frame.snapshot.license());
 	if (mark && frame.args.openGLEnabled) {
 		return Error::make(ErrorCode::Unsupported, "An OpenGL render has no output image to mark");
