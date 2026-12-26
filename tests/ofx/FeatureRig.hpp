@@ -6,6 +6,7 @@
 
 #include <ofxgrip/minihost/MiniHost.hpp>
 #include <ofxgrip/ofx/Effect.hpp>
+#include <ofxgrip/ofx/effect/InstanceStateCodec.hpp>
 #include <ofxgrip/ofx/effect/Registration.hpp>
 
 #include "ofxParam.h"
@@ -13,6 +14,7 @@
 #include <gtest/gtest.h>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -50,6 +52,18 @@ public:
 	}
 	bool secret(const std::string& name) const { return instance->param(name)->props().getInt(kOfxParamPropSecret, 0) != 0; }
 	bool enabled(const std::string& name) const { return instance->param(name)->props().getInt(kOfxParamPropEnabled, 1) != 0; }
+	/*! Opens an instance as a project that holds the state blobs does. */
+	void openWith(const std::map<std::string, Bytes>& blobs)
+	{
+		open([&blobs](minihost::ParamSet& set) { set.find(kInstanceStateParameterKey)->setStringValue(encodeInstanceState(blobs)); });
+	}
+	/*! The state blobs a saved project holds now. */
+	std::map<std::string, Bytes> saved() const
+	{
+		std::map<std::string, Bytes> blobs;
+		EXPECT_TRUE(decodeInstanceState(minihost::stringValue(*instance, kInstanceStateParameterKey), blobs));
+		return blobs;
+	}
 	double value(const std::string& name) const { return minihost::numericValue(*instance, name).at(0); }
 
 	minihost::MiniHost host;

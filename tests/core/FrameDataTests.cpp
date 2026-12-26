@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
-#include <ofxgrip/core/AnalysisExtension.hpp>
 #include <ofxgrip/core/FrameData.hpp>
 
 #include "FakeServices.hpp"
@@ -172,60 +171,4 @@ TEST(FrameData, SpillsLargeRecordsToTheCacheFolder)
 	EXPECT_GT(blocked.encode().size(), 100u);
 	EXPECT_FALSE(blocked.isSpilled(1));
 	EXPECT_EQ(FrameData().spillFileFor(2).filename(), "frame-2.ogfd");
-}
-
-TEST(AnalysisExtension, LoadsSavesAndAnswersRecordsByTime)
-{
-	EffectManifest m;
-	m.identity.ofxId = "com.test.analysis";
-	m.identity.name = "Analysis";
-	const std::filesystem::path cache = freshDirectory("cache");
-	FakeEffectHost host(m);
-	host.fakes().pathService.cache = cache;
-	ExtensionSystem system(host);
-	auto* ext = static_cast<AnalysisExtension*>(system.load(std::make_unique<AnalysisExtension>()));
-	ASSERT_NE(ext, nullptr);
-	EXPECT_EQ(ext->priority(EventId::CreateInstance), kPriorityFrameworkCapture);
-	EXPECT_EQ(ext->priority(EventId::Flush), kPriorityFrameworkFlush);
-	EXPECT_EQ(ext->priority(EventId::Render), kPriorityDefault);
-	host.post(EventId::CreateInstance);
-	EXPECT_FALSE(ext->loadedFromDocument());
-	EXPECT_EQ(ext->data().spillDirectory(), cache / "analysis");
-	EXPECT_FALSE(ext->data().instanceUuid.empty());
-	EXPECT_DOUBLE_EQ(ext->data().frameDuration, 1.0 / 24.0);
-	EXPECT_FALSE(ext->recordAt(0).has_value());
-	host.post(EventId::Flush);  // the fresh UUID is saved
-	ASSERT_EQ(host.fakes().persist.blobs.count(std::string(AnalysisExtension::kPersistenceKey)), 1u);
-	ext->data().set(2, Bytes{9});
-	ext->data().set(7, Bytes{8});
-	host.post(EventId::Flush);
-	host.post(EventId::Flush);
-	EXPECT_EQ(*ext->recordAt(2.0), Bytes{9});
-	EXPECT_EQ(*ext->recordAt(6.9), Bytes{9});
-	EXPECT_EQ(*ext->recordAt(7.0), Bytes{8});
-	EXPECT_FALSE(ext->recordAt(1.5).has_value());
-	const std::string uuid = ext->data().instanceUuid;
-
-	// A second instance over the same document loads the store and keeps the UUID.
-	FakeEffectHost again(m);
-	again.fakes().pathService.cache = cache;
-	again.fakes().persist.blobs = host.fakes().persist.blobs;
-	ExtensionSystem system2(again);
-	auto* ext2 = static_cast<AnalysisExtension*>(system2.load(std::make_unique<AnalysisExtension>()));
-	again.post(EventId::CreateInstance);
-	EXPECT_TRUE(ext2->loadedFromDocument());
-	EXPECT_EQ(ext2->data().instanceUuid, uuid);
-	EXPECT_EQ(*ext2->recordAt(7), Bytes{8});
-	// An unreadable blob is discarded with a warning.
-	FakeEffectHost broken(m);
-	broken.fakes().persist.blobs[std::string(AnalysisExtension::kPersistenceKey)] = Bytes{1, 2};
-	ExtensionSystem system3(broken);
-	auto* ext3 = static_cast<AnalysisExtension*>(system3.load(std::make_unique<AnalysisExtension>()));
-	broken.post(EventId::CreateInstance);
-	EXPECT_FALSE(ext3->loadedFromDocument());
-	EXPECT_TRUE(broken.fakes().logService.contains("unreadable"));
-	ext3->markDirty();
-	broken.post(EventId::Flush);
-	PlainEvent other(EventId::Render);
-	broken.bus().post(other);
 }

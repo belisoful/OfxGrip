@@ -125,6 +125,7 @@ add_executable(ofxgrip_ofx_tests
   ofx/MenuFeatureTests.cpp
   ofx/InstanceTrackerTests.cpp
   ofx/LocalizationTests.cpp
+  ofx/AnalysisTests.cpp
   ofx/LicensingEffectTests.cpp
   ofx/InferenceEffectTests.cpp
   ofx/InferenceTemplateTests.cpp

@@ -48,7 +48,7 @@ public:
 	Error changesBegan(ImageEffect&) override;
 	Error changed(ImageEffect& effect, const InstanceChangedArgs& change) override;
 	Error changesEnded(ImageEffect&) override;
-	Error flush(ImageEffect&) override;
+	Error flush(ImageEffect& effect) override;
 	Error syncPrivateData(ImageEffect& effect) override;
 	void purgeCaches(ImageEffect&) override;
 	void buildSnapshot(ImageEffect&, RenderSnapshotBuilder& builder) override;

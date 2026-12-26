@@ -151,7 +151,7 @@ native window that hosts the real view on macOS.
 | FxGrip subsystem | OfxGrip counterpart | Status | Remaining |
 | --- | --- | --- | --- |
 | Presets, `.fxpreset`, `FxGripPresetsAPI_v1` | `Preset`, `PresetManager`, `Plist`; `watchUserPresets` over `FolderWatcher` | Partial | A watched change reaches the menu at the next parameter change, on a host that lets choices change (not Resolve or Nuke). A keyframed capture carries no key interpolation, which OpenFX does not expose. |
-| Analysis pass (`FxGripAnalysis`) | `AnalysisExtension`, `runAnalysis`, `Effect::onAnalyzeFrame` | Parity | — |
+| Analysis pass (`FxGripAnalysis`) | `Analysis`, `runAnalysis`, `Effect::onAnalyzeFrame` | Parity | — |
 | `FxGripI18N` | `I18n` | Parity | — |
 | `FxGripAboutMenu`, `FxGripDebugMenu` | `About`, `Debug` | Parity | — |
 | `FxGripInstanceTracker` | `InstanceTracker` | Parity | — |

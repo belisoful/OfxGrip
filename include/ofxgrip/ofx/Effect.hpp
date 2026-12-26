@@ -129,10 +129,14 @@ public:
 	Localization* localization() { return localization_; }
 	/*! The former name of `localization`. */
 	I18nExtension* i18nExtension() { return localization_; }
+	/*! The analysis records and their pass, or null when the manifest asks for none. `analysis` gives
+	    the records alone. Introduced in OfxGrip 0.5.0. */
+	Analysis* analysisFeature() { return analysis_; }
+	/*! The former name of `analysisFeature`. */
+	AnalysisExtension* analysisExtension() { return analysis_; }
 	/*! The framework extensions, or null when not loaded. */
 	MetaExtension* metaExtension() { return metaExtension_; }
 	PresetsExtension* presetsExtension() { return presetsExtension_; }
-	AnalysisExtension* analysisExtension() { return analysisExtension_; }
 	/*! The physics bake, loaded when the manifest sets the `physicsBake` property. */
 	PhysicsBakeExtension* physicsBakeExtension() { return physicsBakeExtension_; }
 	RegressionExtension* regressionExtension() { return regressionExtension_; }
@@ -256,8 +260,8 @@ private:
 	Debug* debug_{nullptr};
 	InstanceTracker* instanceTracker_{nullptr};
 	Localization* localization_{nullptr};
+	Analysis* analysis_{nullptr};
 	PresetsExtension* presetsExtension_{nullptr};
-	AnalysisExtension* analysisExtension_{nullptr};
 	PhysicsBakeExtension* physicsBakeExtension_{nullptr};
 	RegressionExtension* regressionExtension_{nullptr};
 	ChannelRelayExtension* channelRelay_{nullptr};

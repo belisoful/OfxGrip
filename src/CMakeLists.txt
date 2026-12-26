@@ -151,7 +151,6 @@ add_library(ofxgrip_core STATIC
   core/ChannelNudge.cpp
   core/ObjectTrackerAnalysis.cpp
   core/SceneExtension.cpp
-  core/AnalysisExtension.cpp
   core/PhysicsBakeExtension.cpp
   core/Regression.cpp
   core/MetaManager.cpp
@@ -321,10 +320,12 @@ add_library(ofxgrip STATIC
   ofx/effect/Replies.cpp
   ofx/ext/Resolve.cpp
   ofx/features/About.cpp
+  ofx/features/Analysis.cpp
   ofx/features/Debug.cpp
   ofx/features/InstanceTracker.cpp
   ofx/features/Localization.cpp
   ofx/features/Menu.cpp
+  ofx/features/StoredFrames.cpp
   ofx/features/Versioning.cpp
   ofx/features/Visibility.cpp
   ofx/Suites.cpp

@@ -23,7 +23,6 @@ Effect::~Effect()
 	extensions_->unloadAll();
 	metaExtension_ = nullptr;
 	presetsExtension_ = nullptr;
-	analysisExtension_ = nullptr;
 	physicsBakeExtension_ = nullptr;
 	regressionExtension_ = nullptr;
 	channelRelay_ = nullptr;
@@ -158,6 +157,21 @@ void Effect::attach(std::unique_ptr<OfxHostServices> services, const CreateInsta
 	loadFrameworkExtensions();
 }
 
+namespace {
+
+/*! Whether the manifest asks for the analysis records. */
+bool analyzes(OfxHostServices& services)
+{
+	const ParameterService& params = services.parameters();
+	const std::vector<ParameterId> ids = params.ids();
+	return services.manifest().property("analysis", false) || std::any_of(ids.begin(), ids.end(), [&](ParameterId id) {
+		const ParameterSpec* spec = params.spec(id);
+		return spec != nullptr && (spec->type == ParameterType::Analyzer || spec->type == ParameterType::ObjectTracker);
+	});
+}
+
+}  // namespace
+
 std::vector<ManifestFeature> Effect::makeFeatures()
 {
 	std::vector<ManifestFeature> features;
@@ -173,6 +187,9 @@ std::vector<ManifestFeature> Effect::makeFeatures()
 	if (manages("manageVisibility")) {
 		// A target preset at -10 may change what a rule reads.
 		visibility_ = add(manifestVisibility(*this), {{EventId::CreateInstance, Visibility::kPriority}, {EventId::InstanceChanged, 0}, {EventId::SyncPrivateData, 0}, {EventId::DestroyInstance, 0}});
+	}
+	if (analyzes(*services_)) {
+		analysis_ = add(std::make_unique<Analysis>(), {{EventId::CreateInstance, Analysis::kPriority}, {EventId::Flush, kPriorityFrameworkFlush}});
 	}
 	const auto menu = [](int priority) { return std::map<EventId, int>{{EventId::CreateInstance, priority}, {EventId::InstanceChanged, priority}, {EventId::DestroyInstance, priority}}; };
 	if (!services_->manifest().about.empty() && services_->binding(kParameterIdAboutMenu) != nullptr) {
@@ -213,14 +230,6 @@ void Effect::loadFrameworkExtensions()
 	}
 	if (hasPresetsControl) {
 		presetsExtension_ = static_cast<PresetsExtension*>(extensions_->load(std::make_unique<PresetsExtension>(metaManager)));
-	}
-	bool hasAnalyzer = m.property("analysis", false);
-	for (ParameterId id : services_->parameters().ids()) {
-		const ParameterSpec* spec = services_->parameters().spec(id);
-		hasAnalyzer = hasAnalyzer || (spec != nullptr && (spec->type == ParameterType::Analyzer || spec->type == ParameterType::ObjectTracker));
-	}
-	if (hasAnalyzer) {
-		analysisExtension_ = static_cast<AnalysisExtension*>(extensions_->load(std::make_unique<AnalysisExtension>()));
 	}
 	if (m.property("physicsBake", false)) {
 		physicsBakeExtension_ = static_cast<PhysicsBakeExtension*>(extensions_->load(std::make_unique<PhysicsBakeExtension>()));
@@ -278,7 +287,7 @@ std::shared_ptr<LicensingProvider> EffectFactory::licensingProvider()
 
 FrameData* Effect::analysis()
 {
-	return analysisExtension_ == nullptr ? nullptr : &analysisExtension_->data();
+	return analysis_ == nullptr ? nullptr : &analysis_->data();
 }
 
 AnalysisResult Effect::runAnalysis(const AnalysisRequest& request)
@@ -306,7 +315,7 @@ AnalysisResult Effect::runAnalysis(const AnalysisRequest& request)
 
 std::optional<Bytes> Effect::analysisRecordAt(Time time) const
 {
-	return analysisExtension_ == nullptr ? std::nullopt : analysisExtension_->recordAt(time);
+	return analysis_ == nullptr ? std::nullopt : analysis_->recordAt(time);
 }
 
 const StringTable* Effect::stringTable() const

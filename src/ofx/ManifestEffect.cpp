@@ -141,9 +141,11 @@ Error EventBusComponent::changesEnded(ImageEffect&)
 	return post(EventId::EndInstanceChanged);
 }
 
-Error EventBusComponent::flush(ImageEffect&)
+Error EventBusComponent::flush(ImageEffect& effect)
 {
-	return post(EventId::Flush);
+	PlainEvent event(EventId::Flush);
+	const Error failed = deliver(event, [&](Component& feature) { return feature.flush(effect); });
+	return event.vetoed() ? event.error : failed;
 }
 
 Error EventBusComponent::syncPrivateData(ImageEffect& effect)
