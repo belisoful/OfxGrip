@@ -70,6 +70,7 @@ add_library(ofxgrip_tools STATIC
   core/HistogramEditor.cpp
   core/LiveImage.cpp
   core/TrackerOptionsEditor.cpp
+  core/MediaView.cpp
   core/Divider.cpp
   core/MacClassNames.cpp
   core/NativeWindow.cpp
@@ -99,8 +100,8 @@ if(APPLE)
   # ---- ofxgrip_mac: the Mac platform module (Objective-C++, ARC, no class definitions) ---------
   # A framework Objective-C class compiles into each bundle under the bundle's prefix: add its
   # source (absolute path) to OFXGRIP_MAC_CLASS_SOURCES and its name to OFXGRIP_MAC_CLASSES.
-  set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/mac/ContentView.mm")
-  set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASSES OGContentView)
+  set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/mac/ContentView.mm" "${CMAKE_CURRENT_SOURCE_DIR}/mac/MediaView.mm")
+  set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASSES OGContentView OGMediaView)
   # The Mac seams of the tools call into it. It reads the tools' headers and needs none of their
   # symbols.
   add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm mac/PanelWindow.mm)

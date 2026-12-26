@@ -88,6 +88,7 @@ add_executable(ofxgrip_core_tests
   core/HistogramEditorTests.cpp
   core/LiveImageTests.cpp
   core/TrackerOptionsEditorTests.cpp
+  core/MediaViewTests.cpp
   core/DividerTests.cpp
   core/TelemetryTests.cpp
   core/MacClassNamesTests.cpp
@@ -99,13 +100,13 @@ add_executable(ofxgrip_core_tests
 target_link_libraries(ofxgrip_core_tests PRIVATE OfxGrip::core ofxgrip_test_main)
 if(APPLE)
   # The SceneKit engine's physics test builds its scene content in Objective-C++.
-  target_sources(ofxgrip_core_tests PRIVATE core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm core/ContentViewTests.mm)
-  # The framework's view class, under its own name: a test program is no bundle and has no prefix.
+  target_sources(ofxgrip_core_tests PRIVATE core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm core/ContentViewTests.mm core/MediaViewMacTests.mm)
+  # The framework's view classes, under their own names: a test program is no bundle and has no prefix.
   file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/classes/OfxGripClassNames.h" CONTENT "")
   target_include_directories(ofxgrip_core_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/classes")
   get_property(_framework_class_sources GLOBAL PROPERTY OFXGRIP_MAC_CLASS_SOURCES)
   target_sources(ofxgrip_core_tests PRIVATE ${_framework_class_sources})
-  set_source_files_properties(core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm core/ContentViewTests.mm ${_framework_class_sources} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  set_source_files_properties(core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm core/ContentViewTests.mm core/MediaViewMacTests.mm ${_framework_class_sources} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endif()
 target_compile_definitions(ofxgrip_core_tests PRIVATE OFXGRIP_KERNEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/kernels")
 gtest_discover_tests(ofxgrip_core_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)

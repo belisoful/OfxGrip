@@ -103,7 +103,7 @@ native window that hosts the real view on macOS.
 | Random | Integer from `randomParam`; `rerollButton` declares the reload button, whose click writes a uniform draw in the range | Parity | — |
 | Curve, CurveSet (`FxGripCurveData`, `FxGripCurveLUT`, `FxGripCurveSetData`, editor views) | `Curve`: the curve value, the monotone cubic tables, and the keyed set with its keyframe blend. `curvesParam` lowers to Custom, and a kernel binds it as a texture with one 256-texel row per channel (`curveSetImage`). `CurveEditor` and `CurveSetEditor`: FxGrip's strip and stacked editors as `ViewContent` | Partial, Companion | The kernel binding is tested on the CPU. The editors run in Resolve on the Mac (section 5). Windows needs its view. |
 | LiveImage | `LiveImageFeed`: the latest frame per slot, published from any render thread and scaled to a snapshot, only while a view is in a window. `LiveImageView`: the captioned strip as `ViewContent`. The parameter type is accepted and omitted | Partial, Companion | `MetalLivePublisher` copies Metal frames; CUDA and OpenCL frames need a publisher. The view has not run in a host, and Windows needs its view. |
-| WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. The parameter types are accepted and omitted | Partial, Companion | The views belong in the window. |
+| WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. `MediaView`: a web page, a hosted video, or a movie in the system's player, held to a list of sites. Site data stays in memory, and WebM plays in the web view. The parameter types are accepted and omitted | Partial, Companion | The view has not run in a host, and Windows needs its view. |
 | ObjectTracker parameter, data, and view | `ParameterSpec::trackerParam`: a static Custom parameter holding `ObjectTrackerData`. `TrackerOptionsEditor`: the options and the analysis state as `ViewContent` | Partial, Companion | The view has not run in a host, and Windows needs its view. `includeLeadingFilters` has no OpenFX form: the pass reads the effect's own clip. |
 | `FxGripWindow` extension | `WindowExtension` over the `NativeWindow` seam: one window per instance, fixed or resizable, with a content view that swaps in place. The window closes with the instance, and the extension notices the user's close | Partial, Companion | The Mac panel runs in Resolve (section 5). Windows needs its window. |
 
@@ -243,8 +243,9 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 The Mac module is the `ofxgrip_mac` static library: Objective-C++ under ARC, in `src/mac/`. It
 defines no Objective-C class. The Mac seams of the tools call into it, and it reads their headers
 without needing one of their symbols. The Mac sources of the stores are in the same folder and belong
-to `ofxgrip_stores`. The other static libraries hold no Objective-C. The framework's one class source
-is `src/mac/ContentView.mm`, the view of every `ViewContent`, which compiles into each bundle.
+to `ofxgrip_stores`. The other static libraries hold no Objective-C. Two class sources compile into
+each bundle: `src/mac/ContentView.mm`, the view of every `ViewContent`, and `src/mac/MediaView.mm`,
+the view of web pages and videos.
 
 Open design points:
 

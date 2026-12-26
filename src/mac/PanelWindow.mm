@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 // The Mac window: a floating NSPanel inside the host's process. This module defines no
 // Objective-C class, so the panel's closing arrives through a notification block.
+#include <ofxgrip/core/MediaView.hpp>
 #include <ofxgrip/core/NativeWindow.hpp>
 #include <ofxgrip/core/ViewContent.hpp>
 
@@ -15,9 +16,11 @@
 #error "src/mac is compiled with -fobjc-arc"
 #endif
 
-/*! What `OGContentView` (src/mac/ContentView.mm) answers. Its class is found by its prefixed name. */
+/*! What `OGContentView` (src/mac/ContentView.mm) and `OGMediaView` (src/mac/MediaView.mm) answer.
+    Each class is found by its prefixed name. */
 @interface NSView (OfxGripContent)
 - (void)ofxgripAdoptContent:(const void*)content;
+- (void)ofxgripShowSource:(const void*)source;
 @end
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -181,6 +184,27 @@ NativeView makeAppKitView(const std::string& className, const std::shared_ptr<Vi
 	NSView* view = [[viewClass alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
 	[view ofxgripAdoptContent:&content];
 	return retainPanelView((__bridge void*)view);
+}
+
+NativeView makeAppKitMediaView(const std::string& className, const MediaSource& source, const WindowSize& size)
+{
+	Class viewClass = NSClassFromString([NSString stringWithUTF8String:className.c_str()]);
+	if (![viewClass instancesRespondToSelector:@selector(ofxgripShowSource:)]) {
+		return nullptr;
+	}
+	NSView* view = [[viewClass alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
+	[view ofxgripShowSource:&source];
+	return retainPanelView((__bridge void*)view);
+}
+
+bool setAppKitMediaSource(void* view, const MediaSource& source)
+{
+	NSView* target = (__bridge NSView*)view;
+	if (![target respondsToSelector:@selector(ofxgripShowSource:)]) {
+		return false;
+	}
+	[target ofxgripShowSource:&source];
+	return true;
 }
 
 std::unique_ptr<NativeWindow> makePanelWindow(const WindowRequest& request, std::function<void()> closed)
