@@ -42,10 +42,10 @@ struct RenderInfo {
 	Point2D projectSize{0, 0};
 	Point2D projectOffset{0, 0};
 	double pixelAspect{1.0};
-	/*! The OpenFX native name of the colourspace the frames are in. Set for an effect whose
-	    manifest declares `colorManagement`: the Color Space parameter's choice, or the host's
-	    name for the output clip when the parameter is `Automatic`. Empty when neither names
-	    one. */
+	/*! The OpenFX native name of the colourspace the frames are in. Set for an effect that
+	    declares colour management: the choice in its Color Space menu (`ColorSpaceMenu`, or the
+	    adapter's menu), or the host's name for the output clip when the choice is Automatic.
+	    Empty when neither names one. */
 	std::string colourspace;
 	std::string resolvePage;           /*!< `Edit`, `Color`, or `Fusion` on Resolve; else empty. */
 	Time effectDuration{0};            /*!< The effect's duration in frames. Introduced in OfxGrip 0.5.0. */
@@ -136,6 +136,8 @@ public:
 	RenderSnapshotBuilder& setInfo(RenderInfo info);
 	RenderSnapshotBuilder& setLicense(LicenseState state);
 	const RenderInfo& info() const noexcept { return snapshot_.info_; }
+	/*! What the snapshot holds so far. */
+	const RenderSnapshot& snapshot() const noexcept { return snapshot_; }
 	RenderSnapshot build() const { return snapshot_; }
 
 private:

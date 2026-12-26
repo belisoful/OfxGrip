@@ -135,7 +135,7 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
     (with the generator and the sequence effect), `SpaceImageEffect`. The adapter's effects use the same
     objects under them: `KernelProgram`, `InferencePass`, `InferenceClip`, `SpaceStage`.
   - `components/` — `Component`, `Priority`, and the blocks: `MaskMix`, `Unpremultiply`, `ChannelSelect`,
-    `GeneratorExtent`, `TransformParameters`, `Shutter`. `interact/` — `OverlayInteract`, `GlFunctions`, `PointerButtons`.
+    `ColorSpaceMenu`, `GeneratorExtent`, `TransformParameters`, `Shutter`. `interact/` — `OverlayInteract`, `GlFunctions`, `PointerButtons`.
   - `ext/` — one module per host (`Resolve`, `Nuke`, `Natron`), and `ChannelNudge`.
   - `features/` — `Versioning`, `Visibility`, `About`, `Debug`, `InstanceTracker`, `Localization`, `Analysis`,
     `PhysicsBake`, `SceneCapture`, `Licensing`.

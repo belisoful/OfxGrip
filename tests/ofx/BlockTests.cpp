@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
 // The blocks of a native effect, on CPU, Metal, and OpenCL frames of the mini host.
+#include <ofxgrip/core/ColorGamut.hpp>
 #include <ofxgrip/ofx/components/ChannelSelect.hpp>
+#include <ofxgrip/ofx/components/ColorSpaceMenu.hpp>
 #include <ofxgrip/ofx/components/MaskMix.hpp>
 #include <ofxgrip/ofx/components/Unpremultiply.hpp>
 #include <ofxgrip/ofx/effect/RenderStage.hpp>
@@ -388,6 +390,53 @@ TEST(ChannelSelect, AChannelTurnedOffKeepsTheSource)
 	rig.instance->setParam("processBlue", {0});
 	EXPECT_TRUE(rig.instance->isIdentity(0, {1, 1}, {0, 0, 4, 4}, clip, time));
 	EXPECT_EQ(clip, "Source");
+}
+
+// ---- the color space menu --------------------------------------------------------------------
+
+namespace {
+
+BlockRig colorRig(std::string& name, bool managed, HostOptions options)
+{
+	BlockRig::Script script;
+	script.describe = [managed](EffectDescriptor& effect) { effect.colourManagement = managed; };
+	script.declare = [](ContextDescriptor& context) { context.add<ColorSpaceMenu>(); };
+	script.look = [&name](RenderFrame& frame) { name = frame.snapshot.info().colourspace; };
+	return BlockRig(std::move(script), std::move(options));
+}
+
+}  // namespace
+
+TEST(ColorSpaceMenu, NamesTheSpaceOnAHostThatNamesNone)
+{
+	std::string name;
+	const BlockRig rig = colorRig(name, true, gpuHost());
+	Param* menu = rig.instance->param("colorSpace");
+	ASSERT_NE(menu, nullptr);
+	EXPECT_EQ(menu->props().getStrings(kOfxParamPropChoiceOption).size(), colorSpaceChoices().size() + 1);
+	EXPECT_EQ(menu->props().getInt(kOfxParamPropAnimates, 1), 0);
+	ASSERT_TRUE(rig.render().ok());
+	EXPECT_EQ(name, "");
+	rig.instance->setParam("colorSpace", {2});
+	ASSERT_TRUE(rig.render().ok());
+	EXPECT_EQ(name, "rec1886_rec709_display");
+	rig.instance->setParam("colorSpace", {static_cast<double>(colorSpaceChoices().size())});
+	ASSERT_TRUE(rig.render().ok());
+	EXPECT_EQ(name, "ACES2065-1");
+}
+
+TEST(ColorSpaceMenu, FollowsTheHostUntilTheUserChooses)
+{
+	HostOptions options = gpuHost();
+	options.colourManagementStyle = "OfxImageEffectColourManagementCore";
+	options.colourspace = "ACEScg";
+	std::string name;
+	const BlockRig rig = colorRig(name, true, std::move(options));
+	ASSERT_TRUE(rig.render().ok());
+	EXPECT_EQ(name, "ACEScg");
+	rig.instance->setParam("colorSpace", {1});
+	ASSERT_TRUE(rig.render().ok());
+	EXPECT_EQ(name, "srgb_display");
 }
 
 // ---- together --------------------------------------------------------------------------------

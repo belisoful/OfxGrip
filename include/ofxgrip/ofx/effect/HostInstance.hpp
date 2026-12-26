@@ -17,6 +17,7 @@
 #include <ofxgrip/ofx/api/PropertySet.hpp>
 #include <ofxgrip/ofx/api/Suites.hpp>
 #include <ofxgrip/ofx/api/Names.hpp>
+#include <ofxgrip/ofx/effect/EffectLock.hpp>
 #include <ofxgrip/ofx/effect/HostThreading.hpp>
 #include <ofxgrip/ofx/effect/ProjectScale.hpp>
 
@@ -68,6 +69,8 @@ public:
 	ThreadingService& threading() noexcept { return threading_; }
 	TimeService& time() noexcept { return *time_; }
 	PathService& paths() noexcept { return *paths_; }
+	/*! The lock a render of an effect that is not fully safe holds. */
+	EffectLock& effectLock() noexcept { return effectLock_; }
 
 	/*! Fetches the parameter set. The other `bind` calls need it. */
 	Error bindParameterSet();
@@ -215,6 +218,7 @@ private:
 	std::set<std::string> notices_;
 	ProjectScale projectScale_;
 	HostThreading threading_;
+	EffectLock effectLock_;
 	std::unique_ptr<InstanceState> state_;
 	bool restored_{false};
 	std::unique_ptr<FeedbackService> feedback_;

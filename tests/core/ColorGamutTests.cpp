@@ -205,6 +205,12 @@ TEST(ColorGamut, TheColourspaceMenuResolvesEveryName)
 		EXPECT_TRUE(colorSpaceNamed(choice.ofxName).has_value()) << choice.ofxName;
 		EXPECT_FALSE(choice.label.empty());
 	}
+	// Entry 0 of the menu is Automatic.
+	EXPECT_EQ(colorSpaceOfMenuEntry(0), "");
+	EXPECT_EQ(colorSpaceOfMenuEntry(1), "srgb_display");
+	EXPECT_EQ(colorSpaceOfMenuEntry(static_cast<int>(choices.size())), choices.back().ofxName);
+	EXPECT_EQ(colorSpaceOfMenuEntry(static_cast<int>(choices.size()) + 1), "");
+	EXPECT_EQ(colorSpaceOfMenuEntry(-1), "");
 }
 
 TEST(ColorGamut, AConversionDecodesConvertsAndEncodes)

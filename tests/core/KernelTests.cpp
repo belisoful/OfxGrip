@@ -298,6 +298,15 @@ TEST(KernelMetadata, ScansTheBlurBlock)
 	EXPECT_EQ(metadata.bindingForId(99), nullptr);
 }
 
+TEST(KernelMetadata, TheDragStepHasFxGripsNameToo)
+{
+	KernelMetadata out;
+	ASSERT_TRUE(KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: \"float\", key: \"a\", delta: 0.1 }, { id: 2, type: \"float\", key: \"b\", increment: 2, delta: 0.1 } ] } */", out).ok());
+	ASSERT_EQ(out.parameters.size(), 2u);
+	EXPECT_EQ(out.parameters[0].increment, 0.1);
+	EXPECT_EQ(out.parameters[1].increment, 2);
+}
+
 TEST(KernelMetadata, ScansSeveralBlocksAndRejectsBrokenOnes)
 {
 	KernelMetadata out;

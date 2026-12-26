@@ -27,6 +27,7 @@ description says, which suites are withheld, and which deviations it imitates:
 | Option | Registry entry |
 | --- | --- |
 | `clipsAlwaysConnected` | Q-RESOLVE-002 |
+| `ignoresThreadSafety` | No entry. The host renders on every requested thread, whatever the plug-in declares |
 | `threadSuiteDummy` | Q-RESOLVE-003 |
 | `paramCopyNoOp` | Q-RESOLVE-006 |
 | `messageV2Broken` | Q-RESOLVE-007 |
@@ -60,6 +61,11 @@ prints each one. `tests/ofx/ContextTests.cpp` renders a transition, a retimer, a
 A render through the mini host runs clip preferences, region of definition, is-identity, begin
 sequence render, one render action per tile on the requested number of threads, and end sequence
 render. Tiles really tile: the output image handed to each render covers only that tile.
+The host keeps the plug-in's declared thread safety: one render at a time per instance for
+`InstanceSafe`, one in the whole host for `Unsafe`, and one per frame for a plug-in that declines
+the host's frame threading. `peakRenders` gives the most render actions that ran at once, for an
+instance and for the host.
+`Instance::setInputSource` has a function make a clip's image at each request.
 `Instance::setInputAt` gives a clip its own image at one frame, which `clipGetImage` returns at
 that time on a CPU render. `Instance::framesNeeded` starts each input clip at the render time and
 returns the ranges the plug-in writes. On the Resolve preset an unconnected clip has no range

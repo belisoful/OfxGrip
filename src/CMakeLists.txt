@@ -317,6 +317,7 @@ add_library(ofxgrip STATIC
   ofx/archetypes/TransformEffect.cpp
   ofx/archetypes/TransitionEffect.cpp
   ofx/components/ChannelSelect.cpp
+  ofx/components/ColorSpaceMenu.cpp
   ofx/components/GeneratorExtent.cpp
   ofx/components/MaskMix.cpp
   ofx/components/Shutter.cpp
@@ -331,6 +332,7 @@ add_library(ofxgrip STATIC
   ofx/effect/EffectDescriptor.cpp
   ofx/effect/FileLogger.cpp
   ofx/effect/FrameImages.cpp
+  ofx/effect/EffectLock.cpp
   ofx/effect/HostInstance.cpp
   ofx/effect/HostThreading.cpp
   ofx/effect/ImageEffect.cpp

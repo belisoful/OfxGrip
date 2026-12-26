@@ -61,7 +61,13 @@ public:
 
 	/*! Renders `frame.output` over `frame.args.renderWindow`. Several threads may run it at once
 	    on one instance, so it reads the frame and changes no member.
-	    @discussion In an OpenGL render `frame.args.openGLEnabled` is true, the frame has no images,
+	    @discussion An effect that changes members in `render` declares it in
+	    `EffectDescriptor::threadSafety`. `InstanceSafe` gives each instance one render at a time, and
+	    `Unsafe` gives the plug-in one render at a time. The framework holds a lock for the whole
+	    render, so this is true on every host. The hooks of other actions may run during the render,
+	    and `lockMembers` keeps them apart.
+
+	    In an OpenGL render `frame.args.openGLEnabled` is true, the frame has no images,
 	    and the effect loads textures through `OpenGLRenderApiV1`. */
 	virtual Error render(RenderFrame& frame) = 0;
 
@@ -123,6 +129,23 @@ public:
 	const std::deque<ClipDeclaration>& clips() const;
 	/*! The bundle's path, for its resources. */
 	const std::string& bundlePath() const;
+	/*! Waits for a render that changes members to end, and keeps the next one waiting while the
+	    result lives.
+	    @discussion A hook that reads or changes the same members as `render` takes the lock first. The
+	    region, identity, frames-needed, sequence, and change hooks may run during a render. In a
+	    `FullySafe` effect `render` does not hold the lock, and may take it itself around a member.
+	    Take it for a short time, and make no host call with it that can wait for a render. Not on the
+	    bands of `forEachBand`: the thread that called `forEachBand` holds it.
+
+	    @code
+	    ofxgrip::Error changed(const ofxgrip::InstanceChangedArgs& change) override
+	    {
+	        const auto lock = lockMembers();
+	        table_.clear();
+	        return ofxgrip::Error::none();
+	    }
+	    @endcode */
+	[[nodiscard]] EffectLock::Hold lockMembers() const { return host().effectLock().hold(); }
 	/*! What a render at `time` reads. */
 	RenderSnapshot snapshotAt(const RenderMoment& moment);
 	/*! The same for a frame the caller describes. */

@@ -113,6 +113,8 @@ Error readControl(const Json& j, const std::string& path, KernelParameter& out)
 	}
 	if (j.contains("increment")) {
 		out.increment = j["increment"].get<double>();
+	} else if (j.contains("delta")) {
+		out.increment = j["delta"].get<double>();
 	}
 	if (j.contains("digits")) {
 		out.digits = j["digits"].get<int>();

@@ -427,10 +427,9 @@ void Effect::readParameters(RenderSnapshotBuilder& builder, Time time)
 		// A choice other than Automatic names the colourspace itself (Q-RESOLVE-028).
 		Value choice;
 		if (params.get(kParameterIdColorSpace, time, choice).ok()) {
-			const std::span<const ColorSpaceChoice> choices = colorSpaceChoices();
-			const int index = choice.toInt(0);
-			if (index >= 1 && static_cast<std::size_t>(index) <= choices.size()) {
-				full.colourspace = std::string(choices[static_cast<std::size_t>(index) - 1].ofxName);
+			const std::string_view chosen = colorSpaceOfMenuEntry(choice.toInt(0));
+			if (!chosen.empty()) {
+				full.colourspace = std::string(chosen);
 			}
 		}
 	}

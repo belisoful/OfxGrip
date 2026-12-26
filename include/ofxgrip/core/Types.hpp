@@ -290,9 +290,9 @@ enum class EffectKind : std::uint8_t {
 /*! The concurrency an effect's render paths support. Every OfxGrip render path is thread-safe
     (D-003), so the default is FullySafe. */
 enum class ThreadSafety : std::uint8_t {
-	Unsafe = 0,
-	InstanceSafe,
-	FullySafe,
+	Unsafe = 0,    /*!< One render at a time in all instances of the plug-in. */
+	InstanceSafe,  /*!< One render at a time in each instance. */
+	FullySafe,     /*!< Any number of renders. */
 };
 
 /*! The reason a parameter changed. */

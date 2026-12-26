@@ -103,11 +103,12 @@ TEST(ManifestJson, ReportsBadInputWithAPath)
 TEST(ManifestJson, AcceptsFxGripStyleKeys)
 {
 	EffectManifest m;
-	Error e = parseManifestJson(R"({"parameters": [ { "id": 5, "key": "k", "type": "integer", "name": "Name", "description": "Desc", "parentid": 0, "slidermin": 1, "slidermax": 9, "items": ["A", "B"] } ]})", m);
+	Error e = parseManifestJson(R"({"parameters": [ { "id": 5, "key": "k", "type": "integer", "name": "Name", "description": "Desc", "parentid": 0, "slidermin": 1, "slidermax": 9, "delta": 0.5, "items": ["A", "B"] } ]})", m);
 	ASSERT_TRUE(e.ok()) << e.describe();
 	EXPECT_EQ(m.parameters[0].label, "Name");
 	EXPECT_EQ(m.parameters[0].hint, "Desc");
 	EXPECT_EQ(m.parameters[0].displayMaximum[0], 9.0);
+	EXPECT_EQ(m.parameters[0].increment, 0.5);
 	EXPECT_EQ(m.parameters[0].options.size(), 2u);
 }
 

@@ -70,10 +70,25 @@ public:
 	    says whether it is a frame's own image. */
 	std::shared_ptr<const ImageBuffer> imageAt(Time time, bool& timed) const
 	{
+		std::function<std::shared_ptr<const ImageBuffer>(Time)> source;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			const auto it = timed_.find(time);
+			timed = it != timed_.end() || source_;
+			if (it != timed_.end()) {
+				return it->second;
+			}
+			if (!source_) {
+				return image_;
+			}
+			source = source_;
+		}
+		return source(time);
+	}
+	void setSource(std::function<std::shared_ptr<const ImageBuffer>(Time)> source)
+	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		auto it = timed_.find(time);
-		timed = it != timed_.end();
-		return timed ? it->second : image_;
+		source_ = std::move(source);
 	}
 	/*! The clip's image and each frame's own image. */
 	std::vector<std::shared_ptr<const ImageBuffer>> images() const
@@ -118,6 +133,7 @@ private:
 	mutable std::mutex mutex_;
 	std::shared_ptr<const ImageBuffer> image_;
 	std::map<Time, std::shared_ptr<const ImageBuffer>> timed_;
+	std::function<std::shared_ptr<const ImageBuffer>(Time)> source_;
 	std::map<std::pair<std::string, int>, std::shared_ptr<const ImageBuffer>> planes_;
 };
 
@@ -1862,7 +1878,23 @@ OfxStatus Instance::renderInOpenGL(const RenderRequest& request)
 	in.setInts(kOfxImageEffectPropRenderWindow, {window.x1, window.y1, window.x2, window.y2});
 	in.setString(kOfxImageEffectPropFieldToRender, fieldName(request.field));
 	in.setInt(kOfxImageEffectPropOpenGLEnabled, 1);
-	return dispatch(kOfxImageEffectActionRender, &in, nullptr);
+	return renderAction(in);
+}
+
+OfxStatus Instance::renderAction(PropSet& in)
+{
+	const PropSet* descriptor = host_.descriptorProps();
+	const std::string safety = descriptor == nullptr ? kOfxImageEffectRenderFullySafe : descriptor->getString(kOfxImageEffectPluginRenderThreadSafety, kOfxImageEffectRenderInstanceSafe);
+	std::unique_lock<std::recursive_mutex> turn;
+	if (!host_.options().ignoresThreadSafety && safety != kOfxImageEffectRenderFullySafe) {
+		turn = std::unique_lock<std::recursive_mutex>(safety == kOfxImageEffectRenderUnsafe ? host_.renderMutex_ : renderMutex_);
+	}
+	renders_.enter();
+	host_.renders_.enter();
+	const OfxStatus status = dispatch(kOfxImageEffectActionRender, &in, nullptr);
+	host_.renders_.leave();
+	renders_.leave();
+	return status;
 }
 
 OfxStatus Instance::timeDomain(FrameRange& out)
@@ -1928,6 +1960,14 @@ void Instance::setInputAt(const std::string& clipName, Time time, std::shared_pt
 {
 	if (Clip* clip = object_->clip(clipName)) {
 		clip->setImageAt(time, std::move(image));
+	}
+}
+
+void Instance::setInputSource(const std::string& clipName, ImageSource source)
+{
+	if (Clip* clip = object_->clip(clipName)) {
+		clip->setSource(std::move(source));
+		clip->props().setInt(kOfxImageClipPropConnected, 1);
 	}
 }
 
@@ -2328,12 +2368,14 @@ RenderResult Instance::render(const RenderRequest& request)
 				in.setInt(nuke::kPropView, request.view);
 			}
 			currentTask = &task;
-			const OfxStatus tileStatus = dispatch(kOfxImageEffectActionRender, &in, nullptr);
+			const OfxStatus tileStatus = renderAction(in);
 			currentTask = nullptr;
 			result.tileStatuses[i] = tileStatus == kOfxStatReplyDefault ? kOfxStatOK : tileStatus;
 		}
 	};
-	const unsigned threads = std::max(1u, std::min(request.threads, static_cast<unsigned>(tiles.size())));
+	const PropSet* declared = host_.descriptorProps();
+	const bool oneAtATime = !host_.options().ignoresThreadSafety && declared != nullptr && declared->getInt(kOfxImageEffectPluginPropHostFrameThreading, 1) == 0;
+	const unsigned threads = oneAtATime ? 1u : std::max(1u, std::min(request.threads, static_cast<unsigned>(tiles.size())));
 	std::vector<std::thread> pool;
 	for (unsigned t = 1; t < threads; ++t) {
 		pool.emplace_back(worker);

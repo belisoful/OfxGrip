@@ -128,7 +128,7 @@ struct KernelParameter {
 	std::string hint;
 	std::vector<double> displayMinimum;     /*!< The slider's range, per component. */
 	std::vector<double> displayMaximum;
-	std::optional<double> increment;
+	std::optional<double> increment;        /*!< The drag step: the key `increment`, or FxGrip's `delta`. */
 	std::optional<int> digits;
 	std::vector<ChoiceOption> options;      /*!< A menu's. */
 	std::vector<CurveChannel> curves;       /*!< A curve set's. */

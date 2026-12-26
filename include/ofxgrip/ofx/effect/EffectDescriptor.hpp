@@ -50,7 +50,11 @@ struct EffectDescriptor {
 	std::string description;
 	std::vector<EffectKind> contexts{EffectKind::Filter};
 	std::vector<BitDepth> depths{BitDepth::UInt8, BitDepth::UInt16, BitDepth::Float};
+	/*! How many renders may run at once. The host is told, and the framework keeps it with a lock
+	    (`EffectLock`). Neither covers state that one frame leaves for the next, because the host
+	    chooses the order of the frames, nor a member changed on the bands of `forEachBand`. */
 	ThreadSafety threadSafety{ThreadSafety::FullySafe};
+	/*! Whether the host may render parts of one frame at once. It counts for a `FullySafe` effect. */
 	bool hostFrameThreading{true};
 	bool singleInstance{false};
 	SequentialRender sequentialRender{SequentialRender::No};
@@ -70,7 +74,7 @@ struct EffectDescriptor {
 	/*! The effect draws an overlay (`ImageEffect::createOverlay`). */
 	bool overlay{false};
 	/*! The effect reads the colourspace of its frames. `RenderInfo::colourspace` then holds the
-	    host's name for it. */
+	    host's name for it. `ColorSpaceMenu` serves a host that names none. */
 	bool colourManagement{false};
 	/*! The modules under `ext/` make them. */
 	std::vector<ExtensionProperty> extensionProperties;

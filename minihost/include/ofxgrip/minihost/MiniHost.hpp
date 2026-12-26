@@ -68,6 +68,8 @@ struct HostOptions {
 	std::set<std::string> withheldSuites;      /*!< Suite names (with `:version` for V2) the host does not vend. */
 	std::set<std::string> withheldHostProps;   /*!< Host description properties the host lacks. */
 	bool clipsAlwaysConnected{false};          /*!< Q-RESOLVE-002 */
+	/*! Renders on every requested thread, whatever thread safety the plug-in declares. */
+	bool ignoresThreadSafety{false};
 	bool threadSuiteDummy{false};              /*!< Q-RESOLVE-003: `multiThread` runs the function once. */
 	bool messageV2Broken{false};               /*!< Q-RESOLVE-007: V2 is vended with null persistent-message pointers. */
 	bool imageScaleAlwaysOne{false};           /*!< Q-RESOLVE-010 */
@@ -129,6 +131,8 @@ struct RenderRequest {
 	Components components{Components::RGBA};
 	Premultiplication premultiplication{Premultiplication::Premultiplied};
 	int tileSize{0};
+	/*! The render actions to run at once. A plug-in that is not fully safe, or that declines the host's
+	    threading of a frame, gets one. */
 	unsigned threads{1};
 	bool draft{false};
 	bool interactive{false};
@@ -184,6 +188,23 @@ struct DrawCall {
 	int align{0};
 };
 
+/*! Counts the calls that run at once. */
+class CallCounter {
+public:
+	void enter() noexcept
+	{
+		const int now = ++running_;
+		for (int peak = peak_; now > peak && !peak_.compare_exchange_weak(peak, now);) {
+		}
+	}
+	void leave() noexcept { --running_; }
+	int peak() const noexcept { return peak_; }
+
+private:
+	std::atomic<int> running_{0};
+	std::atomic<int> peak_{0};
+};
+
 /*! One effect instance. */
 class Instance {
 public:
@@ -222,6 +243,13 @@ public:
 	/*! Gives an input clip a different image at one frame. `clipGetImage` at that time returns
 	    it, and the `setInput` image at every other time. */
 	void setInputAt(const std::string& clip, Time time, std::shared_ptr<const ImageBuffer> image);
+	/*! Has a function make an input clip's image each time the plug-in asks for one, as a host does that
+	    renders the effects before this one on demand. It runs inside the plug-in's call. A null image
+	    is a frame without one. It does not serve a GPU render. */
+	using ImageSource = std::function<std::shared_ptr<const ImageBuffer>(Time time)>;
+	void setInputSource(const std::string& clip, ImageSource source);
+	/*! The most render actions that were inside the plug-in at once, for this instance. */
+	int peakRenders() const noexcept { return renders_.peak(); }
 	void disconnect(const std::string& clip);
 	/*! Gives a connected clip a plane, or its color in another view than the first. */
 	void setPlane(const std::string& clip, const std::string& plane, std::shared_ptr<const ImageBuffer> image, int view = 0);
@@ -306,6 +334,8 @@ private:
 	Instance(MiniHost& host, std::unique_ptr<EffectObject> object, std::string context, Project project);
 	OfxStatus dispatch(const char* action, PropSet* inArgs, PropSet* outArgs);
 	OfxStatus interactDispatch(const char* action, PropSet* inArgs);
+	/*! Sends a render action when the plug-in's thread safety allows one more. */
+	OfxStatus renderAction(PropSet& in);
 	void fillInteractArgs(PropSet& in, Time time) const;
 	void recordSaved(const Param& param);
 
@@ -315,6 +345,8 @@ private:
 	std::unique_ptr<InteractObject> interact_;
 	std::atomic<bool> rendered_{false};
 	std::atomic<bool> aborted_{false};
+	std::recursive_mutex renderMutex_;
+	CallCounter renders_;
 	int overlayVersion_{0};
 	std::vector<DrawCall> drawCalls_;
 	int redrawRequests_{0};
@@ -378,6 +410,8 @@ public:
 
 	/*! Every action dispatched, with the handle kind, in order. */
 	std::vector<std::string> actionLog() const;
+	/*! The most render actions that were inside the plug-in at once, over all instances. */
+	int peakRenders() const noexcept { return renders_.peak(); }
 	void logAction(const std::string& line);
 	void clearActionLog();
 
@@ -400,6 +434,8 @@ private:
 	mutable std::mutex logMutex_;
 	std::vector<std::string> actionLog_;
 	std::vector<void*> dialogs_;
+	std::recursive_mutex renderMutex_;
+	CallCounter renders_;
 	bool loaded_{false};
 };
 

@@ -303,6 +303,7 @@ OfxStatus InstanceActions::render(ImageEffect& effect, const PropertySet& in)
 {
 	const HostInstance::PhaseScope scope(Phase::Render);
 	HostInstance& host = effect.host();
+	const EffectLock::Hold lock = host.effectLock().holdForRender();
 	RenderArgs args = readRenderArgs(in);
 	args.renderScale = toEffectScale(args.renderScale, host.canonicalScale());
 	const RenderSnapshot snapshot = effect.snapshotAt({args.time, args.renderScale, args.field, args.renderWindow, args.draft, args.interactive, args.sequentialStatus, args.nukeView});

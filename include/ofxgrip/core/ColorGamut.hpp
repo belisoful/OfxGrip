@@ -137,6 +137,10 @@ struct ColorSpaceChoice {
     `colorSpaceNamed` resolves every name. */
 std::span<const ColorSpaceChoice> colorSpaceChoices() noexcept;
 
+/*! The colourspace name an entry of a Color Space menu states. Entry 0 is Automatic, and the
+    choices follow it in order. Empty for Automatic and for an entry the menu does not have. */
+std::string_view colorSpaceOfMenuEntry(int entry) noexcept;
+
 /*! A conversion of one color from a colourspace into another: decode to linear light, convert
     the gamut, encode. The decode and the encode apply to unpremultiplied components. */
 struct ColorConversion {

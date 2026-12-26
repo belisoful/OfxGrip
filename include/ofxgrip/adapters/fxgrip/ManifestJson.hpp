@@ -7,7 +7,8 @@
 	Introduced in OfxGrip 0.1.0. The JSON shape follows `Research/Comparison.md` §5.4: a
 	`schemaVersion`, an `effect` object, a `parameters` array, optional `clips`, `capabilities`,
 	and `migrations`. Line and block comments are accepted. Unknown keys are ignored, so a newer
-	manifest loads on an older OfxGrip.
+	manifest loads on an older OfxGrip. FxGrip's names for a record's keys are read too:
+	`name`, `description`, `parentid`, `items`, `slidermin`, `slidermax`, and `delta`.
 */
 #pragma once
 

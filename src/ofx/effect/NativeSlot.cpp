@@ -168,8 +168,9 @@ private:
 /*! One plug-in record of a native effect. */
 class NativeSlot final : public EntrySlot {
 public:
-	NativeSlot(int index, EffectVersion version)
-	: registration_(std::move(version.registration)), make_(std::move(version.make)), logger_(registration_.identifier)
+	/*! The versions of an effect share its code, so they share `renderLock`. */
+	NativeSlot(int index, EffectVersion version, std::shared_ptr<std::recursive_mutex> renderLock)
+	: registration_(std::move(version.registration)), make_(std::move(version.make)), logger_(registration_.identifier), renderLock_(std::move(renderLock))
 	{
 		plugin_.pluginApi = kOfxImageEffectPluginApi;
 		plugin_.apiVersion = kOfxImageEffectPluginApiVersion;
@@ -497,6 +498,7 @@ private:
 		const EffectDescriptor& descriptor = *described;
 		effect.instance_ = std::make_unique<ImageEffect::Instance>(suites_, profile_, registration_.identifier, logger_, handle);
 		ImageEffect::Instance& self = *effect.instance_;
+		self.host.effectLock().configure(descriptor.threadSafety, renderLock_);
 		const PropertySet props = self.host.properties();
 		self.context = descriptor.contexts.front();
 		EffectKind stated{};
@@ -742,6 +744,7 @@ private:
 	const EffectRegistration registration_;
 	EffectMaker make_;
 	FileLogger logger_;
+	const std::shared_ptr<std::recursive_mutex> renderLock_;
 	InstanceActions actions_{logger_};
 	OfxPlugin plugin_{};
 	OfxPluginEntryPoint* interactEntry_{nullptr};
@@ -784,7 +787,8 @@ int registerEffectVersions(std::vector<EffectVersion> versions)
 		return -1;
 	}
 	const std::string identifier = versions.front().registration.identifier;
-	return PluginRegistry::instance().add(identifier, versions.size(), [&](int index, std::size_t ordinal) { return std::make_unique<NativeSlot>(index, std::move(versions[ordinal])); });
+	const auto renderLock = std::make_shared<std::recursive_mutex>();
+	return PluginRegistry::instance().add(identifier, versions.size(), [&](int index, std::size_t ordinal) { return std::make_unique<NativeSlot>(index, std::move(versions[ordinal]), renderLock); });
 }
 
 OFXGRIP_NAMESPACE_END

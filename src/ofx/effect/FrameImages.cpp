@@ -28,6 +28,7 @@ OfxPropertySetHandle FrameImages::hostImage(OfxImageClipHandle clip, const std::
 	const Suites& suites = host_.suites();
 	OfxPropertySetHandle image = nullptr;
 	OfxStatus status = kOfxStatFailed;
+	const EffectLock::HostCall waiting(host_.effectLock());
 	if (plane.empty() && view == args_.nukeView) {
 		status = suites.imageEffect->clipGetImage(clip, time, nullptr, &image);
 	} else if (const std::string& name = plane.empty() ? kColour : plane; suites.planesV2 != nullptr && suites.planesV2->clipGetImagePlane != nullptr) {

@@ -54,8 +54,8 @@ Date: 2026-10-15. Phase 3.
      NativeSlot (private)  the dispatcher: one catch boundary, host profile at load
      InstanceActions (private)  the actions of an instance over its components and hooks
    components/  Component, a part of an effect with its own parameters and hooks; the blocks an
-                author adds: MaskMix, Unpremultiply, ChannelSelect, GeneratorExtent,
-                TransformParameters, Shutter
+                author adds: MaskMix, Unpremultiply, ChannelSelect, ColorSpaceMenu,
+                GeneratorExtent, TransformParameters, Shutter
    interact/    OverlayInteract over the draw suite or OpenGL; GlFunctions, the OpenGL calls of the
                 fallback as a table, opened at run time on Linux; PointerButtons
    host/        HostProfile + Quirks (registry table), the host probe
@@ -228,6 +228,15 @@ differently, as the majors of a manifest do.
   default.
 - No parameter write is legal in a render, a geometry question, or clip preferences, even while
   another thread has an edit open. This holds for a manifest-based effect too.
+- An effect that changes members in `render` declares `InstanceSafe` or `Unsafe`. The framework holds a
+  lock (`EffectLock`) for the whole render: one per instance, and for `Unsafe` also one the plug-in's
+  instances share. A host that keeps the declared thread safety never waits for it. A `FullySafe`
+  render takes no lock.
+  - Other hooks take no lock, because a host may ask a geometry question while it holds a lock of
+    its own that the render needs. A hook that shares a member with `render` calls `lockMembers`.
+  - The plug-in's lock is free while the render waits for an image, so the host can render another
+    instance of the plug-in to make that image.
+  - The lock does not order frames, and it does not cover the bands of `forEachBand`.
 - An exception in a band worker is rethrown on the thread that called `forEachBand`.
 - Each OpenFX action, the overlay entry, and the interpolation entry has one catch boundary.
 - `HostInstance::restored` tells an opened or copied instance from a new one. The versioning feature
@@ -475,11 +484,13 @@ A kernel's metadata block names the space it computes in: `colorSpace: { transfe
 - `primaries` → `host` (the default) or a `ColorPrimaries` name.
 
 The frames' colourspace reaches the render in `RenderInfo::colourspace`, an OpenFX native name,
-for an effect whose manifest sets `capabilities.colorManagement`:
+for an effect whose manifest sets `capabilities.colorManagement` or whose descriptor sets
+`colourManagement`:
 
-- The adapter declares the full colour management style where the host offers OpenFX 1.5 colour
+- OfxGrip declares the full colour management style where the host offers OpenFX 1.5 colour
   management, and reads the output clip's `OfxImageClipPropColourspace`.
-- The adapter adds the Color Space menu (`ofxgrip_colorspace`, ID 9992). `Automatic` follows the
+- The adapter adds the Color Space menu (`ofxgrip_colorspace`, ID 9992). A native effect adds it
+  with the `ColorSpaceMenu` block (`colorSpace`). `Automatic` follows the
   host. Any other choice names the colourspace, which serves a host that names none
   (Q-RESOLVE-028).
 - `RenderSnapshot::colorSpace` resolves the name to a gamut and a transfer. A name `ColorGamut`

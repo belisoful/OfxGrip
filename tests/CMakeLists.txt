@@ -127,6 +127,7 @@ add_executable(ofxgrip_ofx_tests
   ofx/InteractTests.cpp
   ofx/NativeDescriptionTests.cpp
   ofx/NativeEffectTests.cpp
+  ofx/EffectLockTests.cpp
   ofx/BlockTests.cpp
   ofx/ArchetypeTests.cpp
   ofx/HostModuleTests.cpp

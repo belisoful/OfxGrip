@@ -331,6 +331,15 @@ std::span<const ColorSpaceChoice> colorSpaceChoices() noexcept
 	return kSpaceChoices;
 }
 
+std::string_view colorSpaceOfMenuEntry(int entry) noexcept
+{
+	const std::span<const ColorSpaceChoice> choices = colorSpaceChoices();
+	if (entry < 1 || static_cast<std::size_t>(entry) > choices.size()) {
+		return {};
+	}
+	return choices[static_cast<std::size_t>(entry) - 1].ofxName;
+}
+
 bool ColorConversion::isIdentity() const noexcept
 {
 	return decode == encode && matrix == ColorMatrix::identity();
