@@ -24,6 +24,7 @@
 
 #include <ofxgrip/adapters/fxgrip/Namespace.hpp>
 #include <ofxgrip/adapters/fxgrip/InferenceEffect.hpp>
+#include <ofxgrip/ofx/archetypes/InferenceClip.hpp>
 
 #include <cstdint>
 #include <filesystem>
@@ -31,12 +32,8 @@
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
 
 /*! The lifecycle of a generated clip. Introduced in OfxGrip 0.5.0. */
-enum class InferenceVideoState : std::uint8_t {
-	Idle = 0,
-	Generating,
-	Ready,
-	Failed,
-};
+using InferenceVideoState = ofxgrip::InferenceClipState;
+using ofxgrip::clipPathFromOutput;
 
 /*! The clip-generating effect. Introduced in OfxGrip 0.5.0. */
 class InferenceVideoEffect : public InferenceEffect {
@@ -49,13 +46,13 @@ public:
 
 	Error render(RenderContext& context) override;
 
-	InferenceVideoState generationState() const;
+	InferenceVideoState generationState() const { return clip_.state(); }
 	/*! 0 to 1, or -1 while unknown. A finished generation reads 1. */
-	double generationProgress() const;
+	double generationProgress() const { return clip_.progress(); }
 	/*! The clip once the state is Ready, otherwise empty. */
-	std::filesystem::path generatedClip() const;
+	std::filesystem::path generatedClip() const { return clip_.path(); }
 	/*! The failure once the state is Failed, otherwise none. */
-	Error generationError() const;
+	Error generationError() const { return clip_.error(); }
 
 	/*! The result output the clip is read from. Default `video`. */
 	virtual std::string videoOutputName() const { return "video"; }
@@ -68,9 +65,9 @@ public:
 	    generation without running it. */
 	void beginGeneration(Time time);
 	/*! Returns a running generation to Idle; its result is ignored when it arrives. */
-	void cancelGeneration();
+	void cancelGeneration() { clip_.cancel(); }
 	/*! Returns to Idle and forgets the clip. */
-	void resetGeneration();
+	void resetGeneration() { clip_.reset(); }
 
 protected:
 	/*! Runs on the thread that moved the state: the host's thread for begin, cancel, and reset,
@@ -83,16 +80,7 @@ protected:
 	virtual Error renderWithoutClip(RenderContext& context, const RectI& window);
 
 private:
-	void moveTo(InferenceVideoState state, double progress, std::filesystem::path clip, Error error);
-	void finish(std::uint64_t token, const Error& error, const InferenceResult& result);
-
-	mutable std::mutex stateMutex_;
-	InferenceVideoState state_{InferenceVideoState::Idle};
-	double progress_{-1};
-	std::filesystem::path clip_;
-	Error error_;
-	std::uint64_t token_{0};
-	InferenceRunner generation_;
+	InferenceClip clip_;
 };
 
 /*! The clip-generating generator: no source, a placeholder until the clip is ready.
@@ -105,9 +93,5 @@ public:
 protected:
 	Error renderWithoutClip(RenderContext& context, const RectI& window) override { return writePlaceholder(context, window); }
 };
-
-/*! The file a clip output names: a path, or a `file://` URL with its percent escapes decoded.
-    Empty for anything else. Introduced in OfxGrip 0.5.0. */
-std::filesystem::path clipPathFromOutput(const Value& output);
 
 OFXGRIP_FXGRIP_NAMESPACE_END

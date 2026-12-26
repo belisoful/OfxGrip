@@ -10,7 +10,7 @@
 	metadata block for its parameters, adds a clip for each `imageref` record, declares to the
 	host the GPU paths on which every kernel resolves, and parses each build's reflection layout
 	once. A render packs the snapshot's values, binds the clips, and dispatches the primary
-	kernel on the frame's backend through `KernelEngine`.
+	kernel on the frame's backend (`runKernel`).
 
 	Color. A kernel's metadata names the colourspace it computes in (`KernelColorSpace`). When
 	the render snapshot names the colourspace of the frames, the dispatch carries the
@@ -23,36 +23,18 @@
 #pragma once
 
 #include <ofxgrip/adapters/fxgrip/Namespace.hpp>
-#include <ofxgrip/core/KernelCatalog.hpp>
-#include <ofxgrip/core/KernelLayout.hpp>
-#include <ofxgrip/core/KernelMetadata.hpp>
-#include <ofxgrip/core/KernelValues.hpp>
-#include <ofxgrip/gpu/KernelCpu.hpp>
-#include <ofxgrip/gpu/KernelEngine.hpp>
 #include <ofxgrip/adapters/fxgrip/Effect.hpp>
-#include <ofxgrip/ofx/effect/KernelBackends.hpp>
+#include <ofxgrip/ofx/archetypes/KernelProgram.hpp>
 
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
 
-/*! One kernel with its metadata and a parsed build per API. */
-struct CompiledKernel {
-	struct Build {
-		const KernelImplementation* implementation{nullptr};
-		KernelLayout layout;
-		KernelBindingPlan plan;
-		Error error;  /*!< Set when the layout or the plan failed; renders on this API fail with it. */
-	};
-	KernelRecord record;
-	KernelMetadata metadata;
-	std::vector<ParameterSpec> parameters;  /*!< The metadata's records as manifest parameters. */
-	std::map<GpuApi, Build> builds;
-	/*! The build for an API, or null. */
-	const Build* build(GpuApi api) const noexcept;
+/*! One kernel, with its records as manifest parameters. */
+struct CompiledKernel : KernelProgram {
+	std::vector<ParameterSpec> parameters;
 };
 
 /*! The kernels of one effect, shared by every instance. */
@@ -64,14 +46,16 @@ public:
 	const std::vector<CompiledKernel>& kernels() const noexcept { return kernels_; }
 	const CompiledKernel* find(std::string_view name) const noexcept;
 	const CompiledKernel* primary() const noexcept { return kernels_.empty() ? nullptr : &kernels_.front(); }
-	const KernelCatalog& catalog() const noexcept { return catalog_; }
+	const KernelCatalog& catalog() const noexcept { return programs_.catalog(); }
+	/*! The kernels as the native layer runs them. Introduced in OfxGrip 0.5.0. */
+	const KernelPrograms& programs() const noexcept { return programs_; }
 	/*! The parameters every kernel declares, in kernel order. Fails on a duplicate ID or key. */
 	Error collectParameters(std::vector<ParameterSpec>& out) const;
 	/*! The clips the `imageref` records declare, named by their keys. */
 	std::vector<ClipSpec> imageClips() const;
 
 private:
-	KernelCatalog catalog_;
+	KernelPrograms programs_;
 	std::vector<CompiledKernel> kernels_;
 };
 
@@ -96,7 +80,6 @@ public:
 	void setCpuAccelerator(GpuApi api) noexcept { cpuAccelerator_ = api; }
 
 private:
-	Error dispatchBuild(RenderContext& context, const CompiledKernel& kernel, const CompiledKernel::Build& build, GpuApi accelerator, const KernelValueMap* values);
 	const KernelSet* kernels_{nullptr};
 	GpuApi cpuAccelerator_{GpuApi::None};
 };

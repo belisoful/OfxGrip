@@ -20,6 +20,8 @@ public:
 	void describeInContext(ContextDescriptor& context) final;
 
 protected:
+	/*! For a base class between this one and an effect. It runs before `configure`. */
+	virtual void prepare(EffectDescriptor& effect) { (void)effect; }
 	/*! Fills in the rest of the effect descriptor. It may change what the base set. */
 	virtual void configure(EffectDescriptor& effect) = 0;
 	virtual void declare(ContextDescriptor& context) = 0;

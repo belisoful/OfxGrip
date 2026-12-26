@@ -21,24 +21,16 @@
 #pragma once
 
 #include <ofxgrip/adapters/fxgrip/Namespace.hpp>
-#include <ofxgrip/core/ParticleEmitter.hpp>
-#include <ofxgrip/core/Scene.hpp>
-#include <ofxgrip/core/SceneEngine.hpp>
-#include <ofxgrip/gpu/KernelScene.hpp>
 #include <ofxgrip/adapters/fxgrip/Effect.hpp>
+#include <ofxgrip/ofx/archetypes/SpaceStage.hpp>
 
 #include <cstddef>
-#include <functional>
-#include <map>
 #include <memory>
-#include <mutex>
 #include <vector>
 
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
 
-/*! Makes one instance's scene engine. Null keeps the instance on the scene kernel. Introduced in
-    OfxGrip 0.5.0. */
-using SceneEngineMaker = std::function<std::unique_ptr<SceneEngine>()>;
+using ofxgrip::SceneEngineMaker;
 
 /*! The effect. Introduced in OfxGrip 0.5.0. */
 class SpaceEffect : public Effect {
@@ -50,32 +42,26 @@ public:
 	virtual Error buildParticles(const RenderContext& context, const SceneSnapshot& scene, std::vector<ParticleSprite>& out);
 
 	/*! Whether the source layer is drawn as a plane. FxGrip's `rendersSourceLayerPlane`. */
-	bool rendersSourceLayerPlane() const noexcept { return rendersSourceLayerPlane_; }
-	void setRendersSourceLayerPlane(bool draws) noexcept { rendersSourceLayerPlane_ = draws; }
+	bool rendersSourceLayerPlane() const noexcept { return stage_.drawsLayer(); }
+	void setRendersSourceLayerPlane(bool draws) noexcept { stage_.setDrawsLayer(draws); }
 
 	/*! The instance's emitter at `index`, made on first use. Safe on render threads. */
-	ParticleEmitter& emitter(std::size_t index = 0);
+	ParticleEmitter& emitter(std::size_t index = 0) { return stage_.emitter(index); }
 
 	/*! The render's time in seconds: the frame over the frame rate. */
-	static double renderSeconds(const RenderContext& context) noexcept;
+	static double renderSeconds(const RenderContext& context) noexcept { return SpaceStage::seconds(context.snapshot); }
 
 	/*! The backend that renders CPU frames; `None` is the CPU backend. Set by the factory. */
-	GpuApi cpuAccelerator() const noexcept { return cpuAccelerator_; }
-	void setCpuAccelerator(GpuApi api) noexcept { cpuAccelerator_ = api; }
+	GpuApi cpuAccelerator() const noexcept { return stage_.cpuAccelerator(); }
+	void setCpuAccelerator(GpuApi api) noexcept { stage_.setCpuAccelerator(api); }
 
 	/*! The engine that draws this instance's frames on the CPU in place of the scene kernel, or
 	    null. Set by the factory. */
-	SceneEngine* sceneEngine() const noexcept { return sceneEngine_.get(); }
-	void setSceneEngine(std::unique_ptr<SceneEngine> engine) noexcept { sceneEngine_ = std::move(engine); }
+	SceneEngine* sceneEngine() const noexcept { return stage_.engine(); }
+	void setSceneEngine(std::unique_ptr<SceneEngine> engine) noexcept { stage_.setEngine(std::move(engine)); }
 
 private:
-	Error renderWithEngine(RenderContext& context, const SceneSnapshot& scene);
-
-	bool rendersSourceLayerPlane_{true};
-	std::unique_ptr<SceneEngine> sceneEngine_;
-	GpuApi cpuAccelerator_{GpuApi::None};
-	std::mutex emittersMutex_;
-	std::map<std::size_t, std::unique_ptr<ParticleEmitter>> emitters_;
+	SpaceStage stage_;
 };
 
 /*! The factory. Introduced in OfxGrip 0.5.0. */

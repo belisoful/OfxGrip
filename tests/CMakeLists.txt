@@ -130,6 +130,7 @@ add_executable(ofxgrip_ofx_tests
   ofx/BlockTests.cpp
   ofx/ArchetypeTests.cpp
   ofx/HostModuleTests.cpp
+  ofx/ModelArchetypeTests.cpp
   ofx/VersioningTests.cpp
   ofx/VisibilityTests.cpp
   ofx/MenuFeatureTests.cpp

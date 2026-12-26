@@ -375,6 +375,7 @@ private:
 	{
 		const auto descriptor = std::make_shared<EffectDescriptor>();
 		descriptor->bundlePath = bundlePath_;
+		descriptor->log = &logger_;
 		prototype()->describe(*descriptor);
 		if (descriptor->label.empty() || descriptor->contexts.empty() || descriptor->depths.empty()) {
 			throw OfxGripException(Error::make(ErrorCode::InvalidManifest, "An effect needs a label, a context, and a pixel depth").with("effect", registration_.identifier));

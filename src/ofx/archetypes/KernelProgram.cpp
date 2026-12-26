@@ -1,0 +1,360 @@
+// SPDX-License-Identifier: MIT
+// Copyright © 2026 Belisoful
+#include <ofxgrip/ofx/archetypes/KernelProgram.hpp>
+
+#include <ofxgrip/core/Curve.hpp>
+#include <ofxgrip/core/Gradient.hpp>
+#include <ofxgrip/ofx/effect/FrameworkParams.hpp>
+
+#include <algorithm>
+#include <cstdlib>
+#include <memory>
+#include <optional>
+#include <span>
+#include <utility>
+
+OFXGRIP_NAMESPACE_BEGIN
+
+const KernelProgram::Build* KernelProgram::build(GpuApi api) const noexcept
+{
+	const auto it = builds.find(api);
+	return it == builds.end() ? nullptr : &it->second;
+}
+
+KernelPrograms::KernelPrograms(const std::vector<KernelRecord>& kernels)
+{
+	for (const KernelRecord& record : kernels) {
+		if (Error e = add(record)) {
+			error_ = e;
+			return;
+		}
+	}
+}
+
+Error KernelPrograms::add(const KernelRecord& record, std::string_view hostFamily, std::string_view os)
+{
+	KernelProgram program;
+	program.record = record;
+	if (Error e = KernelMetadata::scan(record.slangSource, program.metadata)) {
+		return e.with("kernel", record.name);
+	}
+	catalog_.add(record);
+	for (const GpuApi api : {GpuApi::None, GpuApi::Metal, GpuApi::Cuda, GpuApi::OpenCL, GpuApi::Vulkan}) {
+		const KernelImplementation* implementation = catalog_.resolve(record.name, api, hostFamily, os);
+		if (implementation == nullptr) {
+			continue;
+		}
+		KernelProgram::Build build;
+		build.implementation = implementation;
+		if (implementation->universal || !implementation->layoutJson.empty()) {
+			build.error = KernelLayout::parse(implementation->layoutJson, build.layout);
+			if (build.error.ok()) {
+				build.error = KernelBindingPlan::resolve(build.layout, program.metadata, build.plan);
+			}
+		}
+		program.builds[api] = std::move(build);
+	}
+	const auto existing = std::find_if(programs_.begin(), programs_.end(), [&](const KernelProgram& each) { return each.record.name == record.name; });
+	if (existing != programs_.end()) {
+		*existing = std::move(program);
+	} else {
+		programs_.push_back(std::move(program));
+	}
+	return Error::none();
+}
+
+const KernelProgram* KernelPrograms::find(std::string_view name) const noexcept
+{
+	const auto it = std::find_if(programs_.begin(), programs_.end(), [&](const KernelProgram& each) { return each.record.name == name; });
+	return it == programs_.end() ? nullptr : &*it;
+}
+
+bool KernelPrograms::loadOn(GpuApi api, LogService* log) const
+{
+	const std::string name(toString(api));
+	const KernelBackend* backend = KernelEngine::shared().backend(api);
+	if (backend == nullptr || !backend->available()) {
+		if (log != nullptr) {
+			log->info("No " + name + " backend runs on this machine, so the effect declares no " + name + " render");
+		}
+		return false;
+	}
+	for (const KernelProgram& program : programs_) {
+		const KernelProgram::Build* build = program.build(api);
+		if (build != nullptr && build->implementation != nullptr && !backend->accepts(*build->implementation)) {
+			if (log != nullptr) {
+				log->warning("Kernel " + program.record.name + ": this machine does not load its " + name + " build, so the effect declares no " + name + " render");
+			}
+			return false;
+		}
+	}
+	return true;
+}
+
+void KernelPrograms::logFailures(LogService& log) const
+{
+	for (const KernelProgram& program : programs_) {
+		for (const auto& [api, build] : program.builds) {
+			if (build.error) {
+				log.error("Kernel " + program.record.name + " on " + std::string(toString(api)) + ": " + build.error.describe());
+			}
+		}
+	}
+}
+
+bool kernelsConvertColorOn(GpuApi api, LogService* log)
+{
+	const bool converts = KernelEngine::shared().convertsColorOn(api);
+	if (!converts && log != nullptr) {
+		const std::string name(toString(api));
+		log->warning("No colourspace conversion runs on " + name + " on this machine, so the effect declares no " + name + " render");
+	}
+	return converts;
+}
+
+GpuApi openCpuAccelerator(GpuApi setting, LogService* log)
+{
+	if (const char* named = std::getenv("OFXGRIP_KERNEL_ACCELERATOR"); named != nullptr) {
+		const std::string_view choice(named);
+		if (choice == "vulkan") {
+			setting = GpuApi::Vulkan;
+		} else if (choice == "none") {
+			setting = GpuApi::None;
+		} else if (!choice.empty() && log != nullptr) {
+			log->warning("OFXGRIP_KERNEL_ACCELERATOR names no accelerator: " + std::string(choice));
+		}
+	}
+	if (setting != GpuApi::None) {
+		// Asking opens the accelerator's device here, and never inside the first render.
+		const KernelBackend* backend = KernelEngine::shared().backend(setting);
+		const bool ready = backend != nullptr && backend->available();
+		if (log != nullptr) {
+			log->info("Kernels render CPU frames on " + std::string(toString(setting)) + (ready ? "" : ": unavailable, the CPU backend renders them"));
+		}
+	}
+	return setting;
+}
+
+// ---- parameters ----------------------------------------------------------------------------------
+
+namespace {
+
+std::optional<ParamType> paramTypeOf(ParameterType type) noexcept
+{
+	switch (type) {
+	case ParameterType::Float:
+	case ParameterType::Angle:
+	case ParameterType::Percent: return ParamType::Double;
+	case ParameterType::Int:
+	case ParameterType::Random: return ParamType::Integer;
+	case ParameterType::Toggle:
+	case ParameterType::Switch: return ParamType::Boolean;
+	case ParameterType::Point: return ParamType::Double2D;
+	case ParameterType::Point3D: return ParamType::Double3D;
+	case ParameterType::RGB: return ParamType::RGB;
+	case ParameterType::RGBA: return ParamType::RGBA;
+	case ParameterType::Menu: return ParamType::Choice;
+	case ParameterType::String: return ParamType::String;
+	case ParameterType::Gradient:
+	case ParameterType::Curves:
+	case ParameterType::PathID:
+	case ParameterType::Custom: return ParamType::Custom;
+	case ParameterType::Group:
+	case ParameterType::Section: return ParamType::Group;
+	default: return std::nullopt;
+	}
+}
+
+/*! A default in the kind of value the type holds. Nothing where the record's is of another kind, and
+    the parameter then starts at zero, black, or no text. */
+Value defaultOf(const Value& value, ParamType type)
+{
+	switch (type) {
+	case ParamType::Double: return Value(value.toDouble(0.0));
+	case ParamType::Integer:
+	case ParamType::Choice: return Value(value.toInt(0));
+	case ParamType::Boolean: return Value(value.toBool(false));
+	case ParamType::Double2D: return value.is<Point2D>() ? value : Value();
+	case ParamType::Double3D: return value.is<Point3D>() ? value : Value();
+	case ParamType::RGB:
+		if (const RGBA* color = value.tryAs<RGBA>()) {
+			return Value(RGB{color->r, color->g, color->b});
+		}
+		return value.is<RGB>() ? value : Value();
+	case ParamType::RGBA:
+		if (const RGB* color = value.tryAs<RGB>()) {
+			return Value(RGBA{color->r, color->g, color->b, 1.0});
+		}
+		return value.is<RGBA>() ? value : Value();
+	default: return value.is<std::string>() ? value : Value();
+	}
+}
+
+/*! A limit with one number holds for every dimension. */
+std::vector<double> limitOf(const std::vector<double>& numbers, ParamType type)
+{
+	const std::size_t dimensions = static_cast<std::size_t>(paramDimensions(type));
+	return numbers.size() == 1 ? std::vector<double>(dimensions, numbers.front()) : numbers.size() == dimensions ? numbers : std::vector<double>{};
+}
+
+void declareRecords(ContextDescriptor& context, const std::vector<KernelParameter>& records, const std::string& parent)
+{
+	for (const KernelParameter& record : records) {
+		if (record.type == ParameterType::ImageRef) {
+			context.addClip(record.key).label(record.label).optional();
+			continue;
+		}
+		const std::optional<ParamType> type = paramTypeOf(record.type);
+		if (!type) {
+			context.params().fail(Error::make(ErrorCode::InvalidParameter, "A kernel's parameter has a type a native effect lacks").with("parameter", record.key).with("type", std::string(toString(record.type))));
+			return;
+		}
+		const auto has = [&](std::string_view flag) { return std::find(record.flags.begin(), record.flags.end(), flag) != record.flags.end(); };
+		ParamDeclaration& declaration = FrameworkParams::declare(context.params(), record.key, *type, record.id);
+		declaration.label = record.label;
+		declaration.hint = record.hint;
+		declaration.parent = parent;
+		declaration.secret = has("hidden");
+		declaration.enabled = !has("disabled");
+		declaration.open = !has("collapsed");
+		if (has("notanimatable")) {
+			declaration.animates = false;
+		}
+		if (*type == ParamType::Group) {
+			declareRecords(context, record.children, record.key);
+			continue;
+		}
+		declaration.defaultValue = defaultOf(record.defaultValue, *type);
+		declaration.minimum = limitOf(record.minimum, *type);
+		declaration.maximum = limitOf(record.maximum, *type);
+		declaration.displayMinimum = limitOf(record.displayMinimum, *type);
+		declaration.displayMaximum = limitOf(record.displayMaximum, *type);
+		declaration.increment = record.increment;
+		declaration.digits = record.digits;
+		declaration.doubleType = record.type == ParameterType::Angle ? DoubleType::Angle : *type == ParamType::Double2D ? DoubleType::XYAbsolute : DoubleType::Plain;
+		for (const ChoiceOption& option : record.options) {
+			declaration.options.push_back({option.label.empty() ? option.key : option.label, {}, std::nullopt});
+		}
+	}
+}
+
+/*! The image a kernel samples for a gradient or a curve set. A text it cannot read gives a clear
+    gradient, or neutral curves. */
+KernelImage lookupImage(const KernelProgram& program, const KernelBinding& binding, const KernelValueMap& values)
+{
+	const auto found = values.find(binding.id);
+	const std::string text = found != values.end() && found->second.is<std::string>() ? found->second.as<std::string>() : std::string();
+	std::shared_ptr<ImageBuffer> pixels;
+	if (binding.type == ParameterType::Gradient) {
+		GradientData gradient;
+		static_cast<void>(GradientData::fromText(text, gradient));
+		pixels = std::make_shared<ImageBuffer>(gradientImage(gradient));
+	} else {
+		CurveSet curves;
+		static_cast<void>(CurveSet::fromText(text, curves));
+		const KernelParameter* record = program.metadata.parameter(binding.id);
+		pixels = std::make_shared<ImageBuffer>(curveSetImage(curves, record != nullptr ? std::span<const CurveChannel>(record->curves) : std::span<const CurveChannel>()));
+	}
+	KernelImage image;
+	image.connected = true;
+	image.cpu = pixels->view();
+	image.owner = pixels;
+	image.colorManaged = false;
+	return image;
+}
+
+Error runBuild(RenderFrame& frame, const KernelRun& run, const KernelProgram::Build& build, GpuApi accelerator)
+{
+	const KernelMetadata& metadata = run.program.metadata;
+	const double pixelScale = frame.args.renderScale.x > 0.0 ? frame.args.renderScale.x : 1.0;
+	KernelDispatch dispatch;
+	dispatch.layout = &build.layout;
+	dispatch.implementation = build.implementation;
+	dispatch.plan = &build.plan;
+	dispatch.cacheKey = run.cacheKey;
+	dispatch.uniforms = packKernelUniforms(build.layout, build.plan, run.values, pixelScale);
+	dispatch.constants = packKernelConstants(build.plan, run.values, pixelScale);
+	dispatch.window = frame.args.renderWindow;
+	dispatch.pixelScale = frame.args.renderScale;
+	dispatch.destination.connected = true;
+	dispatch.accelerator = accelerator;
+	if (frame.outputIsGpu()) {
+		dispatch.destination.gpu = frame.outputGpu;
+	} else {
+		dispatch.destination.cpu = frame.output;
+	}
+	const auto imageOf = [](const InputImage& input) {
+		KernelImage image;
+		image.connected = input.connected;
+		if (input.isGpu()) {
+			image.gpu = input.gpu;
+		} else {
+			image.cpu = input.view;
+		}
+		return image;
+	};
+	for (const InputImage& input : frame.inputs) {
+		const KernelBinding* binding = metadata.bindingForKey(input.clip);
+		if (binding != nullptr && binding->type == ParameterType::ImageRef) {
+			dispatch.keyedImages[binding->id] = imageOf(input);
+		} else if (run.sources.empty()) {
+			dispatch.sources.push_back(imageOf(input));
+		}
+	}
+	for (const std::string& clip : run.sources) {
+		const InputImage* input = frame.input(clip);
+		dispatch.sources.push_back(input != nullptr ? imageOf(*input) : KernelImage{});
+	}
+	for (const KernelBinding& binding : metadata.bindings) {
+		if (binding.type == ParameterType::Gradient || binding.type == ParameterType::Curves) {
+			dispatch.keyedImages[binding.id] = lookupImage(run.program, binding, run.values);
+		}
+	}
+	dispatch.threading = &frame.threading();
+	dispatch.abort = [&frame]() { return frame.abortRequested(); };
+	if (const std::optional<ColorSpace> host = frame.snapshot.colorSpace()) {
+		const ColorSpace working = metadata.colorSpace.resolve(*host);
+		dispatch.color.toKernel = colorConversion(*host, working);
+		dispatch.color.toHost = colorConversion(working, *host);
+	}
+	if (run.prepare) {
+		run.prepare(dispatch);
+	}
+	return KernelEngine::shared().run(dispatch);
+}
+
+}  // namespace
+
+void declareKernels(ContextDescriptor& context, const KernelPrograms& kernels)
+{
+	for (const KernelProgram& program : kernels.programs()) {
+		declareRecords(context, program.metadata.parameters, {});
+	}
+}
+
+Error runKernel(RenderFrame& frame, const KernelRun& run)
+{
+	const std::string& name = run.program.record.name;
+	const GpuApi api = frame.outputIsGpu() ? frame.outputGpu.api : GpuApi::None;
+	if (api == GpuApi::None && run.cpuAccelerator != GpuApi::None) {
+		const KernelProgram::Build* accelerated = run.program.build(run.cpuAccelerator);
+		const KernelBackend* backend = KernelEngine::shared().backend(run.cpuAccelerator);
+		if (accelerated != nullptr && !accelerated->error && backend != nullptr && backend->available()) {
+			const Error e = runBuild(frame, run, *accelerated, run.cpuAccelerator);
+			if (e.ok() || e.code() == ErrorCode::Cancelled) {
+				return e;
+			}
+			run.log.warning("Kernel " + name + " falls back to the CPU backend: " + e.describe());
+		}
+	}
+	const KernelProgram::Build* build = run.program.build(api);
+	if (build == nullptr) {
+		return Error::make(ErrorCode::Unsupported, "The kernel has no build for this API").with("kernel", name).with("api", std::string(toString(api)));
+	}
+	if (build->error) {
+		return build->error;
+	}
+	return runBuild(frame, run, *build, GpuApi::None);
+}
+
+OFXGRIP_NAMESPACE_END

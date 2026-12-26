@@ -12,6 +12,7 @@
 
 #include <ofxgrip/ofx/host/HostProfile.hpp>
 #include <ofxgrip/core/ParameterType.hpp>
+#include <ofxgrip/core/Services.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
 #include <ofxgrip/ofx/effect/ExtensionProperty.hpp>
@@ -40,6 +41,9 @@ struct EffectDescriptor {
 	/*! Where the host found the bundle. The framework fills it in before `describe`, and it is empty
 	    when the host does not tell. */
 	std::string bundlePath;
+	/*! Where to say what the description leaves out on this machine. Null in a descriptor the framework
+	    did not make. */
+	LogService* log{nullptr};
 	std::string label;
 	std::string shortLabel;   /*!< Empty uses `label`. */
 	std::string grouping;     /*!< The menu group. A slash starts a subgroup. */

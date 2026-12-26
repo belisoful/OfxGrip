@@ -22,12 +22,14 @@
 #pragma once
 
 #include <ofxgrip/core/ColorGamut.hpp>
+#include <ofxgrip/core/Curve.hpp>
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/core/ParameterType.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
 
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -87,6 +89,14 @@ struct KernelParameter {
 	bool constant{false};
 	bool pixelUnits{false};
 	bool allowContinuousConstant{false};
+	std::string hint;
+	std::vector<double> displayMinimum;     /*!< The slider's range, per component. */
+	std::vector<double> displayMaximum;
+	std::optional<double> increment;
+	std::optional<int> digits;
+	std::vector<ChoiceOption> options;      /*!< A menu's. */
+	std::vector<CurveChannel> curves;       /*!< A curve set's. */
+	std::vector<std::string> flags;         /*!< The names of the flags the record turns on, in lower case. */
 	std::vector<KernelParameter> children;  /*!< The records nested in a group. */
 	std::string json;                       /*!< The whole record as JSON text, its children included. */
 };
@@ -107,6 +117,8 @@ struct KernelMetadata {
 	/*! The binding whose key matches, or null. */
 	const KernelBinding* bindingForKey(std::string_view key) const noexcept;
 	const KernelBinding* bindingForId(ParameterId id) const noexcept;
+	/*! The record with an identifier, in a group or not, or null. */
+	const KernelParameter* parameter(ParameterId id) const noexcept;
 	/*! The keys of the constant parameters, in declaration order. */
 	std::vector<std::string> constantKeys() const;
 };

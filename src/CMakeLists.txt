@@ -304,8 +304,15 @@ add_library(ofxgrip STATIC
   ofx/host/HostProbe.cpp
   ofx/archetypes/FilterEffect.cpp
   ofx/archetypes/GeneratorEffect.cpp
+  ofx/archetypes/InferenceClip.cpp
+  ofx/archetypes/InferenceImageEffect.cpp
+  ofx/archetypes/InferencePass.cpp
+  ofx/archetypes/KernelImageEffect.cpp
+  ofx/archetypes/KernelProgram.cpp
   ofx/archetypes/MultiPlaneEffect.cpp
   ofx/archetypes/RetimerEffect.cpp
+  ofx/archetypes/SpaceImageEffect.cpp
+  ofx/archetypes/SpaceStage.cpp
   ofx/archetypes/TransformEffect.cpp
   ofx/archetypes/TransitionEffect.cpp
   ofx/components/ChannelSelect.cpp

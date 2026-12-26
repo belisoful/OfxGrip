@@ -42,6 +42,113 @@ Error readLimit(const Json& j, const char* name, const std::string& path, std::v
 	return Error::none();
 }
 
+/*! Reads the names of the flags a record turns on: a list of names in a string or an array, where a
+    minus turns one off, or an object of booleans. */
+Error readFlags(const Json& j, const std::string& path, std::vector<std::string>& out)
+{
+	std::vector<std::string> names;
+	if (j.is_string()) {
+		std::string name;
+		for (const char c : j.get<std::string>() + " ") {
+			if (std::string_view(" ,;|\t\n").find(c) == std::string_view::npos) {
+				name.push_back(c);
+			} else if (!name.empty()) {
+				names.push_back(std::exchange(name, {}));
+			}
+		}
+	} else if (j.is_array()) {
+		for (const Json& item : j) {
+			if (!item.is_string()) {
+				return json::fail(path, "expected flag names");
+			}
+			names.push_back(item.get<std::string>());
+		}
+	} else if (j.is_object()) {
+		for (const auto& [name, on] : j.items()) {
+			if (!on.is_boolean() || on.get<bool>()) {
+				names.push_back(name);
+			}
+		}
+	} else {
+		return json::fail(path, "expected a string, array, or object");
+	}
+	for (std::string& name : names) {
+		const bool off = name.starts_with('-');
+		if (off || name.starts_with('+')) {
+			name.erase(0, 1);
+		}
+		for (char& c : name) {
+			c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+		}
+		if (!off && !name.empty()) {
+			out.push_back(std::move(name));
+		}
+	}
+	return Error::none();
+}
+
+/*! Reads what a record says about its control. */
+Error readControl(const Json& j, const std::string& path, KernelParameter& out)
+{
+	if (j.contains("hint")) {
+		out.hint = j["hint"].get<std::string>();
+	} else if (j.contains("description")) {
+		out.hint = j["description"].get<std::string>();
+	}
+	if (j.contains("displayRange")) {
+		const Json& range = j["displayRange"];
+		if (!range.is_array() || range.size() != 2 || !json::readDoubles(range[0], out.displayMinimum) || !json::readDoubles(range[1], out.displayMaximum)) {
+			return json::fail(path + ".displayRange", "expected [min, max]");
+		}
+	}
+	if (Error e = readLimit(j, "slidermin", path, out.displayMinimum)) {
+		return e;
+	}
+	if (Error e = readLimit(j, "slidermax", path, out.displayMaximum)) {
+		return e;
+	}
+	if (j.contains("increment")) {
+		out.increment = j["increment"].get<double>();
+	}
+	if (j.contains("digits")) {
+		out.digits = j["digits"].get<int>();
+	}
+	if (j.contains("options") || j.contains("items")) {
+		const Json& items = j.contains("options") ? j["options"] : j["items"];
+		if (!items.is_array()) {
+			return json::fail(path + ".options", "expected an array");
+		}
+		for (const Json& item : items) {
+			if (item.is_string()) {
+				out.options.push_back({item.get<std::string>(), item.get<std::string>()});
+			} else if (item.is_object()) {
+				const std::string key = item.value("key", "");
+				out.options.push_back({key, item.value("label", key)});
+			} else {
+				return json::fail(path + ".options", "expected strings or objects");
+			}
+		}
+	}
+	if (j.contains("curves")) {
+		if (!j["curves"].is_array()) {
+			return json::fail(path + ".curves", "expected an array");
+		}
+		for (const Json& item : j["curves"]) {
+			if (!item.is_object()) {
+				return json::fail(path + ".curves", "expected objects");
+			}
+			CurveChannel channel;
+			channel.key = item.value("key", "");
+			channel.label = item.value("label", channel.key);
+			if (!parseCurveRole(item.value("role", "remap"), channel.role) || !parseCurveDomain(item.value("domain", "linear"), channel.domain)) {
+				return json::fail(path + ".curves", "unknown role or domain");
+			}
+			out.curves.push_back(std::move(channel));
+		}
+	}
+	return j.contains("flags") ? readFlags(j["flags"], path + ".flags", out.flags) : Error::none();
+}
+
 Error readRecord(const Json& j, const std::string& path, KernelParameter& out)
 {
 	if (!j.is_object()) {
@@ -90,6 +197,9 @@ Error readRecord(const Json& j, const std::string& path, KernelParameter& out)
 			}
 			*flag = j[name].get<bool>();
 		}
+	}
+	if (Error e = readControl(j, path, out)) {
+		return e;
 	}
 	if (j.contains("parameters")) {
 		if (Error e = readRecords(j["parameters"], path + ".parameters", out.children)) {
@@ -411,6 +521,22 @@ const KernelBinding* KernelMetadata::bindingForKey(std::string_view key) const n
 		}
 	}
 	return nullptr;
+}
+
+const KernelParameter* KernelMetadata::parameter(ParameterId id) const noexcept
+{
+	const auto search = [id](const auto& self, const std::vector<KernelParameter>& list) -> const KernelParameter* {
+		for (const KernelParameter& record : list) {
+			if (record.id == id) {
+				return &record;
+			}
+			if (const KernelParameter* child = self(self, record.children)) {
+				return child;
+			}
+		}
+		return nullptr;
+	};
+	return search(search, parameters);
 }
 
 const KernelBinding* KernelMetadata::bindingForId(ParameterId id) const noexcept

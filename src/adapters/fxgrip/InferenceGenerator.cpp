@@ -11,21 +11,12 @@ std::map<std::string, InferenceItem> InferenceGenerator::generatorInputs(const R
 
 Error InferenceGenerator::writePlaceholder(RenderContext& context, const RectI& window)
 {
-	const ImageView target = context.output.subView(window);
-	if (target.valid()) {
-		target.clear();
-	}
-	return Error::none();
+	return InferencePass::clear(context, window);
 }
 
 std::string InferenceGenerator::inputsSignature(const std::map<std::string, InferenceItem>& inputs)
 {
-	std::string out;
-	for (const auto& [key, item] : inputs) {
-		out += "|in:" + key + "=";
-		out += item.isImage() ? "#" + InferenceDiskCache::key({}, item.image->view()) : item.value.toString();
-	}
-	return out;
+	return InferencePass::inputsSignature(inputs);
 }
 
 Error InferenceGenerator::render(RenderContext& context)

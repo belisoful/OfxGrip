@@ -13,6 +13,7 @@ void FilterEffect::describe(EffectDescriptor& effect)
 	effect.contexts = {EffectKind::Filter, EffectKind::General};
 	prepare(effect);
 	configure(effect);
+	conclude(effect);
 }
 
 void FilterEffect::describeInContext(ContextDescriptor& context)

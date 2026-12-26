@@ -32,6 +32,8 @@ protected:
 	/*! For a base class between this one and an effect. Each runs before the effect's own hook. */
 	virtual void prepare(EffectDescriptor& effect) { (void)effect; }
 	virtual void prepareContext(ContextDescriptor& context) { (void)context; }
+	/*! Runs last, and narrows what the effect declared to what the machine can do. */
+	virtual void conclude(EffectDescriptor& effect) { (void)effect; }
 	/*! Fills in the rest of the effect descriptor. It may change what the base set. */
 	virtual void configure(EffectDescriptor& effect) = 0;
 	/*! Declares the parameters, the blocks, and further clips. */

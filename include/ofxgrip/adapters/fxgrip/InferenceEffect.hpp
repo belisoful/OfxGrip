@@ -21,7 +21,7 @@
 	off by default: hashing the source and writing the output cost more than a fast model
 	saves.
 
-	The cache and the runner are per-instance state behind their own locks. They are the
+	The cache and the runner (`InferencePass`) are per-instance state behind their own locks. They are the
 	inference counterpart of the GPU backends' pipeline cache: a render changes nothing else.
 */
 #pragma once
@@ -30,12 +30,11 @@
 #include <ofxgrip/core/Inference.hpp>
 #include <ofxgrip/core/InferenceDiskCache.hpp>
 #include <ofxgrip/adapters/fxgrip/Effect.hpp>
+#include <ofxgrip/ofx/archetypes/InferencePass.hpp>
 
 #include <cstdint>
-#include <functional>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <string>
 
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
@@ -52,21 +51,21 @@ public:
 	/*! The engine. Null restores the passthrough. Setting a backend clears the cache through
 	    the signature. */
 	void setInferenceBackend(std::shared_ptr<InferenceBackend> backend);
-	std::shared_ptr<InferenceBackend> inferenceBackend() const;
+	std::shared_ptr<InferenceBackend> inferenceBackend() const { return pass_.backend(); }
 	/*! Whether a frame's output is kept for the next render of that frame. Default true. */
-	void setCacheEnabled(bool enabled) noexcept { cacheEnabled_ = enabled; }
-	bool cacheEnabled() const noexcept { return cacheEnabled_; }
-	InferenceCache& inferenceCache() noexcept { return cache_; }
+	void setCacheEnabled(bool enabled) noexcept { pass_.setCacheEnabled(enabled); }
+	bool cacheEnabled() const noexcept { return pass_.cacheEnabled(); }
+	InferenceCache& inferenceCache() noexcept { return pass_.cache(); }
 	/*! The most bytes the disk tier keeps. Zero, the default, turns the tier off. The first
 	    render after a nonzero limit opens the folder `inference` under the plug-in's cache
 	    directory, which every instance of the plug-in shares. Introduced in OfxGrip 0.5.0. */
-	void setDiskCacheLimit(std::uint64_t bytes);
-	std::uint64_t diskCacheLimit() const;
+	void setDiskCacheLimit(std::uint64_t bytes) { pass_.setDiskCacheLimit(bytes); }
+	std::uint64_t diskCacheLimit() const { return pass_.diskCacheLimit(); }
 	/*! Sets the disk tier itself: a folder of the effect's choosing. Null with a zero limit
 	    turns the tier off. Introduced in OfxGrip 0.5.0. */
-	void setDiskCache(std::shared_ptr<InferenceDiskCache> cache);
+	void setDiskCache(std::shared_ptr<InferenceDiskCache> cache) { pass_.setDiskCache(std::move(cache)); }
 	/*! The disk tier, or null while it is off or no render has opened it. */
-	std::shared_ptr<InferenceDiskCache> diskCache() const;
+	std::shared_ptr<InferenceDiskCache> diskCache() const { return pass_.diskCache(); }
 
 	/*! The request input the source image goes under. Default `image`. */
 	virtual std::string inputImageName() const { return "image"; }
@@ -82,7 +81,7 @@ public:
 protected:
 	/*! Fills a frame's request inputs and names the image the disk key hashes. Introduced in
 	    OfxGrip 0.5.0. */
-	using RequestBuilder = std::function<Error(InferenceRequest& request, ImageView& keySource)>;
+	using RequestBuilder = InferencePass::Builder;
 	/*! One frame through the model: the memory cache, the disk tier, then a run on the runner.
 	    `build` runs only on a cache miss. The output lands in `window` of the destination.
 	    `keySource` with no pixels keys the disk tier by the signature and its layout only.
@@ -92,14 +91,7 @@ protected:
 	static RectI renderWindowOf(const RenderContext& context) noexcept;
 
 private:
-	mutable std::mutex mutex_;
-	std::shared_ptr<InferenceBackend> backend_;
-	std::shared_ptr<InferenceDiskCache> diskTier(HostServices& services);
-	bool cacheEnabled_{true};
-	std::uint64_t diskLimit_{0};
-	std::shared_ptr<InferenceDiskCache> disk_;
-	InferenceCache cache_;
-	InferenceRunner runner_;
+	InferencePass pass_;
 };
 
 OFXGRIP_FXGRIP_NAMESPACE_END

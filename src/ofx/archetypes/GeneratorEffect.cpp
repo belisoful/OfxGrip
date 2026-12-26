@@ -7,6 +7,7 @@ OFXGRIP_NAMESPACE_BEGIN
 void GeneratorEffect::describe(EffectDescriptor& effect)
 {
 	effect.contexts = {EffectKind::Generator, EffectKind::General};
+	prepare(effect);
 	configure(effect);
 }
 
