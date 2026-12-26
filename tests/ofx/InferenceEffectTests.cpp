@@ -9,6 +9,8 @@
 
 #include "ofxImageEffect.h"
 
+#include "../TestEnvironment.hpp"
+
 #include <gtest/gtest.h>
 
 #include <atomic>
@@ -225,7 +227,7 @@ TEST_F(InferenceEffectTest, TheDiskTierServesAStoredOutputAndRunsAgainForOtherPi
 {
 	auto dimmer = std::make_shared<Dimmer>();
 	start(dimmer);
-	const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ofxgrip-inferenceeffect-disk";
+	const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("ofxgrip-inferenceeffect-disk-" + ofxgrip::testing::currentTestTag());
 	std::error_code ec;
 	std::filesystem::remove_all(dir, ec);
 	EXPECT_EQ(gEffect->diskCache(), nullptr);
@@ -310,7 +312,7 @@ TEST_F(InferenceEffectTest, AFolderThatCannotBeWrittenStillRenders)
 {
 	auto dimmer = std::make_shared<Dimmer>();
 	start(dimmer);
-	const std::filesystem::path blocker = std::filesystem::temp_directory_path() / "ofxgrip-inferenceeffect-blocker";
+	const std::filesystem::path blocker = std::filesystem::temp_directory_path() / ("ofxgrip-inferenceeffect-blocker-" + ofxgrip::testing::currentTestTag());
 	{
 		std::ofstream out(blocker, std::ios::trunc);
 		out << "x";

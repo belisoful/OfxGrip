@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Preset.hpp>
 
+#include "../TestEnvironment.hpp"
+
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -209,7 +211,7 @@ TEST(Preset, SkipsMalformedKeyframesAndSortsTheRest)
 
 TEST(Preset, SavesAndLoadsFiles)
 {
-	const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ofxgrip-preset-tests" / "look";
+	const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("ofxgrip-preset-tests-" + ofxgrip::testing::currentTestTag()) / "look";
 	const Preset p = samplePreset();
 	const std::filesystem::path file = dir / Preset::fileNameFor(p.name);
 	Error e = p.save(file);

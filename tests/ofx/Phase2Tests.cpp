@@ -31,7 +31,7 @@ std::filesystem::path testBundle()
 	if (!dir.empty()) {
 		return dir;
 	}
-	dir = std::filesystem::temp_directory_path() / "ofxgrip-phase2" / "Phase2.ofx.bundle";
+	dir = std::filesystem::temp_directory_path() / ("ofxgrip-phase2-" + currentTestTag()) / "Phase2.ofx.bundle";
 	std::error_code ec;
 	std::filesystem::remove_all(dir.parent_path(), ec);
 	std::filesystem::create_directories(dir / "Contents" / "Resources" / "de.lproj", ec);

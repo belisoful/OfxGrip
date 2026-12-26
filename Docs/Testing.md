@@ -93,7 +93,8 @@ A ctest `ENVIRONMENT` property does not carry the three variables, because
 
 ctest runs each test in its own process and several at once. A test that needs a temporary
 folder names it with `ofxgrip::testing::currentTestTag()` (`tests/TestEnvironment.hpp`), so no
-other test removes it.
+other test removes it. The tag also differs between build folders, because the Full Check may run
+several builds at once.
 
 The mini host's property suite is typed. `propGetDouble` on an int property and `propGetInt` on a
 double property answer `kOfxStatErrValue`, which is what Natron 2.5 does, and an instance's
