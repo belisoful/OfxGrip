@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -101,6 +102,16 @@ bool mediaNavigationAllowed(const MediaSource& source, std::string_view url) noe
 	}
 	// An allowed page writes the content of these itself.
 	return hasScheme(url, "about") || hasScheme(url, "blob") || hasScheme(url, "data");
+}
+
+std::string mediaReferrerFor(const MediaSource& source, std::string_view bundleIdentifier)
+{
+	if (source.kind != MediaKind::Video || bundleIdentifier.empty() || !isRemote(source.url) || mediaRouteFor(source) != MediaRoute::Page) {
+		return {};
+	}
+	std::string referrer = "https://";
+	std::transform(bundleIdentifier.begin(), bundleIdentifier.end(), std::back_inserter(referrer), lower);
+	return referrer;
 }
 
 NativeView makeMediaView(const MediaSource& source, const WindowSize& size)

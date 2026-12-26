@@ -74,8 +74,7 @@ public:
 		panel_.becomesKeyOnlyIfNeeded = YES;
 		panel_.collectionBehavior = NSWindowCollectionBehaviorFullScreenAuxiliary;
 		if (request.maximumSize) {
-			panel_.contentMinSize = NSMakeSize(request.size.width, request.size.height);
-			panel_.contentMaxSize = NSMakeSize(std::max(request.maximumSize->width, request.size.width), std::max(request.maximumSize->height, request.size.height));
+			setLimits(request.size, *request.maximumSize);
 		}
 		std::shared_ptr<PanelState> state = state_;
 		observer_ = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification
@@ -124,6 +123,25 @@ public:
 		[panel_ orderFrontRegardless];
 	}
 
+	void resize(const WindowSize& size, const std::optional<WindowSize>& maximumSize) override
+	{
+		NSSize inner = NSMakeSize(size.width, size.height);
+		if (maximumSize) {
+			panel_.styleMask |= NSWindowStyleMaskResizable;
+			setLimits(size, *maximumSize);
+			const NSSize now = panel_.contentView.frame.size;
+			inner.width = std::clamp(now.width, panel_.contentMinSize.width, panel_.contentMaxSize.width);
+			inner.height = std::clamp(now.height, panel_.contentMinSize.height, panel_.contentMaxSize.height);
+		} else {
+			panel_.styleMask &= ~NSWindowStyleMaskResizable;
+			setLimits(size, size);
+		}
+		const NSRect old = panel_.frame;
+		NSRect frame = [panel_ frameRectForContentRect:NSMakeRect(0, 0, inner.width, inner.height)];
+		frame.origin = NSMakePoint(NSMinX(old), NSMaxY(old) - NSHeight(frame));
+		[panel_ setFrame:frame display:YES];
+	}
+
 	void* parentView() const noexcept override { return (__bridge void*)panel_.contentView; }
 
 	void setContent(NativeView view) override
@@ -146,6 +164,13 @@ public:
 	}
 
 private:
+	/*! A maximum below the minimum rises to it. */
+	void setLimits(const WindowSize& least, const WindowSize& most)
+	{
+		panel_.contentMinSize = NSMakeSize(least.width, least.height);
+		panel_.contentMaxSize = NSMakeSize(std::max(most.width, least.width), std::max(most.height, least.height));
+	}
+
 	/*! Over the host's main window, or in the middle of the screen without one. */
 	void center()
 	{

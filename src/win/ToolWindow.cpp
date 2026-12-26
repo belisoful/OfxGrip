@@ -39,6 +39,16 @@ struct ToolState {
 
 	HWND view() const noexcept { return static_cast<HWND>(content.get()); }
 
+	/*! A maximum below the minimum rises to it. */
+	void setLimits(const WindowSize& least, const std::optional<WindowSize>& most) noexcept
+	{
+		minimum = least;
+		maximum.reset();
+		if (most) {
+			maximum = WindowSize{std::max(most->width, least.width), std::max(most->height, least.height)};
+		}
+	}
+
 	/*! The outer size of the window for a content size. */
 	SIZE outer(HWND at, const WindowSize& size) const noexcept
 	{
@@ -197,6 +207,27 @@ public:
 		SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 	}
 
+	void resize(const WindowSize& size, const std::optional<WindowSize>& maximumSize) override
+	{
+		const HWND window = state_->window;
+		if (window == nullptr) {
+			return;
+		}
+		state_->setLimits(size, maximumSize);
+		RECT now{};
+		GetClientRect(window, &now);
+		const LONG_PTR style = GetWindowLongPtrW(window, GWL_STYLE);
+		SetWindowLongPtrW(window, GWL_STYLE, maximumSize ? style | WS_THICKFRAME : style & ~static_cast<LONG_PTR>(WS_THICKFRAME));
+		WindowSize inner = size;
+		if (state_->maximum) {
+			const double scale = win::pixelsPerPoint(window);
+			inner.width = std::clamp(now.right / scale, size.width, state_->maximum->width);
+			inner.height = std::clamp(now.bottom / scale, size.height, state_->maximum->height);
+		}
+		const SIZE outer = state_->outer(window, inner);
+		SetWindowPos(window, nullptr, 0, 0, outer.cx, outer.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+	}
+
 	void* parentView() const noexcept override { return state_->window; }
 
 	void setContent(NativeView view) override
@@ -259,10 +290,7 @@ std::unique_ptr<NativeWindow> makeToolWindow(const WindowRequest& request, std::
 	}
 	auto state = std::make_shared<ToolState>();
 	state->closed = std::move(closed);
-	state->minimum = request.size;
-	if (request.maximumSize) {
-		state->maximum = WindowSize{std::max(request.maximumSize->width, request.size.width), std::max(request.maximumSize->height, request.size.height)};
-	}
+	state->setLimits(request.size, request.maximumSize);
 	DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
 	if (request.maximumSize) {
 		style |= WS_THICKFRAME;

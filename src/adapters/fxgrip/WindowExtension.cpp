@@ -43,7 +43,15 @@ Error WindowExtension::open(WindowRequest request)
 			return Error::make(ErrorCode::Unsupported, "This host cannot show the plug-in's window");
 		}
 		window_->setContent(content_);
+	} else if (request.size != size_ || request.maximumSize != maximumSize_) {
+		const auto usable = [](const WindowSize& size) { return size.width > 0 && size.height > 0; };
+		if (!usable(request.size) || !usable(request.maximumSize.value_or(request.size))) {
+			return Error::make(ErrorCode::Unsupported, "A window cannot have an empty size");
+		}
+		window_->resize(request.size, request.maximumSize);
 	}
+	size_ = request.size;
+	maximumSize_ = request.maximumSize;
 	window_->show();
 	return Error::none();
 }

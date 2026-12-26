@@ -174,15 +174,22 @@ ofxgrip_add_plugin(NAME OfxGripCurvesProbe
   IDENTIFIER com.belisoful.ofxgrip.test.curvesprobe
   SOURCES integration/CurvesProbe/CurvesProbe.cpp)
 get_target_property(_curves_bundle ofxgrip_plugin_OfxGripCurvesProbe OFXGRIP_BUNDLE_DIR)
-target_sources(ofxgrip_integration_tests PRIVATE integration/SpotBundleTests.cpp integration/CurvesProbeTests.cpp)
+# The plug-in window with every other view, for a live run (Docs/Testing.md).
+ofxgrip_add_plugin(NAME OfxGripViewsProbe
+  IDENTIFIER com.belisoful.ofxgrip.test.viewsprobe
+  SOURCES integration/ViewsProbe/ViewsProbe.cpp)
+get_target_property(_views_bundle ofxgrip_plugin_OfxGripViewsProbe OFXGRIP_BUNDLE_DIR)
+target_sources(ofxgrip_integration_tests PRIVATE integration/SpotBundleTests.cpp integration/CurvesProbeTests.cpp
+  integration/ViewsProbeTests.cpp)
 target_compile_definitions(ofxgrip_integration_tests PRIVATE
   OFXGRIP_GAIN_BUNDLE="${_gain_bundle}"
   OFXGRIP_CHECKER_BUNDLE="${_checker_bundle}"
   OFXGRIP_HOSTDUMP_BUNDLE="${_dump_bundle}"
   OFXGRIP_SPOT_BUNDLE="${_spot_bundle}"
   OFXGRIP_NATIVE_BUNDLE="${_native_bundle}"
-  OFXGRIP_CURVES_BUNDLE="${_curves_bundle}")
-add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripChecker ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSpot ofxgrip_plugin_OfxGripNativeProbe ofxgrip_plugin_OfxGripCurvesProbe)
+  OFXGRIP_CURVES_BUNDLE="${_curves_bundle}"
+  OFXGRIP_VIEWS_BUNDLE="${_views_bundle}")
+add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripChecker ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSpot ofxgrip_plugin_OfxGripNativeProbe ofxgrip_plugin_OfxGripCurvesProbe ofxgrip_plugin_OfxGripViewsProbe)
 if(TARGET ofxgrip_gpu_opencl)
   target_link_libraries(ofxgrip_integration_tests PRIVATE OfxGrip::gpu_opencl)
 endif()

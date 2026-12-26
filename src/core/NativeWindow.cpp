@@ -12,6 +12,8 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
+void NativeWindow::resize(const WindowSize&, const std::optional<WindowSize>&) {}
+
 #if defined(__APPLE__)
 // Defined by the Mac platform module (src/mac/PanelWindow.mm).
 std::unique_ptr<NativeWindow> makePanelWindow(const WindowRequest& request, std::function<void()> closed);

@@ -89,6 +89,38 @@ TEST_F(ToolWindowTest, OnlyAWindowWithAMaximumResizes)
 	EXPECT_EQ(inner(tool).cy, 200);
 }
 
+TEST_F(ToolWindowTest, AnOpenWindowTakesOtherSizesFromItsUpperLeftCorner)
+{
+	const auto window = makeNativeWindow({"", {320, 200}, std::nullopt}, nullptr);
+	ASSERT_NE(window, nullptr);
+	const HWND tool = handleOf(*window);
+	const auto content = std::make_shared<PlainContent>();
+	window->setContent(makeContentView(content, {10, 10}));
+	RECT first{};
+	GetWindowRect(tool, &first);
+
+	window->resize({480, 320}, std::nullopt);
+	EXPECT_EQ(content->size(), (WindowSize{480, 320}));
+	EXPECT_EQ(style(tool) & WS_THICKFRAME, 0);
+	RECT second{};
+	GetWindowRect(tool, &second);
+	EXPECT_EQ(second.left, first.left);
+	EXPECT_EQ(second.top, first.top);
+
+	// The size already lies between the limits, then below them, then above them.
+	window->resize({100, 100}, WindowSize{600, 400});
+	EXPECT_NE(style(tool) & WS_THICKFRAME, 0);
+	EXPECT_EQ(content->size(), (WindowSize{480, 320}));
+	window->resize({500, 340}, WindowSize{600, 400});
+	EXPECT_EQ(content->size(), (WindowSize{500, 340}));
+	window->resize({200, 100}, WindowSize{300, 200});
+	EXPECT_EQ(content->size(), (WindowSize{300, 200}));
+
+	window->resize({320, 200}, std::nullopt);
+	EXPECT_EQ(style(tool) & WS_THICKFRAME, 0);
+	EXPECT_EQ(content->size(), (WindowSize{320, 200}));
+}
+
 TEST_F(ToolWindowTest, TheContentFillsTheWindowAndSwaps)
 {
 	const auto window = makeNativeWindow({"", {320, 200}, WindowSize{640, 400}}, nullptr);

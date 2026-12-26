@@ -25,6 +25,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -46,10 +47,11 @@ public:
 	/*! Runs when the user closes the window. It may present the window again. */
 	std::function<void()> onClosed;
 
-	/*! Opens a window of a fixed content size, or brings the open one to the front.
+	/*! Opens a window of a fixed content size, or gives the open one that size and brings it to the front.
 	    `WrongPhase` off the main thread, and `Unsupported` where no window can open. */
 	Error present(const WindowSize& size);
-	/*! Opens a window that resizes between two content sizes, starting at the smallest. */
+	/*! Opens a window that resizes between two content sizes, starting at the smallest. An open window
+	    keeps its size when it lies between them. */
 	Error present(const WindowSize& minimum, const WindowSize& maximum);
 	/*! Closes the window. Returns whether one was open. `onClosed` does not run. */
 	bool close();
@@ -66,6 +68,8 @@ private:
 
 	NativeView content_;
 	std::unique_ptr<NativeWindow> window_;
+	WindowSize size_;
+	std::optional<WindowSize> maximumSize_;
 };
 
 OFXGRIP_FXGRIP_NAMESPACE_END

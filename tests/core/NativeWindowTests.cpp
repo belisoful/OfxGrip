@@ -18,6 +18,7 @@ struct WindowRecord {
 	std::function<void()> closed;
 	NativeView content;
 	int shows{0};
+	int resizes{0};
 	bool open{false};
 };
 WindowRecord gRecord;
@@ -27,6 +28,12 @@ class FakeWindow final : public NativeWindow {
 public:
 	~FakeWindow() override { gRecord.open = false; }
 	void show() override { ++gRecord.shows; }
+	void resize(const WindowSize& size, const std::optional<WindowSize>& maximumSize) override
+	{
+		++gRecord.resizes;
+		gRecord.request.size = size;
+		gRecord.request.maximumSize = maximumSize;
+	}
 	void* parentView() const noexcept override { return &gRecord; }
 	void setContent(NativeView view) override { gRecord.content = std::move(view); }
 };
@@ -34,7 +41,7 @@ public:
 std::unique_ptr<NativeWindow> makeFakeWindow(const WindowRequest& request, std::function<void()> closed)
 {
 	++gMade;
-	gRecord = WindowRecord{request, std::move(closed), nullptr, 0, true};
+	gRecord = WindowRecord{request, std::move(closed), nullptr, 0, 0, true};
 	return std::make_unique<FakeWindow>();
 }
 
@@ -128,6 +135,23 @@ TEST_F(WindowExtensionTest, PresentingAgainShowsTheSameWindow)
 	ASSERT_FALSE(window->present({640, 400}));
 	EXPECT_EQ(gMade, 1);
 	EXPECT_EQ(gRecord.shows, 2);
+}
+
+TEST_F(WindowExtensionTest, PresentingWithOtherSizesResizesTheOpenWindow)
+{
+	ASSERT_FALSE(window->present({320, 200}));
+	ASSERT_FALSE(window->present({320, 200}));
+	EXPECT_EQ(gRecord.resizes, 0);
+	ASSERT_FALSE(window->present({320, 200}, {640, 400}));
+	EXPECT_EQ(gRecord.resizes, 1);
+	EXPECT_EQ(gRecord.request.maximumSize, (WindowSize{640, 400}));
+	ASSERT_FALSE(window->present({480, 320}));
+	EXPECT_EQ(gRecord.resizes, 2);
+	EXPECT_EQ(gRecord.request.size, (WindowSize{480, 320}));
+	EXPECT_FALSE(gRecord.request.maximumSize);
+	EXPECT_EQ(window->present({0, 320}).code(), ErrorCode::Unsupported);
+	EXPECT_EQ(gRecord.resizes, 2);
+	EXPECT_TRUE(window->presented());
 }
 
 TEST_F(WindowExtensionTest, AHostWithoutWindowsReportsUnsupported)

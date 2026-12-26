@@ -13,6 +13,8 @@
 	- A page starts at an `http`, `https`, or `file` URL. A page from the network never opens a file.
 	- A video that is a file, or whose URL ends in a movie extension, plays in the system's player.
 	  Any other video URL is a hosted player and opens as a page.
+	- A hosted player learns which plug-in shows it from the `Referer` header. YouTube refuses to play
+	  without one.
 	- Cookies and site data live in memory, apart from the host application's own.
 	- Nothing loads until the view is in a window, and it stops when the view leaves.
 
@@ -70,6 +72,10 @@ MediaRoute mediaRouteFor(const MediaSource& source) noexcept;
 
 /*! Whether a page of the source may navigate to a URL. Introduced in OfxGrip 0.5.0. */
 bool mediaNavigationAllowed(const MediaSource& source, std::string_view url) noexcept;
+
+/*! The `Referer` a source's first request carries: `https://` and the plug-in's bundle identifier for
+    a hosted video. Empty for every other source. Introduced in OfxGrip 0.5.0. */
+std::string mediaReferrerFor(const MediaSource& source, std::string_view bundleIdentifier);
 
 /*! A view that shows a source, for `WindowExtension::setContentView`. Null off the main thread and
     where the platform has no media view. Introduced in OfxGrip 0.5.0. */

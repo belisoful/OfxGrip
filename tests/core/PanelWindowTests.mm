@@ -69,6 +69,38 @@ TEST_F(PanelWindowTest, OnlyAWindowWithAMaximumResizes)
 	EXPECT_EQ(panel.contentMaxSize.height, 200);
 }
 
+TEST_F(PanelWindowTest, AnOpenWindowTakesOtherSizesFromItsUpperLeftCorner)
+{
+	const auto window = makeNativeWindow({"", {320, 200}, std::nullopt}, nullptr);
+	ASSERT_NE(window, nullptr);
+	NSWindow* panel = panelOf(*window);
+	NSView* content = [[NSView alloc] initWithFrame:NSZeroRect];
+	window->setContent(wrap(content));
+	const NSRect first = panel.frame;
+
+	window->resize({480, 320}, std::nullopt);
+	EXPECT_EQ(content.frame.size.width, 480);
+	EXPECT_EQ(content.frame.size.height, 320);
+	EXPECT_EQ(NSMinX(panel.frame), NSMinX(first));
+	EXPECT_EQ(NSMaxY(panel.frame), NSMaxY(first));
+	EXPECT_FALSE(panel.styleMask & NSWindowStyleMaskResizable);
+
+	// The size already lies between the limits, then below them, then above them.
+	window->resize({100, 100}, WindowSize{600, 400});
+	EXPECT_TRUE(panel.styleMask & NSWindowStyleMaskResizable);
+	EXPECT_EQ(content.frame.size.width, 480);
+	window->resize({500, 340}, WindowSize{600, 400});
+	EXPECT_EQ(content.frame.size.width, 500);
+	EXPECT_EQ(content.frame.size.height, 340);
+	window->resize({100, 100}, WindowSize{300, 200});
+	EXPECT_EQ(content.frame.size.width, 300);
+	EXPECT_EQ(content.frame.size.height, 200);
+
+	window->resize({320, 200}, std::nullopt);
+	EXPECT_FALSE(panel.styleMask & NSWindowStyleMaskResizable);
+	EXPECT_EQ(content.frame.size.width, 320);
+}
+
 TEST_F(PanelWindowTest, TheContentFillsTheWindowAndSwaps)
 {
 	const auto window = makeNativeWindow({"", {320, 200}, std::nullopt}, nullptr);

@@ -58,6 +58,15 @@ TEST(MediaRoute, AVideoPlaysInThePlayerOrOnItsSite)
 	EXPECT_EQ(mediaRouteFor(MediaSource::video("file:///tmp/clip.webm")), MediaRoute::Page);
 }
 
+TEST(MediaRoute, OnlyAHostedVideoNamesThePlugIn)
+{
+	EXPECT_EQ(mediaReferrerFor(MediaSource::video("https://www.youtube.com/embed/x"), "com.Example.Glow"), "https://com.example.glow");
+	EXPECT_EQ(mediaReferrerFor(MediaSource::video("https://www.youtube.com/embed/x"), ""), "");
+	EXPECT_EQ(mediaReferrerFor(MediaSource::video("https://example.com/x"), "com.example.glow"), "");
+	EXPECT_EQ(mediaReferrerFor(MediaSource::video("https://youtube.com/x.mp4"), "com.example.glow"), "");
+	EXPECT_EQ(mediaReferrerFor(MediaSource::page("https://www.youtube.com/embed/x"), "com.example.glow"), "");
+}
+
 TEST(MediaRoute, NavigationStaysOnTheList)
 {
 	const MediaSource source = only(MediaKind::Page, "https://example.com/", "example.com");

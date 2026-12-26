@@ -13,7 +13,7 @@ The layers of the tests, as `Research/Comparison.md` §3.16 and D-004 lay them o
 | Inference tests | `tests/core/InferenceTests.cpp`, `tests/core/InferenceDiskCacheTests.cpp`, `tests/ofx/InferenceEffectTests.cpp`, `tests/inference/` | The seam (passthrough, cache, runner, conversion), the disk tier (keys, the file codec, damaged files, the byte limit, an unwritable folder), the effect template through the mini host with and without the disk tier, and the InferKit adapter against a stand-in library |
 | Native layer and adapter tests | `tests/ofx/` | Action decoding, property sets, descriptor lowering, and the whole adapter driven in process: the blocks, the archetypes, and the Nuke and Natron modules on CPU, Metal, and OpenCL frames; a test effect registered with the `PluginRegistry` and run through the mini host (lifecycle events, parameter service and phases, persistence, snapshots, tiled and threaded render, identity, the Resolve profile's quirk paths, the overlay interact through the draw suite and the OpenGL fallback, the OpenGL kit's calls against a recording `GlFunctions` table, licensing through the framework parameters and the watermark on CPU, Metal, and OpenCL frames) |
 | Baseline | `tests/baseline/` (`ofxgrip_baseline_tests`) | What thirteen test plug-ins declare, do, save, and render under every host profile, compared with checked-in records |
-| Artifact and bundle tests | `tests/integration/`, `scripts/validate-bundle.py` | The built `OfxGripGain`, `OfxGripChecker`, `OfxGripHostDump`, and `OfxGripSpot` bundles and the `OfxGripNativeProbe` and `OfxGripCurvesProbe` test bundles loaded with `dlopen`, described, and rendered across depths, tiles, threads, and profiles, on CPU frames and on Metal and OpenCL frames (compared per pixel); the Rust `OfxGripGainRs` bundle when `OFXGRIP_BUILD_RUST` is on; bundle layout, `Info.plist`, exports, architectures, and on Linux no GPU runtime among the load-time dependencies |
+| Artifact and bundle tests | `tests/integration/`, `scripts/validate-bundle.py` | The built `OfxGripGain`, `OfxGripChecker`, `OfxGripHostDump`, and `OfxGripSpot` bundles and the `OfxGripNativeProbe`, `OfxGripCurvesProbe`, and `OfxGripViewsProbe` test bundles loaded with `dlopen`, described, and rendered across depths, tiles, threads, and profiles, on CPU frames and on Metal and OpenCL frames (compared per pixel); the Rust `OfxGripGainRs` bundle when `OFXGRIP_BUILD_RUST` is on; bundle layout, `Info.plist`, exports, architectures, and on Linux no GPU runtime among the load-time dependencies |
 | Layers | `tests/link/`, `tests/fixtures/layers/`, `cmake/OfxGripCheckLayers.cmake` | The include check covers every layer. It runs in every build, and once on a fixture that breaks each of its rules. Two programs link the whole of the tools and of the stores with only the layers under them (`Docs/Layering.md`) |
 | Live probes | `plugins/HostDump`, `scripts/install-bundle.sh` | Run in DaVinci Resolve; results go into `Research/Host Quirks Registry.md` with host version, OS, and date |
 
@@ -262,6 +262,32 @@ the bundle in `build/debug/tests/`.
 Status: run on 2026-12-25 with Resolve 21.1.1 free on macOS and with Resolve 21.2.0 free on
 Windows 10, on the Edit page and the Color page. Undo has no step for an edit made in the window, so
 an undo takes back the edit before it.
+
+### The other views of the window
+
+`OfxGripViewsProbe` (`tests/integration/ViewsProbe`) shows each remaining view in the plug-in's window.
+The build puts the bundle in `build/debug/tests/`.
+
+1. `scripts/install-bundle.sh build/debug/tests/OfxGripViewsProbe.ofx.bundle`, then start Resolve.
+2. Add "Views Probe" (group OfxGrip Tests) to a clip. Each button shows its view in the same window, and
+   the window grows when the next view needs more room.
+3. Gradient: click the ramp to add a stop, change its color, drag it and a midpoint, and press Delete.
+   Press Switch Gradient, then move the playhead. The picture takes the gradient's colors.
+4. Histogram: the bars show the clip's levels. Drag the markers of RGB and of one channel, and
+   double-click a marker to reset it. The picture follows at the next move of the playhead.
+5. Tracker: change every row. The status stays at three tracked frames, and the log says `samples 3`
+   after each edit.
+6. Live Images: move the playhead. Both pictures follow, with their size and depth. Switch to the Color
+   page with the window open.
+7. Web Page: with `https://example.com/` in Address, the page loads and scrolls.
+8. Video: the same address shows the notice for a site off the list. A `file://` address of a movie
+   plays in a loop. A YouTube embed address (`https://www.youtube.com/embed/<id>`) plays after a click.
+9. Save, quit with the window open, and open the project again. The log's `created` line states the
+   stored gradient, levels, and tracker.
+
+Status: run on 2026-12-25 with Resolve 21.1.1 free on macOS. Playback on the timeline with the live
+images open and a resize by hand were not part of the run. Not run on Windows, where the web and video
+view does not exist.
 
 ### The Resolve baseline
 

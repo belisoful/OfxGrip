@@ -179,7 +179,12 @@ Class frameworkClass(NSString* framework, NSString* name)
 	if (url.fileURL) {
 		[_page loadFileURL:url allowingReadAccessToURL:url.URLByDeletingLastPathComponent];
 	} else {
-		[_page loadRequest:[NSURLRequest requestWithURL:url]];
+		NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:url];
+		const char* bundle = [NSBundle bundleForClass:self.class].bundleIdentifier.UTF8String;
+		if (const std::string referrer = mediaReferrerFor(_source, bundle != nullptr ? bundle : ""); !referrer.empty()) {
+			[request setValue:string(referrer) forHTTPHeaderField:@"Referer"];
+		}
+		[_page loadRequest:request];
 	}
 }
 

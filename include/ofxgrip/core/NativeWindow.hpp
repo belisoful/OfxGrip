@@ -65,6 +65,10 @@ public:
 
 	/*! Puts the window on screen, in front of the host's windows. */
 	virtual void show() = 0;
+	/*! Gives an open window the sizes of another request. A window without a maximum takes `size`. One
+	    with a maximum keeps its own size within the two. The upper left corner stays. A provider's
+	    window that does not override this keeps its sizes. Introduced in OfxGrip 0.5.0. */
+	virtual void resize(const WindowSize& size, const std::optional<WindowSize>& maximumSize);
 	/*! The platform view that holds the content. */
 	virtual void* parentView() const noexcept = 0;
 	/*! Fills the window with a view, or empties it with null. The view follows the window's size. */
