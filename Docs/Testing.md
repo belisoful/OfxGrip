@@ -275,7 +275,8 @@ host: the values and the three stills are equal. That comparison opened the proj
 library, not from the `.drp` file.
 
 Compared after step 5b at `94dea26` on 2026-12-25 on the same host, from Resolve's library: the values
-and the three stills are equal, before and after a save, a quit, and a second opening.
+and the three stills are equal, before and after a save, a quit, and a second opening. The same holds
+after step 5c at `70b69bb`, compared on the same day and host.
 
 The same step was compared with `524a687` in Resolve 21.2.0 on Windows, with the build fix that follows
 `eb4c7f0`, in a separate project: Gain, Spot, and the native test plug-in on the Color page, and the
@@ -287,6 +288,12 @@ and the native test plug-in on the Color page, and Gain, Spot, and the Checker o
 values that were read and the screen captures are equal, and changed values survive a save and a
 restart. No installed plug-in shows the native About menu, the debug menu, localization, analysis, the
 physics bake, or the scene, so the live runs of step 5b do not cover them.
+
+Step 5c was compared in Resolve 21.2.0 on Windows on 2026-12-25, with bundles built from `cafaa43`, which
+adds only the curve window's undo to `70b69bb`. Gain, Spot, and the native test plug-in on the Color page
+and Gain and Spot on the Edit page equal `4d098a5` in every value read and every viewer pixel. The Checker
+was compared with a half-size capture of step 5b, at the middle of each cell, and is equal. Changed values
+survive a save and a restart. The Fusion page and keyed values were not part of that run.
 
 To record:
 

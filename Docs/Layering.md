@@ -1,9 +1,8 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-steps 1 to 5 are done in the code. The Resolve project of step 1 opens unchanged after step 5b, and
-the comparison after step 5c is open (`Docs/Testing.md`). `Docs/Architecture.md` describes the code as it
-is today.
+steps 1 to 5 are done. The Resolve project of step 1 opens unchanged after step 5c (`Docs/Testing.md`).
+`Docs/Architecture.md` describes the code as it is today.
 
 ## 1. Purpose
 
