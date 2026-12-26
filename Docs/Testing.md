@@ -269,10 +269,19 @@ value and marks the ones left at their default. Compared after step 5a at `eb4c7
 host: the values and the three stills are equal. That comparison opened the project from Resolve's
 library, not from the `.drp` file.
 
+Compared after step 5b at `94dea26` on 2026-12-25 on the same host, from Resolve's library: the values
+and the three stills are equal, before and after a save, a quit, and a second opening.
+
 The same step was compared with `524a687` in Resolve 21.2.0 on Windows, with the build fix that follows
 `eb4c7f0`, in a separate project: Gain, Spot, and the native test plug-in on the Color page, and the
 Checker on the Edit page. The values and the viewer picture are equal, and changed values survive a
 save and a restart. The other pages were not part of that run.
+
+Step 5b at `94dea26` was compared with `7ce50a4` in Resolve 21.2.0 on Windows on 2026-12-25: Gain, Spot,
+and the native test plug-in on the Color page, and Gain, Spot, and the Checker on the Edit page. The
+values that were read and the screen captures are equal, and changed values survive a save and a
+restart. No installed plug-in shows the native About menu, the debug menu, localization, analysis, the
+physics bake, or the scene, so the live runs of step 5b do not cover them.
 
 To record:
 
@@ -294,6 +303,7 @@ To compare:
 
 1. Install the same three bundles from the new build. Bump the plug-in version or delete Resolve's
    descriptor cache (Q-RESOLVE-026).
-2. Import the `.drp` file. Compare every value with `values.txt`.
+2. Import the `.drp` file. Compare every value with `values.txt`. Unfold an effect in the Inspector
+   before moving the playhead: a folded effect keeps showing the values of the earlier frame.
 3. Export the same stills. Each component matches the recorded one within 0.003.
 4. Save, quit, open again, and compare the values once more.

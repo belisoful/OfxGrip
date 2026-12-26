@@ -4,3 +4,5 @@ external/** linguist-vendored
 *.ptx text eol=lf
 # The baseline records and saved projects are compared line by line.
 tests/baseline/** text eol=lf
+# The Resolve stills are binary. Line-ending conversion damages them.
+tests/baseline/resolve/*.tif binary
