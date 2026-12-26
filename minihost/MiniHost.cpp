@@ -75,6 +75,21 @@ public:
 		timed = it != timed_.end();
 		return timed ? it->second : image_;
 	}
+	/*! The clip's image and each frame's own image. */
+	std::vector<std::shared_ptr<const ImageBuffer>> images() const
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		std::vector<std::shared_ptr<const ImageBuffer>> out;
+		if (image_) {
+			out.push_back(image_);
+		}
+		for (const auto& [time, image] : timed_) {
+			if (image) {
+				out.push_back(image);
+			}
+		}
+		return out;
+	}
 	void setImageAt(Time time, std::shared_ptr<const ImageBuffer> image)
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
@@ -190,7 +205,7 @@ struct RenderTask {
 	Field field{Field::None};
 	GpuApi gpu{GpuApi::None};
 	void* gpuOutput{nullptr};                             /*!< The output frame's `MTLBuffer` or `cl_mem`. */
-	const std::map<std::string, void*>* gpuInputs{nullptr}; /*!< Clip name → input `MTLBuffer`. */
+	const std::map<const ImageBuffer*, void*>* gpuInputs{nullptr}; /*!< Input image → its `MTLBuffer` or `cl_mem`. */
 	std::map<std::string, ImageBuffer>* planes{nullptr};    /*!< The output planes other than the color. */
 	int view{0};
 };
@@ -383,8 +398,7 @@ struct HostSuites {
 		}
 		bool timed = false;
 		std::shared_ptr<const ImageBuffer> image = clip->imageAt(time, timed);
-		// A frame's own image has no device buffer.
-		if (!image || (timed && task != nullptr && task->gpu != GpuApi::None)) {
+		if (!image) {
 			*imageHandle = nullptr;
 			return kOfxStatFailed;
 		}
@@ -394,7 +408,7 @@ struct HostSuites {
 		}
 		ImageView view = image->view();
 		if (task != nullptr && task->gpu != GpuApi::None && task->gpuInputs != nullptr) {
-			auto gpu = task->gpuInputs->find(clip->name());
+			auto gpu = task->gpuInputs->find(image.get());
 			if (gpu != task->gpuInputs->end()) {
 				view.data = static_cast<std::uint8_t*>(gpu->second);
 			}
@@ -2170,7 +2184,7 @@ RenderResult Instance::render(const RenderRequest& request)
 	}
 
 	// GPU frames: upload the inputs, allocate the output, and hand the plug-in the host's queue.
-	std::map<std::string, void*> gpuInputHandles;
+	std::map<const ImageBuffer*, void*> gpuInputHandles;
 	void* gpuOutputHandle = nullptr;
 	void* gpuQueue = nullptr;
 #if defined(OFXGRIP_HAS_METAL)
@@ -2186,12 +2200,13 @@ RenderResult Instance::render(const RenderRequest& request)
 	}
 	if (metalContext) {
 		for (const auto& clip : object_->clips()) {
-			std::shared_ptr<const ImageBuffer> image = clip->isOutput() ? nullptr : clip->image();
-			if (!image) {
+			if (clip->isOutput()) {
 				continue;
 			}
-			metalBuffers.push_back(metalContext->newBuffer(image->bytes().size(), image->bytes().data()));
-			gpuInputHandles[clip->name()] = metalBuffers.back().handle();
+			for (const std::shared_ptr<const ImageBuffer>& image : clip->images()) {
+				metalBuffers.push_back(metalContext->newBuffer(image->bytes().size(), image->bytes().data()));
+				gpuInputHandles[image.get()] = metalBuffers.back().handle();
+			}
 		}
 		metalOutput = metalContext->newBuffer(result.image.bytes().size());
 		gpuOutputHandle = metalOutput.handle();
@@ -2212,12 +2227,13 @@ RenderResult Instance::render(const RenderRequest& request)
 	}
 	if (openclContext) {
 		for (const auto& clip : object_->clips()) {
-			std::shared_ptr<const ImageBuffer> image = clip->isOutput() ? nullptr : clip->image();
-			if (!image) {
+			if (clip->isOutput()) {
 				continue;
 			}
-			openclBuffers.push_back(openclContext->newBuffer(image->bytes().size(), image->bytes().data()));
-			gpuInputHandles[clip->name()] = openclBuffers.back().handle();
+			for (const std::shared_ptr<const ImageBuffer>& image : clip->images()) {
+				openclBuffers.push_back(openclContext->newBuffer(image->bytes().size(), image->bytes().data()));
+				gpuInputHandles[image.get()] = openclBuffers.back().handle();
+			}
 		}
 		openclOutput = openclContext->newBuffer(result.image.bytes().size());
 		gpuOutputHandle = openclOutput.handle();

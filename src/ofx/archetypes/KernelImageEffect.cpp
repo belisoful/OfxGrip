@@ -34,20 +34,24 @@ void KernelImageEffect::prepareContext(ContextDescriptor& context)
 	}
 }
 
+std::optional<ClipFrames> KernelImageEffect::framesNeeded(Time time, const RenderSnapshot& snapshot)
+{
+	return kernelFramesNeeded(kernels_, time, snapshot);
+}
+
+std::optional<RectD> KernelImageEffect::regionOfDefinition(const RegionArgs& args, const RenderSnapshot& snapshot)
+{
+	return kernelRegionOfDefinition(kernels_, kernelSources(), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, projectRegion(host()), snapshot);
+}
+
+std::optional<ClipRegions> KernelImageEffect::regionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot)
+{
+	return kernelRegionsOfInterest(kernels_, [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, args, snapshot);
+}
+
 std::vector<std::string> KernelImageEffect::kernelSources() const
 {
-	std::vector<std::string> sources;
-	for (const ClipDeclaration& clip : clips()) {
-		bool keyed = clip.mask;
-		for (const KernelProgram& program : kernels_.programs()) {
-			const KernelBinding* binding = program.metadata.bindingForKey(clip.name);
-			keyed = keyed || (binding != nullptr && binding->type == ParameterType::ImageRef);
-		}
-		if (!keyed) {
-			sources.push_back(clip.name);
-		}
-	}
-	return sources;
+	return kernelSourceClips(kernels_, clips());
 }
 
 Error KernelImageEffect::filter(RenderFrame& frame, const InputImage&)

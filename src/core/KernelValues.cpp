@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <sstream>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -172,16 +173,19 @@ Error KernelBindingPlan::resolve(const KernelLayout& layout, const KernelMetadat
 	int positional = 0;
 	for (const KernelTexture& texture : layout.textures()) {
 		const KernelBinding* binding = metadata.bindingForKey(texture.name);
+		const int frame = metadata.frameIndexForKey(texture.name);
 		if (texture.access == KernelTextureAccess::ReadWrite) {
-			if (binding != nullptr) {
-				return Error::make(ErrorCode::InvalidParameter, "The destination texture cannot bind a parameter").with("key", texture.name);
+			if (binding != nullptr || frame >= 0) {
+				return Error::make(ErrorCode::InvalidParameter, "The destination texture cannot bind a parameter or a frame").with("key", texture.name);
 			}
 			continue;
 		}
 		Texture bound;
 		bound.name = texture.name;
 		bound.mapIndex = texture.mapIndex;
-		if (binding == nullptr) {
+		if (frame >= 0) {
+			bound.frame = frame;
+		} else if (binding == nullptr) {
 			bound.positional = positional++;
 		} else {
 			if (!isImageType(binding->type)) {
@@ -206,7 +210,22 @@ Error KernelBindingPlan::resolve(const KernelLayout& layout, const KernelMetadat
 	return Error::none();
 }
 
+int kernelFrameOffset(const KernelFrame& frame, const KernelValueMap& values) noexcept
+{
+	double offset = frame.offset;
+	if (frame.offsetParameter != kParameterIdNone) {
+		const auto multiplier = values.find(frame.offsetParameter);
+		offset *= multiplier != values.end() ? multiplier->second.toDouble(0.0) : 0.0;
+	}
+	return static_cast<int>(std::clamp(offset, static_cast<double>(std::numeric_limits<int>::min()), static_cast<double>(std::numeric_limits<int>::max())));
+}
+
 Bytes packKernelUniforms(const KernelLayout& layout, const KernelBindingPlan& plan, const KernelValueMap& values, double pixelScaleX)
+{
+	return packKernelUniforms(layout, plan, values, pixelScaleX, {pixelScaleX, pixelScaleX});
+}
+
+Bytes packKernelUniforms(const KernelLayout& layout, const KernelBindingPlan& plan, const KernelValueMap& values, double pixelScaleX, Point2D pointScale)
 {
 	if (!layout.hasUniforms()) {
 		return {};
@@ -218,8 +237,12 @@ Bytes packKernelUniforms(const KernelLayout& layout, const KernelBindingPlan& pl
 			continue;
 		}
 		std::vector<double> components = kernelComponents(it->second);
-		for (double& c : components) {
-			c = scaledComponent(c, member.pixelUnits, pixelScaleX);
+		if (member.pixelUnits && it->second.is<Point2D>()) {
+			components = {components[0] * pointScale.x, components[1] * pointScale.y};
+		} else {
+			for (double& c : components) {
+				c = scaledComponent(c, member.pixelUnits, pixelScaleX);
+			}
 		}
 		const std::size_t needed = member.offset + kernelScalarSize(member.scalarType) * member.componentCount;
 		if (needed <= bytes.size()) {

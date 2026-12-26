@@ -24,13 +24,16 @@
 #include <ofxgrip/core/Image.hpp>
 #include <ofxgrip/core/KernelCatalog.hpp>
 #include <ofxgrip/core/KernelLayout.hpp>
+#include <ofxgrip/core/KernelTile.hpp>
 #include <ofxgrip/core/KernelValues.hpp>
 #include <ofxgrip/core/Services.hpp>
+#include <ofxgrip/core/Transform2D.hpp>
 #include <ofxgrip/core/Types.hpp>
 
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -89,7 +92,11 @@ struct KernelDispatch {
 	    0.5.0. */
 	GpuApi accelerator{GpuApi::None};
 	std::vector<KernelImage> sources;            /*!< The positional source images, in order. */
+	std::vector<KernelImage> frames;             /*!< The images of the metadata's `frames`, in their order. Introduced in OfxGrip 0.5.0. */
 	std::map<ParameterId, KernelImage> keyedImages; /*!< The images of keyed textures, by parameter. */
+	/*! The keyed images the destination shows elsewhere: from a destination pixel to a pixel of the
+	    image. Introduced in OfxGrip 0.5.0. */
+	std::map<ParameterId, Transform2D> placements;
 	ThreadingService* threading{nullptr};        /*!< For the CPU backend; null runs single-threaded. */
 	std::function<bool()> abort;                 /*!< Polled between bands on the CPU backend. */
 	KernelColorPass color;                       /*!< The conversion around the kernel. Introduced in OfxGrip 0.5.0. */
@@ -172,5 +179,9 @@ const KernelImage* kernelImageFor(const KernelDispatch& dispatch, const KernelBi
 
 /*! The full destination image of a dispatch. Introduced in OfxGrip 0.5.0. */
 RectI kernelImageBounds(const KernelDispatch& dispatch) noexcept;
+
+/*! The tile a backend hands the kernel. `bounds[i]` is the bounds of the texture at map index `i`. The
+    rows of every texture ascend, as an OpenFX frame's do. Introduced in OfxGrip 0.5.0. */
+GripTile makeKernelTile(const KernelDispatch& dispatch, const RectI& window, const std::vector<std::optional<RectI>>& bounds) noexcept;
 
 OFXGRIP_NAMESPACE_END

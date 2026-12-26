@@ -69,6 +69,9 @@ struct ParameterSpec {
 	ParameterId parent{kParameterIdRoot};  /*!< The containing group, or the root. */
 
 	Value defaultValue;
+	/*! `defaultValue` is a point in fractions of the project, as FxGrip states one. Introduced in
+	    OfxGrip 0.5.0. */
+	bool fractionalDefault{false};
 	Value resetValue;                      /*!< The value a reset restores; empty means the default. */
 	std::vector<double> minimum;           /*!< Per-dimension hard minimum; empty means unbounded. */
 	std::vector<double> maximum;

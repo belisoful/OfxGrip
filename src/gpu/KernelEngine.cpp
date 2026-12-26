@@ -174,6 +174,11 @@ Error KernelEngine::runConverted(KernelBackend& target, const KernelDispatch& di
 				return e;
 			}
 		}
+		for (KernelImage& frame : converted.frames) {
+			if (Error e = toKernel(frame)) {
+				return e;
+			}
+		}
 		for (auto& [id, image] : converted.keyedImages) {
 			if (Error e = toKernel(image)) {
 				return e;
@@ -200,6 +205,10 @@ const KernelImage* kernelImageFor(const KernelDispatch& dispatch, const KernelBi
 		auto it = dispatch.keyedImages.find(texture.id);
 		return it == dispatch.keyedImages.end() ? nullptr : &it->second;
 	}
+	if (texture.frame >= 0) {
+		const auto index = static_cast<std::size_t>(texture.frame);
+		return index < dispatch.frames.size() ? &dispatch.frames[index] : nullptr;
+	}
 	if (texture.positional >= 0 && static_cast<std::size_t>(texture.positional) < dispatch.sources.size()) {
 		return &dispatch.sources[static_cast<std::size_t>(texture.positional)];
 	}
@@ -213,6 +222,18 @@ RectI kernelImageBounds(const KernelDispatch& dispatch) noexcept
 	}
 	const ImageDesc& desc = dispatch.destination.desc();
 	return desc.regionOfDefinition.empty() ? desc.bounds : desc.regionOfDefinition;
+}
+
+GripTile makeKernelTile(const KernelDispatch& dispatch, const RectI& window, const std::vector<std::optional<RectI>>& bounds) noexcept
+{
+	GripTile tile = makeGripTile(window, dispatch.pixelScale, bounds, true, kernelImageBounds(dispatch));
+	for (const KernelBindingPlan::Texture& texture : dispatch.plan->textures) {
+		const auto placement = dispatch.placements.find(texture.id);
+		if (placement != dispatch.placements.end() && texture.mapIndex < bounds.size() && texture.mapIndex < kGripTextureMapLimit && bounds[texture.mapIndex]) {
+			tile.textures[texture.mapIndex] = gripTileMapThrough(tile.textures[texture.mapIndex], placement->second);
+		}
+	}
+	return tile;
 }
 
 OFXGRIP_NAMESPACE_END

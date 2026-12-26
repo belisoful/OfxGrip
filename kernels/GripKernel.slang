@@ -96,3 +96,31 @@ public float2 gripTexCoord(GripTile tile, uint index, float2 imagePixel)
     GripTileMap map = tile.textures[index];
     return float2(dot(map.u.xy, imagePixel) + map.u.z, dot(map.v.xy, imagePixel) + map.v.z);
 }
+
+/// The part of the pixel at `imagePixel` a rectangle covers, 0 through 1. `corner` and
+/// `oppositeCorner` are any two opposite corners in destination pixel space.
+public float gripRect(float2 imagePixel, float2 corner, float2 oppositeCorner)
+{
+    float2 low = max(imagePixel - 0.5, min(corner, oppositeCorner));
+    float2 high = min(imagePixel + 0.5, max(corner, oppositeCorner));
+    float2 overlap = max(high - low, float2(0.0));
+    return overlap.x * overlap.y;
+}
+
+/// The part of the pixel at `imagePixel` an ellipse covers, 0 through 1. `center` and `radii` are in
+/// destination pixels. A radius of 0 or less covers nothing.
+public float gripEllipse(float2 imagePixel, float2 center, float2 radii)
+{
+    float2 r = max(radii, float2(1.0e-3));
+    float2 unit = (imagePixel - center) / r;
+    float reach = length(unit);
+    float slope = length(unit / r);
+    float distance = slope > 0.0 ? reach * (reach - 1.0) / slope : -min(r.x, r.y);
+    return saturate(0.5 - distance) * saturate(2.0 * min(radii.x, radii.y));
+}
+
+/// The part of the pixel at `imagePixel` a circle covers, 0 through 1.
+public float gripCircle(float2 imagePixel, float2 center, float radius)
+{
+    return gripEllipse(imagePixel, center, float2(radius));
+}

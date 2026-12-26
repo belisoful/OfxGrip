@@ -27,6 +27,7 @@
 #include <ofxgrip/ofx/archetypes/KernelProgram.hpp>
 
 #include <memory>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -65,9 +66,16 @@ class KernelEffect : public Effect {
 public:
 	/*! Renders the primary kernel. */
 	Error render(RenderContext& context) override;
+	/*! Names the frames the kernels declare. An override that adds to them starts from this
+	    answer. Introduced in OfxGrip 0.5.0. */
+	Error onFramesNeeded(Time time, const RenderSnapshot& snapshot, std::map<std::string, std::vector<FrameRange>>& frames, bool& handled) override;
+	/*! The sources, the images the kernels place, and their draw areas. Introduced in OfxGrip 0.5.0. */
+	Error onRegionOfDefinition(const RegionArgs& args, const RenderSnapshot& snapshot, RectD& regionOfDefinition, bool& handled) override;
+	/*! The part of each placed image the render shows. Introduced in OfxGrip 0.5.0. */
+	Error onRegionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot, std::map<std::string, RectD>& regions, bool& handled) override;
 	/*! Runs one kernel over the render context. `values` replaces the snapshot's values when
 	    given. The destination is the context's output; the sources are the context's inputs in
-	    clip order, with the `imageref` clips bound by key. */
+	    clip order, with the `imageref` clips and the declared frames bound by key. */
 	Error dispatchKernel(RenderContext& context, std::string_view kernel, const KernelValueMap* values = nullptr);
 	/*! Edits a dispatch before it runs. The default does nothing. */
 	virtual void onPrepareDispatch(KernelDispatch& dispatch, const CompiledKernel& kernel);
@@ -88,7 +96,9 @@ private:
 class KernelEffectFactory : public EffectFactory {
 public:
 	/*! `base` carries the identity, version, base clips, and parameters the kernels do not
-	    declare. The kernel parameters append after them. */
+	    declare. The kernel parameters append after them. A kernel that declares frames gives
+	    `Source` temporal access. Every context of the manifest then needs that clip, and `error`
+	    says so when one lacks it. */
 	KernelEffectFactory(EffectManifest base, std::vector<KernelRecord> kernels);
 	const EffectManifest& manifest() const override { return manifest_; }
 	/*! The manifest assembly's failure, if any. Describe reports it. */
@@ -109,6 +119,9 @@ protected:
 	std::unique_ptr<Effect> finish(std::unique_ptr<KernelEffect> effect);
 
 private:
+	/*! Gives `Source` temporal access when a kernel declares frames. */
+	Error declareFrames();
+
 	EffectManifest manifest_;
 	KernelSet kernels_;
 	Error error_;

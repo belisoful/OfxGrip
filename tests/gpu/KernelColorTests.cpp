@@ -289,6 +289,34 @@ TEST(KernelEngine, AColorPassLeavesAnAlphaSourceAndAnIdentityAlone)
 	}
 }
 
+TEST(KernelEngine, AColorPassConvertsADeclaredFrame)
+{
+	const RectI bounds{0, 0, 9, 5};
+	ImageBuffer source = image(bounds);
+	fill(source, 0.0f, 1.0f);
+	const KernelColorPass pass{colorConversion(kSrgb, kLinear2020), colorConversion(kLinear2020, kSrgb)};
+	std::array<ImageBuffer, 2> results{image(bounds), image(bounds)};
+	for (const bool framed : {false, true}) {
+		KernelDispatch d = convertDispatch(GpuApi::None, redOnly(), true);
+		KernelBindingPlan plan = *d.plan;
+		if (framed) {
+			ASSERT_EQ(plan.textures.size(), 1u);
+			plan.textures[0].positional = -1;
+			plan.textures[0].frame = 0;
+			d.plan = &plan;
+			d.frames = {cpuImage(source)};
+		} else {
+			d.sources = {cpuImage(source)};
+		}
+		d.color = pass;
+		d.destination = cpuImage(results[framed ? 1 : 0]);
+		const Error e = KernelEngine::shared().run(d);
+		ASSERT_TRUE(e.ok()) << e.describe();
+	}
+	EXPECT_GT(at(results[0], 8, 4, 0), 0.5f);
+	EXPECT_EQ(results[0].bytes(), results[1].bytes());
+}
+
 TEST(KernelEngine, AColorPassFailsWhereNoConversionRuns)
 {
 	// A frame of an API with no backend and no conversion build.

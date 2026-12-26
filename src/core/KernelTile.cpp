@@ -3,6 +3,7 @@
 #include <ofxgrip/core/KernelTile.hpp>
 
 #include <algorithm>
+#include <array>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -25,6 +26,22 @@ GripTileMap gripTileMapFor(const RectI& bounds, bool rowsAscend) noexcept
 	}
 	map.v[3] = 0.0f;
 	return map;
+}
+
+GripTileMap gripTileMapThrough(const GripTileMap& map, const Transform2D& sourceFromDestination) noexcept
+{
+	const std::array<double, 9>& m = sourceFromDestination.m;
+	const auto through = [&m](const float (&row)[4], float (&out)[4]) {
+		const double x = row[0];
+		const double y = row[1];
+		out[0] = static_cast<float>(x * m[0] + y * m[3]);
+		out[1] = static_cast<float>(x * m[1] + y * m[4]);
+		out[2] = static_cast<float>(x * m[2] + y * m[5] + row[2]);
+	};
+	GripTileMap out;
+	through(map.u, out.u);
+	through(map.v, out.v);
+	return out;
 }
 
 GripTile makeGripTile(const RectI& destination, Point2D pixelScale, const std::vector<std::optional<RectI>>& textureBounds, bool rowsAscend, const RectI& image) noexcept

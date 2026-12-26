@@ -4,6 +4,7 @@
 // JSON, the metadata scanner over the Slang source, the tile, the value packer, and the catalog's
 // resolution rules. The fixtures are slangc's real output for the two probe kernels.
 #include <ofxgrip/core/KernelCatalog.hpp>
+#include <ofxgrip/core/KernelGeometry.hpp>
 #include <ofxgrip/core/KernelLayout.hpp>
 #include <ofxgrip/core/KernelManifest.hpp>
 #include <ofxgrip/core/KernelMetadata.hpp>
@@ -14,6 +15,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 
 using namespace ofxgrip;
@@ -336,6 +338,133 @@ TEST(KernelMetadata, ScansSeveralBlocksAndRejectsBrokenOnes)
 	EXPECT_EQ(out.parameters[2].key, "p3");
 }
 
+TEST(KernelMetadata, ReadsTheFramesOfEveryBlock)
+{
+	KernelMetadata out;
+	// The first block's frame names a parameter of the second.
+	const char* two = "/* FxGripShader { frames: [ { key: 'previous', offset: -1, offsetParameter: 'width' } ] } */\n"
+	                  "/* FxGripShader { parameters: [ { id: 4, type: 'integer', name: 'Width', key: 'width' } ], frames: [ { key: 'next', offset: +2 } ] } */\n";
+	ASSERT_TRUE(KernelMetadata::scan(two, out).ok());
+	EXPECT_EQ(out.frames, (std::vector<KernelFrame>{{"previous", -1, 4}, {"next", 2, kParameterIdNone}}));
+	EXPECT_EQ(out.frameIndexForKey("next"), 1);
+	EXPECT_EQ(out.frameIndexForKey("width"), -1);
+	EXPECT_EQ(out.properties.count("frames"), 0u);
+
+	EXPECT_EQ(kernelFrameOffset(out.frames[0], {{4, Value(3)}}), -3);
+	EXPECT_EQ(kernelFrameOffset(out.frames[0], {}), 0);
+	EXPECT_EQ(kernelFrameOffset(out.frames[1], {}), 2);
+	EXPECT_EQ(kernelFrameOffset({"far", 2000000000, 4}, {{4, Value(3)}}), std::numeric_limits<int>::max());
+}
+
+TEST(KernelMetadata, RejectsABrokenFrame)
+{
+	const auto scan = [](const std::string& frames) {
+		KernelMetadata out;
+		return KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'integer', key: 'n' }, { id: 2, type: 'float', key: 'x' } ], frames: " + frames + " } */", out).code();
+	};
+	EXPECT_EQ(scan("[ { key: 'a', offset: 1, offsetParameter: 'n' } ]"), ErrorCode::None);
+	for (const char* broken : {
+	         "3",
+	         "[ 3 ]",
+	         "[ { offset: 1 } ]",
+	         "[ { key: 3, offset: 1 } ]",
+	         "[ { key: 'a b', offset: 1 } ]",
+	         "[ { key: '1a', offset: 1 } ]",
+	         "[ { key: 'n', offset: 1 } ]",
+	         "[ { key: 'a', offset: 1 }, { key: 'a', offset: 2 } ]",
+	         "[ { key: 'a' } ]",
+	         "[ { key: 'a', offset: 0 } ]",
+	         "[ { key: 'a', offset: 1.5 } ]",
+	         "[ { key: 'a', offset: 3000000000 } ]",
+	         "[ { key: 'a', offset: 1, offsetParameter: 'x' } ]",
+	         "[ { key: 'a', offset: 1, offsetParameter: 'none' } ]",
+	         "[ { key: 'a', offset: 1, offsetParameter: 1 } ]",
+	         "[ { key: 'a', offset: 1, name: 'A' } ]",
+	     }) {
+		EXPECT_EQ(scan(broken), ErrorCode::InvalidParameter) << broken;
+	}
+}
+
+TEST(KernelMetadata, ReadsPlacementsDrawAreasAndFractionalDefaults)
+{
+	KernelMetadata out;
+	const Error e = KernelMetadata::scan(R"(/* FxGripShader { parameters: [
+		{ id: 1, type: 'imageref', key: 'logo' }, { id: 2, type: 'point', key: 'at', x: 0.25, y: 0.75 }, { id: 3, type: 'percent', key: 'size' },
+		{ id: 4, type: 'point', key: 'corner', default: [3, 4] }, { id: 5, type: 'integer', key: 'radius' }, { id: 6, type: 'imageref', key: 'matte' } ],
+		placements: [ { image: 'logo', position: 'at', scale: 'size' }, { image: 'matte', position: 'corner' } ],
+		drawAreas: [ { corners: ['at', 'corner'] }, { center: 'at', radius: 'radius' } ] } */)", out);
+	ASSERT_TRUE(e.ok()) << e.describe();
+	EXPECT_EQ(out.placements, (std::vector<KernelPlacement>{{1, 2, 3}, {6, 4, kParameterIdNone}}));
+	EXPECT_EQ(out.drawAreas, (std::vector<KernelDrawArea>{{2, 4, kParameterIdNone}, {2, kParameterIdNone, 5}}));
+	EXPECT_EQ(out.placementOf(6), &out.placements[1]);
+	EXPECT_EQ(out.placementOf(2), nullptr);
+	EXPECT_TRUE(out.properties.empty());
+	EXPECT_TRUE(out.parameters[1].fractionalDefault);
+	EXPECT_EQ(out.parameters[1].defaultValue, Value(Point2D{0.25, 0.75}));
+	EXPECT_FALSE(out.parameters[3].fractionalDefault);
+	EXPECT_EQ(out.parameters[3].defaultValue, Value(Point2D{3, 4}));
+
+	EXPECT_EQ(KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'point', key: 'p', x: '1', y: 0 } ] } */", out).code(), ErrorCode::InvalidManifest);
+}
+
+TEST(KernelMetadata, RejectsABrokenPlacementOrDrawArea)
+{
+	const auto scan = [](const std::string& lists) {
+		KernelMetadata out;
+		return KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'imageref', key: 'i' }, { id: 2, type: 'point', key: 'p' }, { id: 3, type: 'float', key: 'f' }, { id: 4, type: 'integer', key: 'n' } ], " + lists + " } */", out).code();
+	};
+	EXPECT_EQ(scan("placements: [ { image: 'i', position: 'p', scale: 'f' } ], drawAreas: [ { corners: ['p', 'p'] }, { center: 'p', radius: 'n' } ]"), ErrorCode::None);
+	for (const char* broken : {
+	         "placements: 3",
+	         "placements: [ 3 ]",
+	         "placements: [ { image: 'i' } ]",
+	         "placements: [ { position: 'p' } ]",
+	         "placements: [ { image: 'p', position: 'p' } ]",
+	         "placements: [ { image: 1, position: 'p' } ]",
+	         "placements: [ { image: 'i', position: 'f' } ]",
+	         "placements: [ { image: 'i', position: 'p', scale: 'n' } ]",
+	         "placements: [ { image: 'i', position: 'p', angle: 'f' } ]",
+	         "placements: [ { image: 'i', position: 'p' }, { image: 'i', position: 'p' } ]",
+	         "drawAreas: { }",
+	         "drawAreas: [ { } ]",
+	         "drawAreas: [ { corners: 'p' } ]",
+	         "drawAreas: [ { corners: ['p'] } ]",
+	         "drawAreas: [ { corners: ['p', 'f'] } ]",
+	         "drawAreas: [ { corners: ['p', 'p'], radius: 'f' } ]",
+	         "drawAreas: [ { center: 'p' } ]",
+	         "drawAreas: [ { center: 'f', radius: 'f' } ]",
+	         "drawAreas: [ { center: 'p', radius: 'p' } ]",
+	     }) {
+		EXPECT_EQ(scan(broken), ErrorCode::InvalidParameter) << broken;
+	}
+}
+
+TEST(KernelGeometry, PlacesAnImageByItsCenter)
+{
+	const KernelPlacement placement{1, 2, 3};
+	const RectD region{0, 0, 4, 2};
+	const Transform2D moved = kernelPlacementTransform(placement, {{2, Value(Point2D{10, 20})}, {3, Value(2.0)}}, region);
+	EXPECT_EQ(moved.bounds(region), (RectD{6, 18, 14, 22}));
+	EXPECT_EQ(kernelPlacementTransform({1, 2}, {{2, Value(Point2D{10, 20})}}, region).bounds(region), (RectD{8, 19, 12, 21}));
+	for (const KernelValueMap& hidden : {KernelValueMap{{2, Value(Point2D{10, 20})}, {3, Value(0.0)}}, KernelValueMap{{2, Value(Point2D{10, 20})}, {3, Value(-1.0)}},
+	                                     KernelValueMap{{2, Value(Point2D{10, 20})}}, KernelValueMap{{3, Value(1.0)}}}) {
+		EXPECT_FALSE(kernelPlacementTransform(placement, hidden, region).inverse().has_value());
+	}
+}
+
+TEST(KernelGeometry, UnitesTheDrawAreas)
+{
+	KernelMetadata metadata;
+	EXPECT_TRUE(kernelDrawBounds(metadata, {}).empty());
+	metadata.drawAreas = {{1, 2, kParameterIdNone}, {3, kParameterIdNone, 4}};
+	const KernelValueMap values{{1, Value(Point2D{8, 1})}, {2, Value(Point2D{2, 5})}, {3, Value(Point2D{10, 10})}, {4, Value(3)}};
+	EXPECT_EQ(kernelDrawBounds(metadata, values), (RectD{2, 1, 13, 13}));
+	KernelValueMap flat = values;
+	flat[4] = Value(0);
+	EXPECT_EQ(kernelDrawBounds(metadata, flat), (RectD{2, 1, 8, 5}));
+	EXPECT_TRUE(kernelDrawBounds(metadata, {{1, Value(Point2D{8, 1})}}).empty());
+}
+
 TEST(KernelManifest, LowersEveryRecordToAManifestParameter)
 {
 	const KernelMetadata metadata = metadataOf("GripBlur.slang");
@@ -376,6 +505,17 @@ TEST(KernelManifest, KeepsTheManifestVocabularyAndDerivedKeys)
 	ASSERT_TRUE(KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'float', key: 'a', flags: 'nonsense' } ] } */", metadata).ok());
 	EXPECT_EQ(kernelParameterSpecs(metadata.parameters, specs).code(), ErrorCode::InvalidManifest);
 	EXPECT_EQ(specs.size(), 1u);
+}
+
+TEST(KernelTile, ATextureMapFollowsAPlacement)
+{
+	// The image is shown twice as large, four pixels to the right and two up.
+	const GripTileMap map = gripTileMapThrough(gripTileMapFor(RectI{0, 0, 8, 4}, true), *(Transform2D::translation({4, 2}) * Transform2D::scaling({2, 2})).inverse());
+	const auto at = [](const float (&row)[4], float x, float y) { return row[0] * x + row[1] * y + row[2]; };
+	EXPECT_NEAR(at(map.u, 4, 2), 0, 1e-6f);
+	EXPECT_NEAR(at(map.u, 20, 2), 1, 1e-6f);
+	EXPECT_NEAR(at(map.v, 4, 2), 0, 1e-6f);
+	EXPECT_NEAR(at(map.v, 4, 10), 1, 1e-6f);
 }
 
 TEST(KernelTile, MapsDestinationPixelsIntoTextures)
@@ -520,6 +660,9 @@ TEST(KernelValues, RejectsBindingsTheKernelCannotFill)
 	// The destination keyed to a parameter.
 	ASSERT_TRUE(KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'imageref', key: 'destination' } ] } */", metadata).ok());
 	EXPECT_EQ(KernelBindingPlan::resolve(layout, metadata, plan).code(), ErrorCode::InvalidParameter);
+	// The destination named by a frame.
+	ASSERT_TRUE(KernelMetadata::scan("/* FxGripShader { frames: [ { key: 'destination', offset: 1 } ] } */", metadata).ok());
+	EXPECT_EQ(KernelBindingPlan::resolve(layout, metadata, plan).code(), ErrorCode::InvalidParameter);
 	// A float keyed to a texture.
 	ASSERT_TRUE(KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'float', key: 'matte' } ] } */", metadata).ok());
 	EXPECT_EQ(KernelBindingPlan::resolve(layout, metadata, plan).code(), ErrorCode::InvalidParameter);
@@ -529,6 +672,36 @@ TEST(KernelValues, RejectsBindingsTheKernelCannotFill)
 	EXPECT_TRUE(plan.constants.empty());
 	EXPECT_EQ(plan.textures.size(), 2u);
 	EXPECT_EQ(plan.textures[1].positional, 1);
+}
+
+TEST(KernelValues, APointInPixelUnitsFollowsBothScales)
+{
+	const KernelLayout layout = layoutOf("GripInspect.metal.json");
+	KernelMetadata metadata;
+	KernelBindingPlan plan;
+	ASSERT_TRUE(KernelMetadata::scan("/* FxGripShader { parameters: [ { id: 1, type: 'point', key: 'center', pixelUnits: true }, { id: 2, type: 'float', key: 'radius', pixelUnits: true } ] } */", metadata).ok());
+	ASSERT_TRUE(KernelBindingPlan::resolve(layout, metadata, plan).ok());
+	const Bytes uniforms = packKernelUniforms(layout, plan, {{1, Value(Point2D{8, 6})}, {2, Value(8.0)}}, 0.5, {0.25, 0.5});
+	for (const KernelBindingPlan::Member& member : plan.members) {
+		const std::vector<double> expected = member.key == "center" ? std::vector<double>{2, 3} : std::vector<double>{4};
+		EXPECT_EQ(readKernelComponents(member.scalarType, member.componentCount, uniforms.data() + member.offset), expected) << member.key;
+	}
+}
+
+TEST(KernelValues, AFrameTakesItsTextureOutOfTheSources)
+{
+	const KernelLayout layout = layoutOf("GripBlur.metal.json");
+	KernelMetadata metadata;
+	KernelBindingPlan plan;
+	ASSERT_TRUE(KernelMetadata::scan("/* FxGripShader { frames: [ { key: 'other', offset: 1 }, { key: 'source', offset: -1 } ] } */", metadata).ok());
+	ASSERT_TRUE(KernelBindingPlan::resolve(layout, metadata, plan).ok());
+	ASSERT_EQ(plan.textures.size(), 2u);
+	EXPECT_EQ(plan.textures[0].name, "source");
+	EXPECT_EQ(plan.textures[0].frame, 1);
+	EXPECT_EQ(plan.textures[0].positional, -1);
+	EXPECT_EQ(plan.textures[1].name, "matte");
+	EXPECT_EQ(plan.textures[1].frame, -1);
+	EXPECT_EQ(plan.textures[1].positional, 0);
 }
 
 TEST(KernelCatalog, ResolvesTheMostSpecificImplementation)

@@ -506,7 +506,7 @@ Error CudaKernelBackend::dispatch(const KernelDispatch& d)
 	put(destination.blockOffset, &surface, sizeof surface);
 
 	// OpenFX frames are bottom-up, so row 0 of every texture is the bottom row.
-	const GripTile tile = makeGripTile(window, d.pixelScale, bounds, true, kernelImageBounds(d));
+	const GripTile tile = makeKernelTile(d, window, bounds);
 	Bytes uniforms = d.uniforms;
 	uniforms.resize(uniformsBytes, 0);
 	if (CudaResult r = driver.memcpyHtoD(block, uniforms.data(), uniformsBytes); r != kCudaSuccess) {

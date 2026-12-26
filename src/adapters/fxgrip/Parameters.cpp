@@ -242,12 +242,12 @@ Error Parameter::setCurrentOption(std::string_view optionKey)
 
 Error Parameter::reset(Time time)
 {
-	return service_.set(spec_.id, time, spec_.resetValue.empty() ? spec_.defaultValue : spec_.resetValue);
+	return service_.set(spec_.id, time, spec_.resetValue.empty() ? service_.defaultValue(spec_) : spec_.resetValue);
 }
 
 Error Parameter::resetCurrent()
 {
-	return service_.setCurrent(spec_.id, spec_.resetValue.empty() ? spec_.defaultValue : spec_.resetValue);
+	return service_.setCurrent(spec_.id, spec_.resetValue.empty() ? service_.defaultValue(spec_) : spec_.resetValue);
 }
 
 HostFlags Parameter::flags() const

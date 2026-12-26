@@ -39,6 +39,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/KernelCatalog
   core/KernelLayout
   core/KernelMetadata
+  core/KernelGeometry
   core/KernelTile
   core/KernelValues
   core/LicensingProviders

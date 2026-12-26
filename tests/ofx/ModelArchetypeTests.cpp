@@ -68,6 +68,71 @@ protected:
 	GpuApi cpuAccelerator() const override { return accelerator; }
 };
 
+/*! `GripInspect` whose second texture is the source `count` frames earlier. Mode 3 subtracts it from
+    the source. */
+KernelRecord differenceRecord()
+{
+	KernelRecord record = kernelRecordFor(OFXGRIP_KERNEL(GripInspect));
+	record.slangSource += "\n/* FxGripShader { frames: [ { key: 'second', offset: -1, offsetParameter: 'count' } ] } */\n";
+	return record;
+}
+
+template <typename Base>
+class Difference final : public KernelImageEffect {
+public:
+	Difference() : KernelImageEffect(programs()) {}
+
+protected:
+	void configure(EffectDescriptor& effect) override
+	{
+		effect.label = "Difference";
+		effect.contexts = {Base::context};
+	}
+	void declare(ContextDescriptor& context) override { (void)context; }
+
+private:
+	static const KernelPrograms& programs()
+	{
+		static const KernelPrograms kernels({differenceRecord()});
+		return kernels;
+	}
+};
+struct InFilter {
+	static constexpr EffectKind context = EffectKind::Filter;
+};
+struct InGenerator {
+	static constexpr EffectKind context = EffectKind::Generator;
+};
+
+/*! `GripInspect` that shows its mask at a point, and draws in a circle around another. */
+class Placed final : public KernelImageEffect {
+public:
+	Placed() : KernelImageEffect(programs()) {}
+
+protected:
+	void configure(EffectDescriptor& effect) override
+	{
+		effect.label = "Placed";
+		effect.contexts = {EffectKind::Filter, EffectKind::General, EffectKind::Generator};
+	}
+
+private:
+	static const KernelPrograms& programs()
+	{
+		static const KernelPrograms kernels = [] {
+			KernelRecord record = kernelRecordFor(OFXGRIP_KERNEL(GripInspect));
+			const std::string center = R"(name: "Center", key: "center")";
+			record.slangSource.replace(record.slangSource.find(center), center.size(), center + ", pixelUnits: true, x: 0.5, y: 0.25");
+			record.slangSource += R"(
+/* FxGripShader { parameters: [ { id: 30, type: "float", name: "Size", key: "size", default: 1 }, { id: 31, type: "float", name: "Reach", key: "reach" } ],
+   placements: [ { image: "mask", position: "center", scale: "size" } ], drawAreas: [ { center: "center", radius: "reach" } ] } */
+)";
+			return KernelPrograms({record});
+		}();
+		return kernels;
+	}
+};
+
 class Broken final : public KernelImageEffect {
 public:
 	Broken() : KernelImageEffect(programs()) {}
@@ -306,6 +371,155 @@ TEST(KernelImageEffect, TheRenderReadsTheParametersAndTheClips)
 	instance.setStringParam("ramp", curves.toText());
 	const float ramp = static_cast<float>(lifted.evaluate(2.5 / kCurveTextureWidth));
 	onKernelApis(instance, [&](const RenderResult& r) { expectPixel(r, 2, 2, {0.5f, 0.125f, ramp, 5}, 1e-5f); });
+}
+
+TEST(KernelImageEffect, AKernelReadsTheFramesItDeclares)
+{
+	EffectRig<Difference<InFilter>> rig;
+	EXPECT_EQ(rig.host.descriptorProps()->getInt(kOfxImageEffectPropTemporalClipAccess), 1);
+	EXPECT_EQ(rig.host.contextClipProps(kOfxImageEffectContextFilter, "Source")->getInt(kOfxImageEffectPropTemporalClipAccess), 1);
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	instance.setInput("Source", flat({0.75f, 0.5f, 0.25f, 1}));
+	instance.setInputAt("Source", 2, flat({0.25f, 0.125f, 0, 0.5f}));
+	instance.setParam("MODE", {3});
+	instance.setParam("count", {3});
+
+	std::map<std::string, std::vector<FrameRange>> frames;
+	ASSERT_EQ(instance.framesNeeded(5, frames), kOfxStatOK);
+	EXPECT_EQ(frames["Source"], (std::vector<FrameRange>{{5, 5}, {2, 2}}));
+	RenderRequest request;
+	request.time = 5;
+	onEveryApi(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {0.5f, 0.375f, 0.25f, 0.5f}, 1e-5f); }, request);
+
+	// No offset names the current frame alone.
+	instance.setParam("count", {0});
+	ASSERT_EQ(instance.framesNeeded(5, frames), kOfxStatOK);
+	EXPECT_EQ(frames["Source"], (std::vector<FrameRange>{{5, 5}}));
+	onEveryApi(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {0, 0, 0, 0}, 1e-5f); }, request);
+
+	// A frame the host has no image for reads as transparent black.
+	instance.setInputAt("Source", 4, nullptr);
+	instance.setParam("count", {1});
+	onEveryApi(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {0.75f, 0.5f, 0.25f, 1}, 1e-5f); }, request);
+}
+
+TEST(KernelImageEffect, AKernelWithoutFramesNamesNone)
+{
+	EffectRig<Inspect> rig;
+	EXPECT_EQ(rig.host.descriptorProps()->getInt(kOfxImageEffectPropTemporalClipAccess), 0);
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	std::map<std::string, std::vector<FrameRange>> frames;
+	EXPECT_EQ(instance.framesNeeded(5, frames), kOfxStatReplyDefault);
+}
+
+TEST(KernelImageEffect, APlacedImageIsReadWhereTheOutputShowsIt)
+{
+	// Mode 6 also writes the third texel of the default gradient.
+	constexpr float kRamp = 2.5f / 256;
+	EffectRig<Placed> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextGeneral);
+	instance.setInput("Source", flat({0, 0, 0, 1}));
+	const auto logo = [](int x, int y) { return Pixel{static_cast<float>(x) / 8, static_cast<float>(y) / 8, 0, 1}; };
+	instance.setInput("mask", paint(logo, Components::RGBA, {0, 0, 4, 2}));
+	instance.setParam("MODE", {6});
+	instance.setParam("center", {6, 4});
+	// The image covers x 4 to 8 and y 3 to 5. Outside it a kernel reads the nearest edge.
+	onKernelApis(instance, [](const RenderResult& r) {
+		expectPixel(r, 4, 3, {0, 0, kRamp, 5}, 1e-5f);
+		expectPixel(r, 6, 4, {0.25f, 0.125f, kRamp, 5}, 1e-5f);
+		expectPixel(r, 7, 3, {0.375f, 0, kRamp, 5}, 1e-5f);
+		expectPixel(r, 11, 5, {0.375f, 0.125f, kRamp, 5}, 1e-5f);
+	});
+	instance.setParam("size", {2});
+	onKernelApis(instance, [](const RenderResult& r) { expectPixel(r, 5, 4, {1.25f / 8, 0.75f / 8, kRamp, 5}, 1e-5f); });
+	// A hidden image reads one texel everywhere.
+	instance.setParam("size", {0});
+	onKernelApis(instance, [](const RenderResult& r) {
+		expectPixel(r, 6, 4, {0, 0, kRamp, 5}, 1e-5f);
+		expectPixel(r, 11, 5, {0, 0, kRamp, 5}, 1e-5f);
+	});
+
+	// At half resolution the same image is half as large.
+	instance.setInput("Source", flat({0, 0, 0, 1}, Components::RGBA, {0, 0, kWidth / 2, kHeight / 2}));
+	instance.setInput("mask", paint(logo, Components::RGBA, {0, 0, 2, 1}));
+	instance.setParam("size", {1});
+	instance.setParam("center", {6, 3});
+	RenderRequest half;
+	half.renderScale = {0.5, 0.5};
+	onEveryApi(instance, [](const RenderResult& r) {
+		expectPixel(r, 2, 1, {0, 0, kRamp, 5}, 1e-5f);
+		expectPixel(r, 3, 1, {0.125f, 0, kRamp, 5}, 1e-5f);
+	}, half);
+}
+
+TEST(KernelImageEffect, PlacedImagesAndDrawAreasGrowTheOutput)
+{
+	EffectRig<Placed> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextGeneral);
+	instance.setInput("Source", flat({0, 0, 0, 1}));
+	instance.setInput("mask", flat({1, 1, 1, 1}, Components::RGBA, {0, 0, 4, 2}));
+	instance.setParam("center", {12, 6});
+	RectD region;
+	ASSERT_EQ(instance.regionOfDefinition(0, {1, 1}, region), kOfxStatOK);
+	EXPECT_EQ(region, (RectD{0, 0, 14, 7}));
+	instance.setParam("reach", {5});
+	ASSERT_EQ(instance.regionOfDefinition(0, {1, 1}, region), kOfxStatOK);
+	EXPECT_EQ(region, (RectD{0, 0, 17, 11}));
+
+	const auto needed = [&](std::vector<double> interest) {
+		minihost::PropSet in;
+		in.setDouble(kOfxPropTime, 0.0);
+		in.setDoubles(kOfxImageEffectPropRenderScale, {1.0, 1.0});
+		in.setDoubles(kOfxImageEffectPropRegionOfInterest, std::move(interest));
+		minihost::PropSet out;
+		return instance.send(kOfxImageEffectActionGetRegionsOfInterest, in, out) == kOfxStatOK ? out.getDoubles("OfxImageClipPropRoI_mask") : std::vector<double>{};
+	};
+	EXPECT_EQ(needed({12, 5, 14, 7}), (std::vector<double>{1, 0, 4, 2}));
+	EXPECT_EQ(needed({0, 0, 11, 6}), (std::vector<double>{0, 0, 2, 2}));
+	EXPECT_TRUE(needed({0, 0, 4, 2}).empty());
+
+	// A generator covers the project.
+	Instance& generator = rig.open(kOfxImageEffectContextGenerator);
+	generator.setParam("center", {12, 6});
+	generator.setParam("reach", {2});
+	ASSERT_EQ(generator.regionOfDefinition(0, {1, 1}, region), kOfxStatOK);
+	EXPECT_EQ(region, (RectD{0, 0, 14, 8}));
+}
+
+TEST(KernelImageEffect, ADrawAreaGrowsTheOutputWithoutAnImage)
+{
+	EffectRig<Placed> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextGeneral);
+	instance.setInput("Source", flat({0, 0, 0, 1}));
+	instance.setParam("center", {12, 6});
+	RectD region;
+	instance.setParam("reach", {1});
+	ASSERT_EQ(instance.regionOfDefinition(0, {1, 1}, region), kOfxStatOK);
+	EXPECT_EQ(region, (RectD{0, 0, 13, 7}));
+}
+
+TEST(KernelImageEffect, APointInPixelUnitsStartsAtAFractionOfTheProject)
+{
+	EffectRig<Placed> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextGeneral);
+	instance.setInput("Source", flat({0, 0, 0, 1}));
+	instance.setParam("MODE", {4});
+	onKernelApis(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {6, 1.5f, 0, 0}, 1e-5f); });
+	instance.setInput("Source", flat({0, 0, 0, 1}, Components::RGBA, {0, 0, kWidth / 2, kHeight / 2}));
+	RenderRequest half;
+	half.renderScale = {0.5, 0.5};
+	onEveryApi(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {3, 0.75f, 0, 0}, 1e-5f); }, half);
+}
+
+TEST(KernelImageEffect, FramesNeedASourceClip)
+{
+	PluginRegistry::instance().clear();
+	const int index = registerEffect<Difference<InGenerator>>({.identifier = "com.belisoful.ofxgrip.test.difference"});
+	MiniHost host;
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index)), kOfxStatOK);
+	EXPECT_NE(host.describe(), kOfxStatOK);
+	host.unload();
+	PluginRegistry::instance().clear();
 }
 
 TEST(KernelImageEffect, ABlockLimitsTheKernel)

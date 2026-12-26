@@ -10,6 +10,7 @@
 */
 #pragma once
 
+#include <ofxgrip/core/Transform2D.hpp>
 #include <ofxgrip/core/Types.hpp>
 
 #include <cstddef>
@@ -48,6 +49,10 @@ static_assert(sizeof(GripTileMap) == 32, "GripTileMap must match the Slang modul
 /*! The map of a texture whose pixels cover `bounds` (y up, exclusive upper edges). With
     `rowsAscend`, normalized v = 0 is the bottom row; otherwise it is the top row. */
 GripTileMap gripTileMapFor(const RectI& bounds, bool rowsAscend) noexcept;
+
+/*! The map of a texture the destination shows elsewhere. `sourceFromDestination` leads from a
+    destination pixel to a pixel of the texture. Introduced in OfxGrip 0.5.0. */
+GripTileMap gripTileMapThrough(const GripTileMap& map, const Transform2D& sourceFromDestination) noexcept;
 
 /*! Fills a tile. `textureBounds[i]` is the bounds of the texture at map index `i`, or none for
     an unbound index (its map stays zero). `image` is the full destination image; an empty one

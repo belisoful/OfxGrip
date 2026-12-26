@@ -4,7 +4,12 @@
 
 #include <ofxgrip/adapters/fxgrip/KernelManifest.hpp>
 
+#include <ofxgrip/ofx/api/Names.hpp>
+
+#include <algorithm>
+#include <optional>
 #include <set>
+#include <utility>
 
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
 
@@ -104,6 +109,40 @@ Error KernelEffect::render(RenderContext& context)
 	return dispatchKernel(context, kernels_->primary()->record.name);
 }
 
+Error KernelEffect::onFramesNeeded(Time time, const RenderSnapshot& snapshot, std::map<std::string, std::vector<FrameRange>>& frames, bool& handled)
+{
+	if (std::optional<ClipFrames> needed = kernels_ != nullptr ? kernelFramesNeeded(kernels_->programs(), time, snapshot) : std::nullopt) {
+		frames = std::move(*needed);
+		handled = true;
+	}
+	return Error::none();
+}
+
+Error KernelEffect::onRegionOfDefinition(const RegionArgs& args, const RenderSnapshot& snapshot, RectD& regionOfDefinition, bool& handled)
+{
+	if (kernels_ == nullptr) {
+		return Error::none();
+	}
+	const KernelPrograms& programs = kernels_->programs();
+	if (const std::optional<RectD> region = kernelRegionOfDefinition(programs, kernelSourceClips(programs, clips()), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, projectRegion(host()), snapshot)) {
+		regionOfDefinition = *region;
+		handled = true;
+	}
+	return Error::none();
+}
+
+Error KernelEffect::onRegionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot, std::map<std::string, RectD>& regions, bool& handled)
+{
+	if (kernels_ == nullptr) {
+		return Error::none();
+	}
+	if (std::optional<ClipRegions> needed = kernelRegionsOfInterest(kernels_->programs(), [&](const std::string& name) { return clip(name).regionOfDefinition(args.time); }, args, snapshot)) {
+		regions = std::move(*needed);
+		handled = true;
+	}
+	return Error::none();
+}
+
 Error KernelEffect::dispatchKernel(RenderContext& context, std::string_view name, const KernelValueMap* values)
 {
 	if (kernels_ == nullptr) {
@@ -151,6 +190,10 @@ KernelEffectFactory::KernelEffectFactory(EffectManifest base, std::vector<Kernel
 		}
 	}
 	manifest_.clips = std::move(clips);
+	if (Error e = declareFrames()) {
+		error_ = e;
+		return;
+	}
 	// The host sees only the paths on which every kernel resolves.
 	Capabilities allowed = manifest_.capabilities;
 	allowed.metalRender = true;
@@ -162,6 +205,29 @@ KernelEffectFactory::KernelEffectFactory(EffectManifest base, std::vector<Kernel
 	if (Error e = manifest_.validate()) {
 		error_ = e;
 	}
+}
+
+Error KernelEffectFactory::declareFrames()
+{
+	const std::vector<CompiledKernel>& kernels = kernels_.kernels();
+	if (std::all_of(kernels.begin(), kernels.end(), [](const CompiledKernel& kernel) { return kernel.metadata.frames.empty(); })) {
+		return Error::none();
+	}
+	const auto isSource = [](const ClipSpec& clip) { return clip.name == kClipSource; };
+	std::vector<EffectKind> contexts = manifest_.identity.extraContexts;
+	contexts.push_back(manifest_.identity.kind);
+	for (const EffectKind context : contexts) {
+		const std::vector<ClipSpec> clips = manifest_.clipsFor(context);
+		if (std::none_of(clips.begin(), clips.end(), isSource)) {
+			return Error::make(ErrorCode::InvalidManifest, "A kernel declares frames, and a context of the effect has no source clip").with("context", std::string(toString(context)));
+		}
+	}
+	const auto source = std::find_if(manifest_.clips.begin(), manifest_.clips.end(), isSource);
+	if (source != manifest_.clips.end()) {
+		source->temporalAccess = true;
+	}
+	manifest_.capabilities.temporalClipAccess = true;
+	return Error::none();
 }
 
 void KernelEffectFactory::onLoad(const HostProfile&, LogService& log)

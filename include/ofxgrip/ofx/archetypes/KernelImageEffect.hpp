@@ -31,6 +31,7 @@
 #include <ofxgrip/ofx/archetypes/FilterEffect.hpp>
 #include <ofxgrip/ofx/archetypes/KernelProgram.hpp>
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,6 +43,13 @@ public:
 	/*! The kernels outlive the effect. The first is the one `filter` runs. */
 	explicit KernelImageEffect(const KernelPrograms& kernels) : kernels_(kernels) {}
 	const KernelPrograms& kernels() const noexcept { return kernels_; }
+	/*! The frames the kernels declare. An override that adds to them starts from this answer. */
+	std::optional<ClipFrames> framesNeeded(Time time, const RenderSnapshot& snapshot) override;
+	/*! The source, the images the kernels place, and their draw areas. The host's default without
+	    either. */
+	std::optional<RectD> regionOfDefinition(const RegionArgs& args, const RenderSnapshot& snapshot) override;
+	/*! The part of each placed image the render shows. */
+	std::optional<ClipRegions> regionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot) override;
 
 protected:
 	/*! Adds to what the kernels declare. The clips of a kernel's `imageref` records are there. */

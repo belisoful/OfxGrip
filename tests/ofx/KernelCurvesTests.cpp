@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
-// A curves parameter from its kernel record to the pixels of a render.
+// What a kernel's records become in a manifest effect, down to the pixels of a render: a curves
+// parameter, the source frames at other times, and the places of its images.
 #include <ofxgrip/core/Curve.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 #include <ofxgrip/ofx/KernelEffect.hpp>
@@ -10,8 +11,10 @@
 
 #include <array>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 using namespace ofxgrip;
 using namespace ofxgrip::minihost;
@@ -67,6 +70,112 @@ TEST(KernelCurves, AKernelReadsTheCurvesAUserStored)
 		EXPECT_NEAR(blue(), lifted.evaluate(x), 1e-5);
 		instance->setStringParam("ramp", "damaged");
 		EXPECT_NEAR(blue(), x, 1e-5);
+	}
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
+TEST(KernelFrames, AManifestEffectReadsTheFramesItsKernelDeclares)
+{
+	// GripInspect in mode 3 subtracts its second texture from its first.
+	KernelRecord record = kernelRecordFor(OFXGRIP_KERNEL(GripInspect));
+	record.slangSource += "\n/* FxGripShader { frames: [ { key: 'second', offset: -1, offsetParameter: 'count' } ] } */\n";
+	EffectManifest base;
+	base.identity.ofxId = "com.belisoful.ofxgrip.test.kernelframes";
+	base.identity.uuid = "99999999-9999-4999-8999-999999999999";
+	base.identity.name = "Kernel Frames";
+
+	EffectManifest generator = base;
+	generator.identity.kind = EffectKind::Generator;
+	EXPECT_EQ(KernelEffectFactoryFor<KernelEffect>(generator, {record}).error().code(), ErrorCode::InvalidManifest);
+	EffectManifest both = base;
+	both.identity.extraContexts = {EffectKind::Generator};
+	EXPECT_EQ(KernelEffectFactoryFor<KernelEffect>(both, {record}).error().code(), ErrorCode::InvalidManifest);
+
+	auto factory = std::make_unique<KernelEffectFactoryFor<KernelEffect>>(base, std::vector<KernelRecord>{record});
+	ASSERT_TRUE(factory->error().ok()) << factory->error().describe();
+	const int index = PluginRegistry::instance().registerFactory(std::move(factory));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	EXPECT_EQ(host.descriptorProps()->getInt(kOfxImageEffectPropTemporalClipAccess), 1);
+	{
+		std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+		ASSERT_NE(instance, nullptr);
+		const auto ramp = makeRampImage(16, 16, BitDepth::Float);
+		instance->setInput("Source", ramp);
+		instance->setInputAt("Source", 3, std::make_shared<ImageBuffer>(ramp->desc()));
+		instance->setParam("MODE", {3});
+		instance->setParam("count", {2});
+		std::map<std::string, std::vector<FrameRange>> frames;
+		ASSERT_EQ(instance->framesNeeded(5, frames), kOfxStatOK);
+		EXPECT_EQ(frames["Source"], (std::vector<FrameRange>{{5, 5}, {3, 3}}));
+		const auto red = [&](Time time) {
+			RenderRequest request;
+			request.time = time;
+			const RenderResult result = instance->render(request);
+			EXPECT_TRUE(result.ok());
+			return readComponent(result.image.view().pixel(6, 4), BitDepth::Float, 0);
+		};
+		const float source = readComponent(ramp->view().pixel(6, 4), BitDepth::Float, 0);
+		ASSERT_GT(source, 0.0f);
+		EXPECT_NEAR(red(5), source, 1e-5) << "frame 3 is empty";
+		EXPECT_NEAR(red(6), 0, 1e-5) << "frame 4 is the same image";
+	}
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
+TEST(KernelGeometry, AManifestEffectAnswersTheRegionsOfItsPlacements)
+{
+	KernelRecord record = kernelRecordFor(OFXGRIP_KERNEL(GripInspect));
+	const std::string center = R"(name: "Center", key: "center")";
+	record.slangSource.replace(record.slangSource.find(center), center.size(), center + ", x: 0.5, y: 0.25");
+	record.slangSource += "\n/* FxGripShader { placements: [ { image: 'mask', position: 'center' } ] } */\n";
+	EffectManifest base;
+	base.identity.ofxId = "com.belisoful.ofxgrip.test.kernelgeometry";
+	base.identity.uuid = "88888888-8888-4888-8888-888888888888";
+	base.identity.name = "Kernel Geometry";
+	base.identity.extraContexts = {EffectKind::General};
+	auto factory = std::make_unique<KernelEffectFactoryFor<KernelEffect>>(base, std::vector<KernelRecord>{record});
+	ASSERT_TRUE(factory->error().ok()) << factory->error().describe();
+	const int index = PluginRegistry::instance().registerFactory(std::move(factory));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	{
+		Project project;
+		project.width = 16;
+		project.height = 16;
+		std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextGeneral, project);
+		ASSERT_NE(instance, nullptr);
+		instance->setInput("Source", makeRampImage(16, 16, BitDepth::Float));
+		instance->setInput("mask", makeRampImage(8, 8, BitDepth::Float));
+		auto* effect = static_cast<Effect*>(static_cast<ImageEffect*>(instance->props().getPointer(kOfxPropInstanceData)));
+		ParameterService& parameters = effect->services().parameters();
+		const ParameterId id = parameters.idForKey("center");
+		ASSERT_NE(parameters.spec(id), nullptr);
+		EXPECT_EQ(parameters.defaultValue(*parameters.spec(id)), Value(Point2D{8, 4}));
+		Value value;
+		ASSERT_TRUE(parameters.getCurrent(id, value).ok());
+		EXPECT_EQ(value, Value(Point2D{8, 4}));
+
+		RectD region;
+		ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, region), kOfxStatOK);
+		EXPECT_EQ(region, (RectD{0, 0, 16, 16}));
+		instance->setParam("center", {16, 2});
+		ASSERT_EQ(instance->regionOfDefinition(0, {1, 1}, region), kOfxStatOK);
+		EXPECT_EQ(region, (RectD{0, -2, 20, 16}));
+
+		minihost::PropSet in;
+		in.setDouble(kOfxPropTime, 0.0);
+		in.setDoubles(kOfxImageEffectPropRenderScale, {1.0, 1.0});
+		in.setDoubles(kOfxImageEffectPropRegionOfInterest, {0, 0, 16, 16});
+		minihost::PropSet out;
+		EXPECT_EQ(instance->send(kOfxImageEffectActionGetRegionsOfInterest, in, out), kOfxStatOK);
+		EXPECT_EQ(out.getDoubles("OfxImageClipPropRoI_mask"), (std::vector<double>{0, 1, 5, 8}));
 	}
 	host.unload();
 	PluginRegistry::instance().clear();

@@ -249,6 +249,17 @@ public:
 		return with(id, [&](const ParameterBinding&) { return set_().write(id, std::nullopt, value); });
 	}
 
+	Value defaultValue(const ParameterSpec& spec) const override
+	{
+		const Point2D* fraction = spec.fractionalDefault ? spec.defaultValue.tryAs<Point2D>() : nullptr;
+		if (fraction == nullptr) {
+			return spec.defaultValue;
+		}
+		const Point2D size = owner_.host_.time().projectSize();
+		const Point2D offset = owner_.host_.time().projectOffset();
+		return Value(Point2D{fraction->x * size.x + offset.x, fraction->y * size.y + offset.y});
+	}
+
 	Error getFlags(ParameterId id, HostFlags& out) override
 	{
 		return with(id, [&](const ParameterBinding& b) {

@@ -4,9 +4,12 @@
 
 #include <ofxgrip/core/Curve.hpp>
 #include <ofxgrip/core/Gradient.hpp>
+#include <ofxgrip/core/KernelGeometry.hpp>
+#include <ofxgrip/ofx/api/Names.hpp>
 #include <ofxgrip/ofx/effect/FrameworkParams.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <memory>
 #include <optional>
@@ -225,6 +228,9 @@ void declareRecords(ContextDescriptor& context, const std::vector<KernelParamete
 			continue;
 		}
 		declaration.defaultValue = defaultOf(record.defaultValue, *type);
+		if (record.fractionalDefault) {
+			declaration.defaultCoordinates = CoordinateSystem::Normalised;
+		}
 		declaration.minimum = limitOf(record.minimum, *type);
 		declaration.maximum = limitOf(record.maximum, *type);
 		declaration.displayMinimum = limitOf(record.displayMinimum, *type);
@@ -263,6 +269,29 @@ KernelImage lookupImage(const KernelProgram& program, const KernelBinding& bindi
 	return image;
 }
 
+/*! Where the destination shows a placed image, from destination pixels to the image's. */
+Transform2D placedPixels(const RenderFrame& frame, const Transform2D& placement, const ImageDesc& image, const ImageDesc& destination)
+{
+	const Point2D scale = frame.args.renderScale;
+	const std::optional<Transform2D> back = placement.inverse();
+	if (!back) {
+		// Every pixel reads one point outside the image.
+		const RectI& b = image.bounds;
+		return Transform2D{{0, 0, static_cast<double>(b.x1 - b.width()), 0, 0, static_cast<double>(b.y1 - b.height()), 0, 0, 1}};
+	}
+	const Transform2D canonical = Transform2D::scaling({destination.pixelAspect / scale.x, 1.0 / scale.y});
+	return Transform2D::scaling({scale.x / image.pixelAspect, scale.y}) * *back * canonical;
+}
+
+/*! The canonical region of an image the host rendered. */
+RectD imageRegion(const RenderFrame& frame, const ImageDesc& image)
+{
+	const RectI& r = image.regionOfDefinition.empty() ? image.bounds : image.regionOfDefinition;
+	const double x = image.pixelAspect / frame.args.renderScale.x;
+	const double y = 1.0 / frame.args.renderScale.y;
+	return {r.x1 * x, r.y1 * y, r.x2 * x, r.y2 * y};
+}
+
 Error runBuild(RenderFrame& frame, const KernelRun& run, const KernelProgram::Build& build, GpuApi accelerator)
 {
 	const KernelMetadata& metadata = run.program.metadata;
@@ -272,7 +301,6 @@ Error runBuild(RenderFrame& frame, const KernelRun& run, const KernelProgram::Bu
 	dispatch.implementation = build.implementation;
 	dispatch.plan = &build.plan;
 	dispatch.cacheKey = run.cacheKey;
-	dispatch.uniforms = packKernelUniforms(build.layout, build.plan, run.values, pixelScale);
 	dispatch.constants = packKernelConstants(build.plan, run.values, pixelScale);
 	dispatch.window = frame.args.renderWindow;
 	dispatch.pixelScale = frame.args.renderScale;
@@ -283,6 +311,8 @@ Error runBuild(RenderFrame& frame, const KernelRun& run, const KernelProgram::Bu
 	} else {
 		dispatch.destination.cpu = frame.output;
 	}
+	const ImageDesc& destination = dispatch.destination.desc();
+	dispatch.uniforms = packKernelUniforms(build.layout, build.plan, run.values, pixelScale, {frame.args.renderScale.x / destination.pixelAspect, frame.args.renderScale.y});
 	const auto imageOf = [](const InputImage& input) {
 		KernelImage image;
 		image.connected = input.connected;
@@ -296,7 +326,11 @@ Error runBuild(RenderFrame& frame, const KernelRun& run, const KernelProgram::Bu
 	for (const InputImage& input : frame.inputs) {
 		const KernelBinding* binding = metadata.bindingForKey(input.clip);
 		if (binding != nullptr && binding->type == ParameterType::ImageRef) {
-			dispatch.keyedImages[binding->id] = imageOf(input);
+			const KernelImage& image = dispatch.keyedImages[binding->id] = imageOf(input);
+			if (const KernelPlacement* placement = metadata.placementOf(binding->id); placement != nullptr && image.connected) {
+				const ImageDesc& desc = image.desc();
+				dispatch.placements[binding->id] = placedPixels(frame, kernelPlacementTransform(*placement, run.values, imageRegion(frame, desc)), desc, destination);
+			}
 		} else if (run.sources.empty()) {
 			dispatch.sources.push_back(imageOf(input));
 		}
@@ -304,6 +338,14 @@ Error runBuild(RenderFrame& frame, const KernelRun& run, const KernelProgram::Bu
 	for (const std::string& clip : run.sources) {
 		const InputImage* input = frame.input(clip);
 		dispatch.sources.push_back(input != nullptr ? imageOf(*input) : KernelImage{});
+	}
+	if (!metadata.frames.empty()) {
+		const InputImage* source = frame.input(kClipSource);
+		const Time time = source != nullptr ? source->time : frame.args.time;
+		for (const KernelFrame& declared : metadata.frames) {
+			const InputImage* image = frame.inputAt(kClipSource, time + kernelFrameOffset(declared, run.values));
+			dispatch.frames.push_back(image != nullptr ? imageOf(*image) : KernelImage{});
+		}
 	}
 	for (const KernelBinding& binding : metadata.bindings) {
 		if (binding.type == ParameterType::Gradient || binding.type == ParameterType::Curves) {
@@ -329,7 +371,102 @@ void declareKernels(ContextDescriptor& context, const KernelPrograms& kernels)
 {
 	for (const KernelProgram& program : kernels.programs()) {
 		declareRecords(context, program.metadata.parameters, {});
+		if (!program.metadata.frames.empty()) {
+			context.clip(kClipSource).temporalAccess();
+		}
 	}
+}
+
+std::optional<ClipFrames> kernelFramesNeeded(const KernelPrograms& kernels, Time time, const RenderSnapshot& snapshot)
+{
+	const Time current = snapshot.info().sourceTime.value_or(time);
+	std::vector<FrameRange> ranges;
+	for (const KernelProgram& program : kernels.programs()) {
+		for (const KernelFrame& frame : program.metadata.frames) {
+			if (ranges.empty()) {
+				// A retimer's source time can lie between two frames.
+				ranges.push_back(snapshot.info().sourceTime ? FrameRange{std::floor(current), std::ceil(current)} : FrameRange{time, time});
+			}
+			const Time at = ranges.front().first + kernelFrameOffset(frame, snapshot.values());
+			if (std::find(ranges.begin(), ranges.end(), FrameRange{at, at}) == ranges.end()) {
+				ranges.push_back({at, at});
+			}
+		}
+	}
+	return ranges.empty() ? std::nullopt : std::optional<ClipFrames>(ClipFrames{{kClipSource, std::move(ranges)}});
+}
+
+std::vector<std::string> kernelSourceClips(const KernelPrograms& kernels, const std::deque<ClipDeclaration>& clips)
+{
+	std::vector<std::string> sources;
+	for (const ClipDeclaration& clip : clips) {
+		bool keyed = clip.mask;
+		for (const KernelProgram& program : kernels.programs()) {
+			const KernelBinding* binding = program.metadata.bindingForKey(clip.name);
+			keyed = keyed || (binding != nullptr && binding->type == ParameterType::ImageRef);
+		}
+		if (!keyed) {
+			sources.push_back(clip.name);
+		}
+	}
+	return sources;
+}
+
+RectD projectRegion(HostInstance& host)
+{
+	const Point2D size = host.time().projectSize();
+	const Point2D offset = host.time().projectOffset();
+	return {offset.x, offset.y, offset.x + size.x, offset.y + size.y};
+}
+
+std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, const std::vector<std::string>& sources, const ClipRegion& regionOf, const RectD& project, const RenderSnapshot& snapshot)
+{
+	bool declared = false;
+	RectD region;
+	for (const KernelProgram& program : kernels.programs()) {
+		const KernelMetadata& metadata = program.metadata;
+		declared = declared || !metadata.placements.empty() || !metadata.drawAreas.empty();
+		region = region.unite(kernelDrawBounds(metadata, snapshot.values()));
+		for (const KernelPlacement& placement : metadata.placements) {
+			if (const std::optional<RectD> image = regionOf(metadata.bindingForId(placement.image)->key)) {
+				region = region.unite(kernelPlacementTransform(placement, snapshot.values(), *image).bounds(*image).value_or(RectD{}));
+			}
+		}
+	}
+	if (!declared) {
+		return std::nullopt;
+	}
+	if (sources.empty()) {
+		region = region.unite(project);
+	}
+	for (const std::string& clip : sources) {
+		region = region.unite(regionOf(clip).value_or(RectD{}));
+	}
+	return region.empty() ? std::nullopt : std::optional<RectD>(region);
+}
+
+std::optional<ClipRegions> kernelRegionsOfInterest(const KernelPrograms& kernels, const ClipRegion& regionOf, const RegionArgs& args, const RenderSnapshot& snapshot)
+{
+	ClipRegions regions;
+	const double x = 1.0 / args.renderScale.x;
+	const double y = 1.0 / args.renderScale.y;
+	for (const KernelProgram& program : kernels.programs()) {
+		for (const KernelPlacement& placement : program.metadata.placements) {
+			const std::string& clip = program.metadata.bindingForId(placement.image)->key;
+			const std::optional<RectD> image = regionOf(clip);
+			const std::optional<Transform2D> back = image ? kernelPlacementTransform(placement, snapshot.values(), *image).inverse() : std::nullopt;
+			const std::optional<RectD> shown = back ? back->bounds(args.regionOfInterest) : std::nullopt;
+			if (!shown) {
+				continue;
+			}
+			const RectD needed = RectD{shown->x1 - x, shown->y1 - y, shown->x2 + x, shown->y2 + y}.intersect(*image);
+			if (!needed.empty()) {
+				RectD& region = regions[clip];
+				region = region.unite(needed);
+			}
+		}
+	}
+	return regions.empty() ? std::nullopt : std::optional<ClipRegions>(std::move(regions));
 }
 
 Error runKernel(RenderFrame& frame, const KernelRun& run)

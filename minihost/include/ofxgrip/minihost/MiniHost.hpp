@@ -220,7 +220,7 @@ public:
 	/*! Connects an input clip to an image. */
 	void setInput(const std::string& clip, std::shared_ptr<const ImageBuffer> image);
 	/*! Gives an input clip a different image at one frame. `clipGetImage` at that time returns
-	    it on a CPU render, and the `setInput` image at every other time. */
+	    it, and the `setInput` image at every other time. */
 	void setInputAt(const std::string& clip, Time time, std::shared_ptr<const ImageBuffer> image);
 	void disconnect(const std::string& clip);
 	/*! Gives a connected clip a plane, or its color in another view than the first. */

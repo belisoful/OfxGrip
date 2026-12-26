@@ -54,6 +54,7 @@ add_library(ofxgrip_tools STATIC
   core/FontCatalog.cpp
   core/KernelLayout.cpp
   core/KernelMetadata.cpp
+  core/KernelGeometry.cpp
   core/KernelTile.cpp
   core/KernelValues.cpp
   core/KernelCatalog.cpp

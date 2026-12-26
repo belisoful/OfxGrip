@@ -8,16 +8,44 @@
 	Introduced in OfxGrip 0.4.0. This is FxGrip's `FxGripShaderMetadata` read from a Slang
 	source. A metadata block is a block comment whose opener starts a line and is followed by the
 	word `FxGripShader`; the body is JSON5, so it accepts unquoted keys, trailing commas, single
-	quotes, and `//` comments. A source may hold several blocks: their parameter arrays
-	concatenate in source order, and any other top-level key may appear in one block only.
+	quotes, and `//` comments. A source may hold several blocks: their `parameters`,
+	`frames`, `placements`, and `drawAreas` arrays concatenate in source order, and any other top-level key may appear in one block only.
 
 	A parameter record uses the manifest's JSON vocabulary (`ManifestJson.hpp`) plus four keys:
 
 	- `key` → the parameter's key and the Slang identifier of the global it binds to.
 	- `constant` → the value binds a specialization constant named by `key`.
 	- `allowContinuousConstant` → a float type may bind a specialization constant.
-	- `pixelUnits` → the value is a length in image-space units that the render scales to
-	  destination pixels. It requires `key`.
+	- `pixelUnits` → the render converts the value to destination pixels. A number is a length in
+	  image-space units. A point becomes the pixel it names, in the space of `gripImagePixel`. It
+	  requires `key`.
+
+	A point's default is `default` in canonical coordinates, or `x` and `y` as fractions of the
+	project.
+
+	A record of the `frames` array names a frame of the source clip at another time, and has these
+	keys and no other:
+
+	- `key` → the Slang identifier of the `Texture2D` the frame binds to. No parameter and no other
+	  frame has it.
+	- `offset` → the number of frames from the render time, a nonzero integer. A negative offset is
+	  earlier.
+	- `offsetParameter` → the key of an integer parameter the offset is multiplied by. Optional.
+
+	A record of the `placements` array shows an image parameter's image at a point and a scale, and
+	has these keys and no other:
+
+	- `image` → the key of the image parameter. An image has one placement.
+	- `position` → the key of a point parameter, the center of the image.
+	- `scale` → the key of a float or percent parameter, 1 for the image's own size. Optional. A scale
+	  of 0 or less hides the image.
+
+	A record of the `drawAreas` array says where the kernel draws. The output grows to hold it. It has
+	one of these forms:
+
+	- `corners` → the keys of two point parameters, at opposite corners in either order.
+	- `center` and `radius` → the key of a point parameter, and the key of a float or integer
+	  parameter that holds a length in image-space units.
 */
 #pragma once
 
@@ -84,6 +112,8 @@ struct KernelParameter {
 	ParameterType type{ParameterType::None};
 	std::string label;
 	Value defaultValue;
+	/*! The default of a point is a fraction of the project. Introduced in OfxGrip 0.5.0. */
+	bool fractionalDefault{false};
 	std::vector<double> minimum;            /*!< Per component; empty for no limit. */
 	std::vector<double> maximum;
 	bool constant{false};
@@ -101,11 +131,39 @@ struct KernelParameter {
 	std::string json;                       /*!< The whole record as JSON text, its children included. */
 };
 
+/*! One frame of the source clip at another time. Introduced in OfxGrip 0.5.0. */
+struct KernelFrame {
+	std::string key;                             /*!< The Slang identifier of its texture. */
+	int offset{0};                               /*!< Frames from the render time. */
+	ParameterId offsetParameter{kParameterIdNone}; /*!< The integer the offset is multiplied by, or none. */
+	bool operator==(const KernelFrame&) const = default;
+};
+
+/*! Where the output shows an image parameter's image. Introduced in OfxGrip 0.5.0. */
+struct KernelPlacement {
+	ParameterId image{kParameterIdNone};
+	ParameterId position{kParameterIdNone};
+	ParameterId scale{kParameterIdNone};         /*!< None is the image's own size. */
+	bool operator==(const KernelPlacement&) const = default;
+};
+
+/*! A region the kernel draws in: a rectangle between two corners, or a circle. Introduced in OfxGrip
+    0.5.0. */
+struct KernelDrawArea {
+	ParameterId first{kParameterIdNone};         /*!< A corner, or the center. */
+	ParameterId second{kParameterIdNone};        /*!< The opposite corner, or none. */
+	ParameterId radius{kParameterIdNone};        /*!< The circle's radius, or none. */
+	bool operator==(const KernelDrawArea&) const = default;
+};
+
 /*! The scanned metadata. */
 struct KernelMetadata {
 	KernelColorSpace colorSpace;
 	std::vector<KernelParameter> parameters; /*!< In source order, groups nested. */
 	std::vector<KernelBinding> bindings;    /*!< One per keyed parameter, groups flattened. */
+	std::vector<KernelFrame> frames;        /*!< In source order. Introduced in OfxGrip 0.5.0. */
+	std::vector<KernelPlacement> placements; /*!< In source order. Introduced in OfxGrip 0.5.0. */
+	std::vector<KernelDrawArea> drawAreas;  /*!< In source order. Introduced in OfxGrip 0.5.0. */
 	std::map<std::string, Value> properties; /*!< Other top-level keys, as scalars or JSON text. */
 	int blockCount{0};
 
@@ -119,6 +177,10 @@ struct KernelMetadata {
 	const KernelBinding* bindingForId(ParameterId id) const noexcept;
 	/*! The record with an identifier, in a group or not, or null. */
 	const KernelParameter* parameter(ParameterId id) const noexcept;
+	/*! The placement of an image parameter, or null. Introduced in OfxGrip 0.5.0. */
+	const KernelPlacement* placementOf(ParameterId image) const noexcept;
+	/*! The place in `frames` of the frame whose key matches, or -1. Introduced in OfxGrip 0.5.0. */
+	int frameIndexForKey(std::string_view key) const noexcept;
 	/*! The keys of the constant parameters, in declaration order. */
 	std::vector<std::string> constantKeys() const;
 };

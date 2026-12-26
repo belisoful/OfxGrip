@@ -31,10 +31,12 @@
 
 #include <cmath>
 #include <cstring>
+#include <numbers>
 #include <thread>
 
 OFXGRIP_DECLARE_KERNEL(GripBlur);
 OFXGRIP_DECLARE_KERNEL(GripInspect);
+OFXGRIP_DECLARE_KERNEL(GripShapes);
 
 using namespace ofxgrip;
 
@@ -437,6 +439,8 @@ TEST(KernelEngine, MetalBackendMatchesTheCpuBackend)
 	ASSERT_NE(gpu.implementation, nullptr);
 	EXPECT_EQ(gpu.layout.form(), KernelBindingForm::Slots);
 	const RectI bounds{0, 0, 24, 6};
+	const RectI fullImage{-8, -2, 40, 14};
+	const Transform2D placement = Transform2D::translation({2, 1}) * Transform2D::scaling({0.75, 0.5});
 	for (BitDepth depth : {BitDepth::Float, BitDepth::Half, BitDepth::UInt8, BitDepth::UInt16}) {
 		ImageBuffer first = ramp(bounds, depth);
 		ImageBuffer second = ramp(bounds, BitDepth::Float);
@@ -450,6 +454,8 @@ TEST(KernelEngine, MetalBackendMatchesTheCpuBackend)
 			c.sources = {cpuImage(first), cpuImage(second)};
 			c.keyedImages[kRamp] = cpuImage(rampImage);
 			c.keyedImages[kMask] = cpuImage(mask);
+			c.imageBounds = fullImage;
+			c.placements[kMask] = placement;
 			ASSERT_TRUE(KernelEngine::shared().run(c).ok());
 			// Metal, over buffers the host would hand in.
 			auto upload = [&](ImageBuffer& buffer) {
@@ -477,6 +483,8 @@ TEST(KernelEngine, MetalBackendMatchesTheCpuBackend)
 			g.sources = {firstImage, secondImage};
 			g.keyedImages[kRamp] = rampImageGpu;
 			g.keyedImages[kMask] = maskImage;
+			g.imageBounds = fullImage;
+			g.placements[kMask] = placement;
 			Error e = KernelEngine::shared().run(g);
 			ASSERT_TRUE(e.ok()) << e.describe() << " mode " << mode << " depth " << toString(depth);
 			ASSERT_TRUE(context->waitIdle().ok());
@@ -492,6 +500,92 @@ TEST(KernelEngine, MetalBackendMatchesTheCpuBackend)
 			}
 		}
 	}
+}
+
+TEST(KernelEngine, TheShapeFunctionsCoverTheSamePixelsOnEveryBackend)
+{
+#if defined(OFXGRIP_HAS_METAL)
+	if (metal::MetalContext::systemDefault()) {
+		MetalKernelBackend::registerWithEngine();
+	}
+#endif
+#if defined(OFXGRIP_HAS_VULKAN)
+	if (vulkan::VulkanContext::available()) {
+		VulkanKernelBackend::registerWithEngine();
+	}
+#endif
+	// GripShapes writes the coverage of a rectangle, a circle, and an ellipse to red, green, and blue.
+	const RectI bounds{-2, -1, 14, 15};
+	const auto shapes = [&](GpuApi api, Point2D center, Point2D radii, ImageBuffer& out) {
+		Prepared kernel(OFXGRIP_KERNEL(GripShapes), api);
+		ASSERT_NE(kernel.implementation, nullptr);
+		KernelDispatch d = kernel.dispatch({{1, Value(center)}, {2, Value(radii)}});
+		d.accelerator = api == GpuApi::Vulkan ? api : GpuApi::None;
+		d.destination = cpuImage(out);
+#if defined(OFXGRIP_HAS_METAL)
+		if (api == GpuApi::Metal) {
+			const std::shared_ptr<metal::MetalContext> context = metal::MetalContext::systemDefault();
+			const metal::MetalBuffer buffer = context->newBuffer(out.bytes().size(), out.bytes().data());
+			d.destination = KernelImage{};
+			d.destination.connected = true;
+			d.destination.gpu.api = GpuApi::Metal;
+			d.destination.gpu.queue = context->queue();
+			d.destination.gpu.handle = buffer.handle();
+			d.destination.gpu.desc = out.desc();
+			d.destination.gpu.rowBytes = static_cast<std::ptrdiff_t>(out.rowBytes());
+			const Error e = KernelEngine::shared().run(d);
+			ASSERT_TRUE(e.ok()) << e.describe();
+			ASSERT_TRUE(context->waitIdle().ok());
+			std::memcpy(out.bytes().data(), buffer.contents(), out.bytes().size());
+			return;
+		}
+#endif
+		const Error e = KernelEngine::shared().run(d);
+		ASSERT_TRUE(e.ok()) << e.describe();
+	};
+	const auto area = [&](const ImageBuffer& image, std::size_t channel) {
+		double sum = 0;
+		for (int y = bounds.y1; y < bounds.y2; ++y) {
+			for (int x = bounds.x1; x < bounds.x2; ++x) {
+				sum += at(image, x, y, channel);
+			}
+		}
+		return sum;
+	};
+
+	ImageBuffer cpu = image(bounds, BitDepth::Float);
+	shapes(GpuApi::None, {5.25, 6.5}, {3.5, 5}, cpu);
+	// The corners are (5.25, 6.5) and (3.5, 5), in descending order.
+	EXPECT_NEAR(area(cpu, 0), 1.75 * 1.5, 1e-4);
+	EXPECT_NEAR(at(cpu, 3, 5, 0), 0.5, 1e-5);
+	EXPECT_NEAR(at(cpu, 4, 5, 0), 1, 1e-5);
+	EXPECT_NEAR(at(cpu, 5, 6, 0), 0.125, 1e-5);
+	EXPECT_NEAR(area(cpu, 1), std::numbers::pi * 25, 0.5);
+	EXPECT_NEAR(area(cpu, 2), std::numbers::pi * 17.5, 0.5);
+	EXPECT_EQ(at(cpu, 5, 6, 1), 1);
+	EXPECT_EQ(at(cpu, 5, 12, 1), 0);
+	EXPECT_EQ(at(cpu, 9, 6, 2), 0);
+
+	for (const GpuApi api : {GpuApi::Metal, GpuApi::Vulkan}) {
+		const KernelBackend* backend = KernelEngine::shared().backend(api);
+		if (backend == nullptr || !backend->available()) {
+			continue;
+		}
+		ImageBuffer gpu = image(bounds, BitDepth::Float);
+		shapes(api, {5.25, 6.5}, {3.5, 5}, gpu);
+		for (int y = bounds.y1; y < bounds.y2; ++y) {
+			for (int x = bounds.x1; x < bounds.x2; ++x) {
+				for (std::size_t c = 0; c < 4; ++c) {
+					ASSERT_NEAR(at(gpu, x, y, c), at(cpu, x, y, c), 1e-4) << toString(api) << " at " << x << "," << y << " channel " << c;
+				}
+			}
+		}
+	}
+
+	ImageBuffer none = image(bounds, BitDepth::Float);
+	shapes(GpuApi::None, {5.25, 6.5}, {4, 0}, none);
+	EXPECT_EQ(area(none, 1), 0);
+	EXPECT_EQ(area(none, 2), 0);
 }
 
 TEST(KernelEngine, MetalBackendRendersAWindowAndRefusesBadFrames)
@@ -721,6 +815,8 @@ TEST(KernelEngine, VulkanBackendMatchesTheCpuBackend)
 	// A device without linear filtering of 32-bit float samples half-float sources.
 	const bool halfSources = !vulkan::VulkanContext::shared()->info().float32Linear;
 	const RectI bounds{0, 0, 24, 6};
+	const RectI fullImage{-8, -2, 40, 14};
+	const Transform2D placement = Transform2D::translation({2, 1}) * Transform2D::scaling({0.75, 0.5});
 	for (BitDepth depth : {BitDepth::Float, BitDepth::Half, BitDepth::UInt8, BitDepth::UInt16}) {
 		ImageBuffer first = ramp(bounds, depth);
 		ImageBuffer second = ramp(bounds, BitDepth::Float);
@@ -734,6 +830,8 @@ TEST(KernelEngine, VulkanBackendMatchesTheCpuBackend)
 				d.sources = {cpuImage(first), cpuImage(second)};
 				d.keyedImages[kRamp] = cpuImage(rampImage);
 				d.keyedImages[kMask] = cpuImage(mask);
+				d.imageBounds = fullImage;
+				d.placements[kMask] = placement;
 				const Error e = KernelEngine::shared().run(d);
 				ASSERT_TRUE(e.ok()) << e.describe() << " mode " << mode << " depth " << toString(depth);
 			};

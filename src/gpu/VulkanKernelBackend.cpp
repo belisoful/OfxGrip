@@ -101,7 +101,7 @@ Error VulkanKernelBackend::dispatch(const KernelDispatch& d)
 		bounds[destination.mapIndex] = window;
 	}
 	// The frames upload bottom row first, so texel row 0 is the bottom row, as on Metal.
-	const GripTile tile = makeGripTile(window, d.pixelScale, bounds, true, kernelImageBounds(d));
+	const GripTile tile = makeKernelTile(d, window, bounds);
 	if (layout.hasTile()) {
 		job.buffers.push_back({static_cast<std::uint32_t>(layout.tileIndex()), &tile, layout.tileLength()});
 	}

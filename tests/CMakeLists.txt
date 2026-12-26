@@ -257,7 +257,7 @@ if(TARGET ofxgrip_gpu_vulkan)
   target_sources(ofxgrip_kernel_tests PRIVATE gpu/VulkanBackendTests.cpp)
   target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::gpu_vulkan)
 endif()
-ofxgrip_add_kernels(TARGET ofxgrip_kernel_tests KERNELS fixtures/kernels/GripBlur.slang fixtures/kernels/GripInspect.slang)
+ofxgrip_add_kernels(TARGET ofxgrip_kernel_tests KERNELS fixtures/kernels/GripBlur.slang fixtures/kernels/GripInspect.slang fixtures/kernels/GripShapes.slang)
 gtest_discover_tests(ofxgrip_kernel_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 
 if(TARGET ofxgrip_gpu_opencl)

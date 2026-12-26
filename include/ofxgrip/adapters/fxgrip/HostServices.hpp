@@ -71,6 +71,9 @@ public:
 	virtual bool canWrite() const = 0;
 	/*! The manifest record for an ID, or null. */
 	virtual const ParameterSpec* spec(ParameterId id) const = 0;
+	/*! The value a record's default stands for. A host that knows the project places a fractional
+	    default in it. Introduced in OfxGrip 0.5.0. */
+	virtual Value defaultValue(const ParameterSpec& spec) const { return spec.defaultValue; }
 	/*! The ID for a key, or `kParameterIdNone`. */
 	virtual ParameterId idForKey(std::string_view key) const = 0;
 	/*! Every parameter the host holds for this instance, in declaration order. */

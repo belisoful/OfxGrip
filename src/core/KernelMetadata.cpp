@@ -4,7 +4,11 @@
 
 #include "JsonValue.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <cstdint>
+#include <initializer_list>
+#include <limits>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -174,6 +178,13 @@ Error readRecord(const Json& j, const std::string& path, KernelParameter& out)
 	if (j.contains("default") && !json::readValue(j["default"], out.defaultValue)) {
 		return json::fail(path + ".default", "unreadable value");
 	}
+	if (!j.contains("default") && out.type == ParameterType::Point && j.contains("x") && j.contains("y")) {
+		if (!j["x"].is_number() || !j["y"].is_number()) {
+			return json::fail(path, "expected numbers for x and y");
+		}
+		out.defaultValue = Value(Point2D{j["x"].get<double>(), j["y"].get<double>()});
+		out.fractionalDefault = true;
+	}
 	if (j.contains("range")) {
 		const Json& range = j["range"];
 		if (!range.is_array() || range.size() != 2) {
@@ -267,6 +278,128 @@ Error collectBindings(const std::vector<KernelParameter>& list, std::vector<Kern
 			}
 		}
 		out.push_back({record.id, record.key, record.type, record.constant, record.pixelUnits, record.allowContinuousConstant});
+	}
+	return Error::none();
+}
+
+/*! Reads the frame records of every block, once all the parameter keys are known. */
+Error readFrames(const std::vector<Json>& records, KernelMetadata& metadata)
+{
+	const auto invalid = [&metadata](const char* reason) {
+		return Error::make(ErrorCode::InvalidParameter, reason).with("frame", std::to_string(metadata.frames.size()));
+	};
+	for (const Json& record : records) {
+		if (!record.is_object()) {
+			return invalid("A kernel frame is not an object");
+		}
+		for (const auto& [name, value] : record.items()) {
+			if (name != "key" && name != "offset" && name != "offsetParameter") {
+				return invalid("A kernel frame has an unknown key").with("key", name);
+			}
+		}
+		KernelFrame frame;
+		if (record.contains("key") && record["key"].is_string()) {
+			frame.key = record["key"].get<std::string>();
+		}
+		if (frame.key.empty() || !identifierStart(frame.key.front()) || !std::all_of(frame.key.begin(), frame.key.end(), identifierPart)) {
+			return invalid("A kernel frame needs a key that is an identifier");
+		}
+		if (metadata.bindingForKey(frame.key) != nullptr || metadata.frameIndexForKey(frame.key) >= 0) {
+			return invalid("A kernel frame repeats a key").with("key", frame.key);
+		}
+		if (!record.contains("offset") || !record["offset"].is_number_integer()) {
+			return invalid("A kernel frame needs an offset that is a nonzero integer").with("key", frame.key);
+		}
+		const std::int64_t offset = record["offset"].get<std::int64_t>();
+		if (offset == 0 || offset < std::numeric_limits<int>::min() || offset > std::numeric_limits<int>::max()) {
+			return invalid("A kernel frame needs an offset that is a nonzero integer").with("key", frame.key);
+		}
+		frame.offset = static_cast<int>(offset);
+		if (record.contains("offsetParameter")) {
+			const Json& name = record["offsetParameter"];
+			const KernelBinding* binding = name.is_string() ? metadata.bindingForKey(name.get<std::string>()) : nullptr;
+			if (binding == nullptr || binding->type != ParameterType::Int) {
+				return invalid("A kernel frame needs an offsetParameter that is the key of an integer parameter").with("key", frame.key);
+			}
+			frame.offsetParameter = binding->id;
+		}
+		metadata.frames.push_back(std::move(frame));
+	}
+	return Error::none();
+}
+
+/*! The identifier of the parameter a record names under `name`, when its type is one of `types`, or
+    none. */
+ParameterId namedParameter(const KernelMetadata& metadata, const Json& name, std::initializer_list<ParameterType> types)
+{
+	const KernelBinding* binding = name.is_string() ? metadata.bindingForKey(name.get<std::string>()) : nullptr;
+	return binding != nullptr && std::find(types.begin(), types.end(), binding->type) != types.end() ? binding->id : kParameterIdNone;
+}
+
+/*! Whether a record is an object with every key of `required`, and no key outside it and `optional`. */
+bool hasKeys(const Json& record, std::initializer_list<const char*> required, std::string_view optional = {})
+{
+	if (!record.is_object() || std::any_of(required.begin(), required.end(), [&](const char* name) { return !record.contains(name); })) {
+		return false;
+	}
+	return record.size() == required.size() + (!optional.empty() && record.contains(optional) ? 1 : 0);
+}
+
+Error readPlacements(const std::vector<Json>& records, KernelMetadata& metadata)
+{
+	const auto invalid = [&metadata](const char* reason) {
+		return Error::make(ErrorCode::InvalidParameter, reason).with("placement", std::to_string(metadata.placements.size()));
+	};
+	for (const Json& record : records) {
+		if (!hasKeys(record, {"image", "position"}, "scale")) {
+			return invalid("A kernel placement has an image, a position, and an optional scale");
+		}
+		KernelPlacement placement;
+		placement.image = namedParameter(metadata, record["image"], {ParameterType::ImageRef});
+		placement.position = namedParameter(metadata, record["position"], {ParameterType::Point});
+		if (placement.image == kParameterIdNone || metadata.placementOf(placement.image) != nullptr) {
+			return invalid("A kernel placement needs the key of an image parameter that no other placement has");
+		}
+		if (placement.position == kParameterIdNone) {
+			return invalid("A kernel placement needs a position that is the key of a point parameter");
+		}
+		if (record.contains("scale")) {
+			placement.scale = namedParameter(metadata, record["scale"], {ParameterType::Float, ParameterType::Percent});
+			if (placement.scale == kParameterIdNone) {
+				return invalid("A kernel placement needs a scale that is the key of a float or percent parameter");
+			}
+		}
+		metadata.placements.push_back(placement);
+	}
+	return Error::none();
+}
+
+Error readDrawAreas(const std::vector<Json>& records, KernelMetadata& metadata)
+{
+	const auto invalid = [&metadata](const char* reason) {
+		return Error::make(ErrorCode::InvalidParameter, reason).with("drawArea", std::to_string(metadata.drawAreas.size()));
+	};
+	for (const Json& record : records) {
+		KernelDrawArea area;
+		if (hasKeys(record, {"corners"})) {
+			const Json& corners = record["corners"];
+			if (corners.is_array() && corners.size() == 2) {
+				area.first = namedParameter(metadata, corners[0], {ParameterType::Point});
+				area.second = namedParameter(metadata, corners[1], {ParameterType::Point});
+			}
+			if (area.first == kParameterIdNone || area.second == kParameterIdNone) {
+				return invalid("A kernel draw area needs corners that are the keys of two point parameters");
+			}
+		} else if (hasKeys(record, {"center", "radius"})) {
+			area.first = namedParameter(metadata, record["center"], {ParameterType::Point});
+			area.radius = namedParameter(metadata, record["radius"], {ParameterType::Float, ParameterType::Int});
+			if (area.first == kParameterIdNone || area.radius == kParameterIdNone) {
+				return invalid("A kernel draw area needs a center that is the key of a point parameter, and a radius that is the key of a float or integer parameter");
+			}
+		} else {
+			return invalid("A kernel draw area has corners, or a center and a radius");
+		}
+		metadata.drawAreas.push_back(area);
 	}
 	return Error::none();
 }
@@ -454,6 +587,7 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 	KernelMetadata result;
 	const std::vector<std::string> blocks = kernelMetadataBlocks(source);
 	std::map<std::string, int> seen;
+	std::map<std::string, std::vector<Json>> geometry{{"frames", {}}, {"placements", {}}, {"drawAreas", {}}};
 	for (const std::string& body : blocks) {
 		const std::string json = json5ToJson(body);
 		Json root = Json::parse(json, nullptr, false, true);
@@ -468,6 +602,13 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 				if (Error e = readRecords(value, "$", result.parameters)) {
 					return e;
 				}
+				continue;
+			}
+			if (const auto list = geometry.find(name); list != geometry.end()) {
+				if (!value.is_array()) {
+					return Error::make(ErrorCode::InvalidParameter, "A list of the kernel metadata is not an array").with("key", name);
+				}
+				list->second.insert(list->second.end(), value.begin(), value.end());
 				continue;
 			}
 			if (seen[name]++ > 0) {
@@ -509,6 +650,15 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 	if (Error e = collectBindings(result.parameters, result.bindings)) {
 		return e;
 	}
+	if (Error e = readFrames(geometry["frames"], result)) {
+		return e;
+	}
+	if (Error e = readPlacements(geometry["placements"], result)) {
+		return e;
+	}
+	if (Error e = readDrawAreas(geometry["drawAreas"], result)) {
+		return e;
+	}
 	out = std::move(result);
 	return Error::none();
 }
@@ -547,6 +697,18 @@ const KernelBinding* KernelMetadata::bindingForId(ParameterId id) const noexcept
 		}
 	}
 	return nullptr;
+}
+
+const KernelPlacement* KernelMetadata::placementOf(ParameterId image) const noexcept
+{
+	const auto it = std::find_if(placements.begin(), placements.end(), [image](const KernelPlacement& placement) { return placement.image == image; });
+	return it == placements.end() ? nullptr : &*it;
+}
+
+int KernelMetadata::frameIndexForKey(std::string_view key) const noexcept
+{
+	const auto it = std::find_if(frames.begin(), frames.end(), [key](const KernelFrame& frame) { return frame.key == key; });
+	return it == frames.end() ? -1 : static_cast<int>(it - frames.begin());
 }
 
 std::vector<std::string> KernelMetadata::constantKeys() const

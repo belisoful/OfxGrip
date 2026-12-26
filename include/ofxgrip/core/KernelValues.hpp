@@ -48,12 +48,14 @@ struct KernelBindingPlan {
 		KernelScalarType scalarType{KernelScalarType::None};
 		bool pixelUnits{false};
 	};
-	/*! A read texture: keyed to an image parameter, or positional over the source images. */
+	/*! A read texture: keyed to an image parameter or to a declared frame, or positional over the
+	    source images. */
 	struct Texture {
 		std::string name;
 		unsigned mapIndex{0};
-		ParameterId id{kParameterIdNone};  /*!< The image parameter, or none for a positional texture. */
+		ParameterId id{kParameterIdNone};  /*!< The image parameter, or none. */
 		int positional{-1};                /*!< The source image index for a positional texture. */
+		int frame{-1};                     /*!< The place in the metadata's `frames`. Introduced in OfxGrip 0.5.0. */
 	};
 	std::vector<Member> members;
 	std::vector<Constant> constants;
@@ -67,6 +69,10 @@ struct KernelBindingPlan {
 
 /*! The values a render packs, keyed by parameter ID. */
 using KernelValueMap = std::map<ParameterId, Value>;
+
+/*! How many frames from the render time a declared frame lies: its offset, multiplied by the value of
+    its parameter. Introduced in OfxGrip 0.5.0. */
+int kernelFrameOffset(const KernelFrame& frame, const KernelValueMap& values) noexcept;
 
 /*! One packed specialization constant. */
 struct KernelConstantValue {
@@ -85,7 +91,11 @@ void writeKernelComponents(KernelScalarType type, unsigned count, const std::vec
 /*! Reads `count` components of a scalar type at `in`. */
 std::vector<double> readKernelComponents(KernelScalarType type, unsigned count, const std::uint8_t* in) noexcept;
 
-/*! The uniforms buffer for a value set; empty when the kernel declares no uniforms. */
+/*! The uniforms buffer for a value set; empty when the kernel declares no uniforms. A length in
+    pixel units is multiplied by `pixelScaleX`, and a point by `pointScale`, the destination pixels
+    per canonical unit. */
+Bytes packKernelUniforms(const KernelLayout& layout, const KernelBindingPlan& plan, const KernelValueMap& values, double pixelScaleX, Point2D pointScale);
+/*! The same with `pixelScaleX` along x and y. */
 Bytes packKernelUniforms(const KernelLayout& layout, const KernelBindingPlan& plan, const KernelValueMap& values, double pixelScaleX);
 /*! The specialization constants for a value set, in the plan's order. A constant without a
     value takes 0. */

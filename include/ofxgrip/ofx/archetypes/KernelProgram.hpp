@@ -17,12 +17,17 @@
 #include <ofxgrip/core/Services.hpp>
 #include <ofxgrip/gpu/KernelCpu.hpp>
 #include <ofxgrip/gpu/KernelEngine.hpp>
+#include <ofxgrip/ofx/api/Actions.hpp>
+#include <ofxgrip/ofx/effect/Answers.hpp>
 #include <ofxgrip/ofx/effect/EffectDescriptor.hpp>
+#include <ofxgrip/ofx/effect/HostInstance.hpp>
 #include <ofxgrip/ofx/effect/KernelBackends.hpp>
 #include <ofxgrip/ofx/effect/RenderFrame.hpp>
 
+#include <deque>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -87,8 +92,30 @@ bool kernelsConvertColorOn(GpuApi api, LogService* log);
 GpuApi openCpuAccelerator(GpuApi setting, LogService* log);
 
 /*! Declares the parameters of every kernel, with their identifiers, and an optional input clip for
-    each `imageref`. */
+    each `imageref`. A kernel that declares frames gives `Source` temporal access, and a context
+    without that clip fails. */
 void declareKernels(ContextDescriptor& context, const KernelPrograms& kernels);
+
+/*! The frames of `Source` the kernels read for a render at `time`: the current one and each declared
+    one. Null when no kernel declares any. */
+std::optional<ClipFrames> kernelFramesNeeded(const KernelPrograms& kernels, Time time, const RenderSnapshot& snapshot);
+
+/*! The clips the kernels' textures without a key read: every clip that has no kernel's key and is no
+    mask, in order. */
+std::vector<std::string> kernelSourceClips(const KernelPrograms& kernels, const std::deque<ClipDeclaration>& clips);
+
+/*! The region of definition of a clip, in canonical coordinates, or nothing when it has no image. */
+using ClipRegion = std::function<std::optional<RectD>(const std::string& clip)>;
+
+/*! The output of kernels that place an image or declare a draw area: the source clips, the images
+    where the output shows them, and the areas. An effect without a source clip has the project's
+    extent in place of one. Null when no kernel declares either. */
+std::optional<RectD> kernelRegionOfDefinition(const KernelPrograms& kernels, const std::vector<std::string>& sources, const ClipRegion& regionOf, const RectD& project, const RenderSnapshot& snapshot);
+/*! The extent of the instance's project, in canonical coordinates. */
+RectD projectRegion(HostInstance& host);
+/*! The part of each placed image a render of `args.regionOfInterest` shows, with a pixel around it
+    for filtering. An image the region does not show is left out. */
+std::optional<ClipRegions> kernelRegionsOfInterest(const KernelPrograms& kernels, const ClipRegion& regionOf, const RegionArgs& args, const RenderSnapshot& snapshot);
 
 /*! One run of a kernel. */
 struct KernelRun {

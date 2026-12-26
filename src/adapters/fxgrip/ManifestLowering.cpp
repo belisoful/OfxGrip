@@ -211,7 +211,7 @@ void declareTyped(const EffectManifest& manifest, const ManifestSources& sources
 		} else if (d.type == ParamType::Double2D) {
 			d.doubleType = DoubleType::XYAbsolute;
 		}
-		d.defaultCoordinates = CoordinateSystem::HostDefault;
+		d.defaultCoordinates = spec.fractionalDefault ? CoordinateSystem::Normalised : CoordinateSystem::HostDefault;
 		if (spec.increment > 0) {
 			d.increment = spec.increment;
 		}

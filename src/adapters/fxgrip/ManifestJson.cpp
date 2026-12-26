@@ -96,6 +96,13 @@ Error readParameter(const Json& j, const std::string& path, ParameterSpec& out)
 	if (j.contains("default") && !readValue(j["default"], out.defaultValue)) {
 		return fail(path + ".default", "unreadable value");
 	}
+	if (!j.contains("default") && out.type == ParameterType::Point && j.contains("x") && j.contains("y")) {
+		if (!j["x"].is_number() || !j["y"].is_number()) {
+			return fail(path, "expected numbers for x and y");
+		}
+		out.defaultValue = Value(Point2D{j["x"].get<double>(), j["y"].get<double>()});
+		out.fractionalDefault = true;
+	}
 	if (j.contains("resetvalue") && !readValue(j["resetvalue"], out.resetValue)) {
 		return fail(path + ".resetvalue", "unreadable value");
 	}
@@ -334,7 +341,10 @@ Json writeParameter(const ParameterSpec& spec)
 	if (spec.parent != kParameterIdRoot) {
 		j["parent"] = spec.parent;
 	}
-	if (!spec.defaultValue.empty()) {
+	if (spec.fractionalDefault && spec.defaultValue.is<Point2D>()) {
+		j["x"] = spec.defaultValue.as<Point2D>().x;
+		j["y"] = spec.defaultValue.as<Point2D>().y;
+	} else if (!spec.defaultValue.empty()) {
 		j["default"] = writeValue(spec.defaultValue);
 	}
 	if (!spec.resetValue.empty()) {

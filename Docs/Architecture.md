@@ -91,7 +91,7 @@ Date: 2026-10-15. Phase 3.
    Rules (the visibility expressions) · Types · Error · Value · Codec · Plist · Uuid · SharedFile · FrameData · Services (threads, log,
    paths) · ParameterType · Image (CPU, GpuImage) · ImageCompression (codec IDs, LZ4 block codec,
    envelope, the ImageCodecs seam) · CompressedImage
-   KernelLayout · KernelMetadata · KernelTile · KernelValues · KernelCatalog (the D-009 contract)
+   KernelLayout · KernelMetadata · KernelGeometry · KernelTile · KernelValues · KernelCatalog (the D-009 contract)
    Overlay (parts, composites, the parameters seam, draw kits), OverlayPath, OverlayPoint
    LicensingSeam (statuses, entitlement, provider, registry) · LicensingProviders (static, trial,
    file) · Watermark · Digest (SHA-256, HMAC) · InstanceChannel · the Space math and simulation
@@ -377,7 +377,11 @@ targets by byte offset into one globals block, and SPIR-V by one descriptor inde
 with constants by specialization ID. `KernelMetadata` reads the `FxGripShader` JSON5 block into
 kernel-parameter records, and `KernelManifest` lowers them to manifest parameters. `KernelValues`
 resolves a binding plan (which parameter feeds which member, texture, or constant) and packs the
-uniforms and the specialization constants for a render. `KernelCatalog` holds every
+uniforms and the specialization constants for a render. A record of the metadata's `frames` array
+binds a texture to the source clip at another time: `offset` frames from the render time,
+multiplied by the integer parameter `offsetParameter` names. The effect then declares temporal
+access, names those frames to the host, and reads them with `RenderFrame::inputAt`. A frame the host
+has no image for reads as transparent black. `KernelCatalog` holds every
 implementation of a kernel and resolves one per API, host, and OS: native for the backend, host,
 and OS; native for the backend; the universal Slang build; the CPU build. A
 kernel effect declares to the host only the GPU paths where every kernel resolves. `KernelEngine` dispatches:
@@ -385,6 +389,26 @@ the CPU backend runs the prelude's entry over `ITexture` views in bands; the Met
 textures over the host's buffers (or blits through an intermediate when the row stride is not
 aligned), sets the function constants, and commits without waiting. OpenFX frames are bottom-up,
 so the tile carries `kGripTileRowsAscend` and `gripImagePixel` reads rows ascending.
+
+The metadata also states where a kernel's images and drawing go. All of it is in canonical
+coordinates, so a proxy render needs no case of its own:
+
+- A record of `placements` shows an image parameter's image with its center at a point parameter, at
+  the size of a float or percent parameter. The effect answers the region of definition that holds the
+  image, asks the host for the part of the image a render shows, and gives the kernel a tile whose
+  `gripTexCoord` for that texture leads to the placed image. A scale of 0 or less hides the image.
+- A record of `drawAreas` names two corners, or a center and a radius. The output grows to hold it.
+- An effect whose kernels declare neither leaves both answers to the host. An effect without a source
+  clip starts from the project's extent.
+- A sampler clamps to the edge of its texture. A kernel that shows an image smaller than its output
+  tests that the coordinate is between 0 and 1.
+- A point with `pixelUnits` reaches the kernel as the pixel it names, in the space of
+  `gripImagePixel`. A point's `x` and `y` state its default as fractions of the project.
+
+The module's shape functions return the part of a pixel a shape covers, from 0 through 1:
+`gripRect(imagePixel, corner, oppositeCorner)`, `gripCircle(imagePixel, center, radius)`, and
+`gripEllipse(imagePixel, center, radii)`. Positions and lengths are in destination pixels. A radius
+of 0 or less covers nothing.
 
 The CPU backend's sampler reads a pixel center exactly. A kernel computes a normalized
 coordinate in single precision, so the texel position lands a few units in the last place off
@@ -459,7 +483,7 @@ for an effect whose manifest sets `capabilities.colorManagement`:
   the menu is the working source (Q-RESOLVE-028).
 
 `runKernel` puts the conversion into the kernel's space and back on the dispatch
-(`KernelColorPass`). `KernelEngine::run` converts each RGB or RGBA source into a 32-bit float
+(`KernelColorPass`). `KernelEngine::run` converts each RGB or RGBA source and frame into a 32-bit float
 scratch image, runs the kernel into a scratch destination, and converts the result into the
 host's frame. The conversion is the embedded kernel `kernels/GripColorConvert.slang`
 (`KernelColor.hpp`): decode, a 3×3 gamut matrix, encode, on unpremultiplied components when a

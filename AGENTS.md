@@ -117,7 +117,7 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   `HistogramEditor`, `LiveImage`, `TrackerOptionsEditor`, `MediaView`, object tracking (`ObjectTracker`,
   `ObjectTrackerData`), Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`,
   `SimulationStore`, `Fmm`, `InteractionField`, `Scene`, `SceneEngine`, `ParticleEmitter`), the kernel contract
-  (`KernelLayout`, `KernelMetadata`, `KernelTile`, `KernelValues`, `KernelCatalog`), the overlay model
+  (`KernelLayout`, `KernelMetadata`, `KernelGeometry`, `KernelTile`, `KernelValues`, `KernelCatalog`), the overlay model
   (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`LicensingSeam`, `LicensingProviders`, `Watermark`,
   `Digest`), the inference seam (`Inference`, `InferenceDiskCache`), the value and math modules ported from
   FxGrip (`ColorGamut`, `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`,

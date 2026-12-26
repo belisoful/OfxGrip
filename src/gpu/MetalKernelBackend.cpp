@@ -169,6 +169,9 @@ Error MetalKernelBackend::dispatch(const KernelDispatch& d)
 	for (const KernelImage& image : d.sources) {
 		retainOwner(image);
 	}
+	for (const KernelImage& image : d.frames) {
+		retainOwner(image);
+	}
 	for (const auto& [id, image] : d.keyedImages) {
 		retainOwner(image);
 	}
@@ -242,7 +245,7 @@ Error MetalKernelBackend::dispatch(const KernelDispatch& d)
 	for (const KernelSampler& sampler : layout.samplers()) {
 		dispatch.bilinearSamplers.push_back(static_cast<unsigned>(sampler.slotIndex));
 	}
-	const GripTile tile = makeGripTile(window, d.pixelScale, bounds, true, kernelImageBounds(d));
+	const GripTile tile = makeKernelTile(d, window, bounds);
 	if (layout.hasTile()) {
 		dispatch.bytes.push_back({&tile, layout.tileLength(), static_cast<unsigned>(layout.tileIndex())});
 	}
