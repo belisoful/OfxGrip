@@ -192,6 +192,37 @@ TEST_F(SpaceEffectTest, ASceneKitFactoryDrawsTheKernelsFramesOnTheCpu)
 	EXPECT_GT(differing(sceneFountain.image, *source_, 0.05f), 20) << "the fountain draws over the layer";
 }
 
+TEST_F(SpaceEffectTest, HalfResolutionShowsTheSameScene)
+{
+	for (const bool sceneKit : {false, true}) {
+		if (sceneKit) {
+			start(HostOptions::spec(), [] { return makeSceneKitEngine(); });
+		}
+		const RenderResult full = renderAt(48);
+		if (sceneKit && !full.ok()) {
+			GTEST_SKIP() << "No SceneKit engine renders here";
+		}
+		ASSERT_TRUE(full.ok());
+		RenderRequest request;
+		request.time = 48;
+		request.renderScale = {0.5, 0.5};
+		const RenderResult half = instance_->render(request);
+		ASSERT_TRUE(half.ok());
+		ASSERT_EQ(half.image.desc().bounds.width(), 32);
+		ASSERT_EQ(half.image.desc().bounds.height(), 18);
+		double difference = 0;
+		for (int y = 0; y < 18; ++y) {
+			for (int x = 0; x < 32; ++x) {
+				for (std::size_t c = 0; c < 4; ++c) {
+					const float mean = (channel(full.image, 2 * x, 2 * y, c) + channel(full.image, 2 * x + 1, 2 * y, c) + channel(full.image, 2 * x, 2 * y + 1, c) + channel(full.image, 2 * x + 1, 2 * y + 1, c)) / 4;
+					difference += std::fabs(channel(half.image, x, y, c) - mean);
+				}
+			}
+		}
+		EXPECT_LT(difference / (32 * 18 * 4), 0.02) << (sceneKit ? "SceneKit" : "kernel");
+	}
+}
+
 TEST(SpaceHostCamera, TheAdapterProbesNukesCameraSuite)
 {
 	MiniHost plain(HostOptions::spec());
