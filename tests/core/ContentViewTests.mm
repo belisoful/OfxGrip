@@ -3,6 +3,7 @@
 // The Mac view over a ViewContent, driven by synthetic events and drawn into a bitmap. This program
 // compiles the class without a prefix.
 #include <ofxgrip/core/CurveEditor.hpp>
+#include <ofxgrip/core/LiveImage.hpp>
 #include <ofxgrip/core/ViewContent.hpp>
 
 #import <AppKit/AppKit.h>
@@ -188,4 +189,114 @@ TEST_F(ContentViewTest, ACurveIsEditedThroughTheView)
 	if (const char* path = std::getenv("OFXGRIP_TEST_VIEW_PNG")) {
 		[[image representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[NSString stringWithUTF8String:path] atomically:YES];
 	}
+}
+
+// ---- Live images --------------------------------------------------------------------------------
+
+namespace {
+
+/*! A 2 by 2 image: red and green in the bottom row, blue and clear in the top one. */
+ImageBuffer fourPixels()
+{
+	ImageDesc desc;
+	desc.bounds = {0, 0, 2, 2};
+	desc.depth = BitDepth::UInt8;
+	ImageBuffer buffer(desc);
+	const ImageView view = buffer.view();
+	const auto set = [&](int x, int y, std::array<std::uint8_t, 4> color) { std::copy(color.begin(), color.end(), view.pixel(x, y)); };
+	set(0, 0, {255, 0, 0, 255});
+	set(1, 0, {0, 255, 0, 255});
+	set(0, 1, {0, 0, 255, 255});
+	set(1, 1, {0, 0, 0, 0});
+	return buffer;
+}
+
+void runMainQueue()
+{
+	[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+}
+
+class LiveImageViewTest : public ContentViewTest {
+protected:
+	void SetUp() override
+	{
+		ContentViewTest::SetUp();
+		live = std::make_shared<LiveImageView>(feed, LiveImageStyle{{}, false, false});
+		held = makeContentView(live, {112, 112});
+		view = (__bridge NSView*)held.get();
+		window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 112, 112) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES];
+		window.releasedWhenClosed = NO;
+	}
+
+	std::shared_ptr<LiveImageFeed> feed{std::make_shared<LiveImageFeed>(1)};
+	std::shared_ptr<LiveImageView> live;
+	NSWindow* window{nil};
+};
+
+}  // namespace
+
+TEST_F(LiveImageViewTest, TheFeedIsWatchedWhileTheViewIsInAWindow)
+{
+	const ImageBuffer image = fourPixels();
+	EXPECT_FALSE(feed->publish(0, image.view()));
+	[window.contentView addSubview:view];
+	EXPECT_TRUE(feed->watched());
+	EXPECT_TRUE(feed->publish(0, image.view()));
+	[view removeFromSuperview];
+	EXPECT_FALSE(feed->watched());
+	EXPECT_FALSE(feed->publish(0, image.view()));
+}
+
+TEST_F(LiveImageViewTest, TheFirstRowIsAtTheBottom)
+{
+	[window.contentView addSubview:view];
+	const ImageBuffer image = fourPixels();
+	ASSERT_TRUE(feed->publish(0, image.view()));
+	NSBitmapImageRep* drawn = rendered(view);
+	const auto at = [&](int xQuarter, int yQuarterFromTop) {
+		return [[drawn colorAtX:drawn.pixelsWide * xQuarter / 4 y:drawn.pixelsHigh * yQuarterFromTop / 4] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+	};
+	EXPECT_GT(at(1, 3).redComponent, 0.8);
+	EXPECT_LT(at(1, 3).blueComponent, 0.3);
+	EXPECT_GT(at(3, 3).greenComponent, 0.8);
+	EXPECT_GT(at(1, 1).blueComponent, 0.8);
+	EXPECT_LT(at(3, 1).blueComponent, 0.3);
+}
+
+TEST_F(LiveImageViewTest, ManyPublishesFromARenderThreadAskForOneRedrawOnTheMainThread)
+{
+	[window.contentView addSubview:view];
+	runMainQueue();
+	int redraws = 0;
+	bool onMain = true;
+	live->invalidate = [&] {
+		++redraws;
+		onMain = onMain && NSThread.isMainThread;
+	};
+	const ImageBuffer image = fourPixels();
+	std::thread([&] {
+		for (int i = 0; i < 50; ++i) {
+			EXPECT_TRUE(feed->publish(0, image.view()));
+		}
+	}).join();
+	EXPECT_EQ(redraws, 0);
+	runMainQueue();
+	EXPECT_EQ(redraws, 1);
+	EXPECT_TRUE(onMain);
+	EXPECT_TRUE(feed->publish(0, image.view()));
+	runMainQueue();
+	EXPECT_EQ(redraws, 2);
+}
+
+TEST_F(LiveImageViewTest, AViewThatGoesAwayBeforeItsRedrawIsSafe)
+{
+	[window.contentView addSubview:view];
+	const ImageBuffer image = fourPixels();
+	ASSERT_TRUE(feed->publish(0, image.view()));
+	[view removeFromSuperview];
+	view = nil;
+	held.reset();
+	live.reset();
+	runMainQueue();
+	EXPECT_FALSE(feed->watched());
 }

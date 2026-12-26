@@ -22,6 +22,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/GradientEditor
   core/Histogram
   core/HistogramEditor
+  core/LiveImage
   core/Image
   core/ImageCompression
   core/ImageIOCodecs

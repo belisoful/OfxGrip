@@ -151,6 +151,38 @@ Point2D DrawKit::textSize(const std::string& utf8)
 	return {6.0 * static_cast<double>(characters), 12.0};
 }
 
+void DrawKit::image(const ImageView& image, const Point2D& a, const Point2D& b)
+{
+	if (!image.valid() || image.desc.components != Components::RGBA || image.desc.depth != BitDepth::UInt8) {
+		return;
+	}
+	constexpr int most = 48;
+	const RectI bounds = image.desc.bounds;
+	const int columns = std::min(most, bounds.width());
+	const int rows = std::min(most, bounds.height());
+	const auto between = [](double from, double to, int part, int parts) { return from + (to - from) * part / parts; };
+	for (int row = 0; row < rows; ++row) {
+		for (int column = 0; column < columns; ++column) {
+			const std::uint8_t* p = image.pixel(bounds.x1 + (2 * column + 1) * bounds.width() / (2 * columns), bounds.y1 + (2 * row + 1) * bounds.height() / (2 * rows));
+			if (p == nullptr || p[3] == 0) {
+				continue;
+			}
+			const auto alpha = static_cast<float>(p[3]);
+			const auto straight = [&](int component) { return std::min(1.0f, static_cast<float>(p[component]) / alpha); };
+			setColor({straight(0), straight(1), straight(2), alpha / 255.0f});
+			rectangle({between(a.x, b.x, column, columns), between(a.y, b.y, row, rows)}, {between(a.x, b.x, column + 1, columns), between(a.y, b.y, row + 1, rows)});
+		}
+	}
+}
+
+void RecordingDrawKit::image(const ImageView&, const Point2D& a, const Point2D& b)
+{
+	DrawRecord r;
+	r.op = "image";
+	r.points = {a, b};
+	records.push_back(std::move(r));
+}
+
 OverlayColor RecordingDrawKit::standardColor(OverlayColorRole role)
 {
 	switch (role) {

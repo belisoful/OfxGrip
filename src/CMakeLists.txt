@@ -68,6 +68,7 @@ add_library(ofxgrip_tools STATIC
   core/GradientEditor.cpp
   core/Histogram.cpp
   core/HistogramEditor.cpp
+  core/LiveImage.cpp
   core/Divider.cpp
   core/MacClassNames.cpp
   core/NativeWindow.cpp

@@ -28,6 +28,7 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/core/Image.hpp>
 #include <ofxgrip/core/Path.hpp>
 #include <ofxgrip/core/Types.hpp>
 
@@ -167,11 +168,15 @@ public:
 	/*! The width and height `text` covers, in screen pixels. The default estimates them from the
 	    number of characters, for a kit that cannot measure. Introduced in OfxGrip 0.5.0. */
 	virtual Point2D textSize(const std::string& utf8);
+	/*! An image that fills an axis-aligned rectangle. `image` holds 8-bit premultiplied RGBA, and
+	    other layouts draw nothing. The default draws a mosaic of at most 48 cells a side, for a kit
+	    without images. Introduced in OfxGrip 0.5.0. */
+	virtual void image(const ImageView& image, const Point2D& a, const Point2D& b);
 };
 
 /*! One recorded drawing call, for tests. */
 struct DrawRecord {
-	std::string op;                   /*!< `color`, `width`, `stipple`, `lines`, `strip`, `loop`, `rect`, `polygon`, `ellipse`, `text`. */
+	std::string op;                   /*!< `color`, `width`, `stipple`, `lines`, `strip`, `loop`, `rect`, `polygon`, `ellipse`, `text`, `image`. */
 	std::vector<Point2D> points;
 	OverlayColor color;
 	float width{0};
@@ -194,6 +199,7 @@ public:
 	void polygon(const std::vector<Point2D>& points) override;
 	void ellipse(const Point2D& a, const Point2D& b) override;
 	void text(const std::string& utf8, const Point2D& position, OverlayTextAlign align) override;
+	void image(const ImageView& image, const Point2D& a, const Point2D& b) override;
 	std::vector<DrawRecord> records;
 	/*! The number of records with an op. */
 	std::size_t count(std::string_view op) const noexcept;

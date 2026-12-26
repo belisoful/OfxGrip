@@ -6,6 +6,7 @@
 #include <utility>
 
 #if defined(__APPLE__)
+#include <dispatch/dispatch.h>
 #include <pthread.h>
 #endif
 
@@ -51,6 +52,23 @@ bool isWindowThread() noexcept
 	return pthread_main_np() != 0;
 #else
 	return true;
+#endif
+}
+
+bool postToWindowThread(std::function<void()> work)
+{
+	if (!work) {
+		return false;
+	}
+#if defined(__APPLE__)
+	auto held = std::make_unique<std::function<void()>>(std::move(work));
+	dispatch_async_f(dispatch_get_main_queue(), held.release(), [](void* context) {
+		const std::unique_ptr<std::function<void()>> run(static_cast<std::function<void()>*>(context));
+		(*run)();
+	});
+	return true;
+#else
+	return false;
 #endif
 }
 

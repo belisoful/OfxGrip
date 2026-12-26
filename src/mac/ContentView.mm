@@ -109,6 +109,31 @@ public:
 		return {size.width, size.height};
 	}
 
+	void image(const ImageView& image, const Point2D& a, const Point2D& b) override
+	{
+		if (!image.valid() || image.desc.components != Components::RGBA || image.desc.depth != BitDepth::UInt8 || image.rowBytes <= 0) {
+			return;
+		}
+		const auto width = static_cast<std::size_t>(image.desc.bounds.width());
+		const auto height = static_cast<std::size_t>(image.desc.bounds.height());
+		const auto rowBytes = static_cast<std::size_t>(image.rowBytes);
+		CFDataRef bytes = CFDataCreate(kCFAllocatorDefault, image.data, static_cast<CFIndex>(rowBytes * (height - 1) + width * 4));
+		CGDataProviderRef provider = CGDataProviderCreateWithCFData(bytes);
+		CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+		CGImageRef drawn = CGImageCreate(width, height, 8, 32, rowBytes, space, static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedLast), provider, nullptr, true, kCGRenderingIntentDefault);
+		// The first row is the bottom one, and CGContextDrawImage puts it at the top.
+		const CGRect rect = spanning(a, b);
+		CGContextSaveGState(context_);
+		CGContextTranslateCTM(context_, 0, CGRectGetMinY(rect) + CGRectGetMaxY(rect));
+		CGContextScaleCTM(context_, 1, -1);
+		CGContextDrawImage(context_, rect, drawn);
+		CGContextRestoreGState(context_);
+		CGImageRelease(drawn);
+		CGColorSpaceRelease(space);
+		CGDataProviderRelease(provider);
+		CFRelease(bytes);
+	}
+
 private:
 	static NSFont* font() { return [NSFont systemFontOfSize:9.5]; }
 	static NSString* string(const std::string& utf8)
@@ -177,6 +202,14 @@ OverlayModifiers modifiersOf(NSEvent* event)
 	[super setFrameSize:size];
 	if (_content) {
 		_content->setSize({size.width, size.height});
+	}
+}
+
+- (void)viewDidMoveToWindow
+{
+	[super viewDidMoveToWindow];
+	if (const std::shared_ptr<ViewContent> content = _content) {
+		content->movedToWindow(self.window != nil);
 	}
 }
 

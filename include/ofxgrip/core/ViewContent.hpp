@@ -64,6 +64,9 @@ public:
 	/*! The text of the system's tooltip, or empty for none. Read after each draw. */
 	virtual std::string toolTip() const { return {}; }
 
+	/*! The view entered a window, or left it. Introduced in OfxGrip 0.5.0. */
+	virtual void movedToWindow(bool inWindow) { (void)inWindow; }
+
 	/*! Asks the view to draw again. The platform's view sets it. */
 	std::function<void()> invalidate;
 

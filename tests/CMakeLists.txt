@@ -86,6 +86,7 @@ add_executable(ofxgrip_core_tests
   core/GradientEditorTests.cpp
   core/HistogramTests.cpp
   core/HistogramEditorTests.cpp
+  core/LiveImageTests.cpp
   core/DividerTests.cpp
   core/TelemetryTests.cpp
   core/MacClassNamesTests.cpp

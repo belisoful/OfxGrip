@@ -30,6 +30,7 @@ public:
 	void ellipse(const Point2D& a, const Point2D& b) override { target_.ellipse(moved(a), moved(b)); }
 	void text(const std::string& utf8, const Point2D& position, OverlayTextAlign align) override { target_.text(utf8, moved(position), align); }
 	Point2D textSize(const std::string& utf8) override { return target_.textSize(utf8); }
+	void image(const ImageView& image, const Point2D& a, const Point2D& b) override { target_.image(image, moved(a), moved(b)); }
 
 private:
 	Point2D moved(const Point2D& p) const noexcept { return {p.x + origin_.x, p.y + origin_.y}; }

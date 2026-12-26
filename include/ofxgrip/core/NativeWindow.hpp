@@ -88,4 +88,8 @@ std::unique_ptr<NativeWindow> makeNativeWindow(const WindowRequest& request, std
     window. Introduced in OfxGrip 0.5.0. */
 bool isWindowThread() noexcept;
 
+/*! Runs work on the thread windows belong to, later and in order, from any thread. False where the
+    platform has no window, and the work does not run. Introduced in OfxGrip 0.5.0. */
+bool postToWindowThread(std::function<void()> work);
+
 OFXGRIP_NAMESPACE_END
