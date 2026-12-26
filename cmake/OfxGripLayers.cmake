@@ -20,7 +20,9 @@ set(OFXGRIP_LAYER_TOOLS
   core/Fmm
   core/FolderWatcher
   core/FontCatalog
+  core/Fontconfig
   core/FrameData
+  core/FreeType
   core/Gradient
   core/GradientEditor
   core/Histogram

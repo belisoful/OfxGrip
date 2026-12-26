@@ -17,7 +17,7 @@
 #endif
 #include <windows.h>
 #else
-#include <dlfcn.h>
+#include "Fontconfig.hpp"
 #endif
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -124,65 +124,30 @@ std::vector<std::string> operatingSystemFamilies()
 
 #else
 
-// fontconfig's interface, declared here so the build needs no fontconfig header.
-struct FcPattern;
-struct FcObjectSet;
-struct FcConfig;
-struct FcFontSet {
-	int nfont;
-	int sfont;
-	FcPattern** fonts;
-};
-using FcPatternCreateFn = FcPattern* (*)();
-using FcObjectSetBuildFn = FcObjectSet* (*)(const char*, ...);
-using FcFontListFn = FcFontSet* (*)(FcConfig*, FcPattern*, FcObjectSet*);
-using FcPatternGetStringFn = int (*)(const FcPattern*, const char*, int, unsigned char**);
-using FcFontSetDestroyFn = void (*)(FcFontSet*);
-using FcObjectSetDestroyFn = void (*)(FcObjectSet*);
-using FcPatternDestroyFn = void (*)(FcPattern*);
-constexpr int kFcResultMatch = 0;
-
-template<typename F>
-F symbol(void* library, const char* name)
-{
-	return reinterpret_cast<F>(dlsym(library, name));
-}
-
 std::vector<std::string> operatingSystemFamilies()
 {
 	std::vector<std::string> out;
-	// The library stays open: fontconfig keeps process-wide state that outlives the call.
-	void* library = dlopen("libfontconfig.so.1", RTLD_NOW | RTLD_LOCAL);
-	if (library == nullptr) {
+	const Fontconfig* fc = Fontconfig::shared();
+	if (fc == nullptr) {
 		return out;
 	}
-	const auto patternCreate = symbol<FcPatternCreateFn>(library, "FcPatternCreate");
-	const auto objectSetBuild = symbol<FcObjectSetBuildFn>(library, "FcObjectSetBuild");
-	const auto fontList = symbol<FcFontListFn>(library, "FcFontList");
-	const auto patternGetString = symbol<FcPatternGetStringFn>(library, "FcPatternGetString");
-	const auto fontSetDestroy = symbol<FcFontSetDestroyFn>(library, "FcFontSetDestroy");
-	const auto objectSetDestroy = symbol<FcObjectSetDestroyFn>(library, "FcObjectSetDestroy");
-	const auto patternDestroy = symbol<FcPatternDestroyFn>(library, "FcPatternDestroy");
-	if (patternCreate == nullptr || objectSetBuild == nullptr || fontList == nullptr || patternGetString == nullptr || fontSetDestroy == nullptr || objectSetDestroy == nullptr || patternDestroy == nullptr) {
-		return out;
-	}
-	FcPattern* pattern = patternCreate();
-	FcObjectSet* objects = objectSetBuild("family", static_cast<const char*>(nullptr));
-	FcFontSet* fonts = pattern != nullptr && objects != nullptr ? fontList(nullptr, pattern, objects) : nullptr;
+	FcPattern* pattern = fc->patternCreate();
+	FcObjectSet* objects = fc->objectSetBuild("family", static_cast<const char*>(nullptr));
+	FcFontSet* fonts = pattern != nullptr && objects != nullptr ? fc->fontList(nullptr, pattern, objects) : nullptr;
 	if (fonts != nullptr) {
 		for (int i = 0; i < fonts->nfont; ++i) {
 			unsigned char* family = nullptr;
-			if (patternGetString(fonts->fonts[i], "family", 0, &family) == kFcResultMatch && family != nullptr) {
+			if (fc->patternGetString(fonts->fonts[i], "family", 0, &family) == Fontconfig::kResultMatch && family != nullptr) {
 				out.emplace_back(reinterpret_cast<const char*>(family));
 			}
 		}
-		fontSetDestroy(fonts);
+		fc->fontSetDestroy(fonts);
 	}
 	if (objects != nullptr) {
-		objectSetDestroy(objects);
+		fc->objectSetDestroy(objects);
 	}
 	if (pattern != nullptr) {
-		patternDestroy(pattern);
+		fc->patternDestroy(pattern);
 	}
 	return out;
 }

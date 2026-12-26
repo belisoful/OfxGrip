@@ -11,7 +11,8 @@
 
 	- macOS: CoreText.
 	- Windows: GDI with grayscale antialiasing. The glyph coverage becomes the alpha.
-	- Linux: no text renderer yet. `textImage` returns nothing.
+	- Linux: FreeType, with the family and the fallback fonts from fontconfig. Both open at run time.
+	  Characters map to glyphs one for one, so ligatures and joined scripts are not shaped.
 */
 #pragma once
 

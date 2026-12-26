@@ -4,8 +4,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #if defined(__APPLE__)
@@ -20,13 +22,13 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#else
+#include "FreeType.hpp"
 #endif
 
 OFXGRIP_NAMESPACE_BEGIN
 
 namespace {
-
-#if defined(__APPLE__) || defined(_WIN32)
 
 std::vector<std::string_view> linesOf(std::string_view text)
 {
@@ -52,6 +54,30 @@ ImageBuffer blankTextImage(int width, int height)
 	desc.components = Components::RGBA;
 	desc.premultiplication = Premultiplication::Premultiplied;
 	return ImageBuffer(desc);
+}
+
+#if !defined(__APPLE__)
+
+/*! The style's color over a coverage of 8 bits per pixel. `stride` leads to the coverage of the next
+    pixel, and `rowBytes` to the row below. */
+ImageBuffer coloredText(const std::uint8_t* coverage, std::size_t stride, std::size_t rowBytes, int width, int height, const RGBA& color)
+{
+	const double alpha = std::clamp(color.a, 0.0, 1.0);
+	const double rgb[3] = {std::clamp(color.r, 0.0, 1.0), std::clamp(color.g, 0.0, 1.0), std::clamp(color.b, 0.0, 1.0)};
+	ImageBuffer image = blankTextImage(width, height);
+	for (int y = 0; y < height; ++y) {
+		// The coverage starts with the top row; an OpenFX image's row 0 is the bottom.
+		const std::uint8_t* row = coverage + static_cast<std::size_t>(height - 1 - y) * rowBytes;
+		std::uint8_t* target = image.view().pixel(0, y);
+		for (int x = 0; x < width; ++x, row += stride, target += 4) {
+			const double a = static_cast<double>(*row) / 255.0 * alpha;
+			for (std::size_t c = 0; c < 3; ++c) {
+				target[c] = static_cast<std::uint8_t>(std::lround(rgb[c] * a * 255.0));
+			}
+			target[3] = static_cast<std::uint8_t>(std::lround(a * 255.0));
+		}
+	}
+	return image;
 }
 
 #endif
@@ -259,24 +285,215 @@ std::optional<ImageBuffer> drawText(const std::vector<std::string_view>& lines, 
 		}
 	}
 	GdiFlush();
-	const double alpha = std::clamp(style.color.a, 0.0, 1.0);
-	const double color[3] = {std::clamp(style.color.r, 0.0, 1.0), std::clamp(style.color.g, 0.0, 1.0), std::clamp(style.color.b, 0.0, 1.0)};
-	ImageBuffer image = blankTextImage(pixelWidth, pixelHeight);
-	const auto* source = static_cast<const std::uint8_t*>(bits);
-	for (int y = 0; y < pixelHeight; ++y) {
-		// The DIB's first row is the top; an OpenFX image's row 0 is the bottom.
-		const std::uint8_t* row = source + static_cast<std::size_t>(pixelHeight - 1 - y) * rowBytes;
-		std::uint8_t* target = image.view().pixel(0, y);
-		for (int x = 0; x < pixelWidth; ++x) {
-			const double coverage = static_cast<double>(row[static_cast<std::size_t>(x) * 4 + 1]) / 255.0;
-			const double a = coverage * alpha;
-			for (std::size_t c = 0; c < 3; ++c) {
-				target[static_cast<std::size_t>(x) * 4 + c] = static_cast<std::uint8_t>(std::lround(color[c] * a * 255.0));
+	return coloredText(static_cast<const std::uint8_t*>(bits) + 1, 4, rowBytes, pixelWidth, pixelHeight, style.color);
+}
+
+#else
+
+/*! The next character of a UTF-8 text, which moves past it. A broken sequence reads as U+FFFD. */
+unsigned long nextCharacter(std::string_view& text)
+{
+	constexpr unsigned long kReplacement = 0xFFFD;
+	const auto byte = [&text](std::size_t i) { return static_cast<unsigned long>(static_cast<unsigned char>(text[i])); };
+	const unsigned long lead = byte(0);
+	const std::size_t length = lead < 0x80 ? 1 : lead >= 0xF0 && lead < 0xF5 ? 4 : lead >= 0xE0 && lead < 0xF0 ? 3 : lead >= 0xC2 && lead < 0xE0 ? 2 : 0;
+	if (length == 1) {
+		text.remove_prefix(1);
+		return lead;
+	}
+	unsigned long character = lead & (0xFFu >> (length + 1));
+	std::size_t read = 1;
+	while (read < length && read < text.size() && (byte(read) & 0xC0) == 0x80) {
+		character = character << 6 | (byte(read) & 0x3F);
+		++read;
+	}
+	text.remove_prefix(read);
+	const bool overlong = (length == 3 && character < 0x800) || (length == 4 && character < 0x10000);
+	const bool surrogate = character >= 0xD800 && character < 0xE000;
+	return length == 0 || read < length || overlong || surrogate || character > 0x10FFFF ? kReplacement : character;
+}
+
+/*! The fonts fontconfig offers for a style, the best first, opened as a character needs them. FreeType
+    allows one library per thread, so every rendering has its own. */
+class Typefaces {
+public:
+	Typefaces(const FreeType& ft, const Fontconfig& fc, const TextStyle& style) : ft_(ft), fc_(fc), style_(style)
+	{
+		if (ft_.initialize(&library_) != 0) {
+			library_ = nullptr;
+			return;
+		}
+		FcPattern* pattern = fc_.patternCreate();
+		if (pattern == nullptr) {
+			return;
+		}
+		fc_.patternAddString(pattern, "family", reinterpret_cast<const unsigned char*>(style.family.c_str()));
+		fc_.patternAddInteger(pattern, "weight", style.bold ? Fontconfig::kWeightBold : Fontconfig::kWeightRegular);
+		fc_.patternAddInteger(pattern, "slant", style.italic ? Fontconfig::kSlantItalic : Fontconfig::kSlantRoman);
+		fc_.configSubstitute(nullptr, pattern, Fontconfig::kMatchPattern);
+		fc_.defaultSubstitute(pattern);
+		int result = 0;
+		fonts_ = fc_.fontSort(nullptr, pattern, 1, nullptr, &result);
+		fc_.patternDestroy(pattern);
+	}
+	Typefaces(const Typefaces&) = delete;
+	Typefaces& operator=(const Typefaces&) = delete;
+	~Typefaces()
+	{
+		for (FtFace* face : faces_) {
+			if (face != nullptr) {
+				ft_.doneFace(face);
 			}
-			target[static_cast<std::size_t>(x) * 4 + 3] = static_cast<std::uint8_t>(std::lround(a * 255.0));
+		}
+		if (fonts_ != nullptr) {
+			fc_.fontSetDestroy(fonts_);
+		}
+		if (library_ != nullptr) {
+			ft_.finish(library_);
 		}
 	}
-	return image;
+
+	/*! The first font that opens. Its metrics space the lines. */
+	FtFace* primary()
+	{
+		for (std::size_t i = 0; i < count(); ++i) {
+			if (FtFace* face = at(i)) {
+				return face;
+			}
+		}
+		return nullptr;
+	}
+	/*! The first font with a glyph for the character, or the primary one and its missing glyph. */
+	std::pair<FtFace*, unsigned> glyphFor(unsigned long character)
+	{
+		for (std::size_t i = 0; i < count(); ++i) {
+			if (FtFace* face = at(i)) {
+				if (const unsigned glyph = ft_.charIndex(face, character); glyph != 0) {
+					return {face, glyph};
+				}
+			}
+		}
+		return {primary(), 0};
+	}
+
+private:
+	std::size_t count() const noexcept { return fonts_ != nullptr && library_ != nullptr && fonts_->nfont > 0 ? static_cast<std::size_t>(fonts_->nfont) : 0; }
+	FtFace* at(std::size_t i)
+	{
+		if (i < faces_.size()) {
+			return faces_[i];
+		}
+		unsigned char* file = nullptr;
+		int index = 0;
+		fc_.patternGetInteger(fonts_->fonts[i], "index", 0, &index);
+		FtFace* face = nullptr;
+		if (fc_.patternGetString(fonts_->fonts[i], "file", 0, &file) == Fontconfig::kResultMatch && file != nullptr && ft_.newFace(library_, reinterpret_cast<const char*>(file), index, &face) == 0
+		    && ft_.setCharSize(face, 0, std::lround(style_.size * 64), 72, 72) != 0) {
+			// A bitmap font has only its own sizes.
+			ft_.doneFace(face);
+			face = nullptr;
+		}
+		faces_.push_back(face);
+		return face;
+	}
+
+	const FreeType& ft_;
+	const Fontconfig& fc_;
+	const TextStyle& style_;
+	FtLibrary library_{nullptr};
+	FcFontSet* fonts_{nullptr};
+	std::vector<FtFace*> faces_;
+};
+
+/*! A glyph and where its origin lies on its line, in 64ths of a pixel. */
+struct PlacedGlyph {
+	FtFace* face;
+	unsigned glyph;
+	long x;
+};
+
+/*! Loads a glyph's outline, with a drawn bold or italic when the font has none of its own. */
+bool loadGlyph(const FreeType& ft, const PlacedGlyph& glyph, const TextStyle& style, FtVector offset)
+{
+	ft.setTransform(glyph.face, nullptr, &offset);
+	if (ft.loadGlyph(glyph.face, glyph.glyph, FreeType::kLoadNoHinting | FreeType::kLoadNoBitmap) != 0) {
+		return false;
+	}
+	if (style.bold && (glyph.face->styleFlags & FreeType::kStyleBold) == 0) {
+		ft.embolden(glyph.face->glyph);
+	}
+	if (style.italic && (glyph.face->styleFlags & FreeType::kStyleItalic) == 0) {
+		ft.oblique(glyph.face->glyph);
+	}
+	return true;
+}
+
+std::optional<ImageBuffer> drawText(const std::vector<std::string_view>& lines, const TextStyle& style, int padding)
+{
+	const FreeType* ft = FreeType::shared();
+	const Fontconfig* fc = Fontconfig::shared();
+	if (ft == nullptr || fc == nullptr) {
+		return std::nullopt;
+	}
+	Typefaces faces(*ft, *fc, style);
+	FtFace* primary = faces.primary();
+	if (primary == nullptr) {
+		return std::nullopt;
+	}
+	const long ascent = primary->size->ascender;
+	const int lineHeight = static_cast<int>(std::ceil(static_cast<double>(std::max(primary->size->height, ascent - primary->size->descender)) / 64));
+	std::vector<std::vector<PlacedGlyph>> placed;
+	long width = 0;
+	for (std::string_view line : lines) {
+		std::vector<PlacedGlyph>& glyphs = placed.emplace_back();
+		long pen = 0;
+		while (!line.empty()) {
+			const auto [face, glyph] = faces.glyphFor(nextCharacter(line));
+			if (!glyphs.empty() && glyphs.back().face == face) {
+				FtVector kerning{0, 0};
+				if (ft->kerning(face, glyphs.back().glyph, glyph, 1, &kerning) == 0) {
+					pen += kerning.x;
+				}
+			}
+			glyphs.push_back({face, glyph, pen});
+			if (loadGlyph(*ft, glyphs.back(), style, {0, 0})) {
+				pen += face->glyph->advance.x;
+			}
+		}
+		width = std::max(width, pen);
+	}
+	const int pad = std::max(0, padding);
+	const int pixelWidth = static_cast<int>(std::ceil(static_cast<double>(width) / 64)) + 2 * pad;
+	const int pixelHeight = lineHeight * static_cast<int>(lines.size()) + 2 * pad;
+	if (width <= 0 || lineHeight <= 0) {
+		return std::nullopt;
+	}
+	const std::size_t rowBytes = static_cast<std::size_t>(pixelWidth);
+	std::vector<std::uint8_t> coverage(rowBytes * static_cast<std::size_t>(pixelHeight), 0);
+	for (std::size_t i = 0; i < placed.size(); ++i) {
+		const int baseline = pad + static_cast<int>(i) * lineHeight + static_cast<int>(std::lround(static_cast<double>(ascent) / 64));
+		for (const PlacedGlyph& glyph : placed[i]) {
+			// The part of the position below a pixel moves the outline.
+			if (!loadGlyph(*ft, glyph, style, {glyph.x % 64, 0}) || ft->renderGlyph(glyph.face->glyph, 0) != 0) {
+				continue;
+			}
+			const FtBitmap& bitmap = glyph.face->glyph->bitmap;
+			if (bitmap.pixelMode != FreeType::kPixelModeGray || bitmap.buffer == nullptr) {
+				continue;
+			}
+			const int left = pad + static_cast<int>(glyph.x / 64) + glyph.face->glyph->bitmapLeft;
+			const int top = baseline - glyph.face->glyph->bitmapTop;
+			for (int y = std::max(0, -top); y < static_cast<int>(bitmap.rows) && top + y < pixelHeight; ++y) {
+				const unsigned char* source = bitmap.buffer + static_cast<std::ptrdiff_t>(y) * bitmap.pitch;
+				std::uint8_t* target = coverage.data() + static_cast<std::size_t>(top + y) * rowBytes;
+				for (int x = std::max(0, -left); x < static_cast<int>(bitmap.width) && left + x < pixelWidth; ++x) {
+					std::uint8_t& pixel = target[left + x];
+					pixel = static_cast<std::uint8_t>(std::min(255, pixel + source[x]));
+				}
+			}
+		}
+	}
+	return coloredText(coverage.data(), 1, rowBytes, pixelWidth, pixelHeight, style.color);
 }
 
 #endif
@@ -288,7 +505,7 @@ bool textRenderingAvailable() noexcept
 #if defined(__APPLE__) || defined(_WIN32)
 	return true;
 #else
-	return false;
+	return FreeType::shared() != nullptr && Fontconfig::shared() != nullptr;
 #endif
 }
 
@@ -297,12 +514,7 @@ std::optional<ImageBuffer> textImage(std::string_view utf8, const TextStyle& sty
 	if (utf8.empty() || !(style.size > 0)) {
 		return std::nullopt;
 	}
-#if defined(__APPLE__) || defined(_WIN32)
 	return drawText(linesOf(utf8), style, padding);
-#else
-	(void)padding;
-	return std::nullopt;
-#endif
 }
 
 OFXGRIP_NAMESPACE_END

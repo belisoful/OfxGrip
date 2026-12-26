@@ -111,3 +111,31 @@ TEST(TextImage, BoldAndItalicChangeTheGlyphs)
 	ASSERT_TRUE(a && b && c);
 	EXPECT_NE(a->bytes(), b->bytes());
 }
+
+TEST(TextImage, DrawsCharactersBeyondAscii)
+{
+	if (!textRenderingAvailable()) {
+		GTEST_SKIP() << "This system has no text renderer";
+	}
+	const std::optional<ImageBuffer> plain = textImage("Ete", {}, 0);
+	const std::optional<ImageBuffer> accented = textImage("\xC3\x89t\xC3\xA9", {}, 0);
+	ASSERT_TRUE(plain && accented);
+	EXPECT_NEAR(accented->desc().bounds.width(), plain->desc().bounds.width(), 2) << "two bytes make one character";
+	EXPECT_GT(inkRows(*accented).second, inkRows(*plain).second) << "the accent lies above the capital";
+}
+
+#if defined(__linux__)
+TEST(TextImage, ABrokenSequenceDrawsAReplacement)
+{
+	if (!textRenderingAvailable()) {
+		GTEST_SKIP() << "This system has no text renderer";
+	}
+	const std::optional<ImageBuffer> replacement = textImage("\xEF\xBF\xBD", {}, 0);
+	ASSERT_TRUE(replacement.has_value());
+	for (const char* broken : {"\xFF", "\xC3", "\xE2\x82", "\xC0", "\xF5"}) {
+		const std::optional<ImageBuffer> drawn = textImage(broken, {}, 0);
+		ASSERT_TRUE(drawn.has_value());
+		EXPECT_EQ(drawn->bytes(), replacement->bytes());
+	}
+}
+#endif
