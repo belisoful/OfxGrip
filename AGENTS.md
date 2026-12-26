@@ -124,7 +124,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   (`ImageCompression`, `CompressedImage`), the instance channel (`InstanceChannel`,
   `ChannelRelay`, `ChannelNudge`), and the framework
   extensions (`MetaExtension`, `AnalysisExtension`, `WindowExtension`).
-  `VersioningExtension`, `VisibilityExtension`, `About`, and `Debug` forward to the native features. `cmake/OfxGripLayers.cmake` lists which of these are tools (the GripTruck
+  `VersioningExtension`, `VisibilityExtension`, `About`, `Debug`, and `InstanceTracker` forward to the native features. `cmake/OfxGripLayers.cmake` lists which of these are tools (the GripTruck
   candidates) and which are stores. The rest is the effect model.
 - `include/ofxgrip/ofx/` — the OpenFX adapter: `Suites`, `PropertySet`, `Actions`, `Descriptor`,
   `Effect`, `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`,
@@ -133,7 +133,7 @@ paraphrase their code. The official OpenFX headers are a separate case.
   (`Docs/Layering.md`) is in five folders under it: `api/` (suite wrappers, property keys, names,
   the host probe), `effect/` (`ImageEffect`, `Registration`, the descriptors, `ParamSet`, and the
   instance objects both kinds of effect share), `components/` (`Component`), `features/`
-  (`Versioning`, `Visibility`, `About`, `Debug`), and `ext/` (one module per host).
+  (`Versioning`, `Visibility`, `About`, `Debug`, `InstanceTracker`), and `ext/` (one module per host).
 - `include/ofxgrip/c/ofxgrip_c.h`, `src/c/` — the C contract. It is additive: a point release adds
   functions and never changes or removes one.
 - `rust/` — the Cargo workspace: `ofxgrip-sys` (raw bindings; links `OFXGRIP_BUILD_DIR` or builds

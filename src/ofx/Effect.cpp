@@ -26,7 +26,6 @@ Effect::~Effect()
 	analysisExtension_ = nullptr;
 	physicsBakeExtension_ = nullptr;
 	i18nExtension_ = nullptr;
-	instanceTracker_ = nullptr;
 	regressionExtension_ = nullptr;
 	channelRelay_ = nullptr;
 }
@@ -145,6 +144,12 @@ std::string Effect::interpolateCustom(const ParameterSpec&, std::string_view lef
 	return interpolateCustomText(left, right, amount);
 }
 
+Effect* Effect::from(ImageEffect& instance) noexcept
+{
+	const auto* native = dynamic_cast<ManifestEffect*>(&instance);
+	return native == nullptr ? nullptr : &native->effect();
+}
+
 void Effect::attach(std::unique_ptr<OfxHostServices> services, const CreateInstanceArgs& args)
 {
 	services_ = std::move(services);
@@ -162,6 +167,9 @@ std::vector<ManifestFeature> Effect::makeFeatures()
 		features.push_back({std::move(feature), std::move(places)});
 		return made;
 	};
+	if (services_->manifest().property("trackInstances", false)) {
+		instanceTracker_ = add(manifestInstanceTracker(*this), {{EventId::CreateInstance, InstanceTracker::kPriority}, {EventId::DestroyInstance, kPriorityDefault}});
+	}
 	versioning_ = add(manifestVersioning(*this), {{EventId::CreateInstance, Versioning::kPriority}});
 	if (manages("manageVisibility")) {
 		// A target preset at -10 may change what a rule reads.
@@ -225,9 +233,6 @@ void Effect::loadFrameworkExtensions()
 			switches.delocalizeMenus = m.property("delocalizeMenus", switches.delocalizeValues);
 			i18nExtension_ = static_cast<I18nExtension*>(extensions_->load(std::make_unique<I18nExtension>(std::move(*table), switches)));
 		}
-	}
-	if (m.property("trackInstances", false)) {
-		instanceTracker_ = static_cast<InstanceTrackerExtension*>(extensions_->load(std::make_unique<InstanceTrackerExtension>()));
 	}
 	if (m.property("channel", false)) {
 		channelRelay_ = static_cast<ChannelRelayExtension*>(

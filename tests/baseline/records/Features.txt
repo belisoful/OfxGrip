@@ -358,7 +358,6 @@
   PhysicsBake CreateInstance:-18 SyncPrivateData:-14 Flush:-14
   Scene BuildSnapshot:10
   I18n ApiSetLabelPre:10 ApiGetLabel:10 ApiSetValuePre:10 ApiGetValue:10 ApiSetOptionsPre:10
-  InstanceTracker DestroyInstance:10
   ChannelRelay InstanceChanged:20 SyncPrivateData:10 DestroyInstance:10
   Telemetry Load:20 Describe:20 DescribeInContext:20 CreateInstance:20 AddParameters:20 FinishSetup:20 AddedToDocument:20 BeginInstanceChanged:20 InstanceChanged:20 EndInstanceChanged:20 ParameterClicked:20 Flush:20 SyncPrivateData:20 BuildSnapshot:20 RegionOfDefinition:20 RegionsOfInterest:20 FramesNeeded:20 ClipPreferences:20 IsIdentity:20 BeginSequenceRender:20 Render:20 EndSequenceRender:20 PurgeCaches:20 DestroyInstance:20 Unload:20 ApiParameterAddPre:20 ApiParameterAdd:20 ApiGetValue:20 ApiSetValuePre:20 ApiSetValue:20 ApiGetLabel:20 ApiSetLabelPre:20 ApiSetLabel:20 ApiGetFlags:20 ApiSetFlagsPre:20 ApiSetFlags:20 ApiSetOptionsPre:20 ApiSetOptions:20 ApiSetRangePre:20 ApiSetRange:20
   Regression

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
-// The instance tracker and the regression checks over the fakes.
-#include <ofxgrip/core/InstanceTracker.hpp>
+// The regression checks over the fakes.
 #include <ofxgrip/core/Regression.hpp>
 
 #include "FakeServices.hpp"
@@ -63,45 +62,6 @@ EffectManifest manifest()
 }
 
 }  // namespace
-
-TEST(InstanceTracker, RegistersInstancesByUuid)
-{
-	InstanceRegistry& registry = InstanceRegistry::shared();
-	const std::size_t uuidsBefore = registry.uuidCount();
-	EffectManifest m = manifest();
-	FakeEffectHost a(m);
-	FakeEffectHost b(m);
-	ExtensionSystem systemA(a);
-	ExtensionSystem systemB(b);
-	auto* extA = static_cast<InstanceTrackerExtension*>(systemA.load(std::make_unique<InstanceTrackerExtension>()));
-	auto* extB = static_cast<InstanceTrackerExtension*>(systemB.load(std::make_unique<InstanceTrackerExtension>()));
-	ASSERT_NE(extA, nullptr);
-	EXPECT_EQ(extA->uuid(), m.identity.uuid);
-	EXPECT_EQ(extA->siblingCount(), 2u);
-	EXPECT_EQ(extB->siblings(), (std::vector<EffectHost*>{&a, &b}));
-	EXPECT_EQ(registry.uuidCount(), uuidsBefore + 1);
-	registry.add(m.identity.uuid, &a);  // adding twice keeps one entry
-	EXPECT_EQ(registry.count(m.identity.uuid), 2u);
-	registry.add("", &a);
-	registry.add("x", nullptr);
-	EXPECT_EQ(registry.count(""), 0u);
-	b.post(EventId::DestroyInstance);
-	EXPECT_EQ(extA->siblingCount(), 1u);
-	b.post(EventId::DestroyInstance);  // idempotent
-	systemA.unloadAll();
-	EXPECT_EQ(registry.count(m.identity.uuid), 0u);
-	EXPECT_EQ(registry.uuidCount(), uuidsBefore);
-	registry.remove("nonesuch", &a);
-	EXPECT_TRUE(registry.instances("nonesuch").empty());
-	// Without a UUID the OFX identifier keys the registry.
-	m.identity.uuid.clear();
-	FakeEffectHost c(m);
-	ExtensionSystem systemC(c);
-	auto* extC = static_cast<InstanceTrackerExtension*>(systemC.load(std::make_unique<InstanceTrackerExtension>()));
-	EXPECT_EQ(extC->uuid(), "com.test.menus");
-	PlainEvent other(EventId::Render);
-	c.bus().post(other);
-}
 
 TEST(Regression, ReportsWhatLooksWrong)
 {

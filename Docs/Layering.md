@@ -1,7 +1,7 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-steps 1 to 4 and step 5a are done, and step 5b has moved versioning, visibility, and the two menus. The native test plug-in loads and
+steps 1 to 4 and step 5a are done, and step 5b has moved versioning, visibility, the two menus, and instance tracking. The native test plug-in loads and
 renders in Resolve 21.2.0 on Windows, on the Edit, Color, and Fusion pages (2026-12-24). The Resolve
 project of step 1 is recorded (`Docs/Testing.md`). The tools and the stores are separate libraries. Their files keep their old paths
 until step 5c. `Docs/Architecture.md` describes the code as it is today.
@@ -462,6 +462,7 @@ these points hold for each:
 | Visibility | Yes | `Visibility`, with rules by parameter name. A native effect names a choice's option by its label |
 | About menu | Yes | `About`. The menu is a choice, `ofxgrip_about` |
 | Debug menu | Yes | `Debug`. The menu is a choice, `ofxgrip_debug`. The feature takes the names that stay hidden, which are the `NoDebug` parameters of a manifest |
+| Instance tracking | Yes | `InstanceTracker`. The registry holds `ImageEffect` pointers, and `Effect::from` gives the `Effect` of one. A native effect is grouped by its plug-in identifier |
 | The others in section 3.4 | No | |
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's

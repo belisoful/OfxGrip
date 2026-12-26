@@ -153,7 +153,6 @@ add_library(ofxgrip_core STATIC
   core/AnalysisExtension.cpp
   core/PhysicsBakeExtension.cpp
   core/I18n.cpp
-  core/InstanceTracker.cpp
   core/Regression.cpp
   core/MetaManager.cpp
   core/Rules.cpp
@@ -323,6 +322,7 @@ add_library(ofxgrip STATIC
   ofx/ext/Resolve.cpp
   ofx/features/About.cpp
   ofx/features/Debug.cpp
+  ofx/features/InstanceTracker.cpp
   ofx/features/Menu.cpp
   ofx/features/Versioning.cpp
   ofx/features/Visibility.cpp

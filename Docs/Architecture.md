@@ -44,7 +44,7 @@ Date: 2026-10-15. Phase 3.
                 parameter descriptors, their lowering, ParamSet, ClipInstance, RenderFrame,
                 HostInstance, OverlayInteract, PluginRegistry, requestDialog
    components/  Component, a part of an effect with its own parameters and hooks
-   features/    Versioning, Visibility, About, and Debug, components both kinds of effect use (step 5b)
+   features/    The features both kinds of effect use, as components (step 5b)
    ext/Resolve  the page, source path, source frame, eye, planar images, no spatial awareness
  ──────────────────────────────── HostServices (abstract) ──────────────────────────────────────
  ofxgrip_kernels · ofxgrip_gpu_metal (macOS) · ofxgrip_gpu_opencl · ofxgrip_gpu_vulkan
@@ -265,7 +265,8 @@ FxPlug's parameter types without an OpenFX counterpart lower to standard types:
 | `AnalysisExtension` | The `FrameData` store (`ofxgrip.analysis`), its spill directory under the cache folder, and its save on flush. Loaded for an `Analyzer` control or the `analysis` property. | CreateInstance −18, Flush −14 |
 | `About`, `Debug` (native components, `ofx/features/`) | The momentary About and Debug menus (parameters 9993 and 9994, appended by `frameworkParameters`). The debug menu needs `debugMenu` and `EffectFactory::allowsDebugFeatures()`. | InstanceChanged −12 |
 | `I18nExtension` | Runtime localization through the bundle's `.strings` table; the plug-in slot localizes a copy of the manifest at describe. Needs `internationalize` and a table in the bundle. | API label, value, and option events |
-| `InstanceTrackerExtension`, `RegressionExtension` | The process-wide instance registry (`trackInstances`) and the development-time manifest checks (`regression`). | load, DestroyInstance |
+| `InstanceTracker` (a native component, `ofx/features/`) | The process-wide instance registry (`trackInstances`). | CreateInstance −20, DestroyInstance 10 |
+| `RegressionExtension` | The development-time manifest checks (`regression`). | load |
 
 The author's extensions load after these, so they observe a current parameter model.
 

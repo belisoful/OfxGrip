@@ -343,6 +343,12 @@ std::unique_ptr<Debug> manifestDebug(Effect& effect)
 	return std::make_unique<Debug>(std::move(keepHidden), !effect.manifest().licensing.empty());
 }
 
+std::unique_ptr<InstanceTracker> manifestInstanceTracker(Effect& effect)
+{
+	const EffectIdentity& identity = effect.manifest().identity;
+	return std::make_unique<InstanceTracker>(identity.uuid.empty() ? identity.ofxId : identity.uuid);
+}
+
 // ---- ManifestEffect -----------------------------------------------------------------------------
 
 void ManifestEffect::describe(EffectDescriptor&)

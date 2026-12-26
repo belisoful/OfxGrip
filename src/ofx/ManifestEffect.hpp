@@ -11,6 +11,7 @@
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 #include <ofxgrip/ofx/features/About.hpp>
 #include <ofxgrip/ofx/features/Debug.hpp>
+#include <ofxgrip/ofx/features/InstanceTracker.hpp>
 #include <ofxgrip/ofx/features/Versioning.hpp>
 #include <ofxgrip/ofx/features/Visibility.hpp>
 
@@ -75,11 +76,13 @@ std::unique_ptr<Versioning> manifestVersioning(Effect& effect);
 std::unique_ptr<Visibility> manifestVisibility(Effect& effect);
 std::unique_ptr<About> manifestAbout(Effect& effect);
 std::unique_ptr<Debug> manifestDebug(Effect& effect);
+std::unique_ptr<InstanceTracker> manifestInstanceTracker(Effect& effect);
 
 /*! Answers the native hooks with the hooks of an `Effect`. */
 class ManifestEffect final : public ImageEffect {
 public:
 	explicit ManifestEffect(Effect& effect) : effect_(effect) {}
+	Effect& effect() const noexcept { return effect_; }
 
 	/*! The manifest describes the effect, so nothing calls these two. */
 	void describe(EffectDescriptor&) override;

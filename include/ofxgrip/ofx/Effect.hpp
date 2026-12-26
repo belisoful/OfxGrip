@@ -122,6 +122,8 @@ public:
 	Debug* debug() { return debug_; }
 	/*! The former name of `debug`. */
 	DebugExtension* debugExtension() { return debug_; }
+	/*! The instance tracker, or null without the manifest property `trackInstances`. */
+	InstanceTracker* instanceTracker() { return instanceTracker_; }
 	/*! The framework extensions, or null when not loaded. */
 	MetaExtension* metaExtension() { return metaExtension_; }
 	PresetsExtension* presetsExtension() { return presetsExtension_; }
@@ -129,7 +131,6 @@ public:
 	/*! The physics bake, loaded when the manifest sets the `physicsBake` property. */
 	PhysicsBakeExtension* physicsBakeExtension() { return physicsBakeExtension_; }
 	I18nExtension* i18nExtension() { return i18nExtension_; }
-	InstanceTrackerExtension* instanceTracker() { return instanceTracker_; }
 	RegressionExtension* regressionExtension() { return regressionExtension_; }
 	/*! The instance channel relay, or null unless the manifest property `channel` is true.
 	    Introduced in OfxGrip 0.5.0. */
@@ -216,6 +217,9 @@ public:
 	/*! The effect as the native dispatcher runs it, with the event bus as a component. Valid once
 	    attached. Introduced in OfxGrip 0.5.0. */
 	ImageEffect& nativeEffect() { return *native_; }
+	/*! The effect behind an instance, or null when no manifest describes it. Introduced in OfxGrip
+	    0.5.0. */
+	static Effect* from(ImageEffect& instance) noexcept;
 	/*! What `onCreate` returned. Introduced in OfxGrip 0.5.0. */
 	const Error& creationError() const noexcept { return creationError_; }
 	void setCreationError(Error error) { creationError_ = std::move(error); }
@@ -246,11 +250,11 @@ private:
 	Visibility* visibility_{nullptr};
 	About* about_{nullptr};
 	Debug* debug_{nullptr};
+	InstanceTracker* instanceTracker_{nullptr};
 	PresetsExtension* presetsExtension_{nullptr};
 	AnalysisExtension* analysisExtension_{nullptr};
 	PhysicsBakeExtension* physicsBakeExtension_{nullptr};
 	I18nExtension* i18nExtension_{nullptr};
-	InstanceTrackerExtension* instanceTracker_{nullptr};
 	RegressionExtension* regressionExtension_{nullptr};
 	ChannelRelayExtension* channelRelay_{nullptr};
 	LicensingExtension* licensingExtension_{nullptr};
