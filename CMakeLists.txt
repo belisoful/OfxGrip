@@ -37,6 +37,9 @@ if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "13.5" CACHE STRING "Minimum macOS version" FORCE)
 endif()
 
+# ofxgrip_add_plugin runs in other projects too, where PROJECT_VERSION is theirs.
+set(OFXGRIP_VERSION "${PROJECT_VERSION}" CACHE INTERNAL "The version of OfxGrip")
+
 include(OfxGripCompiler)
 include(OfxGripPlugin)
 include(OfxGripKernels)

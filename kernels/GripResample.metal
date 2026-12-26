@@ -3,7 +3,7 @@
 #include <metal_texture>
 using namespace metal;
 
-#line 29 "GripKernel.slang"
+#line 30 "GripKernel.slang"
 struct GripTileMap_0
 {
     float4 u_0;
@@ -11,7 +11,7 @@ struct GripTileMap_0
 };
 
 
-#line 41
+#line 43
 struct GripTile_0
 {
     float4 destinationBounds_0;
@@ -19,6 +19,7 @@ struct GripTile_0
     uint textureCount_0;
     uint reserved_0;
     array<GripTileMap_0, int(16)> textures_0;
+    float4 imageBounds_0;
 };
 
 
@@ -50,7 +51,7 @@ struct KernelContext_0
 float2 gripTexCoord_0(uint _S1, float2 _S2, KernelContext_0 thread* kernelContext_0)
 {
 
-#line 81 "GripKernel.slang"
+#line 92 "GripKernel.slang"
     if(_S1 >= 16U)
     {
         return float2(0.0f) ;
@@ -251,52 +252,52 @@ float4 gripResampleAt_0(float2 position_0, KernelContext_0 thread* kernelContext
 uint2 gripTileSize_0(KernelContext_0 thread* kernelContext_3)
 {
 
-#line 54 "GripKernel.slang"
+#line 57 "GripKernel.slang"
     return uint2(uint(kernelContext_3->tile_0->destinationBounds_0.z - kernelContext_3->tile_0->destinationBounds_0.x), uint(kernelContext_3->tile_0->destinationBounds_0.w - kernelContext_3->tile_0->destinationBounds_0.y));
 }
 
 
-#line 54
+#line 57
 bool gripInsideTile_0(uint2 _S18, KernelContext_0 thread* kernelContext_4)
 {
 
-#line 54
+#line 57
     uint2 _S19 = gripTileSize_0(kernelContext_4);
 
-#line 54
+#line 57
     bool _S20;
 
-#line 62
+#line 65
     if((_S18.x) < (_S19.x))
     {
 
-#line 62
+#line 65
         _S20 = (_S18.y) < (_S19.y);
 
-#line 62
+#line 65
     }
     else
     {
 
-#line 62
+#line 65
         _S20 = false;
 
-#line 62
+#line 65
     }
 
-#line 62
+#line 65
     return _S20;
 }
 
 
-#line 62
+#line 65
 float2 gripImagePixel_0(uint2 _S21, KernelContext_0 thread* kernelContext_5)
 {
 
-#line 62
+#line 65
     float4 d_0 = kernelContext_5->tile_0->destinationBounds_0;
 
-#line 70
+#line 73
     if(((kernelContext_5->tile_0->reserved_0) & 1U) != 0U)
     {
         return float2(d_0.x + float(_S21.x) + 0.5f, d_0.y + float(_S21.y) + 0.5f);

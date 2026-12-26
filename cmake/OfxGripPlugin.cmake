@@ -87,9 +87,9 @@ function(ofxgrip_add_plugin)
     # one host process.
     set_target_properties(${_target} PROPERTIES CXX_VISIBILITY_PRESET hidden)
     if(APPLE)
-      target_link_options(${_target} PRIVATE "-Wl,-exported_symbols_list,${PROJECT_SOURCE_DIR}/cmake/ofx-exports.txt")
+      target_link_options(${_target} PRIVATE "-Wl,-exported_symbols_list,${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ofx-exports.txt")
     else()
-      target_link_options(${_target} PRIVATE "-Wl,--version-script=${PROJECT_SOURCE_DIR}/cmake/ofx-exports.map")
+      target_link_options(${_target} PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ofx-exports.map")
     endif()
   endif()
 
@@ -112,7 +112,7 @@ function(ofxgrip_add_plugin)
     # Every OpenFX bundle in a host shares one Objective-C class table. The bundle's classes
     # (the framework's OFXGRIP_MAC_CLASSES and the plug-in's MAC_CLASSES) compile under a prefix
     # made from the identifier and the OfxGrip version, through renames in OfxGripClassNames.h.
-    string(REGEX REPLACE "[^A-Za-z0-9]" "_" _ogp_class_id "${OGP_IDENTIFIER}_${PROJECT_VERSION}")
+    string(REGEX REPLACE "[^A-Za-z0-9]" "_" _ogp_class_id "${OGP_IDENTIFIER}_${OFXGRIP_VERSION}")
     set(_ogp_class_prefix "OG_${_ogp_class_id}_")
     get_property(_ogp_framework_classes GLOBAL PROPERTY OFXGRIP_MAC_CLASSES)
     get_property(_ogp_framework_class_sources GLOBAL PROPERTY OFXGRIP_MAC_CLASS_SOURCES)
@@ -121,8 +121,8 @@ function(ofxgrip_add_plugin)
       string(APPEND _ogp_class_renames "#define ${_class} ${_ogp_class_prefix}${_class}\n")
     endforeach()
     set(_class_dir "${CMAKE_CURRENT_BINARY_DIR}/${OGP_NAME}.classes")
-    configure_file("${PROJECT_SOURCE_DIR}/cmake/OfxGripClassNames.h.in" "${_class_dir}/OfxGripClassNames.h" @ONLY)
-    configure_file("${PROJECT_SOURCE_DIR}/cmake/OfxGripClassPrefix.cpp.in" "${_class_dir}/OfxGripClassPrefix.cpp" @ONLY)
+    configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/OfxGripClassNames.h.in" "${_class_dir}/OfxGripClassNames.h" @ONLY)
+    configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/OfxGripClassPrefix.cpp.in" "${_class_dir}/OfxGripClassPrefix.cpp" @ONLY)
     target_sources(${_target} PRIVATE "${_class_dir}/OfxGripClassPrefix.cpp" ${_ogp_framework_class_sources})
     target_include_directories(${_target} PRIVATE "${_class_dir}")
     target_compile_options(${_target} PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
@@ -151,7 +151,7 @@ function(ofxgrip_add_plugin)
         "\t\t</dict>\n"
         "\t</dict>\n")
     endif()
-    configure_file("${PROJECT_SOURCE_DIR}/cmake/Info.plist.in" "${_bundle_dir}/Contents/Info.plist" @ONLY)
+    configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Info.plist.in" "${_bundle_dir}/Contents/Info.plist" @ONLY)
     # The signature seals the Info.plist. A configure that rewrites it (a version change) must
     # relink, so the POST_BUILD step below signs the bundle again.
     set_property(TARGET ${_target} APPEND PROPERTY LINK_DEPENDS "${_bundle_dir}/Contents/Info.plist")

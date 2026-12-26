@@ -173,6 +173,7 @@ class Movie final : public InferenceSequenceEffect {
 public:
 	~Movie() override { cancel(); }
 	static inline std::atomic<bool> draws{true};
+	static inline std::atomic<int> failures{0};
 
 protected:
 	void configure(EffectDescriptor& effect) override { effect.label = "Movie"; }
@@ -189,6 +190,7 @@ protected:
 		}
 		return Error::none();
 	}
+	void clipChanged(InferenceClipState state) override { failures += state == InferenceClipState::Failed ? 1 : 0; }
 	Error renderClip(RenderFrame& frame, const std::filesystem::path&, const RectI& window) override
 	{
 		if (!draws) {
@@ -423,9 +425,13 @@ TEST(InferenceSequenceEffect, ShowsTheFileOnceItIsMade)
 	expectPixel(instance.render({}), 2, 2, {0, 1, 0, 1});
 
 	model->fails = true;
+	Movie::failures = 0;
 	instance.instanceChanged("start");
 	ASSERT_TRUE(waitFor([&] { return rig.effect().clip().state() == InferenceClipState::Failed; }));
 	EXPECT_EQ(rig.effect().clip().error().code(), ErrorCode::Render);
+	// A second report of the same run would come at once.
+	std::this_thread::sleep_for(std::chrono::milliseconds(50));
+	EXPECT_EQ(Movie::failures, 1);
 }
 
 // ---- SpaceImageEffect --------------------------------------------------------------------------------

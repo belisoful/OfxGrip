@@ -44,7 +44,9 @@ function(ofxgrip_add_kernels)
   if(NOT OGK_ENTRY)
     set(OGK_ENTRY "fxGripKernel")
   endif()
-  set(_module_dir "${PROJECT_SOURCE_DIR}/kernels")
+  # The framework's folder, also in a project that adds OfxGrip as a subdirectory.
+  set(_root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..")
+  set(_module_dir "${_root}/kernels")
   get_target_property(_bundle_dir ${OGK_TARGET} OFXGRIP_BUNDLE_DIR)
 
   foreach(_kernel IN LISTS OGK_KERNELS)
@@ -69,8 +71,8 @@ function(ofxgrip_add_kernels)
       add_custom_command(
         OUTPUT ${_outputs}
         COMMAND "${CMAKE_COMMAND}" -E env "OFXGRIP_SLANGC=${OFXGRIP_SLANGC}" "OFXGRIP_NVCC=${OFXGRIP_NVCC}" "OFXGRIP_KERNEL_MODULE_DIR=${_module_dir}"
-                bash "${PROJECT_SOURCE_DIR}/scripts/ofxgrip-slang.sh" --entry "${OGK_ENTRY}" --targets metal,cpp,spirv,cuda "${_kernel_abs}"
-        DEPENDS "${_kernel_abs}" "${_module_dir}/GripKernel.slang" "${PROJECT_SOURCE_DIR}/scripts/ofxgrip-slang.sh"
+                bash "${_root}/scripts/ofxgrip-slang.sh" --entry "${OGK_ENTRY}" --targets metal,cpp,spirv,cuda "${_kernel_abs}"
+        DEPENDS "${_kernel_abs}" "${_module_dir}/GripKernel.slang" "${_root}/scripts/ofxgrip-slang.sh"
         COMMENT "slangc ${_name}.slang"
         VERBATIM)
     endif()
@@ -103,7 +105,7 @@ function(ofxgrip_add_kernels)
       _ofxgrip_file_bytes("${_cuda_json}" OFXGRIP_KERNEL_CUDA_JSON_BYTES)
     endif()
     set(_adapter "${CMAKE_CURRENT_BINARY_DIR}/${OGK_TARGET}_kernel_${_name}.cpp")
-    configure_file("${PROJECT_SOURCE_DIR}/cmake/KernelAdapter.cpp.in" "${_adapter}" @ONLY)
+    configure_file("${_root}/cmake/KernelAdapter.cpp.in" "${_adapter}" @ONLY)
     target_sources(${OGK_TARGET} PRIVATE "${_adapter}")
     set_source_files_properties("${_adapter}" PROPERTIES OBJECT_DEPENDS "${_cpp}")
     # The emitted C++ is generated code: it compiles without the project's warning set. On MSVC

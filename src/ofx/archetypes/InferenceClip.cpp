@@ -140,6 +140,8 @@ void InferenceClip::finish(std::uint64_t token, const std::string& outputName, c
 		if (token != token_) {
 			return;
 		}
+		// A run that fails at once reports through its completion and through the call.
+		++token_;
 	}
 	if (!error.ok()) {
 		moveTo(InferenceClipState::Failed, -1, {}, error);

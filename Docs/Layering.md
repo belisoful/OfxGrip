@@ -190,7 +190,7 @@ Space is not specific to Final Cut Pro. Its parts go where their dependencies pu
 | Slang scene renderer (`KernelScene`) | Tools, `gpu/` |
 | SceneKit engine | Tools, the Mac module, behind the engine interface |
 | `SceneCapture`, `PhysicsBake` | `ofx/features` |
-| `SpaceEffect` | `ofx/archetypes` |
+| `SpaceStage`, `SpaceImageEffect` | `ofx/archetypes` |
 
 ### 3.5 `ofx/ext/<host>`
 
@@ -212,7 +212,9 @@ interchange format and no companion process, so the material is per host.
 
 ### 3.6 Shape for an author
 
-The base class and the descriptors exist. `MaskMix` and the archetypes come in step 6.
+An archetype is a base class for one kind of effect. It declares the contexts and the standard clips,
+and its author writes `configure`, `declare`, and the render. An effect of another kind derives from
+`ImageEffect`:
 
 ```cpp
 class Soften final : public ofxgrip::ImageEffect {
@@ -326,7 +328,7 @@ same-named public header, mainly the C contract, the Mac module, and the fast mu
 | `HostServices` (the source of several) | — | Split `ThreadingService`, `LogService`, and `PathService` into a tools header |
 | `KernelEngine` | `HostServices` | Include the new header |
 | `KernelCatalog` | `Capabilities` in `Manifest` | Return a plain set of GPU paths |
-| `KernelMetadata` | `ParameterSpec`, `ManifestJson` | Produce a neutral kernel-parameter record. The native kernel archetype and the adapter each lower it. The D-009 contract does not change |
+| `KernelMetadata` | `ParameterSpec`, `ManifestJson` | Produces a neutral kernel-parameter record. The native kernel archetype and the adapter each lower it. The D-009 contract does not change |
 | `Scene` | `RenderSnapshot` | Move the read from a snapshot to the scene feature |
 | `InstanceChannel` | `Preset` | Carry opaque bytes. The adapter encodes the preset |
 | `Licensing` | `Manifest`, `Extension` | Split the status, entitlement, provider interface, and registry into a tools header |
@@ -354,11 +356,11 @@ layers, and `cmake/OfxGripCheckLayers.cmake` is the include check, which every b
 | `Effect` | Split into the native `ImageEffect` and the adapter's `Effect` |
 | `Descriptor` | Split into the native descriptors and the adapter's manifest lowering |
 | `OfxHostServices` | Split into native objects and the adapter's services |
-| `KernelEffect` | Derive from `ImageEffect`, and take its parameters from the kernel-parameter record |
-| `InferenceEffect`, `InferenceGenerator`, `InferenceVideoEffect` | Derive from `ImageEffect` |
+| `KernelEffect` | Take its parameters from the kernel-parameter record, and run its kernels through `KernelProgram` |
+| `InferenceEffect`, `InferenceGenerator`, `InferenceVideoEffect` | Stand on `InferencePass` and `InferenceClip` |
 | `Interact` | Keep the ID-keyed overlay values. Take the IDs from native handles |
 | `RenderWatermark` | Include the render context without `Effect` |
-| `SpaceEffect` | Derive from the native kernel archetype |
+| `SpaceEffect` | Stand on `SpaceStage` |
 | `Actions`, `Analysis`, `ChannelNudge` | Move one shared type down or the dependent part up |
 
 ### 7.3 Features
@@ -416,7 +418,7 @@ Step 4 built the layer as section 3 describes. The code settled these points:
   default. A curve reaches the snapshot as samples.
 - `ParamObserver` covers the reads and writes of values, and the changes of a label, a flag, the
   entries of a choice, and a range.
-- `resolve` is the only host module. `requestDialog` is in `ofx/effect`, because the dialog suite is
+- `requestDialog` is in `ofx/effect`, because the dialog suite is
   part of OpenFX. No live host has run it.
 
 Step 5a gave both dispatchers one implementation of the instance actions, `InstanceActions`:
@@ -493,8 +495,34 @@ Step 5c made `Effect` a class derived from `ImageEffect` and removed the second 
 - The adapter's types are in `ofxgrip::fxgrip`. `Divider` and `OverlayPoint` stay in the tools, where
   step 3 put them, and `Rules` joined them, because the native visibility feature reads the same
   expressions.
-- `KernelEffect`, the inference effects, and `SpaceEffect` are in the adapter. They still derive from
-  `Effect`. Step 6 adds the native archetypes they will stand on.
+- `KernelEffect`, the inference effects, and `SpaceEffect` are in the adapter and derive from `Effect`.
+
+Step 6 added the blocks, the archetypes, and the Nuke and Natron modules:
+
+- An author who gives an effect its parameters in a manifest needs `Effect` as the base. So an adapter
+  effect does not derive from the native archetype. Both hold the same object, which does the work:
+  `KernelPrograms` and `runKernel`, `InferencePass`, `InferenceClip`, or `SpaceStage`.
+- The names `KernelEffect`, `InferenceEffect`, and `SpaceEffect` reach the namespace `ofxgrip` through
+  the forwarding headers. The native classes are `KernelImageEffect`, `InferenceImageEffect`,
+  `InferenceImageGenerator`, `InferenceSequenceEffect`, and `SpaceImageEffect`.
+- `FilterEffect` has the hooks `prepare`, `prepareContext`, and `conclude` for a base class between it
+  and an effect. An effect overrides `configure` and `declare`.
+- A component filters an input before the effect reads it (`rendering`) and changes the output after it
+  (`rendered`). `Unpremultiply` and `MaskMix` use the two. A component that has no code for a GPU
+  removes that GPU from the descriptor (`rendersOn`).
+- The blocks and the archetypes draw with two embedded kernels, `GripPixelStage` and `GripResample`, on
+  the CPU, Metal, and CUDA. OpenCL runs a source of the same stages.
+- A block states whether it changes the image (`changesRender`). `TransformEffect` gives Nuke its
+  matrix only where no block does.
+- The host modules fill `ExtensionProperty` lists on the effect, clip, and parameter descriptors, so
+  `ImageEffect` has no virtual function for a host.
+- `ChannelSelect` declares no switches where Natron adds its own (Q-NATRON-009). `MaskMix` keeps its
+  parameters there.
+- A clip has a layout of two channels, `Components::XY`, for motion and disparity. The C interface and
+  the Rust crate have it too.
+- The Nuke and Natron modules run in the mini host only. No live Nuke or Natron has run them.
+- A run of `InferenceVideoEffect` that failed at once posted `Failed` twice. It posts it once.
+- The baseline records gained the two requests for Nuke's plane suites. No other line changes.
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's
 manifest declares one clip list for every context, so a clip marked as required is made optional
@@ -516,8 +544,8 @@ interfaces (Q-RESOLVE-022, -019). Those are tested in the mini host, then in Nat
 
 ## 10. Samples
 
-Samples move to `OfxGrip-Examples`: `Gain`, `Checker`, `Spot`, and the Rust `gain-rs`. New native
-samples start there. The integration tests load all four today. The test
+`OfxGrip-Examples` holds one native sample per archetype. It is a project of its own that adds OfxGrip
+with `add_subdirectory`. `Gain`, `Checker`, `Spot`, and the Rust `gain-rs` move there. The integration tests load all four today. The test
 plug-ins from step 1 replace them in the tests before they move. A small Rust test crate replaces
 `gain-rs` in the Rust bundle test. `HostDump` is a probe and stays.
 

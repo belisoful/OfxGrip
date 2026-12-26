@@ -130,8 +130,13 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   - `host/` — `HostProfile`, `Quirks`, the host probe.
   - `effect/` — `ImageEffect`, `Registration`, `PluginRegistry`, the descriptors, `ParamSet`,
     `RenderSnapshot`, `RenderFrame`, `RenderWatermark`, `RenderLiveImage`, the instance objects.
-  - `components/` — `Component`, `Priority`. `interact/` — `OverlayInteract`, `GlFunctions`, `PointerButtons`.
-  - `ext/` — one module per host (`Resolve`), and `ChannelNudge`.
+  - `archetypes/` — the base classes: `FilterEffect`, `GeneratorEffect`, `TransitionEffect`,
+    `RetimerEffect`, `TransformEffect`, `MultiPlaneEffect`, `KernelImageEffect`, `InferenceImageEffect`
+    (with the generator and the sequence effect), `SpaceImageEffect`. The adapter's effects use the same
+    objects under them: `KernelProgram`, `InferencePass`, `InferenceClip`, `SpaceStage`.
+  - `components/` — `Component`, `Priority`, and the blocks: `MaskMix`, `Unpremultiply`, `ChannelSelect`,
+    `GeneratorExtent`, `TransformParameters`, `Shutter`. `interact/` — `OverlayInteract`, `GlFunctions`, `PointerButtons`.
+  - `ext/` — one module per host (`Resolve`, `Nuke`, `Natron`), and `ChannelNudge`.
   - `features/` — `Versioning`, `Visibility`, `About`, `Debug`, `InstanceTracker`, `Localization`, `Analysis`,
     `PhysicsBake`, `SceneCapture`, `Licensing`.
 - `include/ofxgrip/adapters/fxgrip/` — the FxGrip adapter, in namespace `ofxgrip::fxgrip`: `Effect`, `Plugin`,
@@ -158,9 +163,11 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   Metal, OpenCL, Vulkan, or CUDA header is included from a public header.
 - `include/ofxgrip/inference/` — `InferKitBackend`, the inference backend over InferKit's C
   interface.
-- `kernels/` — `GripKernel.slang`, OfxGrip's copy of the D-009 kernel module, and the two
+- `kernels/` — `GripKernel.slang`, OfxGrip's copy of the D-009 kernel module, and the
   kernels the kernels library embeds with their generated outputs: `GripColorConvert.slang`, the
-  colourspace conversion, and `GripScene.slang`, the Space scene renderer.
+  colourspace conversion; `GripScene.slang`, the Space scene renderer; `GripPixelStage.slang` and
+  `GripResample.slang`, the stages the blocks and the archetypes draw with. A change of `GripTile`
+  regenerates all of them.
 - `external/slang-prelude/` — the Slang C++ prelude the CPU backend compiles emitted kernels
   against, and the Slang CUDA prelude `nvcc` compiles a kernel's PTX against (Apache-2.0 with
   LLVM exception).

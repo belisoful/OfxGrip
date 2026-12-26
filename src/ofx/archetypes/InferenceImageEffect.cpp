@@ -56,6 +56,16 @@ Error InferenceImageGenerator::render(RenderFrame& frame)
 	return placeholder(frame, window);
 }
 
+InferenceSequenceEffect::InferenceSequenceEffect()
+: clip_([this](InferenceClipState state) {
+	if (state == InferenceClipState::Failed) {
+		host().log().warning("The clip was not made: " + clip_.error().describe());
+	}
+	clipChanged(state);
+})
+{
+}
+
 void InferenceSequenceEffect::prepare(EffectDescriptor& effect)
 {
 	effect.tiles = false;

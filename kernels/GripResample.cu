@@ -14,7 +14,7 @@ struct GripResampleUniforms_0
 };
 
 
-#line 29 "GripKernel.slang"
+#line 30 "GripKernel.slang"
 struct GripTileMap_0
 {
     float4  u_0;
@@ -22,7 +22,7 @@ struct GripTileMap_0
 };
 
 
-#line 41
+#line 43
 struct GripTile_0
 {
     float4  destinationBounds_0;
@@ -30,6 +30,7 @@ struct GripTile_0
     uint textureCount_0;
     uint reserved_0;
     FixedArray<GripTileMap_0, 16>  textures_0;
+    float4  imageBounds_0;
 };
 
 
@@ -136,19 +137,19 @@ static __device__ GripTileMap_0 slang_ldg_0(GripTileMap_0 * ptr_0)
 static __device__ float2  gripTexCoord_0(uint _S4, float2  _S5)
 {
 
-#line 81 "GripKernel.slang"
+#line 92 "GripKernel.slang"
     if(_S4 >= 16U)
     {
         return make_float2 (0.0f);
     }
 
-#line 83
+#line 94
     GripTileMap_0 _S6 = slang_ldg_0(&globalParams_0->tile_0->textures_0[_S4]);
 
-#line 83
+#line 94
     float4  _S7 = _S6.u_0;
 
-#line 83
+#line 94
     float4  _S8 = _S6.v_0;
 
 
@@ -351,55 +352,55 @@ static __device__ uint2  gripTileSize_0()
 #line 2840
     float4  _S26 = __ldg(&globalParams_0->tile_0->destinationBounds_0);
 
-#line 54 "GripKernel.slang"
+#line 57 "GripKernel.slang"
     return make_uint2 (uint(_S26.z - _S26.x), uint(_S26.w - _S26.y));
 }
 
 
-#line 54
+#line 57
 static __device__ bool gripInsideTile_0(uint2  _S27)
 {
 
-#line 54
+#line 57
     uint2  _S28 = gripTileSize_0();
 
-#line 54
+#line 57
     bool _S29;
 
-#line 62
+#line 65
     if((_S27.x) < (_S28.x))
     {
 
-#line 62
+#line 65
         _S29 = (_S27.y) < (_S28.y);
 
-#line 62
+#line 65
     }
     else
     {
 
-#line 62
+#line 65
         _S29 = false;
 
-#line 62
+#line 65
     }
 
-#line 62
+#line 65
     return _S29;
 }
 
 
-#line 62
+#line 65
 static __device__ float2  gripImagePixel_0(uint2  _S30)
 {
 
-#line 62
+#line 65
     float4  _S31 = __ldg(&globalParams_0->tile_0->destinationBounds_0);
 
-#line 62
+#line 65
     uint _S32 = __ldg(&globalParams_0->tile_0->reserved_0);
 
-#line 70
+#line 73
     if((_S32 & 1U) != 0U)
     {
         return make_float2 (_S31.x + float(_S30.x) + 0.5f, _S31.y + float(_S30.y) + 0.5f);

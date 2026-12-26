@@ -15,7 +15,7 @@ struct GripStageUniforms_0
 };
 
 
-#line 29 "GripKernel.slang"
+#line 30 "GripKernel.slang"
 struct GripTileMap_0
 {
     float4  u_0;
@@ -23,7 +23,7 @@ struct GripTileMap_0
 };
 
 
-#line 41
+#line 43
 struct GripTile_0
 {
     float4  destinationBounds_0;
@@ -31,6 +31,7 @@ struct GripTile_0
     uint textureCount_0;
     uint reserved_0;
     FixedArray<GripTileMap_0, 16>  textures_0;
+    float4  imageBounds_0;
 };
 
 
@@ -187,55 +188,55 @@ static __device__ uint2  gripTileSize_0()
 #line 2840
     float4  _S7 = __ldg(&globalParams_0->tile_0->destinationBounds_0);
 
-#line 54 "GripKernel.slang"
+#line 57 "GripKernel.slang"
     return make_uint2 (uint(_S7.z - _S7.x), uint(_S7.w - _S7.y));
 }
 
 
-#line 54
+#line 57
 static __device__ bool gripInsideTile_0(uint2  _S8)
 {
 
-#line 54
+#line 57
     uint2  _S9 = gripTileSize_0();
 
-#line 54
+#line 57
     bool _S10;
 
-#line 62
+#line 65
     if((_S8.x) < (_S9.x))
     {
 
-#line 62
+#line 65
         _S10 = (_S8.y) < (_S9.y);
 
-#line 62
+#line 65
     }
     else
     {
 
-#line 62
+#line 65
         _S10 = false;
 
-#line 62
+#line 65
     }
 
-#line 62
+#line 65
     return _S10;
 }
 
 
-#line 62
+#line 65
 static __device__ float2  gripImagePixel_0(uint2  _S11)
 {
 
-#line 62
+#line 65
     float4  _S12 = __ldg(&globalParams_0->tile_0->destinationBounds_0);
 
-#line 62
+#line 65
     uint _S13 = __ldg(&globalParams_0->tile_0->reserved_0);
 
-#line 70
+#line 73
     if((_S13 & 1U) != 0U)
     {
         return make_float2 (_S12.x + float(_S11.x) + 0.5f, _S12.y + float(_S11.y) + 0.5f);
@@ -244,23 +245,23 @@ static __device__ float2  gripImagePixel_0(uint2  _S11)
 }
 
 
-#line 74
+#line 77
 static __device__ float2  gripTexCoord_0(uint _S14, float2  _S15)
 {
 
-#line 81
+#line 92
     if(_S14 >= 16U)
     {
         return make_float2 (0.0f);
     }
 
-#line 83
+#line 94
     GripTileMap_0 _S16 = slang_ldg_0(&globalParams_0->tile_0->textures_0[_S14]);
 
-#line 83
+#line 94
     float4  _S17 = _S16.u_0;
 
-#line 83
+#line 94
     float4  _S18 = _S16.v_0;
 
 

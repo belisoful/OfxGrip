@@ -3,7 +3,7 @@
 #include <metal_texture>
 using namespace metal;
 
-#line 29 "GripKernel.slang"
+#line 30 "GripKernel.slang"
 struct GripTileMap_0
 {
     float4 u_0;
@@ -11,7 +11,7 @@ struct GripTileMap_0
 };
 
 
-#line 41
+#line 43
 struct GripTile_0
 {
     float4 destinationBounds_0;
@@ -19,6 +19,7 @@ struct GripTile_0
     uint textureCount_0;
     uint reserved_0;
     array<GripTileMap_0, int(16)> textures_0;
+    float4 imageBounds_0;
 };
 
 
@@ -146,52 +147,52 @@ float4 gripStageTexel_0(texture2d<float, access::sample> texture_0, float2 uv_0,
 uint2 gripTileSize_0(KernelContext_0 thread* kernelContext_1)
 {
 
-#line 54 "GripKernel.slang"
+#line 57 "GripKernel.slang"
     return uint2(uint(kernelContext_1->tile_0->destinationBounds_0.z - kernelContext_1->tile_0->destinationBounds_0.x), uint(kernelContext_1->tile_0->destinationBounds_0.w - kernelContext_1->tile_0->destinationBounds_0.y));
 }
 
 
-#line 54
+#line 57
 bool gripInsideTile_0(uint2 _S4, KernelContext_0 thread* kernelContext_2)
 {
 
-#line 54
+#line 57
     uint2 _S5 = gripTileSize_0(kernelContext_2);
 
-#line 54
+#line 57
     bool _S6;
 
-#line 62
+#line 65
     if((_S4.x) < (_S5.x))
     {
 
-#line 62
+#line 65
         _S6 = (_S4.y) < (_S5.y);
 
-#line 62
+#line 65
     }
     else
     {
 
-#line 62
+#line 65
         _S6 = false;
 
-#line 62
+#line 65
     }
 
-#line 62
+#line 65
     return _S6;
 }
 
 
-#line 62
+#line 65
 float2 gripImagePixel_0(uint2 _S7, KernelContext_0 thread* kernelContext_3)
 {
 
-#line 62
+#line 65
     float4 d_0 = kernelContext_3->tile_0->destinationBounds_0;
 
-#line 70
+#line 73
     if(((kernelContext_3->tile_0->reserved_0) & 1U) != 0U)
     {
         return float2(d_0.x + float(_S7.x) + 0.5f, d_0.y + float(_S7.y) + 0.5f);
@@ -200,11 +201,11 @@ float2 gripImagePixel_0(uint2 _S7, KernelContext_0 thread* kernelContext_3)
 }
 
 
-#line 74
+#line 77
 float2 gripTexCoord_0(uint _S8, float2 _S9, KernelContext_0 thread* kernelContext_4)
 {
 
-#line 81
+#line 92
     if(_S8 >= 16U)
     {
         return float2(0.0f) ;

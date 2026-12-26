@@ -77,10 +77,11 @@ protected:
 };
 
 /*! The model makes a movie file from the whole effect, once, and the effect shows the file's frames.
+    The log gets the error of a run that failed.
     An effect starts the run from an action, such as the click of a button. */
 class InferenceSequenceEffect : public FilterEffect {
 public:
-	InferenceSequenceEffect() : clip_([this](InferenceClipState state) { clipChanged(state); }) {}
+	InferenceSequenceEffect();
 	/*! The clip and its state. */
 	const InferenceClip& clip() const noexcept { return clip_; }
 	using ImageEffect::clip;

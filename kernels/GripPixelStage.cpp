@@ -19,7 +19,7 @@ struct GripStageUniforms_0
 };
 
 
-#line 29 "GripKernel.slang"
+#line 30 "GripKernel.slang"
 struct GripTileMap_0
 {
     Vector<float, 4>  u_0;
@@ -27,7 +27,7 @@ struct GripTileMap_0
 };
 
 
-#line 41
+#line 43
 struct GripTile_0
 {
     Vector<float, 4>  destinationBounds_0;
@@ -35,10 +35,11 @@ struct GripTile_0
     uint32_t textureCount_0;
     uint32_t reserved_0;
     FixedArray<GripTileMap_0, 16>  textures_0;
+    Vector<float, 4>  imageBounds_0;
 };
 
 
-#line 41
+#line 43
 struct GlobalParams_0
 {
     GripStageUniforms_0* uniforms_0;
@@ -51,7 +52,7 @@ struct GlobalParams_0
 };
 
 
-#line 41
+#line 43
 struct KernelContext_0
 {
     GlobalParams_0* globalParams_0;
@@ -173,52 +174,52 @@ static Vector<float, 4>  gripStageTexel_0(Texture2D<Vector<float, 4> > texture_0
 static Vector<uint32_t, 2>  gripTileSize_0(KernelContext_0 * kernelContext_1)
 {
 
-#line 54 "GripKernel.slang"
+#line 57 "GripKernel.slang"
     return Vector<uint32_t, 2> (uint32_t(kernelContext_1->globalParams_0->tile_0->destinationBounds_0.z - kernelContext_1->globalParams_0->tile_0->destinationBounds_0.x), uint32_t(kernelContext_1->globalParams_0->tile_0->destinationBounds_0.w - kernelContext_1->globalParams_0->tile_0->destinationBounds_0.y));
 }
 
 
-#line 54
+#line 57
 static bool gripInsideTile_0(Vector<uint32_t, 2>  _S4, KernelContext_0 * kernelContext_2)
 {
 
-#line 54
+#line 57
     Vector<uint32_t, 2>  _S5 = gripTileSize_0(kernelContext_2);
 
-#line 54
+#line 57
     bool _S6;
 
-#line 62
+#line 65
     if((_S4.x) < (_S5.x))
     {
 
-#line 62
+#line 65
         _S6 = (_S4.y) < (_S5.y);
 
-#line 62
+#line 65
     }
     else
     {
 
-#line 62
+#line 65
         _S6 = false;
 
-#line 62
+#line 65
     }
 
-#line 62
+#line 65
     return _S6;
 }
 
 
-#line 62
+#line 65
 static Vector<float, 2>  gripImagePixel_0(Vector<uint32_t, 2>  _S7, KernelContext_0 * kernelContext_3)
 {
 
-#line 62
+#line 65
     Vector<float, 4>  d_0 = kernelContext_3->globalParams_0->tile_0->destinationBounds_0;
 
-#line 70
+#line 73
     if(((kernelContext_3->globalParams_0->tile_0->reserved_0) & 1U) != 0U)
     {
         return Vector<float, 2> (d_0.x + float(_S7.x) + 0.5f, d_0.y + float(_S7.y) + 0.5f);
@@ -227,20 +228,20 @@ static Vector<float, 2>  gripImagePixel_0(Vector<uint32_t, 2>  _S7, KernelContex
 }
 
 
-#line 74
+#line 77
 static Vector<float, 2>  gripTexCoord_0(uint32_t _S8, Vector<float, 2>  _S9, KernelContext_0 * kernelContext_4)
 {
 
-#line 81
+#line 92
     if(_S8 >= 16U)
     {
         return (Vector<float, 2> )0.0f;
     }
 
-#line 83
+#line 94
     Vector<float, 4>  _S10 = kernelContext_4->globalParams_0->tile_0->textures_0[_S8].u_0;
 
-#line 83
+#line 94
     Vector<float, 4>  _S11 = kernelContext_4->globalParams_0->tile_0->textures_0[_S8].v_0;
 
 

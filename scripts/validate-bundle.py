@@ -32,9 +32,10 @@ def run(cmd):
         return ""
 
 
-def class_prefix(identifier: str, version: str) -> str:
-    """The Objective-C class prefix ofxgrip_add_plugin gives a bundle (MacClassNames.hpp)."""
-    return "OG_" + re.sub(r"[^A-Za-z0-9]", "_", f"{identifier}_{version}") + "_"
+def class_prefix(identifier: str) -> str:
+    """A pattern for the Objective-C class prefix ofxgrip_add_plugin gives a bundle
+    (MacClassNames.hpp). The version in it is OfxGrip's, and the Info.plist states the plug-in's."""
+    return "OG_" + re.sub(r"[^A-Za-z0-9]", "_", identifier) + r"_\d+_\d+_\d+_"
 
 
 def validate(bundle: Path) -> list:
@@ -89,10 +90,10 @@ def validate(bundle: Path) -> list:
                     problems.append(f"Info.plist lacks {key}")
             # Every bundle in a host shares one Objective-C class table, so each class carries
             # the bundle's prefix.
-            prefix = class_prefix(info.get("CFBundleIdentifier", ""), info.get("CFBundleShortVersionString", ""))
+            prefix = class_prefix(info.get("CFBundleIdentifier", ""))
             for binary in binaries:
                 for name in re.findall(r"\b_OBJC_CLASS_\$_(\S+)", run(["nm", "-U", str(binary)])):
-                    if not name.startswith(prefix):
+                    if not re.match(prefix, name):
                         problems.append(f"{binary.name}: Objective-C class {name} lacks the prefix {prefix}")
             if info.get("CFBundlePackageType") not in (None, "BNDL"):
                 problems.append("Info.plist CFBundlePackageType is not BNDL")

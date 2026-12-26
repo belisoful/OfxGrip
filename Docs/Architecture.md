@@ -26,32 +26,41 @@ Date: 2026-10-15. Phase 3.
               got; ManifestLowering turns the manifest into native declarations
    EventBusComponent (private)  the event bus and the features of an Effect as one component
    OfxHostServices  HostServices over the instance and its ParamSet; one observer posts the Api events
-   KernelEffect  an effect whose render dispatches a resolved kernel through the engine, on the
-              frame's backend or on a CPU-frame accelerator
-   InferenceEffect  an effect whose render runs the source frame through an InferenceBackend
+   KernelEffect  a manifest-based effect over the native KernelPrograms and runKernel
+   InferenceEffect  the same over InferencePass
    InferenceGenerator  the generator counterpart: generator inputs instead of a source, a
               placeholder while the backend is not ready or a run fails
    InferenceVideoEffect  a model that writes a whole clip: Idle → Generating → Ready or Failed
               on the generation thread, then frames from the clip; InferenceVideoGenerator
-   SpaceEffect  a kernel effect with a scene or particles
+   SpaceEffect  the same over SpaceStage
  ────────────────────────────────────────────────────────────────────────────────────────────────
  ofxgrip: the native layer (include/ofxgrip/ofx)
+   archetypes/  a base class per kind of effect: FilterEffect, GeneratorEffect, TransitionEffect,
+                RetimerEffect, TransformEffect, MultiPlaneEffect, KernelImageEffect,
+                InferenceImageEffect, InferenceImageGenerator, InferenceSequenceEffect,
+                SpaceImageEffect; and what the last five share with the adapter: KernelPrograms,
+                InferencePass, InferenceClip, SpaceStage
    features/    licensing, scene capture, physics bake, analysis, versioning, visibility,
                 localization, About, Debug, instance tracking, as components
    ext/         Resolve: the page, source path, source frame, eye, planar images, no spatial
-                awareness; ChannelNudge, the script that wakes a plug-in's instances
+                awareness; ChannelNudge, the script that wakes a plug-in's instances. Nuke: planes,
+                views, the matrix in place of an image, cameras. Natron: choices that change, custom
+                planes, its channel and mask controls, its overlay handles
    effect/      ImageEffect (one hook per action), registerEffect, the effect, context, clip, and
                 parameter descriptors, their lowering, ParamSet, ClipInstance, RenderFrame,
                 RenderSnapshot (+ codec), HostInstance, PluginRegistry (one slot per major,
                 trampolines, OFXGRIP_BUNDLE), RenderWatermark, RenderLiveImage, requestDialog
      NativeSlot (private)  the dispatcher: one catch boundary, host profile at load
      InstanceActions (private)  the actions of an instance over its components and hooks
-   components/  Component, a part of an effect with its own parameters and hooks
+   components/  Component, a part of an effect with its own parameters and hooks; the blocks an
+                author adds: MaskMix, Unpremultiply, ChannelSelect, GeneratorExtent,
+                TransformParameters, Shutter
    interact/    OverlayInteract over the draw suite or OpenGL; GlFunctions, the OpenGL calls of the
                 fallback as a table, opened at run time on Linux; PointerButtons
    host/        HostProfile + Quirks (registry table), the host probe
    api/         Suites, PropertySet, Actions, typed wrappers over each suite version, typed property
-                keys, reserved names, Resolve's property names
+                keys, reserved names, the property names of
+                Resolve, Nuke, and Natron
  ────────────────────────────────────────────────────────────────────────────────────────────────
  ofxgrip_kernels · ofxgrip_gpu_metal (macOS) · ofxgrip_gpu_opencl · ofxgrip_gpu_vulkan
  · ofxgrip_gpu_cuda (include/ofxgrip/gpu)
@@ -370,8 +379,8 @@ kernel-parameter records, and `KernelManifest` lowers them to manifest parameter
 resolves a binding plan (which parameter feeds which member, texture, or constant) and packs the
 uniforms and the specialization constants for a render. `KernelCatalog` holds every
 implementation of a kernel and resolves one per API, host, and OS: native for the backend, host,
-and OS; native for the backend; the universal Slang build; the CPU build. A `KernelEffect`
-declares to the host only the GPU paths where every kernel resolves. `KernelEngine` dispatches:
+and OS; native for the backend; the universal Slang build; the CPU build. A
+kernel effect declares to the host only the GPU paths where every kernel resolves. `KernelEngine` dispatches:
 the CPU backend runs the prelude's entry over `ITexture` views in bands; the Metal backend makes
 textures over the host's buffers (or blits through an intermediate when the row stride is not
 aligned), sets the function constants, and commits without waiting. OpenFX frames are bottom-up,
@@ -396,8 +405,8 @@ it returns. A module whose SPIR-V version or capabilities the device lacks is re
 capability named. The texel conversions are the CPU backend's, so one SPIR-V build serves every
 depth and layout.
 
-- A `KernelEffectFactory` opts in with `setCpuAccelerator(GpuApi::Vulkan)`. The default is the
-  CPU backend.
+- A `KernelImageEffect` opts in by overriding `cpuAccelerator`, and a `KernelEffectFactory` with
+  `setCpuAccelerator(GpuApi::Vulkan)`. The default is the CPU backend.
 - `OFXGRIP_KERNEL_ACCELERATOR` (`vulkan` or `none`), read at the load action, overrides the
   setting. The load action logs the accelerator and opens its device.
 - No device, no SPIR-V build, or a failed accelerated dispatch → the CPU build renders the frame
@@ -449,7 +458,7 @@ for an effect whose manifest sets `capabilities.colorManagement`:
   and under DaVinci YRGB Color Managed. A Fusion-page instance receives no name. On Resolve
   the menu is the working source (Q-RESOLVE-028).
 
-`KernelEffect` puts the conversion into the kernel's space and back on the dispatch
+`runKernel` puts the conversion into the kernel's space and back on the dispatch
 (`KernelColorPass`). `KernelEngine::run` converts each RGB or RGBA source into a 32-bit float
 scratch image, runs the kernel into a scratch destination, and converts the result into the
 host's frame. The conversion is the embedded kernel `kernels/GripColorConvert.slang`
@@ -479,7 +488,7 @@ past the folder's byte limit. An effect turns the tier on with `setDiskCacheLimi
 is `inference` under the plug-in's cache directory. The tier is off by default, because
 hashing the source (about 0.2 s for an HD float frame) and writing the output cost more than a
 fast model saves.
-`InferenceEffect` is the effect template: cache, source → request → runner → output →
+`InferencePass` runs a frame for every inference effect: cache, source → request → runner → output →
 destination, with the output converted to the destination's depth and layout and resampled when
 the model returns another size. `InferKitBackend` adapts InferKit's C interface, opened from a
 library path at run time: an image crosses as a float pixel buffer with the top row first, and a
