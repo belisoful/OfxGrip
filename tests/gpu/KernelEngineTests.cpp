@@ -299,6 +299,15 @@ TEST(KernelEngine, CpuBackendBindsValuesConstantsAndTextures)
 	// Mode 8: the float constant.
 	render(8, {}, out);
 	EXPECT_FLOAT_EQ(at(out, 0, 3, 0), 0.125f);
+	// Mode 9: the place in the full image, and the full image's size. The frame is one tile of it.
+	ImageDesc part = out.desc();
+	part.regionOfDefinition = {-8, 0, 24, 16};
+	ImageBuffer tiled(part);
+	render(9, {2, 1, 5, 3}, tiled);
+	EXPECT_FLOAT_EQ(at(tiled, 2, 1, 0), 10.5f / 32.0f);
+	EXPECT_FLOAT_EQ(at(tiled, 2, 1, 1), 1.5f / 16.0f);
+	EXPECT_FLOAT_EQ(at(tiled, 4, 2, 2), 32.0f);
+	EXPECT_FLOAT_EQ(at(tiled, 4, 2, 3), 16.0f);
 	// A window renders only its pixels, into an 8-bit destination, with the mask's own bounds.
 	ImageBuffer small = image({0, 0, 8, 4}, BitDepth::UInt8);
 	small.view().clear();
@@ -327,6 +336,33 @@ TEST(KernelEngine, CpuBackendBindsValuesConstantsAndTextures)
 	cancelled.destination = cpuImage(out);
 	cancelled.abort = []() { return true; };
 	EXPECT_TRUE(KernelEngine::shared().run(cancelled).isCancellation());
+}
+
+TEST(KernelEngine, AConvertedDispatchKeepsTheFullImageBounds)
+{
+	Prepared inspect(OFXGRIP_KERNEL(GripInspect), GpuApi::None);
+	ImageDesc desc = image({0, 0, 8, 4}, BitDepth::Float).desc();
+	desc.regionOfDefinition = {0, 0, 16, 32};
+	ImageBuffer out(desc);
+	KernelDispatch d = inspect.dispatch(inspectValues(9));
+	d.destination = cpuImage(out);
+	d.window = {2, 1, 5, 3};
+	EXPECT_EQ(kernelImageBounds(d), (RectI{0, 0, 16, 32}));
+	ColorConversion doubled;
+	doubled.matrix.m = {2, 0, 0, 0, 2, 0, 0, 0, 2};
+	d.color.toHost = doubled;
+	ASSERT_TRUE(KernelEngine::shared().run(d).ok());
+	// The kernel wrote a scratch image over the window, then the conversion doubled the color.
+	EXPECT_NEAR(at(out, 2, 1, 0), 2.0f * 2.5f / 16.0f, 1e-4f);
+	EXPECT_NEAR(at(out, 2, 1, 1), 2.0f * 1.5f / 32.0f, 1e-4f);
+	EXPECT_NEAR(at(out, 2, 1, 3), 32.0f, 1e-4f);
+	d.imageBounds = {0, 0, 100, 50};
+	EXPECT_EQ(kernelImageBounds(d), (RectI{0, 0, 100, 50}));
+	desc.regionOfDefinition = {};
+	ImageBuffer plain(desc);
+	d.imageBounds = {};
+	d.destination = cpuImage(plain);
+	EXPECT_EQ(kernelImageBounds(d), (RectI{0, 0, 8, 4}));
 }
 
 TEST(KernelEngine, CpuBackendRefusesWhatItCannotRun)
@@ -406,7 +442,7 @@ TEST(KernelEngine, MetalBackendMatchesTheCpuBackend)
 		ImageBuffer second = ramp(bounds, BitDepth::Float);
 		ImageBuffer mask = ramp({4, 1, 20, 5}, BitDepth::Float, Components::Alpha);
 		ImageBuffer rampImage = ramp(bounds, depth);
-		for (int mode : {0, 1, 2, 3, 4, 5, 6, 7, 8}) {
+		for (int mode : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}) {
 			// CPU.
 			ImageBuffer cpuOut = image(bounds, depth);
 			KernelDispatch c = cpu.dispatch(inspectValues(mode), 0.5);
@@ -690,7 +726,7 @@ TEST(KernelEngine, VulkanBackendMatchesTheCpuBackend)
 		ImageBuffer second = ramp(bounds, BitDepth::Float);
 		ImageBuffer mask = ramp({4, 1, 20, 5}, BitDepth::Float, Components::Alpha);
 		ImageBuffer rampImage = ramp(bounds, depth, Components::RGB);
-		for (int mode : {0, 1, 2, 3, 4, 5, 6, 7, 8}) {
+		for (int mode : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}) {
 			auto render = [&](const Prepared& prepared, GpuApi accelerator, ImageBuffer& out) {
 				KernelDispatch d = prepared.dispatch(inspectValues(mode), 0.5);
 				d.destination = cpuImage(out);

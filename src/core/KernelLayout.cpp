@@ -353,12 +353,13 @@ private:
 			if (out_.hasTile_) {
 				return invalid("the kernel declares two GripTile buffers; the contract binds one tile");
 			}
-			if (length != kKernelTileLength) {
+			if (length != kKernelTileLength && length != kKernelTileLengthWithoutImageBounds) {
 				return invalid("the kernel's GripTile is " + std::to_string(length) + " bytes and OfxGrip's is " + std::to_string(kKernelTileLength) + "; rebuild the kernel against the shipped GripKernel.slang");
 			}
 			out_.hasTile_ = true;
 			out_.tileIndex_ = out_.form_ == KernelBindingForm::Block ? kKernelNoIndex : index;
 			out_.tileOffset_ = offset;
+			out_.tileLength_ = length;
 			return Error::none();
 		}
 		if (out_.hasUniforms_) {

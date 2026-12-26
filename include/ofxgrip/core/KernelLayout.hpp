@@ -15,7 +15,8 @@
 
 	The contract a layout validates:
 
-	- A `ConstantBuffer` whose struct is named `GripTile` → the tile buffer, 544 bytes.
+	- A `ConstantBuffer` whose struct is named `GripTile` → the tile buffer, 560 bytes, or 544 in a
+	  kernel built before the tile gained `imageBounds`.
 	- Any other `ConstantBuffer` → the uniforms buffer. The kernel declares at most one.
 	- A `Texture2D` → a texture with read access; an `RWTexture2D` → the one destination.
 	- A `SamplerState` → a sampler.
@@ -42,7 +43,10 @@ inline constexpr unsigned kKernelLayoutVersion = 1;
 /*! The name of the GripKernel struct whose constant buffer receives the tile. */
 inline constexpr std::string_view kKernelTileStructName = "GripTile";
 /*! The byte length of `GripTile`. */
-inline constexpr std::size_t kKernelTileLength = 544;
+inline constexpr std::size_t kKernelTileLength = 560;
+/*! The byte length of the `GripTile` in a kernel built before the struct gained `imageBounds`.
+    Introduced in OfxGrip 0.5.0. */
+inline constexpr std::size_t kKernelTileLengthWithoutImageBounds = 544;
 /*! The index that means "no binding". */
 inline constexpr int kKernelNoIndex = -1;
 
@@ -148,6 +152,9 @@ public:
 	/*! The tile buffer. */
 	int tileIndex() const noexcept { return tileIndex_; }
 	std::size_t tileOffset() const noexcept { return tileOffset_; }
+	/*! The byte length of the tile the kernel was built with, and 0 with no tile. Introduced in
+	    OfxGrip 0.5.0. */
+	std::size_t tileLength() const noexcept { return tileLength_; }
 	bool hasTile() const noexcept { return form_ == KernelBindingForm::Block ? hasTile_ : tileIndex_ != kKernelNoIndex; }
 
 	/*! Every texture global in declaration order, the destination included. */
@@ -178,6 +185,7 @@ private:
 	std::vector<KernelMember> members_;
 	int tileIndex_{kKernelNoIndex};
 	std::size_t tileOffset_{0};
+	std::size_t tileLength_{0};
 	bool hasTile_{false};
 	std::vector<KernelTexture> textures_;
 	std::size_t destination_{0};

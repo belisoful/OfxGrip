@@ -27,13 +27,17 @@ GripTileMap gripTileMapFor(const RectI& bounds, bool rowsAscend) noexcept
 	return map;
 }
 
-GripTile makeGripTile(const RectI& destination, Point2D pixelScale, const std::vector<std::optional<RectI>>& textureBounds, bool rowsAscend) noexcept
+GripTile makeGripTile(const RectI& destination, Point2D pixelScale, const std::vector<std::optional<RectI>>& textureBounds, bool rowsAscend, const RectI& image) noexcept
 {
 	GripTile tile;
-	tile.destinationBounds[0] = static_cast<float>(destination.x1);
-	tile.destinationBounds[1] = static_cast<float>(destination.y1);
-	tile.destinationBounds[2] = static_cast<float>(destination.x2);
-	tile.destinationBounds[3] = static_cast<float>(destination.y2);
+	const auto store = [](const RectI& bounds, float (&out)[4]) {
+		out[0] = static_cast<float>(bounds.x1);
+		out[1] = static_cast<float>(bounds.y1);
+		out[2] = static_cast<float>(bounds.x2);
+		out[3] = static_cast<float>(bounds.y2);
+	};
+	store(destination, tile.destinationBounds);
+	store(image.empty() ? destination : image, tile.imageBounds);
 	tile.pixelScale[0] = static_cast<float>(pixelScale.x);
 	tile.pixelScale[1] = static_cast<float>(pixelScale.y);
 	tile.reserved = rowsAscend ? kGripTileRowsAscend : 0u;

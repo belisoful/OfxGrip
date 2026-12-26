@@ -152,6 +152,8 @@ Error KernelEngine::runConverted(KernelBackend& target, const KernelDispatch& di
 	KernelDispatch converted = dispatch;
 	converted.color = KernelColorPass{};
 	converted.window = window;
+	// The kernel can write a scratch image that covers the window alone.
+	converted.imageBounds = kernelImageBounds(dispatch);
 	if (!dispatch.color.toKernel.isIdentity()) {
 		const auto toKernel = [&](KernelImage& image) -> Error {
 			if (!isColorImage(image)) {
@@ -202,6 +204,15 @@ const KernelImage* kernelImageFor(const KernelDispatch& dispatch, const KernelBi
 		return &dispatch.sources[static_cast<std::size_t>(texture.positional)];
 	}
 	return nullptr;
+}
+
+RectI kernelImageBounds(const KernelDispatch& dispatch) noexcept
+{
+	if (!dispatch.imageBounds.empty()) {
+		return dispatch.imageBounds;
+	}
+	const ImageDesc& desc = dispatch.destination.desc();
+	return desc.regionOfDefinition.empty() ? desc.bounds : desc.regionOfDefinition;
 }
 
 OFXGRIP_NAMESPACE_END

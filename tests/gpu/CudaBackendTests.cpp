@@ -549,6 +549,9 @@ TEST_F(CudaBackend, BindsTheGlobalsLaunchesAndStoresTheWindow)
 		EXPECT_FLOAT_EQ(seenTile.destinationBounds[1], 2.0f);
 		EXPECT_FLOAT_EQ(seenTile.destinationBounds[2], 17.0f);
 		EXPECT_FLOAT_EQ(seenTile.destinationBounds[3], 11.0f);
+		EXPECT_FLOAT_EQ(seenTile.imageBounds[0], 0.0f);
+		EXPECT_FLOAT_EQ(seenTile.imageBounds[2], 20.0f);
+		EXPECT_FLOAT_EQ(seenTile.imageBounds[3], 12.0f);
 		EXPECT_FLOAT_EQ(seenTile.pixelScale[0], 0.5f);
 		EXPECT_EQ(seenTile.reserved & kGripTileRowsAscend, kGripTileRowsAscend);
 		EXPECT_EQ(seenTile.textureCount, layout.textureCount());

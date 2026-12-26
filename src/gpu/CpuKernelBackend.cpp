@@ -249,7 +249,7 @@ Error CpuKernelBackend::dispatch(const KernelDispatch& d)
 		bounds[destination.mapIndex] = window;
 	}
 	TileTexture tile(static_cast<unsigned>(window.width()), static_cast<unsigned>(window.height()));
-	const GripTile gripTile = makeGripTile(window, d.pixelScale, bounds, true);
+	const GripTile gripTile = makeGripTile(window, d.pixelScale, bounds, true, kernelImageBounds(d));
 
 	// The globals block: pointers, constants, and the sampler the prelude passes by value.
 	Bytes globals(std::max<std::size_t>(layout.globalsLength(), 1), 0);

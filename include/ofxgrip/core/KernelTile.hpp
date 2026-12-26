@@ -5,7 +5,7 @@
 	@brief The `GripTile` record a kernel receives and the coordinate maps it holds.
 
 	Introduced in OfxGrip 0.4.0. The layout equals `GripTile` in `kernels/GripKernel.slang` and
-	FxGrip's `FxGripShaderTile`: 544 bytes. The framework fills it per dispatch from the
+	FxGrip's `FxGripShaderTile`: 560 bytes. The framework fills it per dispatch from the
 	destination tile and the bounds of every bound texture.
 */
 #pragma once
@@ -38,8 +38,11 @@ struct GripTile {
 	std::uint32_t textureCount{0};           /*!< One more than the highest bound texture index. */
 	std::uint32_t reserved{0};               /*!< Flags: `kGripTileRowsAscend`. */
 	GripTileMap textures[kGripTextureMapLimit];
+	/*! The full destination image, in the space and order of `destinationBounds`. A kernel built
+	    before OfxGrip 0.5.0 declares the members above alone. Introduced in OfxGrip 0.5.0. */
+	float imageBounds[4]{0, 0, 0, 0};
 };
-static_assert(sizeof(GripTile) == 544, "GripTile must match the Slang module's layout");
+static_assert(sizeof(GripTile) == 560, "GripTile must match the Slang module's layout");
 static_assert(sizeof(GripTileMap) == 32, "GripTileMap must match the Slang module's layout");
 
 /*! The map of a texture whose pixels cover `bounds` (y up, exclusive upper edges). With
@@ -47,8 +50,9 @@ static_assert(sizeof(GripTileMap) == 32, "GripTileMap must match the Slang modul
 GripTileMap gripTileMapFor(const RectI& bounds, bool rowsAscend) noexcept;
 
 /*! Fills a tile. `textureBounds[i]` is the bounds of the texture at map index `i`, or none for
-    an unbound index (its map stays zero). */
-GripTile makeGripTile(const RectI& destination, Point2D pixelScale, const std::vector<std::optional<RectI>>& textureBounds, bool rowsAscend) noexcept;
+    an unbound index (its map stays zero). `image` is the full destination image; an empty one
+    takes `destination`. */
+GripTile makeGripTile(const RectI& destination, Point2D pixelScale, const std::vector<std::optional<RectI>>& textureBounds, bool rowsAscend, const RectI& image = {}) noexcept;
 
 /*! The texel of a destination pixel in a tile: the inverse of `gripImagePixel`. */
 bool gripTexelFor(const GripTile& tile, int x, int y, unsigned& texelX, unsigned& texelY) noexcept;

@@ -90,6 +90,9 @@ void fxGripKernel(uint3 tid : SV_DispatchThreadID)
     case 8:
         result = float4(FILL);
         break;
+    case 9:
+        result = float4(gripImageCoord(tile, imagePixel), tile.imageBounds.zw - tile.imageBounds.xy);
+        break;
     default:
         result = float4(values.radius, values.gain, float(TAPS), 1.0);
         break;

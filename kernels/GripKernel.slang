@@ -4,8 +4,9 @@
 // The kernel contract FxGrip and OfxGrip share (D-009). A kernel imports this module, declares its
 // globals, and defines one compute entry point. The framework binds the globals by role and name
 // from the reflection JSON slangc emits, so the names in this module are part of the contract.
-// GripTile is 544 bytes, the layout of FxGrip's FxGripShaderTile, and both frameworks fill it the
-// same way.
+// GripTile is 560 bytes, the layout of FxGrip's FxGripShaderTile, and both frameworks fill it the
+// same way. A kernel built before imageBounds joined the struct declares 544 bytes, and both
+// frameworks still render it.
 //
 // OfxGrip's addition to the FxGrip module of commit 518e6d9: the `reserved` word carries flags.
 // Bit 0 (kGripTileRowsAscend) says that texel row 0 is the bottom row of every texture, which is
@@ -38,6 +39,7 @@ public struct GripTileMap
 /// - textureCount → one more than the highest bound texture index.
 /// - reserved → flags: kGripTileRowsAscend.
 /// - textures → the coordinate map of each texture index below kGripTextureMapLimit.
+/// - imageBounds → the bounds of the full destination image, in the space and order of destinationBounds.
 public struct GripTile
 {
     public float4 destinationBounds;
@@ -45,6 +47,7 @@ public struct GripTile
     public uint textureCount;
     public uint reserved;
     public GripTileMap textures[kGripTextureMapLimit];
+    public float4 imageBounds;
 };
 
 /// The size of the destination tile in texels.
@@ -72,6 +75,14 @@ public float2 gripImagePixel(GripTile tile, uint2 texel)
         return float2(d.x + float(texel.x) + 0.5, d.y + float(texel.y) + 0.5);
     }
     return float2(d.x + float(texel.x) + 0.5, d.w - float(texel.y) - 0.5);
+}
+
+/// The position of `imagePixel` in the full destination image, 0 through 1 along x and y, y up.
+/// The host can render an image in tiles, so a kernel places a pattern or a shape with it.
+public float2 gripImageCoord(GripTile tile, float2 imagePixel)
+{
+    float4 b = tile.imageBounds;
+    return (imagePixel - b.xy) / max(b.zw - b.xy, float2(1.0));
 }
 
 /// The normalized coordinate in texture `index` of the destination pixel at `imagePixel`.

@@ -78,6 +78,9 @@ struct KernelDispatch {
 	Bytes uniforms;
 	std::vector<KernelConstantValue> constants;
 	RectI window;                                /*!< The destination pixels to write. */
+	/*! The full destination image, which the tile hands the kernel. Empty takes the destination's
+	    region of definition. Introduced in OfxGrip 0.5.0. */
+	RectI imageBounds;
 	Point2D pixelScale{1, 1};
 	KernelImage destination;
 	/*! The backend that runs a dispatch whose destination is a CPU view. `None` is the CPU
@@ -166,5 +169,8 @@ private:
 
 /*! The image a plan's texture binds: the keyed image, the positional source, or none. */
 const KernelImage* kernelImageFor(const KernelDispatch& dispatch, const KernelBindingPlan::Texture& texture) noexcept;
+
+/*! The full destination image of a dispatch. Introduced in OfxGrip 0.5.0. */
+RectI kernelImageBounds(const KernelDispatch& dispatch) noexcept;
 
 OFXGRIP_NAMESPACE_END

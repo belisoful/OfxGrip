@@ -242,9 +242,9 @@ Error MetalKernelBackend::dispatch(const KernelDispatch& d)
 	for (const KernelSampler& sampler : layout.samplers()) {
 		dispatch.bilinearSamplers.push_back(static_cast<unsigned>(sampler.slotIndex));
 	}
-	const GripTile tile = makeGripTile(window, d.pixelScale, bounds, true);
+	const GripTile tile = makeGripTile(window, d.pixelScale, bounds, true, kernelImageBounds(d));
 	if (layout.hasTile()) {
-		dispatch.bytes.push_back({&tile, sizeof tile, static_cast<unsigned>(layout.tileIndex())});
+		dispatch.bytes.push_back({&tile, layout.tileLength(), static_cast<unsigned>(layout.tileIndex())});
 	}
 	if (layout.hasUniforms() && !d.uniforms.empty()) {
 		dispatch.bytes.push_back({d.uniforms.data(), d.uniforms.size(), static_cast<unsigned>(layout.uniformsIndex())});
