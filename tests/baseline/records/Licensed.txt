@@ -22,6 +22,8 @@
   host fetchSuite OfxInteractSuite:1
   host fetchSuite OfxDialogSuite:1
   host fetchSuite NukeOfxCameraSuite:1
+  host fetchSuite uk.co.thefoundry.FnOfxImageEffectPlaneSuite:1
+  host fetchSuite uk.co.thefoundry.FnOfxImageEffectPlaneSuite:2
   Load
   load OK
 # describe
@@ -663,6 +665,8 @@
   host fetchSuite OfxDrawSuite:1
   host fetchSuite OfxInteractSuite:1
   host fetchSuite NukeOfxCameraSuite:1
+  host fetchSuite uk.co.thefoundry.FnOfxImageEffectPlaneSuite:1
+  host fetchSuite uk.co.thefoundry.FnOfxImageEffectPlaneSuite:2
   Load
   load OK
 # describe = spec
@@ -751,6 +755,8 @@
   host fetchSuite OfxDrawSuite:1
   host fetchSuite OfxInteractSuite:1
   host fetchSuite NukeOfxCameraSuite:1
+  host fetchSuite uk.co.thefoundry.FnOfxImageEffectPlaneSuite:1
+  host fetchSuite uk.co.thefoundry.FnOfxImageEffectPlaneSuite:2
   Load
   load OK
 # describe = spec

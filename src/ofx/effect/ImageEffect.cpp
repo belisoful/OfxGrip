@@ -7,6 +7,8 @@
 
 #include <ofxgrip/core/CustomInterpolation.hpp>
 
+#include <algorithm>
+
 OFXGRIP_NAMESPACE_BEGIN
 
 ImageEffect::ImageEffect() = default;
@@ -69,6 +71,13 @@ RenderSnapshot ImageEffect::snapshotFor(RenderInfo info)
 	buildSnapshot(builder);
 	InstanceActions::addToSnapshot(*this, builder);
 	return builder.build();
+}
+
+bool ImageEffect::componentsChangeRender(const RenderSnapshot& snapshot)
+{
+	return std::any_of(instance().components.begin(), instance().components.end(), [&](const std::unique_ptr<Component>& component) {
+		return component->changesRender(*this, snapshot) || component->watermark(*this, snapshot).has_value();
+	});
 }
 
 Error ImageEffect::flush()

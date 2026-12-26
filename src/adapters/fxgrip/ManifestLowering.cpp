@@ -372,7 +372,7 @@ void describeManifest(const EffectManifest& manifest, EffectDescriptor& effect)
 	effect.openGLRender = cap.openGLRender;
 	effect.overlay = manifest.property("overlay", false);
 	effect.colourManagement = cap.colorManagement;
-	effect.extensionProperties.emplace_back(resolve::kPropNoSpatialAwareness, cap.noSpatialAwareness ? "true" : "false");
+	effect.extensionProperties.push_back({resolve::kPropNoSpatialAwareness, cap.noSpatialAwareness ? "true" : "false"});
 }
 
 void declareManifestClips(const EffectManifest& manifest, ContextDescriptor& context, ManifestReport& report)

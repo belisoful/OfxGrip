@@ -130,6 +130,11 @@ std::vector<float> topDownFloat(const ImageBuffer& image)
 				}
 				at[3] = 1.0f;
 				break;
+			case Components::XY:
+				at[0] = readComponent(pixel, depth, 0);
+				at[1] = readComponent(pixel, depth, 1);
+				at[3] = 1.0f;
+				break;
 			default: {
 				const float a = readComponent(pixel, depth, 0);
 				at[0] = at[1] = at[2] = at[3] = a;

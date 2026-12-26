@@ -29,6 +29,12 @@ void readPixel(const std::uint8_t* pixel, BitDepth depth, Components components,
 	case Components::Alpha:
 		rgba[0] = rgba[1] = rgba[2] = rgba[3] = readComponent(pixel, depth, 0);
 		break;
+	case Components::XY:
+		rgba[0] = readComponent(pixel, depth, 0);
+		rgba[1] = readComponent(pixel, depth, 1);
+		rgba[2] = 0.0f;
+		rgba[3] = 1.0f;
+		break;
 	case Components::RGB:
 	case Components::RGBA:
 		rgba[0] = readComponent(pixel, depth, 0);
@@ -47,6 +53,10 @@ void writePixel(std::uint8_t* pixel, BitDepth depth, Components target, Componen
 	case Components::Alpha:
 		// RGB has no alpha, so its matte is the luminance.
 		writeComponent(pixel, depth, 0, source == Components::RGB ? kLumaRed * rgba[0] + kLumaGreen * rgba[1] + kLumaBlue * rgba[2] : rgba[3]);
+		break;
+	case Components::XY:
+		writeComponent(pixel, depth, 0, rgba[0]);
+		writeComponent(pixel, depth, 1, rgba[1]);
 		break;
 	case Components::RGB:
 	case Components::RGBA:
@@ -203,7 +213,7 @@ std::optional<CompressedImage> CompressedImage::decode(std::span<const std::uint
 	}
 	geometry.depth = static_cast<BitDepth>(depth);
 	geometry.components = static_cast<Components>(components);
-	if (depth > static_cast<std::uint8_t>(BitDepth::Float) || components > static_cast<std::uint8_t>(Components::Alpha) || compression > static_cast<std::uint8_t>(Compression::AVIF) || !geometry.valid()) {
+	if (depth > static_cast<std::uint8_t>(BitDepth::Float) || components > static_cast<std::uint8_t>(Components::XY) || compression > static_cast<std::uint8_t>(Compression::AVIF) || !geometry.valid()) {
 		return std::nullopt;
 	}
 	const auto codec = static_cast<Compression>(compression);

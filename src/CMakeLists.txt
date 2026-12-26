@@ -304,6 +304,7 @@ add_library(ofxgrip STATIC
   ofx/host/HostProbe.cpp
   ofx/archetypes/FilterEffect.cpp
   ofx/archetypes/GeneratorEffect.cpp
+  ofx/archetypes/MultiPlaneEffect.cpp
   ofx/archetypes/RetimerEffect.cpp
   ofx/archetypes/TransformEffect.cpp
   ofx/archetypes/TransitionEffect.cpp
@@ -341,6 +342,8 @@ add_library(ofxgrip STATIC
   ofx/effect/RenderFrame.cpp
   ofx/effect/RenderStage.cpp
   ofx/effect/Replies.cpp
+  ofx/ext/Natron.cpp
+  ofx/ext/Nuke.cpp
   ofx/ext/Resolve.cpp
   ofx/features/About.cpp
   ofx/features/Analysis.cpp

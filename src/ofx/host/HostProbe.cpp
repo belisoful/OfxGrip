@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/host/HostProbe.hpp>
 
+#include <ofxgrip/ofx/api/NatronExtensions.hpp>
+#include <ofxgrip/ofx/api/NukeExtensions.hpp>
 #include <ofxgrip/ofx/api/PropertySet.hpp>
 
 #include "ofxColour.h"
@@ -57,6 +59,17 @@ HostProfile probeHost(const Suites& suites)
 	c.nativeOrigin = hostProps.getString(kOfxImageEffectHostPropNativeOrigin, std::string(), 0);
 	const std::string colourStyle = hostProps.getString(kOfxImageEffectPropColourManagementStyle, std::string(kOfxImageEffectColourManagementNone), 0);
 	c.colourManagement = !colourStyle.empty() && colourStyle != kOfxImageEffectColourManagementNone;
+	c.multiPlanar = hostProps.getInt(nuke::kPropMultiPlanar, 0, 0) != 0;
+	c.canTransform = hostProps.getInt(nuke::kPropCanTransform, 0, 0) != 0;
+	NatronCapabilities& n = c.natron;
+	n.present = hostProps.getInt(natron::kPropIsNatron, 0, 0) != 0;
+	n.dynamicChoices = hostProps.getInt(natron::kPropDynamicChoices, 0, 0) != 0;
+	n.cascadingChoices = hostProps.getInt(natron::kPropCascadingChoice, 0, 0) != 0;
+	n.masking = hostProps.getInt(natron::kPropHostMasking, 0, 0) != 0;
+	n.mixing = hostProps.getInt(natron::kPropHostMixing, 0, 0) != 0;
+	n.markdown = hostProps.getInt(natron::kPropDescriptionIsMarkdown, 0, 0) != 0;
+	n.channelSelector = hostProps.getString(natron::kPropChannelSelector, std::string(kOfxImageComponentNone), 0) == kOfxImageComponentRGBA;
+	n.nativeOverlays = hostProps.getStrings(natron::kPropNativeOverlays);
 	c.supportedContexts = hostProps.getStrings(kOfxImageEffectPropSupportedContexts);
 	c.supportedComponents = hostProps.getStrings(kOfxImageEffectPropSupportedComponents);
 	c.supportedPixelDepths = hostProps.getStrings(kOfxImageEffectPropSupportedPixelDepths);

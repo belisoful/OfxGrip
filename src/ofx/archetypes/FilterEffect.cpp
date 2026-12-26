@@ -11,6 +11,7 @@ void FilterEffect::describe(EffectDescriptor& effect)
 {
 	registerKernelBackends();
 	effect.contexts = {EffectKind::Filter, EffectKind::General};
+	prepare(effect);
 	configure(effect);
 }
 
@@ -19,6 +20,7 @@ void FilterEffect::describeInContext(ContextDescriptor& context)
 	if (context.context() == EffectKind::General) {
 		context.addClip(kClipSource);
 	}
+	prepareContext(context);
 	declare(context);
 }
 

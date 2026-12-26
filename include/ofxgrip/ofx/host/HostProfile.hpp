@@ -53,6 +53,21 @@ enum class HostEdition : std::uint8_t {
 	Studio,
 };
 
+/*! What a host states of Natron's extensions. Introduced in OfxGrip 0.5.0. */
+struct NatronCapabilities {
+	/*! The host is Natron, whatever name it states (Q-NATRON-001). */
+	bool present{false};
+	bool dynamicChoices{false};
+	bool cascadingChoices{false};
+	bool masking{false};
+	bool mixing{false};
+	bool markdown{false};
+	/*! The host adds a switch for each channel (Q-NATRON-009). */
+	bool channelSelector{false};
+	std::vector<std::string> nativeOverlays;
+	bool operator==(const NatronCapabilities&) const = default;
+};
+
 /*! The host's probed capabilities, read from the host description property set. Every field
     has the spec default so a missing property (Q-OFX-ANY-015) reads as the spec says. */
 struct HostCapabilities {
@@ -85,6 +100,11 @@ struct HostCapabilities {
 	/*! The host names the colourspace of each clip (OpenFX 1.5 colour management in any style).
 	    Introduced in OfxGrip 0.5.0. */
 	bool colourManagement{false};
+	/*! Nuke's extensions, which Natron has too: more than the color of a clip, and a matrix in place
+	    of an image. Introduced in OfxGrip 0.5.0. */
+	bool multiPlanar{false};
+	bool canTransform{false};
+	NatronCapabilities natron;
 	std::vector<std::string> supportedContexts;
 	std::vector<std::string> supportedComponents;
 	std::vector<std::string> supportedPixelDepths;

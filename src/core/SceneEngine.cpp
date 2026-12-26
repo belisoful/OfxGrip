@@ -44,6 +44,8 @@ Rgba readPixel(const ImageView& image, int x, int y) noexcept
 	}
 	case Components::RGB:
 		return {readComponent(p, depth, 0), readComponent(p, depth, 1), readComponent(p, depth, 2), 1.0f};
+	case Components::XY:
+		return {readComponent(p, depth, 0), readComponent(p, depth, 1), 0.0f, 1.0f};
 	default:
 		break;
 	}
@@ -74,7 +76,9 @@ void writePixel(const ImageView& image, int x, int y, Rgba c) noexcept
 	}
 	writeComponent(p, depth, 0, c.r);
 	writeComponent(p, depth, 1, c.g);
-	writeComponent(p, depth, 2, c.b);
+	if (image.desc.components != Components::XY) {
+		writeComponent(p, depth, 2, c.b);
+	}
 	if (image.desc.components == Components::RGBA) {
 		writeComponent(p, depth, 3, c.a);
 	}

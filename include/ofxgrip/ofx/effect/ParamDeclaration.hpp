@@ -11,6 +11,7 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/ofx/effect/ExtensionProperty.hpp>
 #include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
@@ -162,6 +163,7 @@ struct ParamDeclaration {
 	int curveSamples{256};               /*!< The samples of each curve in the snapshot. */
 	/*! The host defines and sets the parameter (`ContextDescriptor::contextParameter`). */
 	bool hostControlled{false};
+	std::vector<ExtensionProperty> extensionProperties;
 	bool operator==(const ParamDeclaration&) const = default;
 };
 

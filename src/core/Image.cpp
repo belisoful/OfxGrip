@@ -233,7 +233,8 @@ void compositeOver(const ImageView& overlay, float opacity, const ImageView& des
 	const RectI area = limit.intersect(overlay.desc.bounds);
 	const Components from = overlay.desc.components;
 	const Components to = destination.desc.components;
-	const std::size_t toColor = to == Components::Alpha ? 0 : 3;
+	const std::size_t toColor = to == Components::Alpha ? 0 : std::min<std::size_t>(componentCount(to), 3);
+	const std::size_t fromColor = std::min<std::size_t>(componentCount(from), 3);
 	const std::size_t toAlpha = to == Components::RGBA ? 3 : (to == Components::Alpha ? 0 : 4);
 	for (int y = area.y1; y < area.y2; ++y) {
 		for (int x = area.x1; x < area.x2; ++x) {
@@ -247,7 +248,7 @@ void compositeOver(const ImageView& overlay, float opacity, const ImageView& des
 			if (from == Components::Alpha) {
 				alpha = readComponent(source, overlay.desc.depth, 0);
 			} else {
-				for (std::size_t c = 0; c < 3; ++c) {
+				for (std::size_t c = 0; c < fromColor; ++c) {
 					color[c] = readComponent(source, overlay.desc.depth, c);
 				}
 				if (from == Components::RGBA) {

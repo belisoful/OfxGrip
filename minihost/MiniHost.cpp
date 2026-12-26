@@ -2,6 +2,9 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/minihost/MiniHost.hpp>
 
+#include <ofxgrip/ofx/api/NatronExtensions.hpp>
+#include <ofxgrip/ofx/api/NukeExtensions.hpp>
+
 #if defined(OFXGRIP_HAS_METAL)
 #include <ofxgrip/gpu/MetalBackend.hpp>
 #endif
@@ -77,6 +80,18 @@ public:
 		std::lock_guard<std::mutex> lock(mutex_);
 		timed_[time] = std::move(image);
 	}
+	/*! The color of the first view is the clip's image. */
+	std::shared_ptr<const ImageBuffer> plane(const std::string& name, int view) const
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		const auto it = planes_.find({name, view});
+		return it != planes_.end() ? it->second : name == nuke::kPlaneColour && view == 0 ? image_ : nullptr;
+	}
+	void setPlane(const std::string& name, int view, std::shared_ptr<const ImageBuffer> image)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		planes_[{name, view}] = std::move(image);
+	}
 	bool isOutput() const noexcept { return name_ == kOfxImageEffectOutputClipName; }
 
 	OfxImageClipHandle handle() noexcept { return reinterpret_cast<OfxImageClipHandle>(this); }
@@ -88,6 +103,14 @@ private:
 	mutable std::mutex mutex_;
 	std::shared_ptr<const ImageBuffer> image_;
 	std::map<Time, std::shared_ptr<const ImageBuffer>> timed_;
+	std::map<std::pair<std::string, int>, std::shared_ptr<const ImageBuffer>> planes_;
+};
+
+/*! A camera input. The instance's is connected while it has parameters. */
+struct CameraObject {
+	std::string name;
+	PropSet props;
+	std::map<std::string, std::vector<double>> parameters;
 };
 
 /*! An effect descriptor or instance. */
@@ -115,6 +138,7 @@ public:
 		return nullptr;
 	}
 	const std::vector<std::unique_ptr<Clip>>& clips() const noexcept { return clips_; }
+	std::map<std::string, CameraObject> cameras;
 	bool isInstance() const noexcept { return instance_; }
 	MiniHost& host() noexcept { return host_; }
 	Instance* instance{nullptr};
@@ -167,6 +191,8 @@ struct RenderTask {
 	GpuApi gpu{GpuApi::None};
 	void* gpuOutput{nullptr};                             /*!< The output frame's `MTLBuffer` or `cl_mem`. */
 	const std::map<std::string, void*>* gpuInputs{nullptr}; /*!< Clip name → input `MTLBuffer`. */
+	std::map<std::string, ImageBuffer>* planes{nullptr};    /*!< The output planes other than the color. */
+	int view{0};
 };
 thread_local RenderTask* currentTask = nullptr;
 thread_local unsigned currentThreadIndex = 0;
@@ -209,6 +235,7 @@ const char* componentsName(Components c)
 	case Components::RGBA: return kOfxImageComponentRGBA;
 	case Components::RGB: return kOfxImageComponentRGB;
 	case Components::Alpha: return kOfxImageComponentAlpha;
+	case Components::XY: return nuke::kComponentMotionVectors;
 	case Components::None: break;
 	}
 	return kOfxImageComponentNone;
@@ -375,6 +402,117 @@ struct HostSuites {
 		*imageHandle = makeImage(view, image, scale, scaleOne, field)->props.handle();
 		return kOfxStatOK;
 	}
+	/*! The one image of a plane and a view. The host renders planes on the CPU. */
+	static OfxStatus clipGetImagePlaneV2(OfxImageClipHandle clipHandle, OfxTime time, int view, const char* plane, const OfxRectD* region, OfxPropertySetHandle* imageHandle)
+	{
+		if (clipHandle == nullptr || imageHandle == nullptr || plane == nullptr) {
+			return kOfxStatErrBadHandle;
+		}
+		Clip* clip = Clip::from(clipHandle);
+		RenderTask* task = currentTask;
+		const std::string name = plane;
+		*imageHandle = nullptr;
+		if (name == nuke::kPlaneColour && (clip->isOutput() || view == 0)) {
+			return clipGetImage(clipHandle, time, region, imageHandle);
+		}
+		const Point2D scale = task != nullptr ? task->renderScale : Point2D{1, 1};
+		const Field field = task != nullptr ? task->field : Field::None;
+		if (clip->isOutput()) {
+			if (task == nullptr || task->planes == nullptr || task->planes->find(name) == task->planes->end()) {
+				return kOfxStatFailed;
+			}
+			const ImageView full = task->planes->at(name).view();
+			ImageView tile = full.subView(task->tile);
+			tile.desc.regionOfDefinition = full.desc.bounds;
+			*imageHandle = makeImage(tile, nullptr, scale, false, field)->props.handle();
+			return kOfxStatOK;
+		}
+		const std::shared_ptr<const ImageBuffer> image = clip->plane(name, view);
+		if (!image) {
+			return kOfxStatFailed;
+		}
+		*imageHandle = makeImage(image->view(), image, scale, false, field)->props.handle();
+		return kOfxStatOK;
+	}
+	static OfxStatus clipGetImagePlaneV1(OfxImageClipHandle clip, OfxTime time, const char* plane, const OfxRectD* region, OfxPropertySetHandle* imageHandle)
+	{
+		return clipGetImagePlaneV2(clip, time, currentTask != nullptr ? currentTask->view : 0, plane, region, imageHandle);
+	}
+	static OfxStatus clipGetViewRegion(OfxImageClipHandle clipHandle, OfxTime time, int view, OfxRectD* bounds)
+	{
+		if (clipHandle == nullptr || bounds == nullptr) {
+			return kOfxStatErrBadHandle;
+		}
+		if (view == 0) {
+			return clipGetRegionOfDefinition(clipHandle, time, bounds);
+		}
+		const std::shared_ptr<const ImageBuffer> image = Clip::from(clipHandle)->plane(nuke::kPlaneColour, view);
+		if (!image) {
+			return kOfxStatFailed;
+		}
+		const RectI& b = image->desc().bounds;
+		*bounds = {static_cast<double>(b.x1), static_cast<double>(b.y1), static_cast<double>(b.x2), static_cast<double>(b.y2)};
+		return kOfxStatOK;
+	}
+	static OfxStatus getViewName(OfxImageEffectHandle effect, int view, const char** name)
+	{
+		const std::vector<std::string>& views = EffectObject::from(effect)->host().options().views;
+		if (view < 0 || static_cast<std::size_t>(view) >= views.size()) {
+			return kOfxStatErrBadIndex;
+		}
+		*name = views[static_cast<std::size_t>(view)].c_str();
+		return kOfxStatOK;
+	}
+	static OfxStatus getViewCount(OfxImageEffectHandle effect, int* count)
+	{
+		*count = static_cast<int>(EffectObject::from(effect)->host().options().views.size());
+		return kOfxStatOK;
+	}
+
+	// camera suite
+	static OfxStatus cameraDefine(OfxImageEffectHandle effect, const char* name, OfxPropertySetHandle* props)
+	{
+		CameraObject& camera = EffectObject::from(effect)->cameras[name];
+		camera.name = name;
+		camera.props.setString(kOfxPropType, "NukeCamera");
+		camera.props.setString(kOfxPropName, name);
+		if (props != nullptr) {
+			*props = camera.props.handle();
+		}
+		return kOfxStatOK;
+	}
+	static OfxStatus cameraGetHandle(OfxImageEffectHandle effect, const char* name, nuke::CameraHandle* camera, OfxPropertySetHandle* props)
+	{
+		auto& cameras = EffectObject::from(effect)->cameras;
+		const auto it = cameras.find(name);
+		if (it == cameras.end()) {
+			return kOfxStatErrUnknown;
+		}
+		*camera = reinterpret_cast<nuke::CameraHandle>(&it->second);
+		if (props != nullptr) {
+			*props = it->second.props.handle();
+		}
+		return kOfxStatOK;
+	}
+	static OfxStatus cameraGetPropertySet(nuke::CameraHandle camera, OfxPropertySetHandle* props)
+	{
+		*props = reinterpret_cast<CameraObject*>(camera)->props.handle();
+		return kOfxStatOK;
+	}
+	static OfxStatus cameraGetParameter(nuke::CameraHandle handle, const char* name, double, int, double* values, int count)
+	{
+		const CameraObject& camera = *reinterpret_cast<CameraObject*>(handle);
+		if (camera.parameters.empty()) {
+			return kOfxStatFailed;
+		}
+		const auto it = camera.parameters.find(name);
+		if (it == camera.parameters.end() || it->second.size() != static_cast<std::size_t>(count)) {
+			return kOfxStatErrUnknown;
+		}
+		std::copy(it->second.begin(), it->second.end(), values);
+		return kOfxStatOK;
+	}
+
 	static OfxStatus clipReleaseImage(OfxPropertySetHandle imageHandle)
 	{
 		if (imageHandle == nullptr) {
@@ -850,10 +988,17 @@ struct HostSuites {
 			dialogHost() = host;
 			return &s;
 		}
-		if (name == "NukeOfxCameraSuite" && suiteVersion == 1 && host->options().cameraSuite) {
-			// The adapter only probes the suite, so a block of null function pointers stands in.
-			static const void* const standIn[8] = {};
-			return standIn;
+		if (name == nuke::kCameraSuite && suiteVersion == 1 && host->options().cameraSuite) {
+			static const nuke::CameraSuiteV1 s = {&cameraDefine, &cameraGetHandle, &cameraGetPropertySet, &cameraGetParameter};
+			return &s;
+		}
+		if (name == nuke::kPlaneSuite && suiteVersion == 1 && host->options().planeSuite >= 1) {
+			static const nuke::PlaneSuiteV1 s = {&clipGetImagePlaneV1};
+			return &s;
+		}
+		if (name == nuke::kPlaneSuite && suiteVersion == 2 && host->options().planeSuite >= 2) {
+			static const nuke::PlaneSuiteV2 s = {&clipGetImagePlaneV2, &clipGetViewRegion, &getViewName, &getViewCount};
+			return &s;
 		}
 		if (name == kOfxDrawSuite && suiteVersion == 1 && host->options().drawSuite) {
 			static const OfxDrawSuiteV1 s = {&drawGetColour, &drawSetColour, &drawSetLineWidth, &drawSetLineStipple, &drawDraw, &drawDrawText};
@@ -933,6 +1078,8 @@ HostOptions HostOptions::nuke()
 	o.supportsCustomAnimation = true;
 	o.maxPages = 8;
 	o.withheldSuites = {"OfxDialogSuite"};
+	o.planeSuite = 1;       // Q-NUKE-004
+	o.canTransform = true;  // Q-NUKE-003: Nuke states it and never asks.
 	o.drawSuite = false;
 	o.contexts = {"OfxImageEffectContextFilter", "OfxImageEffectContextGeneral", "OfxImageEffectContextGenerator", "OfxImageEffectContextTransition"};
 	return o;
@@ -956,6 +1103,9 @@ HostOptions HostOptions::natron()
 	o.supportsCustomInteract = true;
 	o.supportsParametric = true;
 	o.maxPages = 16;
+	o.planeSuite = 2;
+	o.canTransform = true;
+	o.natronExtensions = true;
 	o.drawSuite = false;
 	o.contexts = {"OfxImageEffectContextFilter", "OfxImageEffectContextGeneral", "OfxImageEffectContextGenerator", "OfxImageEffectContextTransition"};
 	return o;
@@ -1025,6 +1175,19 @@ void MiniHost::fillHostProps()
 	if (!options_.colourManagementStyle.empty()) {
 		p.setString(kOfxImageEffectPropColourManagementStyle, options_.colourManagementStyle);
 		p.setStrings(kOfxImageEffectPropColourManagementAvailableConfigs, {kOfxConfigIdentifier});
+	}
+	if (options_.planeSuite > 0) {
+		p.setInt(nuke::kPropMultiPlanar, 1);
+	}
+	if (options_.canTransform) {
+		p.setInt(nuke::kPropCanTransform, 1);
+	}
+	if (options_.natronExtensions) {
+		for (const char* flag : {natron::kPropIsNatron, natron::kPropDynamicChoices, natron::kPropCascadingChoice, natron::kPropHostMasking, natron::kPropHostMixing, natron::kPropDescriptionIsMarkdown}) {
+			p.setInt(flag, 1);
+		}
+		p.setString(natron::kPropChannelSelector, kOfxImageComponentRGBA);
+		p.setStrings(natron::kPropNativeOverlays, {"NatronNativeOverlayType_Point2D_NatronNativeOverlayParameterHint_Position_NatronNativeOverlayParameterType_OfxParamTypeDouble2D"});
 	}
 	for (const std::string& name : options_.withheldHostProps) {
 		p.withhold(name);
@@ -1300,6 +1463,12 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 	p.setInt(kOfxImageEffectInstancePropSequentialRender, 0);
 	p.setPointer(kOfxPropInstanceData, nullptr);
 	object->setParams(contextDescriptor.params().instantiate());
+	for (const auto& entry : contextDescriptor.cameras) {
+		CameraObject& camera = object->cameras[entry.first];
+		camera.name = entry.first;
+		camera.props.copyValuesFrom(entry.second.props);
+		camera.props.setInt(kOfxImageClipPropConnected, 0);
+	}
 	if (!options_.noNeedsSyncing) {
 		object->params().props().setInt(kOfxPropParamSetNeedsSyncing, 0);
 	}
@@ -1765,6 +1934,45 @@ void Instance::setInput(const std::string& clipName, std::shared_ptr<const Image
 	}
 }
 
+void Instance::setPlane(const std::string& clipName, const std::string& plane, std::shared_ptr<const ImageBuffer> image, int view)
+{
+	Clip* clip = object_->clip(clipName);
+	if (clip == nullptr) {
+		return;
+	}
+	clip->setPlane(plane, view, std::move(image));
+	std::vector<std::string> present = clip->props().getStrings(nuke::kClipPropPlanesPresent);
+	if (present.empty()) {
+		present.emplace_back(nuke::kPlaneColour);
+	}
+	if (std::find(present.begin(), present.end(), plane) == present.end()) {
+		present.push_back(plane);
+	}
+	clip->props().setStrings(nuke::kClipPropPlanesPresent, present);
+}
+
+void Instance::setCamera(const std::string& name, std::map<std::string, std::vector<double>> parameters)
+{
+	const auto it = object_->cameras.find(name);
+	if (it != object_->cameras.end()) {
+		it->second.props.setInt(kOfxImageClipPropConnected, parameters.empty() ? 0 : 1);
+		it->second.parameters = std::move(parameters);
+	}
+}
+
+OfxStatus Instance::transform(Time time, Point2D renderScale, std::vector<double>& matrix, std::string& clip, Field field)
+{
+	PropSet in;
+	in.setDouble(kOfxPropTime, time);
+	in.setDoubles(kOfxImageEffectPropRenderScale, {renderScale.x, renderScale.y});
+	in.setString(kOfxImageEffectPropFieldToRender, fieldName(field));
+	PropSet out;
+	const OfxStatus status = dispatch(nuke::kActionGetTransform, &in, &out);
+	matrix = out.getDoubles(nuke::kPropMatrix);
+	clip = out.getString(kOfxPropName, "");
+	return status;
+}
+
 void Instance::setColourspace(const std::string& name)
 {
 	// The negotiated style is the plug-in's when the host offers one. A plug-in that declared
@@ -2053,6 +2261,17 @@ RenderResult Instance::render(const RenderRequest& request)
 	result.tileCount = static_cast<int>(tiles.size());
 	result.tileStatuses.assign(tiles.size(), kOfxStatOK);
 
+	for (const std::string& plane : request.planes) {
+		if (plane == nuke::kPlaneColour) {
+			continue;
+		}
+		Clip* source = object_->clip(kOfxImageEffectSimpleSourceClipName);
+		const std::shared_ptr<const ImageBuffer> same = source != nullptr ? source->plane(plane, request.view) : nullptr;
+		ImageDesc planeDesc = desc;
+		planeDesc.components = same ? same->desc().components : Components::XY;
+		result.planes.emplace(plane, ImageBuffer(planeDesc));
+	}
+
 	std::atomic<std::size_t> next{0};
 	auto worker = [&]() {
 		for (std::size_t i = next.fetch_add(1); i < tiles.size(); i = next.fetch_add(1)) {
@@ -2065,6 +2284,8 @@ RenderResult Instance::render(const RenderRequest& request)
 			task.gpu = result.gpu;
 			task.gpuOutput = gpuOutputHandle;
 			task.gpuInputs = &gpuInputHandles;
+			task.planes = &result.planes;
+			task.view = request.view;
 			PropSet in;
 			in.setDouble(kOfxPropTime, request.time);
 			in.setDoubles(kOfxImageEffectPropRenderScale, {sx, sy});
@@ -2083,6 +2304,12 @@ RenderResult Instance::render(const RenderRequest& request)
 			in.setInt(kOfxImageEffectPropOpenCLEnabled, result.gpu == GpuApi::OpenCL ? 1 : 0);
 			if (result.gpu == GpuApi::OpenCL) {
 				in.setPointer(kOfxImageEffectPropOpenCLCommandQueue, gpuQueue);
+			}
+			if (!request.planes.empty()) {
+				in.setStrings(nuke::kPropRenderPlanes, request.planes);
+			}
+			if (request.view != 0) {
+				in.setInt(nuke::kPropView, request.view);
 			}
 			currentTask = &task;
 			const OfxStatus tileStatus = dispatch(kOfxImageEffectActionRender, &in, nullptr);

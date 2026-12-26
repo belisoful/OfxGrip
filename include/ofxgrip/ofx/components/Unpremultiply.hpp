@@ -39,6 +39,7 @@ public:
 	int priority() const noexcept override { return kPriorityUnpremultiply; }
 	void describe(ContextDescriptor& context) override;
 	bool rendersOn(GpuApi api) const override;
+	bool changesRender(ImageEffect&, const RenderSnapshot& snapshot) override { return on(snapshot); }
 	Error rendering(ImageEffect& effect, RenderFrame& frame) override;
 	Error rendered(ImageEffect& effect, RenderFrame& frame) override;
 

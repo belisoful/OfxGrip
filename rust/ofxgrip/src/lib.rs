@@ -159,6 +159,8 @@ pub enum Components {
     Rgba,
     Rgb,
     Alpha,
+    /// Two channels that hold a vector.
+    Xy,
 }
 
 impl Components {
@@ -167,6 +169,7 @@ impl Components {
             sys::OFXGRIP_COMPONENTS_RGBA => Components::Rgba,
             sys::OFXGRIP_COMPONENTS_RGB => Components::Rgb,
             sys::OFXGRIP_COMPONENTS_ALPHA => Components::Alpha,
+            sys::OFXGRIP_COMPONENTS_XY => Components::Xy,
             _ => Components::None,
         }
     }
@@ -176,6 +179,7 @@ impl Components {
             Components::Rgba => 4,
             Components::Rgb => 3,
             Components::Alpha => 1,
+            Components::Xy => 2,
             Components::None => 0,
         }
     }

@@ -12,6 +12,7 @@
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/ofx/api/NukeExtensions.hpp>
 #include <ofxgrip/ofx/api/SuiteAvailability.hpp>
 
 #include "ofxCore.h"
@@ -57,9 +58,10 @@ struct Suites {
 	const OfxDrawSuiteV1* draw{nullptr};
 	const OfxInteractSuiteV1* interact{nullptr};
 	const OfxDialogSuiteV1* dialog{nullptr};
-	/*! Nuke's camera extension, `NukeOfxCameraSuite` version 1. OfxGrip probes it for the Space
-	    host camera route and calls none of its functions. Introduced in OfxGrip 0.5.0. */
-	const void* camera{nullptr};
+	/*! Nuke's camera and plane extensions. Introduced in OfxGrip 0.5.0. */
+	const nuke::CameraSuiteV1* camera{nullptr};
+	const nuke::PlaneSuiteV1* planesV1{nullptr};
+	const nuke::PlaneSuiteV2* planesV2{nullptr};
 
 	/*! Fetches every suite. Fails with `MissingHostFeature` when a required suite is absent. */
 	Error fetch(const OfxHost* fromHost);

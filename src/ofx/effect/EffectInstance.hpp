@@ -25,6 +25,7 @@ struct ImageEffect::Instance {
 	std::string bundlePath;
 	bool colourManagement{false};
 	bool temporalAccess{false};
+	bool multiPlanar{false};
 	std::vector<BitDepth> depths;
 
 	Instance(const Suites& suites, const HostProfile& profile, const std::string& pluginId, LogService& log, OfxImageEffectHandle handle) : host(suites, profile, pluginId, log, handle) {}

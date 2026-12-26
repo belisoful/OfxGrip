@@ -274,6 +274,8 @@ std::array<float, 4> texelAt(const ImageView& view, int x, int y) noexcept
 		const float a = readComponent(pixel, depth, 0);
 		return {a, a, a, a};
 	}
+	case Components::XY:
+		return {readComponent(pixel, depth, 0), readComponent(pixel, depth, 1), 0.0f, 1.0f};
 	case Components::None:
 		break;
 	}

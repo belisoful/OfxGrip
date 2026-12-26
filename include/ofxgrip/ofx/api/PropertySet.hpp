@@ -53,6 +53,8 @@ public:
 	Error setInts(const char* name, const std::vector<int>& values) const;
 	Error setDoubles(const char* name, const std::vector<double>& values) const;
 	Error setStrings(const char* name, const std::vector<std::string>& values) const;
+	/*! Gives the property back its default and its first dimension. Introduced in OfxGrip 0.5.0. */
+	Error reset(const char* name) const;
 
 	/*! A write whose failure is recorded, not reported. Returns whether the host accepted it. */
 	bool trySetString(const char* name, const std::string& value, std::vector<std::string>* rejected = nullptr) const;

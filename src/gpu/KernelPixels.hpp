@@ -25,6 +25,8 @@ inline std::array<float, 4> kernelTexel(const ImageView& view, int x, int y) noe
 		return {readComponent(pixel, depth, 0), readComponent(pixel, depth, 1), readComponent(pixel, depth, 2), 1.0f};
 	case Components::Alpha:
 		return {readComponent(pixel, depth, 0), 0.0f, 0.0f, 1.0f};
+	case Components::XY:
+		return {readComponent(pixel, depth, 0), readComponent(pixel, depth, 1), 0.0f, 1.0f};
 	case Components::None:
 		break;
 	}

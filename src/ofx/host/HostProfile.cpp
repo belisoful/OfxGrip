@@ -27,6 +27,8 @@ std::string_view toString(HostFamily family) noexcept
 
 namespace {
 
+constexpr std::string_view kNatronHostName = "fr.inria.Natron";
+
 bool startsWith(std::string_view text, std::string_view prefix)
 {
 	return text.size() >= prefix.size() && text.substr(0, prefix.size()) == prefix;
@@ -43,7 +45,9 @@ void HostProfile::deriveIdentity()
 {
 	family = HostFamily::Unknown;
 	edition = HostEdition::Unknown;
-	if (startsWith(hostName, "DaVinciResolve")) {
+	if (capabilities.natron.present) {
+		family = HostFamily::Natron;
+	} else if (startsWith(hostName, "DaVinciResolve")) {
 		family = HostFamily::Resolve;
 		// The free edition reported "DaVinciResolveLite" / "DaVinci Resolve Lite" in the 12.5 and
 		// 16 dumps. Whether current releases still do is Q-RESOLVE-001; a plain name is not taken
@@ -116,7 +120,8 @@ bool HostProfile::has(Quirk quirk) const noexcept
 	if (probed(quirk, probedResult)) {
 		return probedResult;
 	}
-	return quirkMatchesHost(quirk, hostName, hostVersion);
+	// Q-NATRON-001: Natron can state another host's name.
+	return quirkMatchesHost(quirk, capabilities.natron.present ? kNatronHostName : std::string_view(hostName), hostVersion);
 }
 
 void HostProfile::override(Quirk quirk, bool on)
@@ -156,7 +161,7 @@ std::string HostProfile::describe() const
 	    << " progressV2Vended=" << suites.progressV2Vended
 	    << " timeLine=" << suites.timeLine << " parametric=" << suites.parametric << " openGLRender=" << suites.openGLRender
 	    << " draw=" << suites.draw << " interact=" << suites.interact << " dialog=" << suites.dialog
-	    << " camera=" << suites.camera;
+	    << " camera=" << suites.camera << " planesV1=" << suites.planesV1 << " planesV2=" << suites.planesV2;
 	out << "\ncapabilities: tiles=" << capabilities.supportsTiles << " multiRes=" << capabilities.supportsMultiResolution
 	    << " multiDepth=" << capabilities.supportsMultipleClipDepths << " multiPAR=" << capabilities.supportsMultipleClipPARs
 	    << " overlays=" << capabilities.supportsOverlays << " customInteract=" << capabilities.supportsCustomInteract

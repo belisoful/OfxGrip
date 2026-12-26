@@ -89,6 +89,8 @@ std::array<float, 4> premultipliedPixel(const ImageView& image, int x, int y)
 	}
 	case Components::RGB:
 		return {readComponent(p, depth, 0), readComponent(p, depth, 1), readComponent(p, depth, 2), 1.0f};
+	case Components::XY:
+		return {readComponent(p, depth, 0), readComponent(p, depth, 1), 0.0f, 1.0f};
 	default:
 		break;
 	}

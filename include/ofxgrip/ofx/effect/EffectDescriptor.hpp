@@ -14,6 +14,7 @@
 #include <ofxgrip/core/ParameterType.hpp>
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
+#include <ofxgrip/ofx/effect/ExtensionProperty.hpp>
 #include <ofxgrip/ofx/effect/ParamSetDescriptor.hpp>
 
 #include <deque>
@@ -67,9 +68,8 @@ struct EffectDescriptor {
 	/*! The effect reads the colourspace of its frames. `RenderInfo::colourspace` then holds the
 	    host's name for it. */
 	bool colourManagement{false};
-	/*! String properties of one host's extension. A host that lacks one ignores it. The modules
-	    under `ext/` fill it. */
-	std::vector<std::pair<std::string, std::string>> extensionProperties;
+	/*! The modules under `ext/` make them. */
+	std::vector<ExtensionProperty> extensionProperties;
 };
 
 /*! How a host hands an interlaced clip to the effect. */
@@ -89,6 +89,7 @@ struct ClipDeclaration {
 	bool temporalAccess{false};
 	bool tiles{true};
 	FieldExtraction fieldExtraction{FieldExtraction::Doubled};
+	std::vector<ExtensionProperty> extensionProperties;
 	bool operator==(const ClipDeclaration&) const = default;
 };
 
@@ -109,6 +110,7 @@ public:
 	ClipBuilder& temporalAccess(bool on = true) { declaration_->temporalAccess = on; return *this; }
 	ClipBuilder& tiles(bool on) { declaration_->tiles = on; return *this; }
 	ClipBuilder& fieldExtraction(FieldExtraction value) { declaration_->fieldExtraction = value; return *this; }
+	ClipBuilder& extension(ExtensionProperty property) { declaration_->extensionProperties.push_back(std::move(property)); return *this; }
 	operator ClipHandle() const { return {declaration_->name}; }  // NOLINT(google-explicit-constructor)
 
 private:
@@ -153,6 +155,10 @@ public:
 	std::vector<std::string> clipNames() const;
 	/*! Puts the named clips first, in this order. A host numbers its inputs by it. */
 	void orderClips(const std::vector<std::string>& names);
+	/*! The components the effect can make. The default is RGBA and alpha. */
+	void outputComponents(std::vector<Components> components) { outputComponents_ = std::move(components); }
+	const std::vector<Components>& outputComponents() const noexcept { return outputComponents_; }
+	const std::vector<std::unique_ptr<Component>>& components() const noexcept { return components_; }
 	/*! The parameter the host controls: `Transition` in a transition, `SourceTime` in a retimer.
 	    Declaring it puts its value in the snapshot. Any other context rejects the call. */
 	NumericBuilder<double> contextParameter();
@@ -185,6 +191,7 @@ private:
 	ParamSetDescriptor params_;
 	std::deque<ClipDeclaration> clips_;
 	std::deque<ClipDeclaration> rejected_;
+	std::vector<Components> outputComponents_{Components::RGBA, Components::Alpha};
 	std::vector<std::unique_ptr<Component>> components_;
 };
 

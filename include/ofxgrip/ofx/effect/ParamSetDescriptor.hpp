@@ -67,6 +67,8 @@ public:
 	Self& persistent(bool on) { declaration_->persistent = on; return self(); }
 	Self& evaluateOnChange(bool on) { declaration_->evaluateOnChange = on; return self(); }
 	Self& canUndo(bool on) { declaration_->canUndo = on; return self(); }
+	/*! A property of one host. The modules under `ext/` make them. */
+	Self& extension(ExtensionProperty property) { declaration_->extensionProperties.push_back(std::move(property)); return self(); }
 	Self& cacheInvalidation(CacheInvalidation value) { declaration_->invalidation = value; return self(); }
 
 	Handle handle() const;

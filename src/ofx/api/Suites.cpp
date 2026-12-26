@@ -95,7 +95,9 @@ Error Suites::fetch(const OfxHost* fromHost)
 	draw = static_cast<const OfxDrawSuiteV1*>(get(kOfxDrawSuite, 1));
 	interact = static_cast<const OfxInteractSuiteV1*>(get(kOfxInteractSuite, 1));
 	dialog = static_cast<const OfxDialogSuiteV1*>(get(kOfxDialogSuite, 1));
-	camera = get("NukeOfxCameraSuite", 1);
+	camera = static_cast<const nuke::CameraSuiteV1*>(get(nuke::kCameraSuite, 1));
+	planesV1 = static_cast<const nuke::PlaneSuiteV1*>(get(nuke::kPlaneSuite, 1));
+	planesV2 = static_cast<const nuke::PlaneSuiteV2*>(get(nuke::kPlaneSuite, 2));
 	if (!ready()) {
 		Error e = Error::make(ErrorCode::MissingHostFeature, "A required OpenFX suite is missing");
 		e.with("property", property ? "yes" : "no").with("imageEffect", imageEffect ? "yes" : "no").with("parameter", parameter ? "yes" : "no").with("memory", memory ? "yes" : "no");
@@ -130,6 +132,8 @@ SuiteAvailability Suites::availability() const noexcept
 	a.interact = interact != nullptr;
 	a.dialog = dialog != nullptr;
 	a.camera = camera != nullptr;
+	a.planesV1 = planesV1 != nullptr && planesV1->clipGetImagePlane != nullptr;
+	a.planesV2 = planesV2 != nullptr && planesV2->clipGetImagePlane != nullptr;
 	return a;
 }
 

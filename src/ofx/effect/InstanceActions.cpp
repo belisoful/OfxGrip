@@ -215,6 +215,17 @@ OfxStatus InstanceActions::dispatch(Action action, ImageEffect& effect, const Pr
 	}
 }
 
+OfxStatus InstanceActions::hostAction(const char* name, ImageEffect& effect, const PropertySet& in, const PropertySet& out)
+{
+	const HostInstance::PhaseScope scope(Phase::Geometry);
+	for (const std::unique_ptr<Component>& component : effect.instance_->components) {
+		if (const std::optional<Error> answer = component->hostAction(effect, name, in, out)) {
+			return finish(name, *answer);
+		}
+	}
+	return kOfxStatReplyDefault;
+}
+
 OfxStatus InstanceActions::regionOfDefinition(ImageEffect& effect, const PropertySet& in, const PropertySet& out)
 {
 	const HostInstance::PhaseScope scope(Phase::Geometry);
@@ -294,10 +305,33 @@ OfxStatus InstanceActions::render(ImageEffect& effect, const PropertySet& in)
 	HostInstance& host = effect.host();
 	RenderArgs args = readRenderArgs(in);
 	args.renderScale = toEffectScale(args.renderScale, host.canonicalScale());
-	const RenderSnapshot snapshot = effect.snapshotAt({args.time, args.renderScale, args.field, args.renderWindow, args.draft, args.interactive, args.sequentialStatus});
+	const RenderSnapshot snapshot = effect.snapshotAt({args.time, args.renderScale, args.field, args.renderWindow, args.draft, args.interactive, args.sequentialStatus, args.nukeView});
 
-	FrameImages images(host, args);
+	if (!effect.instance_->multiPlanar || args.openGLEnabled) {
+		return renderPlane(effect, snapshot, args, {});
+	}
+	if (args.nukePlanes.empty()) {
+		return renderPlane(effect, snapshot, args, nuke::kPlaneColour);
+	}
+	for (const std::string& plane : args.nukePlanes) {
+		if (const OfxStatus status = renderPlane(effect, snapshot, args, plane); status != kOfxStatOK) {
+			return status;
+		}
+	}
+	return kOfxStatOK;
+}
+
+OfxStatus InstanceActions::renderPlane(ImageEffect& effect, const RenderSnapshot& snapshot, const RenderArgs& args, const std::string& plane)
+{
+	HostInstance& host = effect.host();
+	FrameImages images(host, args, plane);
 	RenderFrame frame(snapshot, args, host.threading(), host.feedback());
+	if (!plane.empty()) {
+		frame.plane = plane;
+	} else if (!args.nukePlanes.empty()) {
+		// The host renders the planes of a single-plane effect one at a time.
+		frame.plane = args.nukePlanes.front();
+	}
 	if (!args.openGLEnabled) {
 		if (Error e = images.fetchOutput(frame, effect.instance_->depths)) {
 			return finish("Render", e);

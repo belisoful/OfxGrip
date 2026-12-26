@@ -66,6 +66,7 @@ public:
 	/*! The source at a mix of 0. An identity of the effect with another image holds only while the
 	    output shows nothing of the source. */
 	void identity(ImageEffect& effect, const IsIdentityArgs& args, const RenderSnapshot& snapshot, std::optional<Identical>& answer) override;
+	bool changesRender(ImageEffect& effect, const RenderSnapshot& snapshot) override;
 	Error rendered(ImageEffect& effect, RenderFrame& frame) override;
 
 private:

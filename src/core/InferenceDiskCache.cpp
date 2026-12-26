@@ -119,7 +119,7 @@ bool decodeHeader(std::span<const std::uint8_t> header, ImageDesc& desc, std::ui
 	if (!in.u8(depth) || !in.u8(components) || !in.u8(premultiplication) || !in.u8(field) || !in.f64(desc.pixelAspect) || !in.f64(desc.renderScale.x) || !in.f64(desc.renderScale.y) || !in.u32(rowBytes) || !in.u32(low) || !in.u32(high)) {
 		return false;
 	}
-	if (depth == 0 || depth > static_cast<std::uint8_t>(BitDepth::Float) || components == 0 || components > static_cast<std::uint8_t>(Components::Alpha) || premultiplication > static_cast<std::uint8_t>(Premultiplication::Unpremultiplied) || field > static_cast<std::uint8_t>(Field::Doubled)) {
+	if (depth == 0 || depth > static_cast<std::uint8_t>(BitDepth::Float) || components == 0 || components > static_cast<std::uint8_t>(Components::XY) || premultiplication > static_cast<std::uint8_t>(Premultiplication::Unpremultiplied) || field > static_cast<std::uint8_t>(Field::Doubled)) {
 		return false;
 	}
 	desc.depth = static_cast<BitDepth>(depth);

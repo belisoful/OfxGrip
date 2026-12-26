@@ -44,6 +44,7 @@ struct RenderMoment {
 	bool draft{false};
 	bool interactive{false};
 	bool sequential{false};
+	int view{0};
 };
 
 class HostInstance {

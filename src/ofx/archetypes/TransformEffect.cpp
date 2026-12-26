@@ -3,6 +3,7 @@
 #include <ofxgrip/ofx/archetypes/TransformEffect.hpp>
 
 #include <ofxgrip/ofx/effect/RenderStage.hpp>
+#include <ofxgrip/ofx/ext/Nuke.hpp>
 
 #include <algorithm>
 
@@ -16,6 +17,16 @@ RectD grown(const RectD& r, double x, double y)
 }
 
 }  // namespace
+
+void TransformEffect::prepare(EffectDescriptor& effect)
+{
+	nuke::declareTransforms(effect);
+}
+
+void TransformEffect::prepareContext(ContextDescriptor& context)
+{
+	context.add<nuke::Transforms>([this](ImageEffect&, const RenderSnapshot& snapshot) { return matrixOnly(snapshot) ? std::optional(transform(snapshot)) : std::nullopt; });
+}
 
 void TransformEffect::declareFilter(ContextDescriptor& context, const GroupParam& parent)
 {

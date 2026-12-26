@@ -52,6 +52,9 @@ std::array<float, 4> premultiplied(const std::uint8_t* pixel, const ImageDesc& d
 	if (desc.components == Components::Alpha) {
 		return {first, first, first, 1.0f};
 	}
+	if (desc.components == Components::XY) {
+		return {first, component<depth>(pixel, 1), 0.0f, 1.0f};
+	}
 	std::array<float, 4> out{first, component<depth>(pixel, 1), component<depth>(pixel, 2), 1.0f};
 	if (desc.components == Components::RGBA && desc.premultiplication != Premultiplication::Opaque) {
 		out[3] = component<depth>(pixel, 3);

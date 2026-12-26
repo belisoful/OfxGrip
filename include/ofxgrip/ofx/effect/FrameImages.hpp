@@ -28,7 +28,8 @@ struct FrameInput {
 /*! Declare it before the `RenderFrame` it fills, so the images outlive every view of them. */
 class FrameImages {
 public:
-	FrameImages(HostInstance& host, const RenderArgs& args);
+	/*! `plane` is the plane the frame holds. Empty has the host choose it, which every host can. */
+	FrameImages(HostInstance& host, const RenderArgs& args, std::string plane = {});
 
 	/*! Fetches the output image. Fails on an image without data, and on a depth `depths` does not
 	    list, because a host may ignore the clip preferences (Q-OFX-ANY-003). */
@@ -39,10 +40,12 @@ public:
 	void fetchInputs(RenderFrame& frame, const std::vector<FrameInput>& inputs);
 
 private:
-	bool fetch(const std::string& clip, Time time, InputImage& image);
+	bool fetch(const std::string& clip, const std::string& plane, Time time, int view, InputImage& image);
+	OfxPropertySetHandle hostImage(OfxImageClipHandle clip, const std::string& plane, Time time, int view);
 	HostInstance& host_;
 	const RenderArgs& args_;
 	bool copyFirst_;
+	std::string plane_;
 	std::deque<HostImage> held_;
 };
 

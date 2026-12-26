@@ -75,6 +75,22 @@ const InputImage* RenderFrame::inputAt(std::string_view clip, Time time)
 	return fetched_.back().connected ? &fetched_.back() : nullptr;
 }
 
+const InputImage* RenderFrame::inputPlane(std::string_view clip, const PlaneRequest& request)
+{
+	std::lock_guard<std::mutex> lock(fetchMutex_);
+	for (const auto& [held, image] : planes_) {
+		if (image.clip == clip && held == request) {
+			return image.connected ? &image : nullptr;
+		}
+	}
+	InputImage image;
+	image.clip = std::string(clip);
+	image.time = request.time.value_or(args.time);
+	image.connected = planeFetcher_ && planeFetcher_(clip, request, image);
+	const InputImage& held = planes_.emplace_back(request, std::move(image)).second;
+	return held.connected ? &held : nullptr;
+}
+
 Error RenderFrame::forEachBand(const std::function<void(const RectI& band)>& work, unsigned bandCount)
 {
 	if (bandCount == 0) {

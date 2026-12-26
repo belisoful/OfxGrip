@@ -118,6 +118,8 @@ std::string_view toString(Components components) noexcept
 		return "rgb";
 	case Components::Alpha:
 		return "alpha";
+	case Components::XY:
+		return "xy";
 	}
 	return "none";
 }

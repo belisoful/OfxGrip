@@ -38,6 +38,7 @@ pub const OFXGRIP_COMPONENTS_NONE: i32 = 0;
 pub const OFXGRIP_COMPONENTS_RGBA: i32 = 1;
 pub const OFXGRIP_COMPONENTS_RGB: i32 = 2;
 pub const OFXGRIP_COMPONENTS_ALPHA: i32 = 3;
+pub const OFXGRIP_COMPONENTS_XY: i32 = 4;
 
 pub const OFXGRIP_GPU_NONE: i32 = 0;
 pub const OFXGRIP_GPU_METAL: i32 = 1;

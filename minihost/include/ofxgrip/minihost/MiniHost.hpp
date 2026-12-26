@@ -75,7 +75,11 @@ struct HostOptions {
 	/*! Whether an instance starts with a default given as a fraction of the project in pixels, as
 	    OpenFX has it. Resolve does not convert it (Q-RESOLVE-005). */
 	bool convertsNormalisedDefaults{true};
-	bool cameraSuite{false};                   /*!< Vends a stand-in for Nuke's camera suite, whose functions all fail. */
+	bool cameraSuite{false};                   /*!< Vends Nuke's camera suite. `Instance::setCamera` connects a camera. */
+	int planeSuite{0};                         /*!< The highest version of Nuke's plane suite the host vends. Also states that it renders planes. */
+	bool canTransform{false};                  /*!< States that the host takes a matrix. `Instance::transform` asks for it. */
+	std::vector<std::string> views{"main"};    /*!< The project's views, for version 2 of the plane suite. */
+	bool natronExtensions{false};              /*!< States Natron's extensions, with `Point2D` as its native overlay. */
 	bool nonConformantInstanceType{false};     /*!< Q-RESOLVE-014 */
 	bool paramCopyNoOp{false};                 /*!< Q-RESOLVE-006 */
 	bool renderDespiteIdentity{false};         /*!< Q-RESOLVE-027 */
@@ -133,11 +137,16 @@ struct RenderRequest {
 	    `cl_mem` buffers and a `cl_command_queue`. Either falls back to CPU frames when the host
 	    options or the plug-in descriptor lack the API, or no device exists. */
 	GpuApi gpu{GpuApi::None};
+	/*! The planes to render, for a host with the plane suite. Empty states none. The color goes to
+	    `RenderResult::image`, and every other plane to `RenderResult::planes`. */
+	std::vector<std::string> planes{};
+	int view{0};
 };
 
 /*! What a render produced. */
 struct RenderResult {
 	ImageBuffer image;
+	std::map<std::string, ImageBuffer> planes;
 	bool wasIdentity{false};
 	std::string identityClip;
 	Time identityTime{0};
@@ -214,6 +223,10 @@ public:
 	    it on a CPU render, and the `setInput` image at every other time. */
 	void setInputAt(const std::string& clip, Time time, std::shared_ptr<const ImageBuffer> image);
 	void disconnect(const std::string& clip);
+	/*! Gives a connected clip a plane, or its color in another view than the first. */
+	void setPlane(const std::string& clip, const std::string& plane, std::shared_ptr<const ImageBuffer> image, int view = 0);
+	/*! Connects a camera input to a camera with these parameters. An empty map disconnects it. */
+	void setCamera(const std::string& name, std::map<std::string, std::vector<double>> parameters);
 	/*! States a colourspace name on every clip that is not a mask. It has an effect only when
 	    the host offers a colour management style and the plug-in declared one. */
 	void setColourspace(const std::string& name);
@@ -231,6 +244,10 @@ public:
 	OfxStatus framesNeeded(Time time, std::map<std::string, std::vector<FrameRange>>& frames);
 	/*! The range properties the last frames-needed call refused to write. */
 	const std::vector<std::string>& framesNeededRejectedWrites() const noexcept { return lastFramesNeededRejects_; }
+	/*! Sends an action by name, as a host with an extension does. */
+	OfxStatus send(const char* action, PropSet& in, PropSet& out) { return dispatch(action, &in, &out); }
+	/*! Asks for the effect's matrix and the clip it moves. */
+	OfxStatus transform(Time time, Point2D renderScale, std::vector<double>& matrix, std::string& clip, Field field = Field::None);
 	/*! Asks for the frames the effect can render. `out` keeps its value on a default reply. */
 	OfxStatus timeDomain(FrameRange& out);
 	/*! Offers the output colourspaces the host prefers. `out` keeps its value on a default reply. */

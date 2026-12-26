@@ -34,6 +34,8 @@ public:
 	/*! A change the caller has accepted. `change.renderScale` is the host's. */
 	OfxStatus changed(ImageEffect& effect, InstanceChangedArgs change);
 	OfxStatus sync(ImageEffect& effect);
+	/*! An action OpenFX does not have, for the components to answer. */
+	OfxStatus hostAction(const char* name, ImageEffect& effect, const PropertySet& in, const PropertySet& out);
 	/*! Has the components write what they keep, and saves the state. */
 	static Error flush(ImageEffect& effect);
 
@@ -47,6 +49,8 @@ private:
 	OfxStatus framesNeeded(ImageEffect& effect, const PropertySet& in, const PropertySet& out);
 	OfxStatus identity(ImageEffect& effect, const PropertySet& in, const PropertySet& out);
 	OfxStatus render(ImageEffect& effect, const PropertySet& in);
+	/*! Renders one plane. An empty name leaves the image to the host. */
+	OfxStatus renderPlane(ImageEffect& effect, const RenderSnapshot& snapshot, const RenderArgs& args, const std::string& plane);
 
 	LogService& log_;
 };

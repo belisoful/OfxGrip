@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/effect/Lowering.hpp>
 
+#include <ofxgrip/ofx/api/NatronExtensions.hpp>
+#include <ofxgrip/ofx/api/NukeExtensions.hpp>
 #include <ofxgrip/ofx/api/Actions.hpp>
 #include <ofxgrip/ofx/api/Names.hpp>
 #include <ofxgrip/ofx/api/SuiteApi.hpp>
@@ -63,6 +65,23 @@ double dimension(const std::vector<double>& values, std::size_t index, double fa
 Error setNumber(const PropertySet& props, const char* name, bool integer, double value, int index)
 {
 	return integer ? props.setInt(name, static_cast<int>(std::lround(std::clamp(value, static_cast<double>(INT_MIN), static_cast<double>(INT_MAX)))), index) : props.setDouble(name, value, index);
+}
+
+void lowerExtensions(const std::vector<ExtensionProperty>& properties, const HostProfile& host, const PropertySet& props, DescribeReport& report)
+{
+	for (const ExtensionProperty& property : properties) {
+		if (property.when != nullptr && !property.when(host)) {
+			continue;
+		}
+		const char* name = property.name.c_str();
+		if (const auto* number = std::get_if<int>(&property.value)) {
+			props.trySetInt(name, *number, &report.rejected.names);
+		} else if (const auto* text = std::get_if<std::string>(&property.value)) {
+			props.trySetString(name, *text, &report.rejected.names);
+		} else if (props.setStrings(name, std::get<std::vector<std::string>>(property.value))) {
+			report.rejected.names.push_back(property.name);
+		}
+	}
 }
 
 /*! Writes the hard and the display range, always both (Q-RESOLVE-004). */
@@ -266,6 +285,7 @@ Error lowerParam(const ParamDeclaration& d, const HostProfile& host, const Suite
 	if (!d.parent.empty()) {
 		props.trySet(key::kParent, d.parent, rejected);
 	}
+	lowerExtensions(d.extensionProperties, host, raw, report);
 	if (*type == ParamType::Page) {
 		return d.children.empty() ? Error::none() : props.set(key::kPageChildren, d.children);
 	}
@@ -371,7 +391,23 @@ Error lowerState(const Suites& suites, OfxParamSetHandle set, DescribeReport& re
 	return props.raw().setString(kOfxParamPropDefault, "");
 }
 
-Error lowerClip(const ClipDeclaration& clip, const Suites& suites, OfxImageEffectHandle descriptor, DescribeReport& report)
+/*! Two channels have a name per host, and none in OpenFX. */
+void addComponents(Components components, const HostProfile& host, std::vector<std::string>& names)
+{
+	if (components != Components::XY) {
+		names.emplace_back(ofxComponentsName(components));
+		return;
+	}
+	if (host.capabilities.natron.present) {
+		names.emplace_back(natron::kComponentXY);
+	}
+	if (host.capabilities.multiPlanar) {
+		names.emplace_back(nuke::kComponentMotionVectors);
+		names.emplace_back(nuke::kComponentStereoDisparity);
+	}
+}
+
+Error lowerClip(const ClipDeclaration& clip, const HostProfile& host, const Suites& suites, OfxImageEffectHandle descriptor, DescribeReport& report)
 {
 	namespace key = prop::clip;
 	OfxPropertySetHandle handle = nullptr;
@@ -381,7 +417,10 @@ Error lowerClip(const ClipDeclaration& clip, const Suites& suites, OfxImageEffec
 	const Properties<ClipOwner> props(PropertySet(suites.property, handle));
 	std::vector<std::string> components;
 	for (Components c : clip.components) {
-		components.emplace_back(ofxComponentsName(c));
+		addComponents(c, host, components);
+	}
+	if (components.empty()) {
+		components.emplace_back(kOfxImageComponentRGBA);
 	}
 	if (Error e = props.set(key::kSupportedComponents, components)) {
 		return e;
@@ -396,6 +435,7 @@ Error lowerClip(const ClipDeclaration& clip, const Suites& suites, OfxImageEffec
 	if (clip.fieldExtraction != FieldExtraction::Doubled) {
 		props.trySet(key::kFieldExtraction, std::string(fieldExtractionName(clip.fieldExtraction)), report.rejected);
 	}
+	lowerExtensions(clip.extensionProperties, host, props.raw(), report);
 	return Error::none();
 }
 
@@ -518,9 +558,7 @@ Error lowerEffect(const EffectDescriptor& effect, bool temporalAccess, const Hos
 		props.trySet(key::kColourManagementStyle, std::string(kOfxImageEffectColourManagementFull), rejected);
 		props.trySet(key::kColourManagementConfigs, std::vector<std::string>{kOfxConfigIdentifier}, rejected);
 	}
-	for (const auto& [name, value] : effect.extensionProperties) {
-		props.raw().trySetString(name.c_str(), value, &rejected.names);
-	}
+	lowerExtensions(effect.extensionProperties, host, props.raw(), report);
 	if (effect.overlay && overlayEntry != nullptr && host.capabilities.supportsOverlays) {
 		const char* name = host.suites.draw ? kOfxImageEffectPluginPropOverlayInteractV2 : kOfxImageEffectPluginPropOverlayInteractV1;
 		if (Error e = props.raw().setPointer(name, reinterpret_cast<void*>(overlayEntry))) {
@@ -533,19 +571,24 @@ Error lowerEffect(const EffectDescriptor& effect, bool temporalAccess, const Hos
 Error lowerContext(const ContextDescriptor& context, const std::string& label, const Suites& suites, OfxImageEffectHandle descriptor, OfxCustomParamInterpFuncV1* customInterpolation, DescribeReport& report)
 {
 	for (const ClipDeclaration& clip : context.clips()) {
-		if (Error e = lowerClip(clip, suites, descriptor, report)) {
+		if (Error e = lowerClip(clip, context.host(), suites, descriptor, report)) {
 			return e;
 		}
 	}
 	ClipDeclaration output;
 	output.name = kClipOutput;
-	output.components = {Components::RGBA, Components::Alpha};
-	if (Error e = lowerClip(output, suites, descriptor, report)) {
+	output.components = context.outputComponents();
+	if (Error e = lowerClip(output, context.host(), suites, descriptor, report)) {
 		return e;
 	}
 	OfxParamSetHandle set = nullptr;
 	if (Error e = ImageEffectApiV1(suites).paramSet(descriptor, set)) {
 		return e;
+	}
+	for (const std::unique_ptr<Component>& component : context.components()) {
+		if (Error e = component->describeToHost(suites, descriptor)) {
+			return e;
+		}
 	}
 	std::vector<std::string> topLevel;
 	std::vector<std::string> absent;

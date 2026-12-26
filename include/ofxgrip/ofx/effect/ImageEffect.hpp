@@ -127,6 +127,8 @@ public:
 	RenderSnapshot snapshotAt(const RenderMoment& moment);
 	/*! The same for a frame the caller describes. */
 	RenderSnapshot snapshotFor(RenderInfo info);
+	/*! Whether a component changes the image `render` makes. */
+	bool componentsChangeRender(const RenderSnapshot& snapshot);
 	/*! Has the components write what they keep, and saves the state. The framework does it after a
 	    creation, a change, and an overlay gesture. */
 	Error flush();

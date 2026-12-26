@@ -12,12 +12,12 @@ bool available(const HostProfile& host) noexcept
 
 void declareNoSpatialAwareness(EffectDescriptor& effect)
 {
-	effect.extensionProperties.emplace_back(kPropNoSpatialAwareness, "true");
+	effect.extensionProperties.push_back({kPropNoSpatialAwareness, "true"});
 }
 
 void declarePlanarImages(EffectDescriptor& effect)
 {
-	effect.extensionProperties.emplace_back(kPropPlanarIOSupported, "true");
+	effect.extensionProperties.push_back({kPropPlanarIOSupported, "true"});
 }
 
 Page page(const ImageEffect& effect)

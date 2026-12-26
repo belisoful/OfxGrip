@@ -206,6 +206,9 @@ enum class Components : std::uint8_t {
 	RGBA,
 	RGB,
 	Alpha,
+	/*! Two channels that hold a vector, such as a motion or a disparity. An image converts to
+	    color with blue 0 and alpha 1. A GPU frame has none. Introduced in OfxGrip 0.5.0. */
+	XY,
 };
 
 /*! The number of components. */
@@ -218,6 +221,8 @@ constexpr std::size_t componentCount(Components c) noexcept
 		return 3;
 	case Components::Alpha:
 		return 1;
+	case Components::XY:
+		return 2;
 	case Components::None:
 		break;
 	}

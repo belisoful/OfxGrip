@@ -63,6 +63,14 @@ public:
 		std::lock_guard<std::mutex> lock(mutex_);
 		effects_[set] = effect;
 	}
+	/*! The first instance `matches` accepts, or null. The caller is in an action of the instance. */
+	template <typename Matches>
+	Effect* find(const Matches& matches)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		const auto it = std::find_if(effects_.begin(), effects_.end(), [&](const auto& entry) { return matches(*entry.second); });
+		return it != effects_.end() ? it->second : nullptr;
+	}
 	/*! Forgets an instance and waits for the other threads that use it. */
 	void remove(Effect* effect)
 	{

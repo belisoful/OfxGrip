@@ -638,6 +638,7 @@ RenderInfo HostInstance::renderInfo(const RenderMoment& moment, EffectKind conte
 	info.draft = moment.draft;
 	info.interactive = moment.interactive;
 	info.sequential = moment.sequential;
+	info.view = moment.view;
 	info.renderWindow = moment.window;
 	info.projectSize = time().projectSize();
 	info.projectOffset = time().projectOffset();

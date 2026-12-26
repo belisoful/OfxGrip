@@ -176,6 +176,14 @@ Error PropertySet::setStrings(const char* name, const std::vector<std::string>& 
 	return check(suite_->propSetStringN(handle_, name, static_cast<int>(pointers.size()), pointers.data()), name);
 }
 
+Error PropertySet::reset(const char* name) const
+{
+	if (!valid()) {
+		return Error::make(ErrorCode::BadHandle, "No property set");
+	}
+	return check(suite_->propReset(handle_, name), name);
+}
+
 bool PropertySet::trySetString(const char* name, const std::string& value, std::vector<std::string>* rejected) const
 {
 	const bool ok = setString(name, value).ok();

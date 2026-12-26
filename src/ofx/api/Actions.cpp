@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/api/Actions.hpp>
+#include <ofxgrip/ofx/api/NatronExtensions.hpp>
+#include <ofxgrip/ofx/api/NukeExtensions.hpp>
 #include <ofxgrip/ofx/api/ResolveExtensions.hpp>
 
 #include "ofxColour.h"
@@ -12,6 +14,7 @@
 
 #include <array>
 #include <cstring>
+#include <iterator>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -140,6 +143,8 @@ RenderArgs readRenderArgs(const PropertySet& in)
 	a.resolveSourceFrame = in.getInt(resolve::kPropSourceFrame, -1, 0);
 	a.resolveEye = in.getInt(resolve::kPropEyeToRender, 0, 0);
 	a.resolvePlanar = in.getInt(resolve::kPropPlanarIOEnabled, 0, 0) != 0;
+	a.nukeView = in.getInt(nuke::kPropView, 0, 0);
+	a.nukePlanes = in.getStrings(nuke::kPropRenderPlanes);
 	return a;
 }
 
@@ -267,6 +272,7 @@ const char* ofxComponentsName(Components components) noexcept
 	case Components::RGBA: return kOfxImageComponentRGBA;
 	case Components::RGB: return kOfxImageComponentRGB;
 	case Components::Alpha: return kOfxImageComponentAlpha;
+	case Components::XY: return nuke::kComponentMotionVectors;
 	}
 	return kOfxImageComponentNone;
 }
@@ -276,6 +282,23 @@ bool parseOfxComponents(std::string_view name, Components& out) noexcept
 	for (Components c : {Components::None, Components::RGBA, Components::RGB, Components::Alpha}) {
 		if (name == ofxComponentsName(c)) {
 			out = c;
+			return true;
+		}
+	}
+	if (name == nuke::kComponentMotionVectors || name == nuke::kComponentStereoDisparity || name == natron::kComponentXY) {
+		out = Components::XY;
+		return true;
+	}
+	if (name.starts_with(natron::kPlaneNamePrefix)) {
+		// A custom plane names each of its channels.
+		constexpr std::string_view channel = natron::kPlaneChannelPart;
+		std::size_t channels = 0;
+		for (std::size_t at = name.find(channel); at != std::string_view::npos; at = name.find(channel, at + channel.size())) {
+			++channels;
+		}
+		constexpr Components kByCount[] = {Components::None, Components::Alpha, Components::XY, Components::RGB, Components::RGBA};
+		if (channels > 0 && channels < std::size(kByCount)) {
+			out = kByCount[channels];
 			return true;
 		}
 	}

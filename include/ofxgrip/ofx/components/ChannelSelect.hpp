@@ -4,7 +4,9 @@
 	@file  ChannelSelect.hpp
 	@brief The block that limits an effect to the channels the user picks.
 
-	Introduced in OfxGrip 0.5.0. A channel the user turns off keeps the source's value.
+	Introduced in OfxGrip 0.5.0. A channel the user turns off keeps the source's value. A host can have
+	such switches of its own (Q-NATRON-009). The block then declares none, and the effect states where
+	they start with `natron::declareChannelSelector`.
 */
 #pragma once
 
@@ -38,12 +40,14 @@ public:
 	bool rendersOn(GpuApi api) const override;
 	/*! The source, when every channel is off. */
 	void identity(ImageEffect& effect, const IsIdentityArgs& args, const RenderSnapshot& snapshot, std::optional<Identical>& answer) override;
+	bool changesRender(ImageEffect& effect, const RenderSnapshot& snapshot) override;
 	Error rendered(ImageEffect& effect, RenderFrame& frame) override;
 
 private:
 	ChannelSelectOptions options_;
 	std::array<BooleanParam, 4> channels_;
 	bool hasSource_{false};
+	bool hostSelects_{false};
 };
 
 OFXGRIP_NAMESPACE_END

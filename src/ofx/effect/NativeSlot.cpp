@@ -267,6 +267,12 @@ private:
 			// The handle is the pointer of the request, never an effect.
 			return detail::runDialog(handle) ? kOfxStatOK : kOfxStatReplyDefault;
 		case Action::Unknown:
+			// The handle of an unknown action can be anything, so only an instance's own is followed.
+			if (name != nullptr && handle != nullptr) {
+				if (ImageEffect* effect = effects_.find([&](ImageEffect& e) { return e.host().handle() == object; })) {
+					return actions_.hostAction(name, *effect, in, out);
+				}
+			}
 			logger_.debug(std::string("Unknown action: ") + (name ? name : "?"));
 			return kOfxStatReplyDefault;
 		default:
@@ -500,6 +506,7 @@ private:
 		self.colourManagement = descriptor.colourManagement;
 		self.depths = descriptor.depths;
 		self.temporalAccess = descriptor.temporalAccess;
+		self.multiPlanar = profile_.capabilities.multiPlanar && std::any_of(descriptor.extensionProperties.begin(), descriptor.extensionProperties.end(), [](const ExtensionProperty& p) { return p.name == nuke::kPropMultiPlanar; });
 
 		ContextDescriptor context(self.context, profile_, ids_, bundlePath_);
 		effect.describeInContext(context);

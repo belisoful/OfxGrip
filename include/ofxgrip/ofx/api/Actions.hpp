@@ -17,6 +17,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -81,6 +82,10 @@ struct RenderArgs {
 	int resolveSourceFrame{-1};
 	int resolveEye{0};
 	bool resolvePlanar{false};    /*!< The images are planar. Introduced in OfxGrip 0.5.0. */
+	/*! The view and the planes a host with Nuke's extensions renders. No plane means the color.
+	    Introduced in OfxGrip 0.5.0. */
+	int nukeView{0};
+	std::vector<std::string> nukePlanes;
 };
 
 /*! The begin- and end-sequence-render arguments. */

@@ -60,6 +60,8 @@ struct RenderInfo {
 	    two frames. The host controls it. Set in the Retimer context only. Introduced in OfxGrip
 	    0.5.0. */
 	std::optional<Time> sourceTime;
+	/*! The view, on a host with Nuke's extensions. Introduced in OfxGrip 0.5.0. */
+	int view{0};
 
 	/*! The timing of a clip by name, or null. Introduced in OfxGrip 0.5.0. */
 	const ClipTiming* clip(std::string_view name) const noexcept

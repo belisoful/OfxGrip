@@ -102,6 +102,11 @@ void MaskMix::identity(ImageEffect& effect, const IsIdentityArgs& args, const Re
 	}
 }
 
+bool MaskMix::changesRender(ImageEffect& effect, const RenderSnapshot& snapshot)
+{
+	return mix(snapshot) < 1 || mayMask(effect, snapshot);
+}
+
 Error MaskMix::rendered(ImageEffect& effect, RenderFrame& frame)
 {
 	const Mask used = mask(effect, frame);

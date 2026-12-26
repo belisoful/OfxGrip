@@ -19,10 +19,12 @@
 #include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
 #include <ofxgrip/core/Watermark.hpp>
 #include <ofxgrip/ofx/api/Actions.hpp>
+#include <ofxgrip/ofx/api/Suites.hpp>
 #include <ofxgrip/ofx/effect/Answers.hpp>
 
 #include <memory>
 #include <optional>
+#include <string_view>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -45,6 +47,9 @@ public:
 	/*! Runs when a context is complete and before the host gets it. A change reaches the host only.
 	    An instance keeps what the effect declared. */
 	virtual void described(ContextDescriptor& context) { (void)context; }
+	/*! Runs while the host has the descriptor of a context, after the clips and before the
+	    parameters. A module of one host uses that host's suites here. */
+	virtual Error describeToHost(const Suites& suites, OfxImageEffectHandle descriptor) { (void)suites; (void)descriptor; return Error::none(); }
 
 	virtual Error created(ImageEffect& effect) { (void)effect; return Error::none(); }
 	virtual void destroyed(ImageEffect& effect) noexcept { (void)effect; }
@@ -67,6 +72,10 @@ public:
 	virtual void identity(ImageEffect& effect, const IsIdentityArgs& args, const RenderSnapshot& snapshot, std::optional<Identical>& answer) { (void)effect; (void)args; (void)snapshot; (void)answer; }
 	virtual void clipPreferences(ImageEffect& effect, std::optional<ClipPreferences>& answer) { (void)effect; (void)answer; }
 
+	/*! Answers an action OpenFX does not have, named by the host's string for it. The first
+	    component with an answer gives it. Without one the host's default stands. */
+	virtual std::optional<Error> hostAction(ImageEffect& effect, std::string_view action, const PropertySet& in, const PropertySet& out) { (void)effect; (void)action; (void)in; (void)out; return std::nullopt; }
+
 	virtual void sequenceBegan(ImageEffect& effect, const SequenceRenderArgs& args) { (void)effect; (void)args; }
 	virtual void sequenceEnded(ImageEffect& effect, const SequenceRenderArgs& args) { (void)effect; (void)args; }
 
@@ -76,6 +85,10 @@ public:
 	/*! Whether the component's part of a render runs on frames of a GPU API. The host is offered the
 	    APIs the effect declares and every component runs on. */
 	virtual bool rendersOn(GpuApi api) const { (void)api; return true; }
+	/*! Whether `rendering` or `rendered` changes the output of a render that reads `snapshot`. A host
+	    can then not take the effect's matrix for its image (`nuke::Transforms`). A component with
+	    either hook answers it. */
+	virtual bool changesRender(ImageEffect& effect, const RenderSnapshot& snapshot) { (void)effect; (void)snapshot; return false; }
 	/*! Runs before the effect's `render`. The component may change an input (`RenderFrame::filterInput`). */
 	virtual Error rendering(ImageEffect& effect, RenderFrame& frame) { (void)effect; (void)frame; return Error::none(); }
 	/*! Runs on the output after the effect's `render`. */

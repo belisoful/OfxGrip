@@ -33,6 +33,8 @@ struct SuiteAvailability {
 	bool interact{false};
 	bool dialog{false};
 	bool camera{false};             /*!< Nuke's camera extension. Introduced in OfxGrip 0.5.0. */
+	bool planesV1{false};           /*!< Nuke's plane extension. Introduced in OfxGrip 0.5.0. */
+	bool planesV2{false};           /*!< The same with views. Introduced in OfxGrip 0.5.0. */
 	bool operator==(const SuiteAvailability&) const = default;
 };
 
