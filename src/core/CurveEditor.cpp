@@ -122,14 +122,19 @@ void CurveEditor::setCurve(const CurveData& curve)
 	if (next == curve_) {
 		return;
 	}
+	const std::vector<Point2D> before = curve_.points();
 	curve_ = std::move(next);
-	const std::size_t count = curve_.points().size();
-	if (selected_ && *selected_ >= count) {
-		selected_.reset();
-	}
-	if (hovered_ && *hovered_ >= count) {
-		hovered_.reset();
-	}
+	const std::vector<Point2D>& after = curve_.points();
+	const auto follow = [&](std::optional<std::size_t>& index) {
+		// A handler that adjusts the curve during a drag moves the dragged point, which keeps its place.
+		if (!index || (dragging_ && *index < after.size())) {
+			return;
+		}
+		const auto found = std::find(after.begin(), after.end(), before[*index]);
+		index = found != after.end() ? std::optional(static_cast<std::size_t>(found - after.begin())) : std::nullopt;
+	};
+	follow(selected_);
+	follow(hovered_);
 	redraw();
 }
 

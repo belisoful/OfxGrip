@@ -31,13 +31,14 @@ public:
 	bool keyDown(int keySymbol, OverlayModifiers) override
 	{
 		keys.push_back(keySymbol);
-		return true;
+		return takesKeys;
 	}
 	std::vector<ViewMenuItem> menu(const Point2D&) override { return {{"Off", false, nullptr}, {}, {"On", true, [this] { ++ran; }}}; }
 	std::string toolTip() const override { return tip; }
 
 	std::vector<ViewMouse> downs, drags, ups;
 	std::vector<int> keys;
+	bool takesKeys{true};
 	std::string tip;
 	Point2D measured;
 	int ran{0};
@@ -57,10 +58,10 @@ protected:
 	{
 		return [NSEvent mouseEventWithType:type location:at modifierFlags:flags timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:clicks pressure:1];
 	}
-	static NSEvent* key(unichar character)
+	static NSEvent* key(unichar character, NSEventModifierFlags flags = 0, NSString* ignoringModifiers = nil)
 	{
 		NSString* text = [NSString stringWithCharacters:&character length:1];
-		return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil characters:text charactersIgnoringModifiers:text isARepeat:NO keyCode:0];
+		return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags timestamp:0 windowNumber:0 context:nil characters:text charactersIgnoringModifiers:ignoringModifiers != nil ? ignoringModifiers : text isARepeat:NO keyCode:0];
 	}
 	static NSBitmapImageRep* rendered(NSView* target)
 	{
@@ -118,6 +119,33 @@ TEST_F(ContentViewTest, TheDeleteKeysArriveAsKeySymbols)
 	[view keyDown:key(NSDeleteFunctionKey)];
 	[view keyDown:key('a')];
 	EXPECT_EQ(content->keys, (std::vector<int>{kOverlayKeyBackSpace, kOverlayKeyDelete, 'a'}));
+}
+
+TEST_F(ContentViewTest, ACommandKeyReachesTheContentBeforeTheHostsMenu)
+{
+	NSWindow* window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 100) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES];
+	window.releasedWhenClosed = NO;
+	NSTextField* field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 50, 20)];
+	[window.contentView addSubview:view];
+	[window.contentView addSubview:field];
+	// Before the first click the window itself has the keyboard.
+	EXPECT_TRUE([window performKeyEquivalent:key('z', NSEventModifierFlagCommand)]);
+	// A Cyrillic layout gives the Latin letter with Command only.
+	[window makeFirstResponder:view];
+	EXPECT_TRUE([window performKeyEquivalent:key('z', NSEventModifierFlagCommand, @"\u044F")]);
+	EXPECT_EQ(content->keys, (std::vector<int>{'z', 'z'}));
+	// A plain key arrives through keyDown.
+	EXPECT_FALSE([window performKeyEquivalent:key('z')]);
+	EXPECT_EQ(content->keys.size(), 2u);
+	// A key the content leaves goes on to the menu.
+	content->takesKeys = false;
+	EXPECT_FALSE([window performKeyEquivalent:key('s', NSEventModifierFlagCommand)]);
+	EXPECT_EQ(content->keys.size(), 3u);
+	// The view that has the keyboard keeps its keys.
+	content->takesKeys = true;
+	[window makeFirstResponder:field];
+	[window performKeyEquivalent:key('z', NSEventModifierFlagCommand)];
+	EXPECT_EQ(content->keys.size(), 3u);
 }
 
 TEST_F(ContentViewTest, AClickTakesTheKeyboardFromTheHost)

@@ -106,8 +106,8 @@ public:
 	explicit CurveEditor(CurveRole role = CurveRole::Remap, CurveDomain domain = CurveDomain::Linear, CurveEditorStyle style = {});
 
 	const CurveData& curve() const noexcept { return curve_; }
-	/*! Shows a curve without reporting an edit. The selection stays where the curve still has the
-	    point. The curve takes the editor's role and domain. */
+	/*! Shows a curve without reporting an edit. The selection follows its point, and goes when the
+	    curve lacks the point. The curve takes the editor's role and domain. */
 	void setCurve(const CurveData& curve);
 	/*! Puts back the role's neutral curve and commits. */
 	void reset();

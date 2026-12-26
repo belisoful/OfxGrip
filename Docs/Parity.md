@@ -287,6 +287,9 @@ Open design points:
     (Q-RESOLVE-047). The Color page redraws at once, the Edit page at the next frame change. Neither
     page has an undo step that takes the write back. The window follows the system's light or dark
     appearance.
+  - `CurveSetEditor` keeps an undo history of its own for that reason, with the platform's keys and
+    menu rows. The keys ran on 2026-12-25 on the Edit page (Resolve 21.1.1, macOS), with Resolve in
+    the background: its own history does not move, also with nothing left to undo in the window.
   - Deleting an Edit-page effect keeps the instance alive for Undo, so its window stays open.
     The window closes at destroy (closing the project, quitting).
   Natron and the Windows and Linux hosts still need the same probe.

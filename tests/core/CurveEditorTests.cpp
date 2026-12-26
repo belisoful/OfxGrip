@@ -104,12 +104,38 @@ TEST_F(CurveEditorTest, ItStartsWithTheNeutralCurveOfItsRole)
 TEST_F(CurveEditorTest, SettingACurveReportsNoEditAndDropsAStaleSelection)
 {
 	addMiddlePoint(editor);
-	press(editor, {1, 1});
-	ASSERT_EQ(editor.selectedPoint(), 2u);
+	press(editor, {0.5, 0.5});
+	editor.mouseUp({editor.viewPoint({0.5, 0.5}), {}, 1});
+	ASSERT_EQ(editor.selectedPoint(), 1u);
+	commits.clear();
 	editor.setCurve(CurveData::identity(CurveRole::Remap, CurveDomain::Linear));
 	EXPECT_FALSE(editor.selectedPoint());
 	EXPECT_TRUE(edits.empty());
 	EXPECT_TRUE(commits.empty());
+}
+
+TEST_F(CurveEditorTest, TheSelectionFollowsItsPointIntoAnotherCurve)
+{
+	addMiddlePoint(editor);
+	press(editor, {0.5, 0.5});
+	editor.mouseUp({editor.viewPoint({0.5, 0.5}), {}, 1});
+	ASSERT_EQ(editor.selectedPoint(), 1u);
+	const std::array<Point2D, 4> more{Point2D{0, 0}, Point2D{0.25, 0.9}, Point2D{0.5, 0.5}, Point2D{1, 1}};
+	editor.setCurve(CurveData(more, CurveRole::Remap, CurveDomain::Linear));
+	EXPECT_EQ(editor.selectedPoint(), 2u);
+	// Another point takes the index, and the selection does not move to it.
+	const std::array<Point2D, 4> without{Point2D{0, 0}, Point2D{0.25, 0.9}, Point2D{0.75, 0.5}, Point2D{1, 1}};
+	editor.setCurve(CurveData(without, CurveRole::Remap, CurveDomain::Linear));
+	EXPECT_FALSE(editor.selectedPoint());
+}
+
+TEST_F(CurveEditorTest, AHandlerCanAdjustTheCurveDuringADrag)
+{
+	addMiddlePoint(editor);
+	press(editor, {0.5, 0.5});
+	editor.onEdit = [this](const CurveData&) { addMiddlePoint(editor, 0.6); };
+	dragTo(editor, {0.5, 0.9});
+	EXPECT_EQ(editor.selectedPoint(), 1u);
 }
 
 TEST_F(CurveEditorTest, ACurveOfAnotherRoleTakesTheEditors)

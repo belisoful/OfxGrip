@@ -176,6 +176,16 @@ OverlayModifiers modifiersOf(NSEvent* event)
 	return modifiers;
 }
 
+/*! The OpenFX symbol of a key event's text, or 0. */
+int symbolOf(NSString* characters)
+{
+	if (characters.length == 0) {
+		return 0;
+	}
+	const unichar character = [characters characterAtIndex:0];
+	return character == NSDeleteCharacter ? kOverlayKeyBackSpace : character == NSDeleteFunctionKey ? kOverlayKeyDelete : static_cast<int>(character);
+}
+
 }  // namespace
 
 @interface OGContentView : NSView
@@ -300,16 +310,27 @@ OverlayModifiers modifiersOf(NSEvent* event)
 
 - (void)keyDown:(NSEvent*)event
 {
-	NSString* characters = event.charactersIgnoringModifiers;
 	const std::shared_ptr<ViewContent> content = _content;
-	if (content && characters.length > 0) {
-		const unichar character = [characters characterAtIndex:0];
-		const int symbol = character == NSDeleteCharacter ? kOverlayKeyBackSpace : character == NSDeleteFunctionKey ? kOverlayKeyDelete : static_cast<int>(character);
-		if (content->keyDown(symbol, modifiersOf(event))) {
-			return;
-		}
+	const int symbol = symbolOf(event.charactersIgnoringModifiers);
+	if (content && symbol != 0 && content->keyDown(symbol, modifiersOf(event))) {
+		return;
 	}
 	[super keyDown:event];
+}
+
+/*! A key with Command goes to the key window's views first and then to the host's menu, so the
+    content is asked here. Another view with the keyboard, such as a text field, keeps its keys. */
+- (BOOL)performKeyEquivalent:(NSEvent*)event
+{
+	const std::shared_ptr<ViewContent> content = _content;
+	NSResponder* responder = self.window.firstResponder;
+	if (content && event.type == NSEventTypeKeyDown && (event.modifierFlags & NSEventModifierFlagCommand) != 0 && (responder == self || responder == self.window)) {
+		// `characters` holds the letter of the layout's Command table, which a Cyrillic layout has too.
+		if (const int symbol = symbolOf(event.characters); symbol != 0 && content->keyDown(symbol, modifiersOf(event))) {
+			return YES;
+		}
+	}
+	return [super performKeyEquivalent:event];
 }
 
 - (NSMenu*)menuForEvent:(NSEvent*)event

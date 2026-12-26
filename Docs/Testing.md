@@ -249,7 +249,10 @@ the bundle in `build/debug/tests/`.
 3. Click in the Red strip to add a point, then drag it. On the Color page the viewer changes on
    release, or during the drag when "Update while dragging" is on. On the Edit page it changes at the
    next move of the playhead (Q-RESOLVE-047).
-4. Press Delete with a point selected. The point goes, and the clip in the timeline stays.
+4. Press Delete with a point selected. The point goes, and the clip in the timeline stays. Then press
+   Command-Z and Shift-Command-Z (Control-Z and Control-Y on Windows) in the window. The point comes
+   back and goes again, and Resolve's own history does not move. With nothing left to undo in the
+   window, one more press changes nothing in Resolve.
 5. Resize and close the window, then press the button again. The same curves are shown.
 6. Edit a curve, save the project, and open it again. The curve is there.
 7. Quit with the window open. Resolve quits without a crash.

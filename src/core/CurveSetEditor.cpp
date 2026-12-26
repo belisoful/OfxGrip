@@ -14,6 +14,22 @@ constexpr double kStripHeight = 72;
 constexpr double kLabelHeight = 16;
 constexpr double kSpacing = 6;
 
+enum class HistoryKey { None, Undo, Redo };
+
+HistoryKey historyKey(int keySymbol, const OverlayModifiers& modifiers, bool macConvention) noexcept
+{
+	const OverlayModifier command = macConvention ? OverlayModifier::Command : OverlayModifier::Control;
+	const OverlayModifier other = macConvention ? OverlayModifier::Control : OverlayModifier::Command;
+	if (!modifiers.has(command) || modifiers.has(other) || modifiers.has(OverlayModifier::Alt)) {
+		return HistoryKey::None;
+	}
+	const bool shift = modifiers.has(OverlayModifier::Shift);
+	if (keySymbol == 'z' || keySymbol == 'Z') {
+		return shift ? HistoryKey::Redo : HistoryKey::Undo;
+	}
+	return !macConvention && !shift && (keySymbol == 'y' || keySymbol == 'Y') ? HistoryKey::Redo : HistoryKey::None;
+}
+
 /*! Draws a strip in its own coordinates. */
 class OffsetDrawKit final : public DrawKit {
 public:
@@ -62,6 +78,17 @@ CurveSetEditor::CurveSetEditor(std::span<const CurveChannel> channels, const Cur
 
 void CurveSetEditor::setCurves(const CurveSet& set)
 {
+	// An effect can hand back the set it was just given, during a drag as well.
+	if (set != set_) {
+		undo_.clear();
+		redo_.clear();
+		committed_ = set;
+	}
+	show(set);
+}
+
+void CurveSetEditor::show(const CurveSet& set)
+{
 	set_ = set;
 	for (const Strip& strip : strips_) {
 		const CurveData* stored = set_.curve(strip.channel.key);
@@ -72,12 +99,50 @@ void CurveSetEditor::setCurves(const CurveSet& set)
 void CurveSetEditor::store(const CurveChannel& channel, const CurveData& curve, bool commit)
 {
 	set_.setCurve(channel.key, curve);
+	// A click that only selects a point also commits.
+	if (commit && set_ != committed_) {
+		undo_.push_back(std::exchange(committed_, set_));
+		if (undo_.size() > kUndoDepth) {
+			undo_.erase(undo_.begin());
+		}
+		redo_.clear();
+	}
+	report(commit);
+}
+
+void CurveSetEditor::report(bool commit) const
+{
 	// The handler may replace itself or set the curves.
 	const std::function<void(const CurveSet&)> handler = commit ? onCommit : onEdit;
 	if (handler) {
 		const CurveSet set = set_;
 		handler(set);
 	}
+}
+
+// ---- Undo ---------------------------------------------------------------------------------------
+
+bool CurveSetEditor::undo()
+{
+	return step(undo_, redo_);
+}
+
+bool CurveSetEditor::redo()
+{
+	return step(redo_, undo_);
+}
+
+bool CurveSetEditor::step(std::vector<CurveSet>& from, std::vector<CurveSet>& to)
+{
+	if (pressed_ || from.empty()) {
+		return false;
+	}
+	to.push_back(std::exchange(committed_, std::move(from.back())));
+	from.pop_back();
+	show(committed_);
+	redraw();
+	report(true);
+	return true;
 }
 
 // ---- Layout -------------------------------------------------------------------------------------
@@ -178,6 +243,11 @@ void CurveSetEditor::mouseExited()
 
 bool CurveSetEditor::keyDown(int keySymbol, OverlayModifiers modifiers)
 {
+	switch (historyKey(keySymbol, modifiers, macConvention)) {
+	case HistoryKey::Undo: undo(); return true;
+	case HistoryKey::Redo: redo(); return true;
+	case HistoryKey::None: break;
+	}
 	return active_ != nullptr && active_->editor->keyDown(keySymbol, modifiers);
 }
 
@@ -185,7 +255,16 @@ std::vector<ViewMenuItem> CurveSetEditor::menu(const Point2D& position)
 {
 	layOut();
 	const Strip* strip = stripAt(position);
-	return strip != nullptr ? strip->editor->menu(inside(*strip, {position, {}, 1}).position) : std::vector<ViewMenuItem>{};
+	std::vector<ViewMenuItem> rows;
+	if (strip != nullptr) {
+		rows = strip->editor->menu(inside(*strip, {position, {}, 1}).position);
+		rows.push_back({});
+	}
+	if (!strips_.empty()) {
+		rows.push_back({"Undo", canUndo(), [this] { undo(); }});
+		rows.push_back({"Redo", canRedo(), [this] { redo(); }});
+	}
+	return rows;
 }
 
 std::string CurveSetEditor::toolTip() const
