@@ -1006,6 +1006,7 @@ TEST(KernelEngine, CudaBackendMatchesTheCpuBackendOnADevice)
 	}
 	const RectI bounds{0, 0, 24, 6};
 	const RectI fullImage{-8, -2, 40, 14};
+	const Transform2D placement = Transform2D::translation({2, 1}) * Transform2D::scaling({0.75, 0.5});
 	for (BitDepth depth : {BitDepth::Float, BitDepth::Half, BitDepth::UInt8, BitDepth::UInt16}) {
 		ImageBuffer first = ramp(bounds, depth);
 		ImageBuffer second = ramp(bounds, BitDepth::Float);
@@ -1024,6 +1025,7 @@ TEST(KernelEngine, CudaBackendMatchesTheCpuBackendOnADevice)
 			KernelDispatch onCpu = cpu.dispatch(inspectValues(mode), 0.5);
 			onCpu.destination = cpuImage(cpuOut);
 			onCpu.imageBounds = fullImage;
+			onCpu.placements[kMask] = placement;
 			onCpu.sources = {cpuImage(first), cpuImage(second)};
 			onCpu.keyedImages[kRamp] = cpuImage(rampImage);
 			onCpu.keyedImages[kMask] = cpuImage(mask);
@@ -1036,6 +1038,7 @@ TEST(KernelEngine, CudaBackendMatchesTheCpuBackendOnADevice)
 			KernelDispatch onGpu = gpu.dispatch(inspectValues(mode), 0.5);
 			onGpu.destination = outFrame.image();
 			onGpu.imageBounds = fullImage;
+			onGpu.placements[kMask] = placement;
 			onGpu.sources = {firstFrame.image(), secondFrame.image()};
 			onGpu.keyedImages[kRamp] = rampFrame.image();
 			onGpu.keyedImages[kMask] = maskFrame.image();
