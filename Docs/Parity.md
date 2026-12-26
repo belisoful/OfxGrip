@@ -133,7 +133,7 @@ native window that hosts the real view on macOS.
 
 | FxGrip subsystem | OfxGrip counterpart | Status | Remaining |
 | --- | --- | --- | --- |
-| `FxGripRect`, tile geometry | `RectI`, `RectD`, `KernelTile` | Parity | — |
+| `FxGripRect`, tile geometry | `RectI`, `RectD`, `KernelTile` | Parity | The tile carries the full image bounds, as in FxGrip `8add051`. A kernel built with the earlier 544-byte tile still runs. |
 | `FxGripMTLDeviceCache` | `MetalBackend` pipeline cache and scratch pool | Parity | — |
 | Kernel path (`FxGripKernelEffect`, `FxGripKernelPipeline`, `FxGripKernelLayout`) | `KernelEffect`, `KernelEngine`, `KernelLayout`, `KernelCatalog` | Parity | OfxGrip adds the CPU, OpenCL, Vulkan, and CUDA backends. |
 | `FxGripShaderMetadata` | `KernelMetadata` | Parity | The `colorSpace` block also accepts every `ColorGamut` transfer and gamut name. |
@@ -284,16 +284,17 @@ Open design points:
     the next action that reaches the instance.
   - `CurveSetEditor` ran in the window on 2026-12-25 (Curves Probe, the Edit and Color pages). Resolve
     leaves such a write out of the saved project, and the adapter writes it again at the sync
-    (Q-RESOLVE-047). The Edit page redraws at the next frame change. The Color page redraws at once in
-    Resolve 21.1.1 on macOS. In Resolve 21.2.0 on Windows 10 only its thumbnails redraw at once, and
-    its viewer redraws at the next frame change, with the render cache off and the timeline at full
-    playback resolution. The cause is open. Neither page has an undo step that takes the write back.
-    The window follows the system's light or dark appearance.
+    (Q-RESOLVE-047). The Edit page redraws at the next frame change. The Color page redraws its
+    thumbnails at once. Its viewer redraws at the next frame change in Resolve 21.2.0 on Windows 10,
+    with "Update while dragging" on and off, the render cache off, and the timeline at full playback
+    resolution. In Resolve 21.1.1 on macOS the viewer redrew at once in one run, with the option off,
+    and at the next frame change in a later run, with the option on. The cause is open.
+    Neither page has an undo step that takes the write back. The window follows the system's light or dark appearance.
   - `CurveSetEditor` keeps an undo history of its own for that reason, with the platform's keys and
-    menu rows. The keys ran on 2026-12-25 on the Edit page (Resolve 21.1.1, macOS), with Resolve in
-    the background: its own history does not move, also with nothing left to undo in the window. They
-    ran on the same day in Resolve 21.2.0 on Windows 10. On the Edit page Resolve's history list does
-    not move. On the Color page the node and its effect stay.
+    menu rows. The keys ran on 2026-12-25 on the Edit and Color pages (Resolve 21.1.1, macOS), and
+    the menu rows on the Edit page: Resolve's own history does not move, also with nothing left to
+    undo in the window. The keys ran on the same day in Resolve 21.2.0 on Windows 10. On the Edit page
+    Resolve's history list does not move. On the Color page the node and its effect stay.
   - The Windows tool window ran in Resolve 21.2.0 on Windows 10 on 2026-12-25, on the Edit and Color
     pages. Resolve's main window owns it, so it stays above that window, and it runs on that window's
     thread. A curve drawn on either page survives a save and a restart.
