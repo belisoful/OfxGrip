@@ -202,6 +202,10 @@ native window that hosts the real view on macOS.
 `FxGripTypes.h` reserves 9991 for About and 9997 for Debug. OfxGrip uses 9993 and 9994, and 9997
 for the licensing menu. Only 9995 and 9998 mean the same in both.
 
+FxGrip also uses 9980 for licensing and 9990 for the saved clip of a model's video. Both are outside
+OfxGrip's reserved range, 9991 to 9999, so OfxGrip accepts them. An effect with one parameter table for
+both frameworks avoids them. OfxGrip saves the clip in the instance state (`SavedInferenceClip`).
+
 ## 4. Totals
 
 | Group | FxGrip lines (about) |
