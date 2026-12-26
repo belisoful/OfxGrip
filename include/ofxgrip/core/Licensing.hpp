@@ -49,6 +49,12 @@ inline constexpr std::string_view kLicensingMenuKeyDeactivate = "deactivate";
 inline constexpr std::string_view kLicensingMenuKeyCheckUpdates = "checkUpdates";
 inline constexpr std::string_view kLicensingMenuKeyRefresh = "refresh";
 
+/*! The keys of the debug menu's licensing rows. Introduced in OfxGrip 0.4.0. */
+inline constexpr std::string_view kDebugMenuKeyLicenseLicensed = "licenseLicensed";
+inline constexpr std::string_view kDebugMenuKeyLicenseTrial = "licenseTrial";
+inline constexpr std::string_view kDebugMenuKeyLicenseUnlicensed = "licenseUnlicensed";
+inline constexpr std::string_view kDebugMenuKeyLicenseClear = "licenseClear";
+
 /*! The hidden toggle that mirrors whether the product is licensed. Carries no state. */
 ParameterSpec licenseStatusParameter(ParameterId id, std::string key);
 /*! The momentary menu of the store's actions the provider implements. Row 0 is the title. */

@@ -148,7 +148,6 @@ add_library(ofxgrip_core STATIC
   core/Presets.cpp
   core/ChannelRelay.cpp
   core/ChannelNudge.cpp
-  core/Debug.cpp
   core/ObjectTrackerAnalysis.cpp
   core/SceneExtension.cpp
   core/AnalysisExtension.cpp
@@ -323,6 +322,7 @@ add_library(ofxgrip STATIC
   ofx/effect/Replies.cpp
   ofx/ext/Resolve.cpp
   ofx/features/About.cpp
+  ofx/features/Debug.cpp
   ofx/features/Menu.cpp
   ofx/features/Versioning.cpp
   ofx/features/Visibility.cpp

@@ -3,6 +3,7 @@
 // The manifest records of the parameters that the native features declare for themselves on a native
 // effect.
 #include <ofxgrip/core/About.hpp>
+#include <ofxgrip/core/Debug.hpp>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -21,6 +22,13 @@ ParameterSpec menuRecord(ParameterId id, std::string key, std::string label, std
 ParameterSpec aboutMenuParameter(const AboutMenu& menu, ParameterId id, std::string key)
 {
 	return menuRecord(id, std::move(key), About::label(menu), About::rows(menu));
+}
+
+ParameterSpec debugMenuParameter(ParameterId id, std::string key, bool licensing)
+{
+	ParameterSpec spec = menuRecord(id, std::move(key), "Debug", Debug::rows(licensing));
+	spec.appFlags |= AppFlag::NoDebug;
+	return spec;
 }
 
 OFXGRIP_NAMESPACE_END

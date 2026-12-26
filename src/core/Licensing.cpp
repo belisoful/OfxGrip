@@ -2,7 +2,6 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Licensing.hpp>
 
-#include <ofxgrip/core/Debug.hpp>
 #include <ofxgrip/core/StoreProviders.hpp>
 
 #include <algorithm>

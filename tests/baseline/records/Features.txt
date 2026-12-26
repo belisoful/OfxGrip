@@ -354,7 +354,6 @@
 # extensions
   Meta CreateInstance:-18 InstanceChanged:-10 Flush:-14
   Presets CreateInstance:-16 InstanceChanged:-12
-  Debug InstanceChanged:-12
   Analysis CreateInstance:-18 Flush:-14
   PhysicsBake CreateInstance:-18 SyncPrivateData:-14 Flush:-14
   Scene BuildSnapshot:10

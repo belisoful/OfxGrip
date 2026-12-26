@@ -117,10 +117,14 @@ public:
 	About* about() { return about_; }
 	/*! The former name of `about`. */
 	AboutExtension* aboutExtension() { return about_; }
+	/*! The debug menu, or null where the manifest or the factory leaves it out. Introduced in
+	    OfxGrip 0.5.0. */
+	Debug* debug() { return debug_; }
+	/*! The former name of `debug`. */
+	DebugExtension* debugExtension() { return debug_; }
 	/*! The framework extensions, or null when not loaded. */
 	MetaExtension* metaExtension() { return metaExtension_; }
 	PresetsExtension* presetsExtension() { return presetsExtension_; }
-	DebugExtension* debugExtension() { return debugExtension_; }
 	AnalysisExtension* analysisExtension() { return analysisExtension_; }
 	/*! The physics bake, loaded when the manifest sets the `physicsBake` property. */
 	PhysicsBakeExtension* physicsBakeExtension() { return physicsBakeExtension_; }
@@ -241,8 +245,8 @@ private:
 	Versioning* versioning_{nullptr};
 	Visibility* visibility_{nullptr};
 	About* about_{nullptr};
+	Debug* debug_{nullptr};
 	PresetsExtension* presetsExtension_{nullptr};
-	DebugExtension* debugExtension_{nullptr};
 	AnalysisExtension* analysisExtension_{nullptr};
 	PhysicsBakeExtension* physicsBakeExtension_{nullptr};
 	I18nExtension* i18nExtension_{nullptr};

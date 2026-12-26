@@ -10,6 +10,7 @@
 #include <ofxgrip/ofx/components/Component.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 #include <ofxgrip/ofx/features/About.hpp>
+#include <ofxgrip/ofx/features/Debug.hpp>
 #include <ofxgrip/ofx/features/Versioning.hpp>
 #include <ofxgrip/ofx/features/Visibility.hpp>
 
@@ -73,6 +74,7 @@ private:
 std::unique_ptr<Versioning> manifestVersioning(Effect& effect);
 std::unique_ptr<Visibility> manifestVisibility(Effect& effect);
 std::unique_ptr<About> manifestAbout(Effect& effect);
+std::unique_ptr<Debug> manifestDebug(Effect& effect);
 
 /*! Answers the native hooks with the hooks of an `Effect`. */
 class ManifestEffect final : public ImageEffect {

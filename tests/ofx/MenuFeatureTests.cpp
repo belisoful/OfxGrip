@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
-// The About menu on a native effect and on a manifest-based one, through the mini host.
+// The About and debug menus on a native effect and on a manifest-based one, through the mini host.
 #include <ofxgrip/core/About.hpp>
+#include <ofxgrip/core/Debug.hpp>
 #include <ofxgrip/ofx/features/About.hpp>
+#include <ofxgrip/ofx/features/Debug.hpp>
 
 #include "FeatureRig.hpp"
 
@@ -54,11 +56,21 @@ protected:
 };
 
 RecordedAbout* gAbout = nullptr;
+Debug* gDebug = nullptr;
 
 void nativeAbout(ContextDescriptor& context)
 {
 	context.params().addDouble("gain").defaultValue(1).range(0, 2);
 	gAbout = &context.add<RecordedAbout>(sampleMenu());
+}
+
+void nativeDebug(ContextDescriptor& context)
+{
+	context.params().addDouble("gain").defaultValue(1).range(0, 2);
+	context.params().addDouble("secret").defaultValue(1).range(0, 2).secret();
+	context.params().addDouble("noDebug").defaultValue(1).range(0, 2).secret();
+	context.params().addGroup("group").secret();
+	gDebug = &context.add<Debug>(std::set<std::string>{"noDebug"});
 }
 
 EffectManifest menuManifest()
@@ -186,6 +198,65 @@ TEST(AboutFeature, AnEmptyMenuGivesNone)
 	ManifestRig rig(none);
 	EXPECT_EQ(rig.effect().about(), nullptr);
 	EXPECT_EQ(rig.instance->param("ofxgrip_about"), nullptr);
+}
+
+TEST(DebugFeature, RevealsAndHidesOnANativeEffect)
+{
+	NativeRig rig(nativeDebug);
+	EXPECT_FALSE(gDebug->debugMode());
+	ASSERT_EQ(rig.edit("ofxgrip_debug", 1), kOfxStatOK);
+	EXPECT_TRUE(gDebug->debugMode());
+	EXPECT_EQ(rig.value("ofxgrip_debug"), 0);
+	EXPECT_FALSE(rig.secret("secret"));
+	EXPECT_FALSE(rig.secret("group"));
+	EXPECT_TRUE(rig.secret("noDebug"));
+	EXPECT_EQ(gDebug->revealed(), (std::vector<std::string>{"secret", "group"}));
+	ASSERT_EQ(rig.edit("ofxgrip_debug", 2), kOfxStatOK);
+	EXPECT_FALSE(gDebug->debugMode());
+	EXPECT_TRUE(rig.secret("secret"));
+	EXPECT_TRUE(rig.secret("group"));
+	EXPECT_TRUE(gDebug->revealed().empty());
+	EXPECT_FALSE(rig.secret("gain"));
+}
+
+TEST(DebugFeature, AManifestEffectKeepsTheFlaggedAndTheFrameworksParametersHidden)
+{
+	ManifestRig rig(menuManifest());
+	Debug* debug = rig.effect().debug();
+	ASSERT_NE(debug, nullptr);
+	EXPECT_EQ(rig.effect().debugExtension(), debug);
+	ASSERT_EQ(rig.edit("ofxgrip_debug", 1), kOfxStatOK);
+	EXPECT_EQ(debug->revealed(), (std::vector<std::string>{"secret", "debugOnly", "group"}));
+	EXPECT_FALSE(rig.secret("debugOnly"));
+	EXPECT_TRUE(rig.secret("noDebug"));
+	EXPECT_TRUE(rig.secret("ofxgrip_state"));
+	ASSERT_EQ(rig.edit("ofxgrip_debug", 2), kOfxStatOK);
+	EXPECT_TRUE(rig.secret("debugOnly"));
+	// The first row, a row of the project size, and the plug-in's own write change nothing.
+	rig.edit("ofxgrip_debug", 0);
+	rig.edit("ofxgrip_debug", 3);
+	EXPECT_EQ(rig.value("ofxgrip_debug"), 0);
+	rig.instance->setParam("ofxgrip_debug", {1});
+	rig.instance->instanceChanged("ofxgrip_debug", 0, kOfxChangePluginEdited);
+	EXPECT_FALSE(debug->debugMode());
+	// The calls work without the menu.
+	EXPECT_FALSE(debug->reveal());
+	EXPECT_FALSE(rig.secret("secret"));
+	EXPECT_FALSE(debug->hide());
+	EXPECT_TRUE(rig.secret("secret"));
+}
+
+TEST(DebugFeature, TheRowsFollowTheLicensing)
+{
+	const ParameterSpec spec = debugMenuParameter(9994, "ofxgrip_debug");
+	EXPECT_EQ(spec.options.size(), 4u);
+	EXPECT_EQ(spec.options[3].key, kDebugMenuKeyResetProjectSize);
+	EXPECT_TRUE(spec.appFlags.has(AppFlag::NoDebug));
+	EXPECT_EQ(debugMenuParameter(9994, "ofxgrip_debug", true).options, Debug::rows(true));
+	EXPECT_EQ(Debug::rows(true).size(), 8u);
+	Debug debug;
+	EXPECT_EQ(debug.reveal().code(), ErrorCode::WrongPhase);
+	EXPECT_EQ(debug.hide().code(), ErrorCode::WrongPhase);
 }
 
 TEST(FrameworkNames, OnlyAFeatureDeclaresThem)

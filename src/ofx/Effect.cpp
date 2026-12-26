@@ -23,7 +23,6 @@ Effect::~Effect()
 	extensions_->unloadAll();
 	metaExtension_ = nullptr;
 	presetsExtension_ = nullptr;
-	debugExtension_ = nullptr;
 	analysisExtension_ = nullptr;
 	physicsBakeExtension_ = nullptr;
 	i18nExtension_ = nullptr;
@@ -172,6 +171,9 @@ std::vector<ManifestFeature> Effect::makeFeatures()
 	if (!services_->manifest().about.empty() && services_->binding(kParameterIdAboutMenu) != nullptr) {
 		about_ = add(manifestAbout(*this), menu(About::kPriority));
 	}
+	if (services_->binding(kParameterIdDebugMenu) != nullptr) {
+		debug_ = add(manifestDebug(*this), menu(Debug::kPriority));
+	}
 	return features;
 }
 
@@ -200,9 +202,6 @@ void Effect::loadFrameworkExtensions()
 	}
 	if (hasPresetsControl) {
 		presetsExtension_ = static_cast<PresetsExtension*>(extensions_->load(std::make_unique<PresetsExtension>(metaManager)));
-	}
-	if (services_->binding(kParameterIdDebugMenu) != nullptr) {
-		debugExtension_ = static_cast<DebugExtension*>(extensions_->load(std::make_unique<DebugExtension>(kParameterIdDebugMenu)));
 	}
 	bool hasAnalyzer = m.property("analysis", false);
 	for (ParameterId id : services_->parameters().ids()) {

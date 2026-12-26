@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -328,6 +329,18 @@ std::unique_ptr<Visibility> manifestVisibility(Effect& effect)
 std::unique_ptr<About> manifestAbout(Effect& effect)
 {
 	return std::make_unique<About>(effect.manifest().about);
+}
+
+std::unique_ptr<Debug> manifestDebug(Effect& effect)
+{
+	const ParameterService& params = effect.services().parameters();
+	std::set<std::string> keepHidden;
+	for (const ParameterId id : params.ids()) {
+		if (const ParameterSpec* spec = params.spec(id); spec != nullptr && (spec->appFlags.has(AppFlag::NoDebug) || isReservedParameterId(id))) {
+			keepHidden.insert(spec->key);
+		}
+	}
+	return std::make_unique<Debug>(std::move(keepHidden), !effect.manifest().licensing.empty());
 }
 
 // ---- ManifestEffect -----------------------------------------------------------------------------

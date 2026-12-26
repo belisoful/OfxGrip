@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
-// The debug menu, the instance tracker, and the regression checks over the fakes.
-#include <ofxgrip/core/Debug.hpp>
+// The instance tracker and the regression checks over the fakes.
 #include <ofxgrip/core/InstanceTracker.hpp>
 #include <ofxgrip/core/Regression.hpp>
 
@@ -14,7 +13,7 @@ using namespace ofxgrip::testing;
 
 namespace {
 
-enum : ParameterId { kDebug = 9994, kGain = 1, kSecret = 2, kNoDebug = 3, kDebugOnly = 4, kGroup = 5 };
+enum : ParameterId { kGain = 1, kSecret = 2, kNoDebug = 3, kDebugOnly = 4, kGroup = 5 };
 
 AboutMenu sampleMenu()
 {
@@ -60,67 +59,10 @@ EffectManifest manifest()
 	m.parameters.push_back(ParameterSpec::floatParam(kDebugOnly, "debugOnly", "Debug only", 1, 0, 2).withFlags(HostFlags(HostFlag::Hidden), AppFlags(AppFlag::InDebugMode)).withHint("h"));
 	m.parameters.push_back(ParameterSpec::groupParam(kGroup, "group", "Group").withFlags(HostFlags(HostFlag::Hidden)));
 	m.about = sampleMenu();
-	m.parameters.push_back(debugMenuParameter(kDebug, "ofxgrip_debug"));
 	return m;
 }
 
 }  // namespace
-
-TEST(DebugMenu, RevealsAndHidesParameters)
-{
-	const ParameterSpec spec = debugMenuParameter(kDebug, "ofxgrip_debug");
-	EXPECT_EQ(spec.options.size(), 4u);
-	EXPECT_TRUE(spec.appFlags.has(AppFlag::NoDebug));
-	FakeEffectHost host(manifest());
-	ExtensionSystem system(host);
-	auto* ext = static_cast<DebugExtension*>(system.load(std::make_unique<DebugExtension>(kDebug)));
-	ASSERT_NE(ext, nullptr);
-	EXPECT_EQ(ext->parameter(), kDebug);
-	EXPECT_FALSE(ext->debugMode());
-	FakeParameterService& params = host.params();
-	params.valueRef(kDebug) = Value(1);
-	ASSERT_TRUE(host.change("ofxgrip_debug").ok());
-	EXPECT_TRUE(ext->debugMode());
-	EXPECT_EQ(params.valueRef(kDebug), Value(0));
-	EXPECT_FALSE(params.flagsOf(kSecret).has(HostFlag::Hidden));
-	EXPECT_FALSE(params.flagsOf(kDebugOnly).has(HostFlag::Hidden));
-	EXPECT_FALSE(params.flagsOf(kGroup).has(HostFlag::Hidden));
-	EXPECT_TRUE(params.flagsOf(kNoDebug).has(HostFlag::Hidden));
-	EXPECT_FALSE(params.flagsOf(kGain).has(HostFlag::Hidden));
-	EXPECT_EQ(ext->revealed(), (std::set<ParameterId>{kSecret, kDebugOnly, kGroup}));
-	params.valueRef(kDebug) = Value(2);
-	ASSERT_TRUE(host.change("ofxgrip_debug").ok());
-	EXPECT_FALSE(ext->debugMode());
-	EXPECT_TRUE(params.flagsOf(kSecret).has(HostFlag::Hidden));
-	EXPECT_TRUE(params.flagsOf(kDebugOnly).has(HostFlag::Hidden));
-	EXPECT_TRUE(ext->revealed().empty());
-	// Row 3 forgets the inferred project size where the adapter keeps one (Q-RESOLVE-041).
-	EXPECT_EQ(spec.options[3].key, kDebugMenuKeyResetProjectSize);
-	params.valueRef(kDebug) = Value(3);
-	ASSERT_TRUE(host.change("ofxgrip_debug").ok());
-	EXPECT_EQ(host.fakes().timeService.resets, 1);
-	EXPECT_TRUE(host.fakes().logService.contains("keeps no inferred project size"));
-	host.fakes().timeService.infersProjectSize = true;
-	params.valueRef(kDebug) = Value(3);
-	ASSERT_TRUE(host.change("ofxgrip_debug").ok());
-	EXPECT_EQ(host.fakes().timeService.resets, 2);
-	EXPECT_TRUE(host.fakes().logService.contains("the full project size is forgotten"));
-	EXPECT_EQ(params.valueRef(kDebug), Value(0));
-	// Row 0, other parameters, and plug-in edits do nothing.
-	params.valueRef(kDebug) = Value(0);
-	ASSERT_TRUE(host.change("ofxgrip_debug").ok());
-	params.valueRef(kDebug) = Value(1);
-	ASSERT_TRUE(host.change("ofxgrip_debug", ChangeReason::PluginEdited).ok());
-	ASSERT_TRUE(host.change("gain").ok());
-	EXPECT_FALSE(ext->debugMode());
-	EXPECT_TRUE(params.flagsOf(kSecret).has(HostFlag::Hidden));
-	// Direct calls report write failures.
-	params.writable = true;
-	EXPECT_TRUE(ext->reveal().ok());
-	EXPECT_TRUE(ext->hide().ok());
-	PlainEvent other(EventId::Render);
-	host.bus().post(other);
-}
 
 TEST(InstanceTracker, RegistersInstancesByUuid)
 {
