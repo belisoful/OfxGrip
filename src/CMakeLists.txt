@@ -148,7 +148,6 @@ add_library(ofxgrip_core STATIC
   core/Presets.cpp
   core/ChannelRelay.cpp
   core/ChannelNudge.cpp
-  core/About.cpp
   core/Debug.cpp
   core/ObjectTrackerAnalysis.cpp
   core/SceneExtension.cpp
@@ -323,6 +322,8 @@ add_library(ofxgrip STATIC
   ofx/effect/RenderFrame.cpp
   ofx/effect/Replies.cpp
   ofx/ext/Resolve.cpp
+  ofx/features/About.cpp
+  ofx/features/Menu.cpp
   ofx/features/Versioning.cpp
   ofx/features/Visibility.cpp
   ofx/Suites.cpp
@@ -342,6 +343,7 @@ add_library(ofxgrip STATIC
   ofx/InferenceGenerator.cpp
   ofx/InferenceVideoEffect.cpp
   ofx/ManifestEffect.cpp
+  ofx/ManifestParameters.cpp
   ofx/Plugin.cpp)
 add_library(OfxGrip::ofxgrip ALIAS ofxgrip)
 target_link_libraries(ofxgrip PUBLIC OfxGrip::core OfxGrip::openfx_headers OfxGrip::kernels)

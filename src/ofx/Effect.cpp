@@ -23,7 +23,6 @@ Effect::~Effect()
 	extensions_->unloadAll();
 	metaExtension_ = nullptr;
 	presetsExtension_ = nullptr;
-	aboutExtension_ = nullptr;
 	debugExtension_ = nullptr;
 	analysisExtension_ = nullptr;
 	physicsBakeExtension_ = nullptr;
@@ -167,7 +166,11 @@ std::vector<ManifestFeature> Effect::makeFeatures()
 	versioning_ = add(manifestVersioning(*this), {{EventId::CreateInstance, Versioning::kPriority}});
 	if (manages("manageVisibility")) {
 		// A target preset at -10 may change what a rule reads.
-		visibility_ = add(manifestVisibility(*this), {{EventId::CreateInstance, Visibility::kPriority}, {EventId::InstanceChanged, 0}, {EventId::SyncPrivateData, 0}});
+		visibility_ = add(manifestVisibility(*this), {{EventId::CreateInstance, Visibility::kPriority}, {EventId::InstanceChanged, 0}, {EventId::SyncPrivateData, 0}, {EventId::DestroyInstance, 0}});
+	}
+	const auto menu = [](int priority) { return std::map<EventId, int>{{EventId::CreateInstance, priority}, {EventId::InstanceChanged, priority}, {EventId::DestroyInstance, priority}}; };
+	if (!services_->manifest().about.empty() && services_->binding(kParameterIdAboutMenu) != nullptr) {
+		about_ = add(manifestAbout(*this), menu(About::kPriority));
 	}
 	return features;
 }
@@ -197,9 +200,6 @@ void Effect::loadFrameworkExtensions()
 	}
 	if (hasPresetsControl) {
 		presetsExtension_ = static_cast<PresetsExtension*>(extensions_->load(std::make_unique<PresetsExtension>(metaManager)));
-	}
-	if (!m.about.empty() && services_->binding(kParameterIdAboutMenu) != nullptr) {
-		aboutExtension_ = static_cast<AboutExtension*>(extensions_->load(std::make_unique<AboutExtension>(m.about, kParameterIdAboutMenu)));
 	}
 	if (services_->binding(kParameterIdDebugMenu) != nullptr) {
 		debugExtension_ = static_cast<DebugExtension*>(extensions_->load(std::make_unique<DebugExtension>(kParameterIdDebugMenu)));

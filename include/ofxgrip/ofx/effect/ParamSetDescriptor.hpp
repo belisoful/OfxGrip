@@ -236,7 +236,11 @@ public:
 	void fail(Error error);
 
 private:
+	friend class FrameworkParams;
 	ParamDeclaration& add(std::string name, ParamType type);
+	/*! `add` without the rule that keeps the framework's names from authors. */
+	ParamDeclaration& declare(std::string name, ParamType type);
+	ParamDeclaration& reject(const std::string& name, ParamType type, const char* message);
 	Error check(const ParamDeclaration& declaration) const;
 	ParameterIds& ids_;
 	std::deque<ParamDeclaration> declarations_;

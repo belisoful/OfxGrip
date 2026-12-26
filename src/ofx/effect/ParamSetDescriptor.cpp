@@ -48,26 +48,33 @@ const ParamDeclaration* ParamSetDescriptor::find(std::string_view name) const no
 	return it == declarations_.end() ? nullptr : &*it;
 }
 
+ParamDeclaration& ParamSetDescriptor::reject(const std::string& name, ParamType type, const char* message)
+{
+	fail(Error::make(ErrorCode::InvalidParameter, message).with("parameter", name));
+	ParamDeclaration& rejected = rejected_.emplace_back();
+	rejected.name = name;
+	rejected.type = type;
+	return rejected;
+}
+
 ParamDeclaration& ParamSetDescriptor::add(std::string name, ParamType type)
 {
-	const auto reject = [&](const char* message) -> ParamDeclaration& {
-		fail(Error::make(ErrorCode::InvalidParameter, message).with("parameter", name));
-		ParamDeclaration& rejected = rejected_.emplace_back();
-		rejected.name = name;
-		rejected.type = type;
-		return rejected;
-	};
-	if (name.empty()) {
-		return reject("A parameter needs a name");
-	}
 	if (std::string_view(name).substr(0, kReservedNamePrefix.size()) == kReservedNamePrefix) {
-		return reject("Names that start with ofxgrip_ belong to the framework");
+		return reject(name, type, "Names that start with ofxgrip_ belong to the framework");
+	}
+	return declare(std::move(name), type);
+}
+
+ParamDeclaration& ParamSetDescriptor::declare(std::string name, ParamType type)
+{
+	if (name.empty()) {
+		return reject(name, type, "A parameter needs a name");
 	}
 	if (name == kParamTransition || name == kParamSourceTime) {
-		return reject("The host controls this parameter, and the context supplies it");
+		return reject(name, type, "The host controls this parameter, and the context supplies it");
 	}
 	if (find(name) != nullptr) {
-		return reject("Two parameters have the same name");
+		return reject(name, type, "Two parameters have the same name");
 	}
 	ParamDeclaration& declaration = declarations_.emplace_back();
 	declaration.name = std::move(name);

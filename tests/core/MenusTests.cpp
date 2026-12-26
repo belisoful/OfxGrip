@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
-// The About and Debug menus, the instance tracker, and the regression checks over the fakes.
-#include <ofxgrip/core/About.hpp>
+// The debug menu, the instance tracker, and the regression checks over the fakes.
 #include <ofxgrip/core/Debug.hpp>
 #include <ofxgrip/core/InstanceTracker.hpp>
 #include <ofxgrip/core/Regression.hpp>
@@ -15,7 +14,7 @@ using namespace ofxgrip::testing;
 
 namespace {
 
-enum : ParameterId { kAbout = 9993, kDebug = 9994, kGain = 1, kSecret = 2, kNoDebug = 3, kDebugOnly = 4, kGroup = 5 };
+enum : ParameterId { kDebug = 9994, kGain = 1, kSecret = 2, kNoDebug = 3, kDebugOnly = 4, kGroup = 5 };
 
 AboutMenu sampleMenu()
 {
@@ -61,88 +60,11 @@ EffectManifest manifest()
 	m.parameters.push_back(ParameterSpec::floatParam(kDebugOnly, "debugOnly", "Debug only", 1, 0, 2).withFlags(HostFlags(HostFlag::Hidden), AppFlags(AppFlag::InDebugMode)).withHint("h"));
 	m.parameters.push_back(ParameterSpec::groupParam(kGroup, "group", "Group").withFlags(HostFlags(HostFlag::Hidden)));
 	m.about = sampleMenu();
-	m.parameters.push_back(aboutMenuParameter(m.about, kAbout, "ofxgrip_about"));
 	m.parameters.push_back(debugMenuParameter(kDebug, "ofxgrip_debug"));
 	return m;
 }
 
 }  // namespace
-
-TEST(AboutMenu, BuildsTheParameterAndRunsTheRows)
-{
-	const AboutMenu menu = sampleMenu();
-	const ParameterSpec spec = aboutMenuParameter(menu, kAbout, "ofxgrip_about");
-	EXPECT_EQ(spec.type, ParameterType::Menu);
-	EXPECT_EQ(spec.label, "About Gain");
-	ASSERT_EQ(spec.options.size(), 7u);
-	EXPECT_EQ(spec.options[0].label, "OfxGrip Gain 1.0");
-	EXPECT_EQ(spec.options[1].label, "Website");
-	EXPECT_EQ(spec.options[2].key, "separator1");
-	EXPECT_EQ(spec.options[3].label, "MIT License");
-	EXPECT_EQ(spec.options[4].label, "Credits...");
-	EXPECT_TRUE(spec.hostFlags.has(HostFlag::NotAnimatable));
-	EXPECT_TRUE(spec.appFlags.has(AppFlag::NoState));
-	EXPECT_FALSE(spec.hasState());
-	AboutMenu bare;
-	EXPECT_EQ(aboutMenuParameter(bare, kAbout, "a").options[0].label, "About");
-	bare.name.clear();
-	EXPECT_EQ(aboutMenuParameter(bare, kAbout, "a").label, "About");
-
-	FakeEffectHost host(manifest());
-	ExtensionSystem system(host);
-	auto* ext = static_cast<AboutExtension*>(system.load(std::make_unique<AboutExtension>(menu, kAbout)));
-	ASSERT_NE(ext, nullptr);
-	EXPECT_EQ(ext->parameter(), kAbout);
-	EXPECT_EQ(ext->menu().entries.size(), 6u);
-	EXPECT_EQ(ext->priority(EventId::InstanceChanged), -12);
-	FakeParameterService& params = host.params();
-	FakePaths& paths = host.fakes().pathService;
-	// A link opens and the menu snaps back to the header row.
-	params.valueRef(kAbout) = Value(1);
-	ASSERT_TRUE(host.change("ofxgrip_about").ok());
-	EXPECT_EQ(paths.openedUrls, std::vector<std::string>{"https://example.com/gain"});
-	EXPECT_EQ(params.valueRef(kAbout), Value(0));
-	EXPECT_EQ(ext->opened().size(), 1u);
-	// When the first URL fails the fallback is tried; when all fail the link is shown as text.
-	paths.openSucceeds = false;
-	params.valueRef(kAbout) = Value(1);
-	ASSERT_TRUE(host.change("ofxgrip_about").ok());
-	EXPECT_EQ(paths.openedUrls.size(), 3u);
-	ASSERT_EQ(host.fakes().feedbackService.messages.size(), 1u);
-	EXPECT_NE(host.fakes().feedbackService.messages[0].find("https://example.com/gain"), std::string::npos);
-	paths.openSucceeds = true;
-	// A separator and a text row do nothing but snap back.
-	host.fakes().feedbackService.messages.clear();
-	params.valueRef(kAbout) = Value(2);
-	ASSERT_TRUE(host.change("ofxgrip_about").ok());
-	params.valueRef(kAbout) = Value(3);
-	ASSERT_TRUE(host.change("ofxgrip_about").ok());
-	EXPECT_TRUE(host.fakes().feedbackService.messages.empty());
-	EXPECT_EQ(params.valueRef(kAbout), Value(0));
-	// A dialog shows its text, or its label when it has none.
-	params.valueRef(kAbout) = Value(4);
-	ASSERT_TRUE(host.change("ofxgrip_about").ok());
-	params.valueRef(kAbout) = Value(5);
-	ASSERT_TRUE(host.change("ofxgrip_about").ok());
-	ASSERT_EQ(host.fakes().feedbackService.messages.size(), 2u);
-	EXPECT_EQ(host.fakes().feedbackService.messages[0], "Made by Belisoful");
-	EXPECT_EQ(host.fakes().feedbackService.messages[1], "Bare");
-	// An empty link opens nothing; out-of-range rows, other parameters, and plug-in edits are ignored.
-	paths.openedUrls.clear();
-	params.valueRef(kAbout) = Value(6);
-	ASSERT_TRUE(host.change("ofxgrip_about").ok());
-	EXPECT_TRUE(paths.openedUrls.empty());
-	params.valueRef(kAbout) = Value(42);
-	ASSERT_TRUE(host.change("ofxgrip_about").ok());
-	EXPECT_EQ(params.valueRef(kAbout), Value(0));
-	params.valueRef(kAbout) = Value(1);
-	ASSERT_TRUE(host.change("ofxgrip_about", ChangeReason::PluginEdited).ok());
-	ASSERT_TRUE(host.change("gain").ok());
-	EXPECT_EQ(params.valueRef(kAbout), Value(1));
-	EXPECT_TRUE(paths.openedUrls.empty());
-	PlainEvent other(EventId::Render);
-	host.bus().post(other);
-}
 
 TEST(DebugMenu, RevealsAndHidesParameters)
 {

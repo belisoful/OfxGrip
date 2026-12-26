@@ -90,17 +90,37 @@ Error EventBusComponent::created(ImageEffect& effect)
 	return Error::none();
 }
 
-void EventBusComponent::destroyed(ImageEffect&) noexcept
+void EventBusComponent::destroyed(ImageEffect& effect) noexcept
 {
-	try {
-		PlainEvent event(EventId::DestroyInstance);
-		effect_.bus().post(event, true);
-		effect_.extensions().unloadAll();
-	} catch (const std::exception& e) {
-		effect_.services().log().error(std::string("An observer of the instance's end threw: ") + e.what());
-	} catch (...) {
-		effect_.services().log().error("An observer of the instance's end threw an unknown exception");
+	PlainEvent event(EventId::DestroyInstance);
+	PriorityRange observers;
+	const auto guarded = [this](const auto& work) {
+		try {
+			work();
+		} catch (const std::exception& e) {
+			effect_.services().log().error(std::string("An observer of the instance's end threw: ") + e.what());
+		} catch (...) {
+			effect_.services().log().error("An observer of the instance's end threw an unknown exception");
+		}
+	};
+	const auto post = [&] {
+		if (!event.vetoed()) {
+			effect_.bus().post(event, true, observers);
+		}
+	};
+	if (const auto placed = placed_.find(event.id); placed != placed_.end()) {
+		for (auto feature = placed->second.rbegin(); feature != placed->second.rend(); ++feature) {
+			observers.first = feature->first;
+			if (observers.first <= observers.last) {
+				guarded(post);
+			}
+			feature->second->destroyed(effect);
+			observers.last = feature->first - 1;
+		}
 	}
+	observers.first = PriorityRange{}.first;
+	guarded(post);
+	guarded([this] { effect_.extensions().unloadAll(); });
 }
 
 Error EventBusComponent::changesBegan(ImageEffect&)
@@ -218,6 +238,17 @@ public:
 	explicit ManifestParamAccess(ParameterService& params) : params_(params) {}
 
 	bool has(std::string_view name) const override { return params_.idForKey(name) != kParameterIdNone; }
+	std::vector<std::string> names() const override
+	{
+		std::vector<std::string> names;
+		for (const ParameterId id : params_.ids()) {
+			if (const ParameterSpec* spec = params_.spec(id); spec != nullptr) {
+				names.push_back(spec->key);
+			}
+		}
+		return names;
+	}
+	Error write(std::string_view name, const Value& value) override { return params_.setCurrent(params_.idForKey(name), value); }
 	Error read(std::string_view name, std::optional<Time> time, Value& out) const override
 	{
 		const ParameterId id = params_.idForKey(name);
@@ -292,6 +323,11 @@ std::unique_ptr<Visibility> manifestVisibility(Effect& effect)
 		}
 	}
 	return std::make_unique<Visibility>(rules);
+}
+
+std::unique_ptr<About> manifestAbout(Effect& effect)
+{
+	return std::make_unique<About>(effect.manifest().about);
 }
 
 // ---- ManifestEffect -----------------------------------------------------------------------------

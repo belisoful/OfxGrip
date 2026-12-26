@@ -25,9 +25,25 @@ bool NativeParamAccess::has(std::string_view name) const
 	return params_.exists(handleOf(params_, name));
 }
 
+std::vector<std::string> NativeParamAccess::names() const
+{
+	std::vector<std::string> names;
+	for (const ParamDeclaration* declaration : params_.declarations()) {
+		if (has(declaration->name)) {
+			names.push_back(declaration->name);
+		}
+	}
+	return names;
+}
+
 Error NativeParamAccess::read(std::string_view name, std::optional<Time> time, Value& out) const
 {
 	return params_.read(handleOf(params_, name).id, time, out);
+}
+
+Error NativeParamAccess::write(std::string_view name, const Value& value)
+{
+	return params_.write(handleOf(params_, name).id, std::nullopt, value);
 }
 
 Error NativeParamAccess::copy(std::string_view to, std::string_view from)

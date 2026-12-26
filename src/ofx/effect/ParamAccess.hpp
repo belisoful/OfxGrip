@@ -14,7 +14,9 @@
 #include <ofxgrip/core/Value.hpp>
 
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -35,8 +37,12 @@ public:
 
 	/*! Whether the instance has the parameter on this host. */
 	virtual bool has(std::string_view name) const = 0;
+	/*! Every parameter the instance has, in the order it was declared. */
+	virtual std::vector<std::string> names() const = 0;
 	/*! The value at a time, or at the host's current time without one. */
 	virtual Error read(std::string_view name, std::optional<Time> time, Value& out) const = 0;
+	/*! Sets the value at the host's current time. */
+	virtual Error write(std::string_view name, const Value& value) = 0;
 	/*! Gives a parameter what another one of its type holds. */
 	virtual Error copy(std::string_view to, std::string_view from) = 0;
 	/*! The index of a choice's option, or nothing for another parameter or an unknown option. */
@@ -52,7 +58,9 @@ public:
 	explicit NativeParamAccess(ParamSet& params) : params_(params) {}
 
 	bool has(std::string_view name) const override;
+	std::vector<std::string> names() const override;
 	Error read(std::string_view name, std::optional<Time> time, Value& out) const override;
+	Error write(std::string_view name, const Value& value) override;
 	Error copy(std::string_view to, std::string_view from) override;
 	std::optional<int> optionIndex(std::string_view name, std::string_view option) const override;
 	Error control(std::string_view name, Control& out) const override;

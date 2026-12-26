@@ -9,6 +9,7 @@
 #include <ofxgrip/core/Events.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
+#include <ofxgrip/ofx/features/About.hpp>
 #include <ofxgrip/ofx/features/Versioning.hpp>
 #include <ofxgrip/ofx/features/Visibility.hpp>
 
@@ -39,7 +40,8 @@ public:
 	int priority() const noexcept override { return kPriorityDefault; }
 	/*! Loads the author's extensions first. The instance stays when a feature fails. */
 	Error created(ImageEffect& effect) override;
-	void destroyed(ImageEffect&) noexcept override;
+	/*! Runs in reverse, features and observers. */
+	void destroyed(ImageEffect& effect) noexcept override;
 	Error changesBegan(ImageEffect&) override;
 	Error changed(ImageEffect& effect, const InstanceChangedArgs& change) override;
 	Error changesEnded(ImageEffect&) override;
@@ -70,6 +72,7 @@ private:
 
 std::unique_ptr<Versioning> manifestVersioning(Effect& effect);
 std::unique_ptr<Visibility> manifestVisibility(Effect& effect);
+std::unique_ptr<About> manifestAbout(Effect& effect);
 
 /*! Answers the native hooks with the hooks of an `Effect`. */
 class ManifestEffect final : public ImageEffect {

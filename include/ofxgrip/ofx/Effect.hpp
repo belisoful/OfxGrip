@@ -113,10 +113,13 @@ public:
 	Visibility* visibility() { return visibility_; }
 	/*! The former name of `visibility`. */
 	VisibilityExtension* visibilityExtension() { return visibility_; }
+	/*! The About menu, or null when the manifest declares none. Introduced in OfxGrip 0.5.0. */
+	About* about() { return about_; }
+	/*! The former name of `about`. */
+	AboutExtension* aboutExtension() { return about_; }
 	/*! The framework extensions, or null when not loaded. */
 	MetaExtension* metaExtension() { return metaExtension_; }
 	PresetsExtension* presetsExtension() { return presetsExtension_; }
-	AboutExtension* aboutExtension() { return aboutExtension_; }
 	DebugExtension* debugExtension() { return debugExtension_; }
 	AnalysisExtension* analysisExtension() { return analysisExtension_; }
 	/*! The physics bake, loaded when the manifest sets the `physicsBake` property. */
@@ -237,8 +240,8 @@ private:
 	MetaExtension* metaExtension_{nullptr};
 	Versioning* versioning_{nullptr};
 	Visibility* visibility_{nullptr};
+	About* about_{nullptr};
 	PresetsExtension* presetsExtension_{nullptr};
-	AboutExtension* aboutExtension_{nullptr};
 	DebugExtension* debugExtension_{nullptr};
 	AnalysisExtension* analysisExtension_{nullptr};
 	PhysicsBakeExtension* physicsBakeExtension_{nullptr};
