@@ -28,7 +28,8 @@ struct WindowProbeHooks {
 /*! The opaque probe; one per instance. */
 struct WindowProbe;
 
-/*! Returns true on the process's main thread. Always false off the Mac. */
+/*! Returns true on the process's main thread. On Windows, on the thread windows belong to.
+    Always false elsewhere. */
 bool isMainThread();
 /*! Creates a probe that shows nothing yet. */
 WindowProbe* windowProbeCreate(WindowProbeHooks hooks);

@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include "BinaryState.hpp"
 
+#include <ofxgrip/core/NativeWindow.hpp>
 #include <ofxgrip/gpu/KernelEngine.hpp>
 #if defined(OFXGRIP_HAS_OPENCL)
 #include <ofxgrip/gpu/OpenCLBackend.hpp>
@@ -32,6 +33,7 @@ bool pluginUnloaded()
 	if (loadedPlugins.fetch_sub(1) != 1) {
 		return false;
 	}
+	releaseWindowPlatform();
 	KernelEngine::shared().releaseDeviceState();
 #if defined(OFXGRIP_HAS_OPENCL)
 	opencl::OpenCLContext::releaseAll();

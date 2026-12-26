@@ -9,12 +9,15 @@
 
 	- macOS: a floating `NSPanel`, from the Mac platform module. It stays above the host's main
 	  window, and the host keeps the keyboard until a control in the panel needs it.
+	- Windows: a tool window that the host's main window owns. It stays above that window, and the
+	  host keeps the keyboard until the user clicks the tool window.
 	- Elsewhere: the window a provider registers with `setNativeWindowFactory`. Without one,
 	  `makeNativeWindow` returns null.
 
-	Every call is made on the host's main thread. `isWindowThread` tells whether the caller is on
-	it. The exception is destruction, which any thread may do: the window then closes on the main
-	thread soon after, and its handler never runs again.
+	Every call is made on the host's main thread. On Windows it is the thread that owns the host's
+	main window. `isWindowThread` tells whether the caller is on it. The exception is destruction,
+	which any thread may do: the window then closes on the main thread soon after, and its handler
+	never runs again.
 */
 #pragma once
 
@@ -72,7 +75,8 @@ protected:
 };
 
 /*! Makes a window. The handler runs once on the main thread when the user closes the window, and
-    it may destroy the window. */
+    it may destroy the window. On Windows it also runs when the host destroys its main window, which
+    takes the plug-in's window with it. */
 using NativeWindowFactory = std::unique_ptr<NativeWindow> (*)(const WindowRequest& request, std::function<void()> closed);
 
 /*! Replaces the platform's window, or restores it with null. For a provider and for tests.
@@ -89,7 +93,13 @@ std::unique_ptr<NativeWindow> makeNativeWindow(const WindowRequest& request, std
 bool isWindowThread() noexcept;
 
 /*! Runs work on the thread windows belong to, later and in order, from any thread. False where the
-    platform has no window, and the work does not run. Introduced in OfxGrip 0.5.0. */
+    platform has no window, and the work does not run. On Windows, work from another thread needs a
+    window or a view made before it. Introduced in OfxGrip 0.5.0. */
 bool postToWindowThread(std::function<void()> work);
+
+/*! Removes what the windows leave in the host's process, before the host unloads the binary. The
+    adapter calls it on the last unload action. On Windows, `postToWindowThread` then answers false
+    until a window or a view is made again. Nothing happens elsewhere. Introduced in OfxGrip 0.5.0. */
+void releaseWindowPlatform() noexcept;
 
 OFXGRIP_NAMESPACE_END

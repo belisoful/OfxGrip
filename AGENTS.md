@@ -92,7 +92,8 @@ bundle there (a copy, never a symlink: Q-RESOLVE-025). Resolve caches descriptor
   class, because every OpenFX bundle in a host shares one class table. An Objective-C class
   compiles into each bundle under the bundle's prefix (`ofxgrip_add_plugin` `MAC_CLASSES`,
   `OfxGripClassNames.h`, `MacClassNames.hpp`). Windows links the
-  Imaging Component (`windowscodecs`) for the lossy codecs.
+  Imaging Component (`windowscodecs`) for the lossy codecs, and Direct2D, DirectWrite, the
+  Desktop Window Manager, and the common controls for the plug-in's window.
 - Optional: the Vulkan headers on the build machine build the Vulkan backend
   (`OFXGRIP_VULKAN_INCLUDE_DIR`, `VULKAN_SDK`, or a system package), and the OpenCL headers
   build the OpenCL backend on Linux and Windows (`OFXGRIP_OPENCL_INCLUDE_DIR` or a system
@@ -160,6 +161,8 @@ paraphrase their code. The official OpenFX headers are a separate case.
 - `src/mac/` — the Mac module (`ofxgrip_mac`): Objective-C++ behind the Mac seams of the tools,
   linked into them on macOS. The Mac sources of the stores are here too and build into
   `ofxgrip_stores`.
+- `src/win/` — the Windows window and view behind the `NativeWindow` and `ViewContent` seams, built
+  into `ofxgrip_tools` on Windows.
 - `minihost/` — the headless OFX host (library and `ofxgrip-minihost` CLI).
 - `plugins/` — `HostDump` (probe), `Gain` (sample), `Checker` (the sample generator), and `Spot`
   (the Slang kernel sample with an overlay and a trial license), each built into an `.ofx.bundle`.

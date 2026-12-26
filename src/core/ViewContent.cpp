@@ -11,6 +11,9 @@ OFXGRIP_NAMESPACE_BEGIN
 #if defined(__APPLE__)
 // Defined by the Mac platform module (src/mac/PanelWindow.mm).
 NativeView makeAppKitView(const std::string& className, const std::shared_ptr<ViewContent>& content, const WindowSize& size);
+#elif defined(_WIN32)
+// Defined by the Windows platform sources (src/win/ContentView.cpp).
+NativeView makeWin32ContentView(const std::shared_ptr<ViewContent>& content, const WindowSize& size);
 #endif
 
 NativeView makeContentView(const std::shared_ptr<ViewContent>& content, const WindowSize& size)
@@ -20,6 +23,8 @@ NativeView makeContentView(const std::shared_ptr<ViewContent>& content, const Wi
 	}
 #if defined(__APPLE__)
 	return makeAppKitView(macClassName("OGContentView"), content, size);
+#elif defined(_WIN32)
+	return makeWin32ContentView(content, size);
 #else
 	(void)size;
 	return nullptr;

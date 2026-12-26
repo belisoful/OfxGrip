@@ -82,8 +82,8 @@ module (section 5).
 | `FxParameterType` Array (-1) and Dictionary (-2) | `Value` arrays and maps, `ValueDictionary` | Replaced | FxGrip declares no parameter of either type. The two numbers name container values in the type enum, which `NSNumber parameterType` reads back. |
 | Float, Int, Percent, Angle, Toggle, Menu, String, Point, RGB, RGBA, Group, PushButton, Help, Custom | Lowered to the OpenFX parameter types | Parity | — |
 | FontMenu | `fontParam`: a string-valued choice where the host has one, otherwise a choice, over the `FontCatalog` families. Beside a plain choice, a hidden string (`fontFamilyParameterName`) keeps the family name, and a new instance selects that family by name in this machine's list | Parity | A family missing from the list leaves the menu where it is and keeps the stored name. |
-| Gradient | `GradientData` (stops, sampling, blending, codec); `gradientParam` lowers to Custom; a kernel binds a 256-texel ramp on the CPU, Vulkan, Metal, and CUDA. `GradientEditor`: the ramp, its stops and midpoints, and color sliders as `ViewContent` | Partial | The CUDA upload is tested on the fake driver only. The editor has not run in a host, and Windows needs its view. |
-| Histogram | `HistogramLevels` (per-channel levels, codec, blending); `histogramParam` lowers to Custom. `HistogramEditor`: the channels, their level markers, and the bars an effect measures as `ViewContent` | Partial | The editor has not run in a host, and Windows needs its view. No effect measures the bars yet. |
+| Gradient | `GradientData` (stops, sampling, blending, codec); `gradientParam` lowers to Custom; a kernel binds a 256-texel ramp on the CPU, Vulkan, Metal, and CUDA. `GradientEditor`: the ramp, its stops and midpoints, and color sliders as `ViewContent` | Partial | The CUDA upload is tested on the fake driver only. The editor has not run in a host. |
+| Histogram | `HistogramLevels` (per-channel levels, codec, blending); `histogramParam` lowers to Custom. `HistogramEditor`: the channels, their level markers, and the bars an effect measures as `ViewContent` | Partial | The editor has not run in a host. No effect measures the bars yet. |
 | ImageRef | An optional input clip named by the parameter's key (`EffectManifest::effectiveClips`), read with `RenderContext::input(key)` | Partial | A generator's image well is an optional clip too. No host has been checked for connecting one: Resolve is reported to return no image for a generator's `Source` clip (Q-RESOLVE-009). |
 | PathID, `FxGripPathData`, `FxGripPathGeometry` | `Path`: the vertex list, its edits, cubic segments, and a codec. `pathParam` lowers to Custom, and the `PathPart` overlay edits it (section 3.5) | Parity | — |
 
@@ -101,11 +101,11 @@ native window that hosts the real view on macOS.
 | Analyzer | Push button that starts the analysis pass | Parity | — |
 | TrackingOpacity | A disabled Double that does not animate; `runAnalysis` holds it at 0 for the pass and restores it | Parity | — |
 | Random | Integer from `randomParam`; `rerollButton` declares the reload button, whose click writes a uniform draw in the range | Parity | — |
-| Curve, CurveSet (`FxGripCurveData`, `FxGripCurveLUT`, `FxGripCurveSetData`, editor views) | `Curve`: the curve value, the monotone cubic tables, and the keyed set with its keyframe blend. `curvesParam` lowers to Custom, and a kernel binds it as a texture with one 256-texel row per channel (`curveSetImage`). `CurveEditor` and `CurveSetEditor`: FxGrip's strip and stacked editors as `ViewContent` | Partial, Companion | The kernel binding is tested on the CPU. The editors run in Resolve on the Mac (section 5). Windows needs its view. |
-| LiveImage | `LiveImageFeed`: the latest frame per slot, published from any render thread and scaled to a snapshot, only while a view is in a window. `LiveImageView`: the captioned strip as `ViewContent`. The parameter type is accepted and omitted | Partial, Companion | `LiveImagePublisher` publishes a render's frames from the CPU, Metal, OpenCL, and CUDA; the CUDA copy is tested on the fake driver only. The view has not run in a host, and Windows needs its view. |
+| Curve, CurveSet (`FxGripCurveData`, `FxGripCurveLUT`, `FxGripCurveSetData`, editor views) | `Curve`: the curve value, the monotone cubic tables, and the keyed set with its keyframe blend. `curvesParam` lowers to Custom, and a kernel binds it as a texture with one 256-texel row per channel (`curveSetImage`). `CurveEditor` and `CurveSetEditor`: FxGrip's strip and stacked editors as `ViewContent` | Partial, Companion | The kernel binding is tested on the CPU. The editors run in Resolve on the Mac (section 5), and have not run in a Windows host. |
+| LiveImage | `LiveImageFeed`: the latest frame per slot, published from any render thread and scaled to a snapshot, only while a view is in a window. `LiveImageView`: the captioned strip as `ViewContent`. The parameter type is accepted and omitted | Partial, Companion | `LiveImagePublisher` publishes a render's frames from the CPU, Metal, OpenCL, and CUDA; the CUDA copy is tested on the fake driver only. The view has not run in a host. |
 | WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. `MediaView`: a web page, a hosted video, or a movie in the system's player, held to a list of sites. Site data stays in memory, and WebM plays in the web view. The parameter types are accepted and omitted | Partial, Companion | The view has not run in a host, and Windows needs its view. |
-| ObjectTracker parameter, data, and view | `ParameterSpec::trackerParam`: a static Custom parameter holding `ObjectTrackerData`. `TrackerOptionsEditor`: the options and the analysis state as `ViewContent` | Partial, Companion | The view has not run in a host, and Windows needs its view. `includeLeadingFilters` has no OpenFX form: the pass reads the effect's own clip. |
-| `FxGripWindow` extension | `WindowExtension` over the `NativeWindow` seam: one window per instance, fixed or resizable, with a content view that swaps in place. The window closes with the instance, and the extension notices the user's close | Partial, Companion | The Mac panel runs in Resolve (section 5). Windows needs its window. |
+| ObjectTracker parameter, data, and view | `ParameterSpec::trackerParam`: a static Custom parameter holding `ObjectTrackerData`. `TrackerOptionsEditor`: the options and the analysis state as `ViewContent` | Partial, Companion | The view has not run in a host. `includeLeadingFilters` has no OpenFX form: the pass reads the effect's own clip. |
+| `FxGripWindow` extension | `WindowExtension` over the `NativeWindow` seam: one window per instance, fixed or resizable, with a content view that swaps in place. The window closes with the instance, and the extension notices the user's close | Partial, Companion | The Mac panel runs in Resolve (section 5). The Windows tool window has not run in a host. |
 
 ### 3.4 Custom values
 
@@ -233,8 +233,8 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 | Font list (FontMenu) | Font catalog (`FontCatalog`, done) | CoreText | GDI (`EnumFontFamiliesExW`) | fontconfig |
 | Text into an image (`FxGripTextImage`) | Text renderer (`TextImage`, Mac and Windows done) | CoreText | GDI, grayscale coverage as alpha | FreeType with fontconfig |
 | Image codecs (`FxGripImageCompression`) | `ImageCodecs` | ImageIO (JPEG, HEIC, AVIF) and Compression (LZFSE, zlib, LZMA), done | WIC (JPEG and HEIC, done; FxGrip's envelope pending) | zlib and liblzma, opened at run time (done) |
-| Inspector window (`FxGripWindow`) | Window (`NativeWindow`, Mac done) | AppKit | Win32 | none |
-| Inspector views | View content (`ViewContent`: an editor in core C++ that draws through `DrawKit`; Mac view done) | AppKit | Win32 | none |
+| Inspector window (`FxGripWindow`) | Window (`NativeWindow`, Mac and Windows done) | AppKit | Win32 | none |
+| Inspector views | View content (`ViewContent`: an editor in core C++ that draws through `DrawKit`; Mac and Windows views done) | AppKit | Win32, drawn through Direct2D | none |
 | Object tracking (Vision) | Tracker (`ObjectTracker`, `TrackerEngine`; Mac done) | Vision | a model through the inference seam | a model through the inference seam |
 | Space (SceneKit, RealityKit) | Scene engine | SceneKit, RealityKit | section 6 | section 6 |
 | Store licensing (StoreKit) | `LicensingProvider` (`StoreKitLicensingProvider`, Mac done) | StoreKit 2 through FxGrip's wrapper app | Microsoft Store (`Windows.Services.Store`) | none |
@@ -246,6 +246,10 @@ without needing one of their symbols. The Mac sources of the stores are in the s
 to `ofxgrip_stores`. The other static libraries hold no Objective-C. Two class sources compile into
 each bundle: `src/mac/ContentView.mm`, the view of every `ViewContent`, and `src/mac/MediaView.mm`,
 the view of web pages and videos.
+
+The Windows window and view are in `src/win/`, in the tools library. Windows are made on the thread
+that owns the host's main window. Each window class carries the address of its binary in its name.
+The last unload action removes the classes, and a binary that still has a window open stays in memory.
 
 Open design points:
 

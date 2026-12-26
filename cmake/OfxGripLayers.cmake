@@ -1,6 +1,6 @@
 # The layers of Docs/Layering.md that the include check enforces, read by OfxGripCheckLayers.cmake.
 # A name is a file's path under include/ofxgrip/ or src/, without its extension. The folders gpu/,
-# inference/, mac/, and core/fmm/ hold tools unless a name is listed as a store. A core/ file that
+# inference/, mac/, win/, and core/fmm/ hold tools unless a name is listed as a store. A core/ file that
 # neither list names belongs to a layer above them.
 
 set(OFXGRIP_LAYER_TOOLS
