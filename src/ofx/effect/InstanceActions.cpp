@@ -308,6 +308,11 @@ OfxStatus InstanceActions::render(ImageEffect& effect, const PropertySet& in)
 		}
 		images.fetchInputs(frame, inputs);
 	}
+	for (const std::unique_ptr<Component>& component : effect.instance_->components) {
+		if (Error e = component->rendering(effect, frame)) {
+			return finish("Render", e);
+		}
+	}
 	if (Error e = effect.render(frame)) {
 		return finish("Render", e);
 	}

@@ -30,6 +30,7 @@
 #include <ofxgrip/gpu/KernelCpu.hpp>
 #include <ofxgrip/gpu/KernelEngine.hpp>
 #include <ofxgrip/adapters/fxgrip/Effect.hpp>
+#include <ofxgrip/ofx/effect/KernelBackends.hpp>
 
 #include <map>
 #include <memory>
@@ -139,7 +140,6 @@ public:
 	std::unique_ptr<Effect> create() override { return finish(std::make_unique<E>()); }
 };
 
-/*! Registers the GPU kernel backends this build links with the engine. Idempotent. */
-void registerKernelBackends();
+using ofxgrip::registerKernelBackends;
 
 OFXGRIP_FXGRIP_NAMESPACE_END

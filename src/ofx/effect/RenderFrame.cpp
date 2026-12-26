@@ -17,6 +17,35 @@ const InputImage* RenderFrame::input(std::string_view clip) const noexcept
 	return nullptr;
 }
 
+const InputImage* RenderFrame::hostInput(std::string_view clip) const noexcept
+{
+	for (const InputImage& image : unfiltered_) {
+		if (image.clip == clip) {
+			return &image;
+		}
+	}
+	return input(clip);
+}
+
+Error RenderFrame::filterInput(std::string_view clip, InputFilter filter)
+{
+	const auto image = std::find_if(inputs.begin(), inputs.end(), [&](const InputImage& i) { return i.clip == clip; });
+	if (image != inputs.end() && image->connected) {
+		InputImage changed = *image;
+		std::shared_ptr<void> owner;
+		if (Error e = filter(changed, owner)) {
+			return e.with("clip", std::string(clip));
+		}
+		if (hostInput(clip) == &*image) {
+			unfiltered_.push_back(*image);
+		}
+		*image = std::move(changed);
+		owners_.push_back(std::move(owner));
+	}
+	filters_.push_back({std::string(clip), std::move(filter)});
+	return Error::none();
+}
+
 const InputImage* RenderFrame::inputAt(std::string_view clip, Time time)
 {
 	const InputImage* rendered = input(clip);
@@ -34,6 +63,13 @@ const InputImage* RenderFrame::inputAt(std::string_view clip, Time time)
 	image.time = time;
 	if (fetcher_) {
 		image.connected = fetcher_(clip, time, image);
+	}
+	for (const Filter& filter : filters_) {
+		if (image.connected && filter.clip == clip) {
+			std::shared_ptr<void> owner;
+			image.connected = filter.run(image, owner).ok();
+			owners_.push_back(std::move(owner));
+		}
 	}
 	fetched_.push_back(std::move(image));
 	return fetched_.back().connected ? &fetched_.back() : nullptr;

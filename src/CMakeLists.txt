@@ -209,9 +209,11 @@ endif()
 add_library(ofxgrip_kernels STATIC
   gpu/KernelEngine.cpp
   gpu/CpuKernelBackend.cpp
+  gpu/KernelBuilds.cpp
   gpu/KernelCpu.cpp
   gpu/KernelColor.cpp
-  gpu/KernelScene.cpp)
+  gpu/KernelScene.cpp
+  gpu/PixelStage.cpp)
 add_library(OfxGrip::kernels ALIAS ofxgrip_kernels)
 target_link_libraries(ofxgrip_kernels PUBLIC OfxGrip::tools)
 target_include_directories(ofxgrip_kernels SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/external/slang-prelude")
@@ -219,6 +221,8 @@ target_include_directories(ofxgrip_kernels SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/
 ofxgrip_add_kernels(TARGET ofxgrip_kernels KERNELS "${PROJECT_SOURCE_DIR}/kernels/GripColorConvert.slang" ENTRY gripColorConvert)
 # The Space scene renderer (gpu/KernelScene.cpp).
 ofxgrip_add_kernels(TARGET ofxgrip_kernels KERNELS "${PROJECT_SOURCE_DIR}/kernels/GripScene.slang" ENTRY gripSceneKernel)
+# The stage of the native blocks (gpu/PixelStage.cpp).
+ofxgrip_add_kernels(TARGET ofxgrip_kernels KERNELS "${PROJECT_SOURCE_DIR}/kernels/GripPixelStage.slang" ENTRY gripPixelStage)
 
 if(APPLE)
   target_sources(ofxgrip_gpu_metal PRIVATE gpu/MetalKernelBackend.cpp)
@@ -245,7 +249,7 @@ else()
   endif()
 endif()
 if(OFXGRIP_OPENCL_FOUND)
-  add_library(ofxgrip_gpu_opencl STATIC gpu/OpenCLBackend.cpp gpu/OpenCLWatermark.cpp gpu/OpenCLLiveImage.cpp)
+  add_library(ofxgrip_gpu_opencl STATIC gpu/OpenCLBackend.cpp gpu/OpenCLWatermark.cpp gpu/OpenCLLiveImage.cpp gpu/OpenCLPixelStage.cpp)
   add_library(OfxGrip::gpu_opencl ALIAS ofxgrip_gpu_opencl)
   target_link_libraries(ofxgrip_gpu_opencl PUBLIC OfxGrip::tools PRIVATE ${CMAKE_DL_LIBS})
   if(OFXGRIP_OPENCL_INCLUDE_DIR)
@@ -294,6 +298,9 @@ target_include_directories(ofxgrip_openfx_headers INTERFACE "${PROJECT_SOURCE_DI
 
 add_library(ofxgrip STATIC
   ofx/host/HostProbe.cpp
+  ofx/components/ChannelSelect.cpp
+  ofx/components/MaskMix.cpp
+  ofx/components/Unpremultiply.cpp
   ofx/api/Names.cpp
   ofx/api/SuiteApi.cpp
   ofx/effect/BinaryState.cpp
@@ -309,6 +316,7 @@ add_library(ofxgrip STATIC
   ofx/effect/InputImage.cpp
   ofx/effect/InstanceActions.cpp
   ofx/effect/InstanceStateCodec.cpp
+  ofx/effect/KernelBackends.cpp
   ofx/effect/Lowering.cpp
   ofx/effect/NativeSlot.cpp
   ofx/interact/OverlayInteract.cpp
@@ -319,6 +327,7 @@ add_library(ofxgrip STATIC
   ofx/effect/PluginRegistry.cpp
   ofx/effect/ProjectScale.cpp
   ofx/effect/RenderFrame.cpp
+  ofx/effect/RenderStage.cpp
   ofx/effect/Replies.cpp
   ofx/ext/Resolve.cpp
   ofx/features/About.cpp

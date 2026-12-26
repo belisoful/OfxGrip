@@ -23,5 +23,10 @@ inline constexpr int kPriorityLast = 20;
 inline constexpr int kPriorityFrameworkCapture = -18;
 inline constexpr int kPriorityFrameworkReconstruct = -17;
 inline constexpr int kPriorityFrameworkFlush = -14;
+/*! The blocks work on an output one after the other: the alpha product first, then the channels,
+    then the mask and the mix. */
+inline constexpr int kPriorityUnpremultiply = 5;
+inline constexpr int kPriorityChannelSelect = 6;
+inline constexpr int kPriorityMaskMix = 7;
 
 OFXGRIP_NAMESPACE_END

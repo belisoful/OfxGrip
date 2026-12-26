@@ -8,12 +8,13 @@
 	Introduced in OfxGrip 0.5.0. `ContextDescriptor::add` creates one per effect object. At
 	creation and at a change the components run before the effect's own hook, so the effect sees
 	their result. For a snapshot, an answer to the host, and a render the effect runs first, and the
-	components see its result. An error in a hook without a result is thrown as an
+	components see its result. `rendering` is the exception: it runs before the effect's render. An error in a hook without a result is thrown as an
 	`OfxGripException`.
 */
 #pragma once
 
 #include <ofxgrip/core/Error.hpp>
+#include <ofxgrip/core/Image.hpp>
 #include <ofxgrip/core/Overlay.hpp>
 #include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
 #include <ofxgrip/core/Watermark.hpp>
@@ -72,6 +73,11 @@ public:
 	/*! The overlay of an effect whose own `createOverlay` returns none. The first component with
 	    one supplies it. */
 	virtual std::unique_ptr<OverlayControl> createOverlay(ImageEffect& effect, OverlayParameters& parameters) { (void)effect; (void)parameters; return nullptr; }
+	/*! Whether the component's part of a render runs on frames of a GPU API. The host is offered the
+	    APIs the effect declares and every component runs on. */
+	virtual bool rendersOn(GpuApi api) const { (void)api; return true; }
+	/*! Runs before the effect's `render`. The component may change an input (`RenderFrame::filterInput`). */
+	virtual Error rendering(ImageEffect& effect, RenderFrame& frame) { (void)effect; (void)frame; return Error::none(); }
 	/*! Runs on the output after the effect's `render`. */
 	virtual Error rendered(ImageEffect& effect, RenderFrame& frame) { (void)effect; (void)frame; return Error::none(); }
 	/*! A mark the framework composites over the output last. A frame whose mark cannot be drawn

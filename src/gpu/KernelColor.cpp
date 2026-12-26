@@ -2,11 +2,6 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/gpu/KernelColor.hpp>
 
-#include <ofxgrip/core/KernelMetadata.hpp>
-#include <ofxgrip/gpu/KernelCpu.hpp>
-
-#include <map>
-
 OFXGRIP_DECLARE_KERNEL(GripColorConvert);
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -21,35 +16,9 @@ constexpr ParameterId kDecode = 4;
 constexpr ParameterId kEncode = 5;
 constexpr ParameterId kPremultiplied = 6;
 
-struct Table {
-	KernelCatalog catalog;
-	std::map<GpuApi, KernelColorBuild> builds;
-};
-
-const Table& table()
+const KernelBuilds& builds()
 {
-	static const Table* built = []() {
-		auto* out = new Table;
-		out->catalog.add(kernelRecordFor(OFXGRIP_KERNEL(GripColorConvert)));
-		const KernelRecord* record = out->catalog.find(kColorConvertKernelName);
-		KernelMetadata metadata;
-		if (record == nullptr || KernelMetadata::scan(record->slangSource, metadata)) {
-			return out;
-		}
-		for (GpuApi api : {GpuApi::None, GpuApi::Metal, GpuApi::Cuda, GpuApi::Vulkan}) {
-			const KernelImplementation* implementation = out->catalog.resolve(kColorConvertKernelName, api, {}, currentOsName());
-			if (implementation == nullptr) {
-				continue;
-			}
-			KernelColorBuild build;
-			build.implementation = implementation;
-			if (KernelLayout::parse(implementation->layoutJson, build.layout) || KernelBindingPlan::resolve(build.layout, metadata, build.plan)) {
-				continue;
-			}
-			out->builds.emplace(api, std::move(build));
-		}
-		return out;
-	}();
+	static const auto* built = new KernelBuilds(OFXGRIP_KERNEL(GripColorConvert));
 	return *built;
 }
 
@@ -57,14 +26,12 @@ const Table& table()
 
 const KernelRecord& colorConvertKernelRecord()
 {
-	return *table().catalog.find(kColorConvertKernelName);
+	return builds().record();
 }
 
 const KernelColorBuild* kernelColorBuild(GpuApi api)
 {
-	const Table& t = table();
-	auto it = t.builds.find(api);
-	return it == t.builds.end() ? nullptr : &it->second;
+	return builds().find(api);
 }
 
 KernelValueMap colorConvertValues(const ColorConversion& conversion, bool premultiplied)

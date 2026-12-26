@@ -13,9 +13,7 @@
 #pragma once
 
 #include <ofxgrip/core/ColorGamut.hpp>
-#include <ofxgrip/core/KernelCatalog.hpp>
-#include <ofxgrip/core/KernelLayout.hpp>
-#include <ofxgrip/core/KernelValues.hpp>
+#include <ofxgrip/gpu/KernelBuilds.hpp>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -23,11 +21,7 @@ OFXGRIP_NAMESPACE_BEGIN
 inline constexpr const char* kColorConvertKernelName = "GripColorConvert";
 
 /*! The conversion kernel's build for one API. */
-struct KernelColorBuild {
-	const KernelImplementation* implementation{nullptr};
-	KernelLayout layout;
-	KernelBindingPlan plan;
-};
+using KernelColorBuild = KernelBuild;
 
 /*! The conversion kernel's record: one implementation per embedded build. */
 const KernelRecord& colorConvertKernelRecord();

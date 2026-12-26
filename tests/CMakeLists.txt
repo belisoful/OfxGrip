@@ -126,6 +126,7 @@ add_executable(ofxgrip_ofx_tests
   ofx/InteractTests.cpp
   ofx/NativeDescriptionTests.cpp
   ofx/NativeEffectTests.cpp
+  ofx/BlockTests.cpp
   ofx/VersioningTests.cpp
   ofx/VisibilityTests.cpp
   ofx/MenuFeatureTests.cpp
@@ -238,7 +239,7 @@ target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::kernels ofxgrip_test
 if(APPLE)
   target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::gpu_metal)
 endif()
-target_sources(ofxgrip_kernel_tests PRIVATE gpu/KernelColorTests.cpp gpu/KernelSceneTests.cpp gpu/CudaBackendTests.cpp gpu/CudaDeviceContext.cpp)
+target_sources(ofxgrip_kernel_tests PRIVATE gpu/KernelColorTests.cpp gpu/KernelSceneTests.cpp gpu/PixelStageTests.cpp gpu/CudaBackendTests.cpp gpu/CudaDeviceContext.cpp)
 target_link_libraries(ofxgrip_kernel_tests PRIVATE OfxGrip::gpu_cuda ${CMAKE_DL_LIBS})
 target_compile_definitions(ofxgrip_kernel_tests PRIVATE OFXGRIP_KERNEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/kernels")
 if(TARGET ofxgrip_gpu_vulkan)
@@ -249,8 +250,8 @@ ofxgrip_add_kernels(TARGET ofxgrip_kernel_tests KERNELS fixtures/kernels/GripBlu
 gtest_discover_tests(ofxgrip_kernel_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 
 if(TARGET ofxgrip_gpu_opencl)
-  add_executable(ofxgrip_opencl_tests gpu/OpenCLBackendTests.cpp gpu/OpenCLLiveImageTests.cpp)
-  target_link_libraries(ofxgrip_opencl_tests PRIVATE OfxGrip::gpu_opencl ofxgrip_test_main)
+  add_executable(ofxgrip_opencl_tests gpu/OpenCLBackendTests.cpp gpu/OpenCLLiveImageTests.cpp gpu/OpenCLPixelStageTests.cpp)
+  target_link_libraries(ofxgrip_opencl_tests PRIVATE OfxGrip::gpu_opencl OfxGrip::kernels ofxgrip_test_main)
   gtest_discover_tests(ofxgrip_opencl_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
   # A machine without OpenCL: the program names a library that does not exist before anything
   # opens the runtime, then loads the Gain bundle as an OpenCL host.

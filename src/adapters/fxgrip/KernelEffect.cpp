@@ -6,34 +6,10 @@
 #include <ofxgrip/core/Gradient.hpp>
 #include <ofxgrip/adapters/fxgrip/KernelManifest.hpp>
 
-#if defined(OFXGRIP_HAS_METAL)
-#include <ofxgrip/gpu/MetalKernelBackend.hpp>
-#endif
-
-#if defined(OFXGRIP_HAS_VULKAN)
-#include <ofxgrip/gpu/VulkanKernelBackend.hpp>
-#endif
-#if defined(OFXGRIP_HAS_CUDA)
-#include <ofxgrip/gpu/CudaKernelBackend.hpp>
-#endif
-
 #include <cstdlib>
 #include <set>
 
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
-
-void registerKernelBackends()
-{
-#if defined(OFXGRIP_HAS_METAL)
-	MetalKernelBackend::registerWithEngine();
-#endif
-#if defined(OFXGRIP_HAS_VULKAN)
-	VulkanKernelBackend::registerWithEngine();
-#endif
-#if defined(OFXGRIP_HAS_CUDA)
-	CudaKernelBackend::registerWithEngine();
-#endif
-}
 
 const CompiledKernel::Build* CompiledKernel::build(GpuApi api) const noexcept
 {

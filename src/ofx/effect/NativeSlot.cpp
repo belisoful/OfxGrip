@@ -18,6 +18,7 @@
 #include <ofxgrip/ofx/interact/OverlayInteract.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstring>
 #include <exception>
@@ -397,8 +398,7 @@ private:
 			return kOfxStatErrMissingHostFeature;
 		}
 		bundlePath_ = effectProperties(handle).getString(kOfxPluginPropFilePath, std::string(), 0);
-		const std::shared_ptr<const EffectDescriptor> described = describeEffect();
-		const EffectDescriptor& descriptor = *described;
+		EffectDescriptor descriptor = *describeEffect();
 		bool temporal = false;
 		for (EffectKind kind : descriptor.contexts) {
 			ContextDescriptor context(kind, profile_, ids_, bundlePath_, DescribePurpose::Check);
@@ -407,11 +407,26 @@ private:
 				return finish("Describe", e.with("context", std::string(toString(kind))));
 			}
 			temporal = temporal || std::any_of(context.clips().begin(), context.clips().end(), [](const ClipDeclaration& c) { return c.temporalAccess; });
+			withdrawUnserved(descriptor, context.takeComponents());
 		}
 		DescribeReport report;
 		const Error e = lowerEffect(descriptor, temporal, profile_, suites_, handle, interactEntry_, report);
 		record(report);
 		return finish("Describe", e);
+	}
+
+	/*! Takes back each GPU API a component's part of a render does not run on. */
+	void withdrawUnserved(EffectDescriptor& descriptor, const std::vector<std::unique_ptr<Component>>& components)
+	{
+		const std::array<std::pair<GpuApi, bool*>, 4> declared{{{GpuApi::Metal, &descriptor.metalRender}, {GpuApi::Cuda, &descriptor.cudaRender}, {GpuApi::OpenCL, &descriptor.openCLRender}, {GpuApi::OpenGL, &descriptor.openGLRender}}};
+		for (const auto& [api, on] : declared) {
+			const GpuApi each = api;
+			if (*on && !std::all_of(components.begin(), components.end(), [each](const auto& component) { return component->rendersOn(each); })) {
+				*on = false;
+				logger_.info("A component does not run on " + std::string(toString(api)) + ", so the effect declares no " + std::string(toString(api)) + " render");
+			}
+		}
+		descriptor.cudaStream = descriptor.cudaStream && descriptor.cudaRender;
 	}
 
 	OfxStatus describeInContext(OfxImageEffectHandle handle, const PropertySet& in)

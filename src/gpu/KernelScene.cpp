@@ -2,10 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/gpu/KernelScene.hpp>
 
-#include <ofxgrip/core/KernelMetadata.hpp>
-#include <ofxgrip/gpu/KernelCpu.hpp>
+#include <ofxgrip/gpu/KernelBuilds.hpp>
 
-#include <map>
 #include <memory>
 
 OFXGRIP_DECLARE_KERNEL(GripScene);
@@ -33,49 +31,10 @@ constexpr int kGraySource = 4;
 constexpr int kUnpremultiplyOutput = 8;
 constexpr int kAlphaOutput = 16;
 
-struct Build {
-	const KernelImplementation* implementation{nullptr};
-	KernelLayout layout;
-	KernelBindingPlan plan;
-};
-
-struct Table {
-	KernelCatalog catalog;
-	std::map<GpuApi, Build> builds;
-};
-
-const Table& table()
+const KernelBuild* buildFor(GpuApi api)
 {
-	static const Table* built = []() {
-		auto* out = new Table;
-		out->catalog.add(kernelRecordFor(OFXGRIP_KERNEL(GripScene)));
-		const KernelRecord* record = out->catalog.find(kSceneKernelName);
-		KernelMetadata metadata;
-		if (record == nullptr || KernelMetadata::scan(record->slangSource, metadata)) {
-			return out;
-		}
-		for (GpuApi api : {GpuApi::None, GpuApi::Metal, GpuApi::Cuda, GpuApi::Vulkan}) {
-			const KernelImplementation* implementation = out->catalog.resolve(kSceneKernelName, api, {}, currentOsName());
-			if (implementation == nullptr) {
-				continue;
-			}
-			Build build;
-			build.implementation = implementation;
-			if (KernelLayout::parse(implementation->layoutJson, build.layout) || KernelBindingPlan::resolve(build.layout, metadata, build.plan)) {
-				continue;
-			}
-			out->builds.emplace(api, std::move(build));
-		}
-		return out;
-	}();
-	return *built;
-}
-
-const Build* buildFor(GpuApi api)
-{
-	const Table& t = table();
-	auto it = t.builds.find(api);
-	return it == t.builds.end() ? nullptr : &it->second;
+	static const auto* builds = new KernelBuilds(OFXGRIP_KERNEL(GripScene));
+	return builds->find(api);
 }
 
 Value rect(const RectI& r)
@@ -134,14 +93,14 @@ bool hasSceneKernelBuild(GpuApi api) noexcept
 
 const KernelImplementation* sceneKernelImplementation(GpuApi api) noexcept
 {
-	const Build* build = buildFor(api);
+	const KernelBuild* build = buildFor(api);
 	return build == nullptr ? nullptr : build->implementation;
 }
 
 Error renderSceneKernel(const KernelSceneRequest& request)
 {
 	const GpuApi api = apiOf(request);
-	const Build* build = buildFor(api);
+	const KernelBuild* build = buildFor(api);
 	if (build == nullptr) {
 		return Error::make(ErrorCode::MissingHostFeature, "The scene kernel has no build for the backend").with("api", std::string(toString(api)));
 	}
