@@ -53,11 +53,17 @@ public:
 	std::size_t slotCount() const noexcept { return frames_.size(); }
 	/*! Whether a view of the feed is in a window. */
 	bool watched() const;
+	/*! The source pixels each axis of a snapshot pixel averages: 2 when it is scaled down, or 1. */
+	static int samplesPerAxis(const ImageDesc& image, const RectI& snapshot) noexcept;
 	/*! Copies a CPU image into a slot, scaled down to the snapshot size. Returns whether it was
 	    stored: not while the feed is unwatched, for a slot it lacks, or for an image without pixels.
 	    @discussion Values outside 0 to 1 clamp, and no color conversion applies. An image without
 	    alpha counts as opaque, and an Alpha image shows as gray. */
 	bool publish(std::size_t slot, const ImageView& image);
+	/*! Stores a snapshot made elsewhere, such as on a GPU. `snapshotBounds` tells its size. */
+	bool store(std::size_t slot, std::shared_ptr<const LiveFrame> frame);
+	/*! The bounds of a snapshot of an image, at 0, 0. */
+	RectI snapshotBounds(const ImageDesc& image) const noexcept;
 	/*! Empties a slot, or every slot. */
 	void clear(std::size_t slot);
 	void clear();

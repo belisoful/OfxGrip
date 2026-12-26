@@ -144,8 +144,9 @@ paraphrase their code. The official OpenFX headers are a separate case.
   accelerator for CPU frames), `CudaDriver` and `CudaKernelBackend` (the driver API, resolved at
   run time), the kernel engine (`KernelEngine`, `CpuKernelBackend`, `KernelCpu`), the
   colourspace conversion around a kernel (`KernelColor`), the Space scene renderer
-  (`KernelScene`), and the
-  watermarks (`MetalWatermark`, `OpenCLWatermark`, `CudaWatermark`). Opaque handles only; no
+  (`KernelScene`), the
+  watermarks (`MetalWatermark`, `OpenCLWatermark`, `CudaWatermark`), and the live image copy
+  (`MetalLiveImage`). Opaque handles only; no
   Metal, OpenCL, Vulkan, or CUDA header is included from a public header.
 - `include/ofxgrip/inference/` — `InferKitBackend`, the inference backend over InferKit's C
   interface.

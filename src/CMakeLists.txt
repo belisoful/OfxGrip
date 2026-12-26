@@ -194,6 +194,7 @@ if(APPLE)
   add_library(ofxgrip_gpu_metal STATIC
     gpu/MetalBackend.cpp
     gpu/MetalWatermark.cpp
+    gpu/MetalLiveImage.cpp
     gpu/MetalCppImpl.cpp)
   add_library(OfxGrip::gpu_metal ALIAS ofxgrip_gpu_metal)
   target_link_libraries(ofxgrip_gpu_metal PUBLIC OfxGrip::tools PRIVATE OfxGrip::metal_cpp)

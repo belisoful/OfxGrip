@@ -191,6 +191,9 @@ public:
 	void retain(MetalTexture texture);
 	Error commit();
 	Error commitAndWait();
+	/*! Waits for a committed buffer, on any one thread but a render's. Introduced in
+	    OfxGrip 0.5.0. */
+	Error wait();
 
 private:
 	friend class MetalContext;

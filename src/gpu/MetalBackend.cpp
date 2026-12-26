@@ -962,6 +962,14 @@ Error MetalCommandBuffer::commitAndWait()
 	if (Error e = commit()) {
 		return e;
 	}
+	return wait();
+}
+
+Error MetalCommandBuffer::wait()
+{
+	if (!committed()) {
+		return Error::make(ErrorCode::WrongPhase, "The Metal command buffer is not committed");
+	}
 	impl_->buffer->waitUntilCompleted();
 	PoolScope pool;
 	if (NS::Error* error = impl_->buffer->error()) {

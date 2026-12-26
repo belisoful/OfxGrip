@@ -71,8 +71,9 @@ std::vector<int> samplePositions(int extent, int count, int samples)
 	positions.reserve(static_cast<std::size_t>(count) * static_cast<std::size_t>(samples));
 	for (int at = 0; at < count; ++at) {
 		for (int sample = 0; sample < samples; ++sample) {
-			const double position = (at + (sample + 0.5) / samples) / count;
-			positions.push_back(std::min(extent - 1, static_cast<int>(position * extent)));
+			// The middle of the sample's share of the axis, in whole numbers so a GPU finds the same pixel.
+			const std::int64_t half = 2 * (static_cast<std::int64_t>(at) * samples + sample) + 1;
+			positions.push_back(static_cast<int>(half * extent / (2 * static_cast<std::int64_t>(samples) * count)));
 		}
 	}
 	return positions;
@@ -110,18 +111,15 @@ void fill(const ImageView& image, const ImageView& to, int samples)
 
 /*! A scaled copy. Each pixel is the mean of up to four source pixels spread over its cell, so the
     cost follows the snapshot's size and not the frame's. */
-ImageBuffer snapshotOf(const ImageView& image, int limit)
+ImageBuffer snapshotOf(const ImageView& image, const RectI& bounds)
 {
-	const RectI from = image.desc.bounds;
-	const int longest = std::max(from.width(), from.height());
-	const double scale = limit > 0 && longest > limit ? static_cast<double>(limit) / longest : 1.0;
 	ImageDesc desc;
-	desc.bounds = {0, 0, std::max(1, static_cast<int>(std::lround(from.width() * scale))), std::max(1, static_cast<int>(std::lround(from.height() * scale)))};
-	desc.regionOfDefinition = desc.bounds;
+	desc.bounds = bounds;
+	desc.regionOfDefinition = bounds;
 	desc.depth = BitDepth::UInt8;
 	desc.components = Components::RGBA;
 	ImageBuffer out(desc);
-	const int samples = scale < 1.0 ? 2 : 1;
+	const int samples = LiveImageFeed::samplesPerAxis(image.desc, bounds);
 	switch (image.desc.depth) {
 	case BitDepth::UInt8: fill<BitDepth::UInt8>(image, out.view(), samples); break;
 	case BitDepth::UInt16: fill<BitDepth::UInt16>(image, out.view(), samples); break;
@@ -155,14 +153,36 @@ bool LiveImageFeed::publish(std::size_t slot, const ImageView& image)
 		return false;
 	}
 	auto frame = std::make_shared<LiveFrame>();
-	frame->pixels = snapshotOf(image, snapshotSize_);
+	frame->pixels = snapshotOf(image, snapshotBounds(image.desc));
 	frame->source = image.desc;
+	return store(slot, std::move(frame));
+}
+
+bool LiveImageFeed::store(std::size_t slot, std::shared_ptr<const LiveFrame> frame)
+{
 	{
 		const std::lock_guard<std::mutex> lock(mutex_);
+		if (slot >= frames_.size() || watchers_.empty()) {
+			return false;
+		}
 		frames_[slot] = std::move(frame);
 	}
 	notify();
 	return true;
+}
+
+RectI LiveImageFeed::snapshotBounds(const ImageDesc& image) const noexcept
+{
+	const int width = image.bounds.width();
+	const int height = image.bounds.height();
+	const int longest = std::max(width, height);
+	const double scale = snapshotSize_ > 0 && longest > snapshotSize_ ? static_cast<double>(snapshotSize_) / longest : 1.0;
+	return {0, 0, std::max(1, static_cast<int>(std::lround(width * scale))), std::max(1, static_cast<int>(std::lround(height * scale)))};
+}
+
+int LiveImageFeed::samplesPerAxis(const ImageDesc& image, const RectI& snapshot) noexcept
+{
+	return snapshot.width() < image.bounds.width() || snapshot.height() < image.bounds.height() ? 2 : 1;
 }
 
 void LiveImageFeed::clear(std::size_t slot)

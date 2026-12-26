@@ -221,7 +221,7 @@ ofxgrip_add_kernels(TARGET ofxgrip_baseline_tests KERNELS fixtures/kernels/GripB
 gtest_discover_tests(ofxgrip_baseline_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
 
 if(APPLE)
-  add_executable(ofxgrip_gpu_tests gpu/MetalBackendTests.cpp)
+  add_executable(ofxgrip_gpu_tests gpu/MetalBackendTests.cpp gpu/MetalLiveImageTests.cpp)
   target_link_libraries(ofxgrip_gpu_tests PRIVATE OfxGrip::gpu_metal ofxgrip_test_main)
   gtest_discover_tests(ofxgrip_gpu_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 endif()
