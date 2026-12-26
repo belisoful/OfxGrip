@@ -25,7 +25,9 @@
 #include <ofxgrip/ofx/archetypes/SpaceStage.hpp>
 
 #include <cstddef>
+#include <map>
 #include <memory>
+#include <string>
 #include <vector>
 
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
@@ -37,6 +39,8 @@ class SpaceEffect : public Effect {
 public:
 	/*! Draws the scene. */
 	Error render(RenderContext& context) override;
+	/*! Asks for all of the source: a camera can show any part of it in any tile. */
+	Error onRegionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot, std::map<std::string, RectD>& regions, bool& handled) override;
 	/*! Appends the particles to draw at the render's frame, in world space. Runs on render
 	    threads. The default draws none. */
 	virtual Error buildParticles(const RenderContext& context, const SceneSnapshot& scene, std::vector<ParticleSprite>& out);

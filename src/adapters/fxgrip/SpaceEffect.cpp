@@ -14,6 +14,15 @@ Error SpaceEffect::buildParticles(const RenderContext&, const SceneSnapshot&, st
 	return Error::none();
 }
 
+Error SpaceEffect::onRegionsOfInterest(const RegionArgs& args, const RenderSnapshot&, std::map<std::string, RectD>& regions, bool& handled)
+{
+	if (const std::optional<RectD> source = clip(kClipSource).regionOfDefinition(args.time)) {
+		regions[kClipSource] = *source;
+		handled = true;
+	}
+	return Error::none();
+}
+
 Error SpaceEffect::render(RenderContext& context)
 {
 	return stage_.render(context, services().log(), [&](const SceneSnapshot& scene, std::vector<ParticleSprite>& out) { return buildParticles(context, scene, out); });

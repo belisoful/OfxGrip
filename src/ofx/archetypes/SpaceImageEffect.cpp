@@ -37,6 +37,12 @@ Error SpaceImageEffect::particles(const RenderFrame&, const SceneSnapshot&, std:
 	return Error::none();
 }
 
+std::optional<ClipRegions> SpaceImageEffect::regionsOfInterest(const RegionArgs& args, const RenderSnapshot&)
+{
+	const std::optional<RectD> source = clip(kClipSource).regionOfDefinition(args.time);
+	return source ? std::optional<ClipRegions>(ClipRegions{{kClipSource, *source}}) : std::nullopt;
+}
+
 Error SpaceImageEffect::render(RenderFrame& frame)
 {
 	return stage_.render(frame, host().log(), [&](const SceneSnapshot& scene, std::vector<ParticleSprite>& out) { return particles(frame, scene, out); });

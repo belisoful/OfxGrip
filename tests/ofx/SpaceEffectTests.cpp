@@ -223,6 +223,29 @@ TEST_F(SpaceEffectTest, HalfResolutionShowsTheSameScene)
 	}
 }
 
+TEST_F(SpaceEffectTest, TilesShowTheSceneOfTheWholeFrame)
+{
+	instance_->setParam("cameraPosition", {0.6, 0.3, 1.5});
+	const RenderResult whole = renderAt(48);
+	ASSERT_TRUE(whole.ok());
+	EXPECT_GT(differing(whole.image, *source_, 0.05f), 64 * 36 / 4) << "the camera moved";
+	RenderRequest request;
+	request.time = 48;
+	request.tileSize = 16;
+	const RenderResult tiled = instance_->render(request);
+	ASSERT_TRUE(tiled.ok());
+	EXPECT_GT(tiled.tileCount, 1);
+	EXPECT_EQ(differing(whole.image, tiled.image, 1e-5f), 0);
+
+	minihost::PropSet in;
+	in.setDouble(kOfxPropTime, 48.0);
+	in.setDoubles(kOfxImageEffectPropRenderScale, {1.0, 1.0});
+	in.setDoubles(kOfxImageEffectPropRegionOfInterest, {16, 16, 32, 32});
+	minihost::PropSet out;
+	EXPECT_EQ(instance_->send(kOfxImageEffectActionGetRegionsOfInterest, in, out), kOfxStatOK);
+	EXPECT_EQ(out.getDoubles("OfxImageClipPropRoI_Source"), (std::vector<double>{0, 0, 64, 36}));
+}
+
 TEST(SpaceHostCamera, TheAdapterProbesNukesCameraSuite)
 {
 	MiniHost plain(HostOptions::spec());

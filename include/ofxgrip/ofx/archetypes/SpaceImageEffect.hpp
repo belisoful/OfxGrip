@@ -18,6 +18,7 @@
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -30,6 +31,8 @@ public:
 	void describe(EffectDescriptor& effect) final;
 	void describeInContext(ContextDescriptor& context) final;
 	Error render(RenderFrame& frame) override;
+	/*! All of the source: a camera can show any part of it in any tile. */
+	std::optional<ClipRegions> regionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot) override;
 
 protected:
 	/*! Fills in the rest of the effect descriptor. It may change what the base set. */

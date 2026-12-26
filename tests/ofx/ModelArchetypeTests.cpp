@@ -1073,6 +1073,16 @@ TEST(SpaceImageEffect, DrawsTheSourceAndTheParticles)
 	Dot::drawsDot = false;
 }
 
+TEST(SpaceImageEffect, ATileNeedsAllOfTheSource)
+{
+	EffectRig<Dot> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	instance.setInput("Source", flat({1, 0, 0, 1}));
+	RegionArgs args;
+	args.regionOfInterest = {4, 2, 6, 4};
+	EXPECT_EQ(rig.effect().regionsOfInterest(args, rig.effect().snapshotAt({})), (ClipRegions{{"Source", {0, 0, kWidth, kHeight}}}));
+}
+
 TEST(SpaceImageEffect, AnEngineOfItsOwnDrawsCpuFrames)
 {
 	EffectRig<Painted> rig;
