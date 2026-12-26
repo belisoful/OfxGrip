@@ -19,7 +19,9 @@ set(OFXGRIP_LAYER_TOOLS
   core/FontCatalog
   core/FrameData
   core/Gradient
+  core/GradientEditor
   core/Histogram
+  core/HistogramEditor
   core/Image
   core/ImageCompression
   core/ImageIOCodecs

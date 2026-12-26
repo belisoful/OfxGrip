@@ -64,7 +64,9 @@ add_library(ofxgrip_tools STATIC
   core/CurveSetEditor.cpp
   core/CustomInterpolation.cpp
   core/Gradient.cpp
+  core/GradientEditor.cpp
   core/Histogram.cpp
+  core/HistogramEditor.cpp
   core/Divider.cpp
   core/MacClassNames.cpp
   core/NativeWindow.cpp
