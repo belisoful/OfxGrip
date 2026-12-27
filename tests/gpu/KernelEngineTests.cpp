@@ -41,6 +41,7 @@
 OFXGRIP_DECLARE_KERNEL(GripBlur);
 OFXGRIP_DECLARE_KERNEL(GripInspect);
 OFXGRIP_DECLARE_KERNEL(GripShapes);
+OFXGRIP_DECLARE_KERNEL(Soften);
 
 using namespace ofxgrip;
 
@@ -1350,6 +1351,95 @@ TEST(KernelEngine, CudaBackendRendersAWindowAndABlurOnADevice)
 					ASSERT_NEAR(at(cpuOut, x, y, ch), at(gpuOut, x, y, ch), 0.004f) << "invert " << invert << " at " << x << "," << y << " channel " << ch;
 				}
 			}
+		}
+	}
+	backend.releaseDeviceState();
+}
+
+TEST(KernelEngine, SoftenOnCudaMatchesTheCpuOnADevice)
+{
+	const cuda::CudaDriver* driver = cuda::CudaDriver::system();
+	if (driver == nullptr) {
+		GTEST_SKIP() << "No CUDA driver is installed";
+	}
+	Prepared gpu(OFXGRIP_KERNEL(Soften), GpuApi::Cuda);
+	if (gpu.implementation == nullptr) {
+		GTEST_SKIP() << "Soften has no PTX build";
+	}
+	ofxgrip::testing::CudaDeviceContext context;
+	if (!context.current()) {
+		GTEST_SKIP() << context.unavailableReason();
+	}
+	CudaKernelBackend backend(driver);
+	if (!backend.accepts(*gpu.implementation)) {
+		GTEST_SKIP() << "The driver is older than the toolkit that built the PTX";
+	}
+	Prepared cpu(OFXGRIP_KERNEL(Soften), GpuApi::None);
+	struct Case {
+		double radius;
+		double edge;
+		double curve;
+		bool matte;
+		Point2D pixelScale;
+	};
+	const Case cases[] = {{0, 0.2, 1, false, {1, 1}}, {6, 0.2, 1, false, {1, 1}}, {6, 0.2, 1, true, {1, 1}}, {17.5, 0, 2.5, true, {1, 1}}, {60, 1, 0.5, false, {1, 1}}, {12, 0.2, 1, true, {1, 0.5}}};
+	const RectI frame{0, 0, 48, 32};
+	const RectI grown{-10, -10, 58, 42};
+	for (BitDepth depth : {BitDepth::Float, BitDepth::Half, BitDepth::UInt8, BitDepth::UInt16}) {
+		// The alpha runs from 0 to 1 along a row, so a part of the frame is clear.
+		ImageBuffer source = ramp(frame, depth);
+		ImageBuffer matte = ramp(frame, BitDepth::Float);
+		for (int y = frame.y1; y < frame.y2; ++y) {
+			for (int x = frame.x1; x < frame.x2; ++x) {
+				writeComponent(source.view().pixel(x, y), depth, 2, static_cast<float>((x * 7 + y * 5) % 16) / 15.0f);
+				writeComponent(source.view().pixel(x, y), depth, 3, x < 8 ? 0.0f : static_cast<float>(x - 7) / 40.0f);
+				writeComponent(matte.view().pixel(x, y), BitDepth::Float, 3, static_cast<float>(y) / 31.0f);
+			}
+		}
+		CudaFrame sourceFrame(*driver, source);
+		CudaFrame matteFrame(*driver, matte, 12);
+		ASSERT_NE(sourceFrame.pointer, 0u);
+		ASSERT_NE(matteFrame.pointer, 0u);
+		for (const Case& c : cases) {
+			SCOPED_TRACE(std::string(toString(depth)) + " radius " + std::to_string(c.radius) + (c.matte ? " with a matte" : ""));
+			KernelValueMap values;
+			values[1] = Value(c.radius);
+			values[2] = Value(c.edge);
+			values[3] = Value(c.curve);
+			values[4] = Value(c.matte);
+			ImageBuffer cpuOut = image(grown, BitDepth::Float);
+			KernelDispatch onCpu = cpu.dispatch(values);
+			onCpu.pixelScale = c.pixelScale;
+			onCpu.destination = cpuImage(cpuOut);
+			onCpu.sources = {cpuImage(source), cpuImage(matte)};
+			Error e = KernelEngine::shared().run(onCpu);
+			ASSERT_TRUE(e.ok()) << e.describe();
+
+			// The card renders the frame in four tiles.
+			ImageBuffer gpuOut = image(grown, BitDepth::Float);
+			CudaFrame outFrame(*driver, gpuOut);
+			ASSERT_NE(outFrame.pointer, 0u);
+			for (const RectI& window : {RectI{-10, -10, 21, 13}, RectI{21, -10, 58, 13}, RectI{-10, 13, 21, 42}, RectI{21, 13, 58, 42}}) {
+				KernelDispatch onGpu = gpu.dispatch(values);
+				onGpu.pixelScale = c.pixelScale;
+				onGpu.window = window;
+				onGpu.imageBounds = grown;
+				onGpu.destination = outFrame.image();
+				onGpu.sources = {sourceFrame.image(), matteFrame.image()};
+				e = backend.dispatch(onGpu);
+				ASSERT_TRUE(e.ok()) << e.describe();
+			}
+			outFrame.download(gpuOut);
+			int lit = 0;
+			for (int y = grown.y1; y < grown.y2; ++y) {
+				for (int x = grown.x1; x < grown.x2; ++x) {
+					lit += at(cpuOut, x, y, 3) > 0 ? 1 : 0;
+					for (std::size_t ch = 0; ch < 4; ++ch) {
+						ASSERT_NEAR(at(cpuOut, x, y, ch), at(gpuOut, x, y, ch), depth == BitDepth::Half ? 0.01f : 0.004f) << "at " << x << "," << y << " channel " << ch;
+					}
+				}
+			}
+			EXPECT_GT(lit, 1000);
 		}
 	}
 	backend.releaseDeviceState();
