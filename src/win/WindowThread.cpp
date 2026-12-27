@@ -26,6 +26,10 @@ struct Service {
 	std::deque<std::function<void()>> work;
 	/*! A message-only window. */
 	HWND window{nullptr};
+	/*! Makes the window on the host's thread, for work another thread posted before there was one. */
+	HHOOK request{nullptr};
+	/*! The thread that made the request. The system removes a hook when its thread ends. */
+	HANDLE requester{nullptr};
 	/*! Set by the release, cleared when the window is made again. */
 	bool released{false};
 	std::map<std::wstring, ATOM> classes;
@@ -138,6 +142,99 @@ LRESULT CALLBACK serviceProcedure(HWND window, UINT message, WPARAM wParam, LPAR
 	return DefWindowProcW(window, message, wParam, lParam);
 }
 
+/*! Whether the hook is still in place. The lock is held. */
+bool requestLives(const Service& shared) noexcept
+{
+	return shared.request != nullptr && WaitForSingleObject(shared.requester, 0) == WAIT_TIMEOUT;
+}
+
+/*! Ends the request for the window. The lock is held. False when none was open. */
+bool endRequest(Service& shared) noexcept
+{
+	if (shared.request == nullptr) {
+		return false;
+	}
+	if (requestLives(shared)) {
+		UnhookWindowsHookEx(shared.request);
+	}
+	CloseHandle(shared.requester);
+	shared.request = nullptr;
+	shared.requester = nullptr;
+	return true;
+}
+
+/*! Null with the window already made, and when the system refuses it. `requested` tells a call for
+    another thread's work, which makes no window after the release. */
+HWND makeServiceWindow(bool requested) noexcept
+{
+	Service& shared = service();
+	const LPCWSTR name = win::windowClass(L"Service", &serviceProcedure, 0);
+	const HWND window = name == nullptr ? nullptr : CreateWindowExW(0, name, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, win::thisModule(), nullptr);
+	std::deque<std::function<void()>> dropped;
+	{
+		const std::lock_guard<std::mutex> lock(shared.mutex);
+		endRequest(shared);
+		if (!requested || !shared.released) {
+			shared.window = window;
+			shared.released = window == nullptr;
+			if (window == nullptr) {
+				dropped.swap(shared.work);
+			}
+			for (std::size_t i = 0; i < shared.work.size(); ++i) {
+				PostMessageW(window, kRunNext, 0, 0);
+			}
+			return window;
+		}
+	}
+	if (window != nullptr) {
+		DestroyWindow(window);
+	}
+	return nullptr;
+}
+
+/*! Runs on the host's thread when it takes its next message. */
+LRESULT CALLBACK requestProcedure(int code, WPARAM wParam, LPARAM lParam)
+{
+	if (code == HC_ACTION) {
+		bool open = false;
+		{
+			const std::lock_guard<std::mutex> lock(service().mutex);
+			open = service().request != nullptr;
+		}
+		if (open) {
+			makeServiceWindow(true);
+		}
+	}
+	return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+/*! Asks the host's thread to make the window. The lock is held. */
+bool requestServiceWindow(Service& shared) noexcept
+{
+	const DWORD thread = win::hostThreadId();
+	if (thread == 0) {
+		return false;
+	}
+	if (!requestLives(shared)) {
+		endRequest(shared);
+		HANDLE self = nullptr;
+		if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &self, SYNCHRONIZE, FALSE, 0)) {
+			return false;
+		}
+		shared.request = SetWindowsHookExW(WH_GETMESSAGE, &requestProcedure, nullptr, thread);
+		if (shared.request == nullptr) {
+			CloseHandle(self);
+			return false;
+		}
+		shared.requester = self;
+	}
+	if (PostThreadMessageW(thread, WM_NULL, 0, 0)) {
+		return true;
+	}
+	endRequest(shared);
+	return false;
+}
+
 /*! Keeps the binary in memory until the process ends. */
 void pinModule() noexcept
 {
@@ -182,7 +279,7 @@ DWORD firstThreadId() noexcept
 	return id;
 }
 
-DWORD windowThreadId() noexcept
+DWORD hostThreadId() noexcept
 {
 	static std::atomic<DWORD> known{0};
 	if (const DWORD id = known.load(); id != 0) {
@@ -190,11 +287,17 @@ DWORD windowThreadId() noexcept
 	}
 	const HWND window = hostMainWindow();
 	if (window == nullptr) {
-		return firstThreadId();
+		return 0;
 	}
 	const DWORD id = GetWindowThreadProcessId(window, nullptr);
 	known.store(id);
 	return id;
+}
+
+DWORD windowThreadId() noexcept
+{
+	const DWORD id = hostThreadId();
+	return id != 0 ? id : firstThreadId();
 }
 
 HWND serviceWindow() noexcept
@@ -209,15 +312,7 @@ HWND serviceWindow() noexcept
 			return service().window;
 		}
 	}
-	const LPCWSTR name = windowClass(L"Service", &serviceProcedure, 0);
-	if (name == nullptr) {
-		return nullptr;
-	}
-	const HWND window = CreateWindowExW(0, name, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, thisModule(), nullptr);
-	const std::lock_guard<std::mutex> lock(service().mutex);
-	service().window = window;
-	service().released = window == nullptr;
-	return window;
+	return makeServiceWindow(false);
 }
 
 LPCWSTR windowClass(const wchar_t* name, WNDPROC procedure, UINT style) noexcept
@@ -294,11 +389,11 @@ bool postToToolWindowThread(std::function<void()> work)
 		win::serviceWindow();
 	}
 	const std::lock_guard<std::mutex> lock(shared.mutex);
-	if (shared.released || shared.window == nullptr) {
+	if (shared.released) {
 		return false;
 	}
 	shared.work.push_back(std::move(work));
-	if (!PostMessageW(shared.window, kRunNext, 0, 0)) {
+	if (shared.window != nullptr ? !PostMessageW(shared.window, kRunNext, 0, 0) : !requestServiceWindow(shared)) {
 		shared.work.pop_back();
 		return false;
 	}
@@ -312,9 +407,11 @@ void releaseToolWindows() noexcept
 	std::deque<std::function<void()>> left;
 	std::vector<void (*)()> releases;
 	HWND window = nullptr;
+	bool requested = false;
 	{
 		const std::lock_guard<std::mutex> lock(shared.mutex);
 		shared.released = true;
+		requested = endRequest(shared);
 		left.swap(shared.work);
 		window = shared.window;
 		if (onThread) {
@@ -332,8 +429,9 @@ void releaseToolWindows() noexcept
 			release();
 		}
 	}
-	// Off the window thread the windows stay, and so does the code they call.
-	if (!unregisterClasses()) {
+	// Off the window thread the windows stay, and so does the code they call. The request's procedure
+	// may still run there.
+	if (!unregisterClasses() || (requested && !onThread)) {
 		pinModule();
 	}
 }

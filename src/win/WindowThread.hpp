@@ -38,7 +38,10 @@ HWND hostMainWindow() noexcept;
 /*! The process's first thread. 0 when it is unknown. */
 DWORD firstThreadId() noexcept;
 
-/*! The thread that owns the host's main window, kept once found. The first thread until then. */
+/*! The thread that owns the host's main window, kept once found. 0 until then. */
+DWORD hostThreadId() noexcept;
+
+/*! `hostThreadId`, or the first thread until the host has a main window. */
 DWORD windowThreadId() noexcept;
 
 /*! The hidden window that receives posted work, made at the first call. It is also the parent of a

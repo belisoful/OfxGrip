@@ -306,10 +306,13 @@ playback, and the picture followed at the next move of the playhead. The saved c
 and the earlier messages to every instance did not apply again. Resolve quit without a crash with messages
 in the folder. Undo and the Fusion page were not part of the run.
 
-Open on Windows: a preset does not apply to an effect that was just added to a node of the Color page. The
-messages stay in the folder and the log has no line. Resolve makes the instances away from its window
-thread, so the plug-in has no service window and `postToWindowThread` answers false. After one parameter
-change the service window exists, the waiting presets apply, and later presets apply within a second.
+In the same build a preset did not apply to an effect that was just added to a node of the Color page. The
+messages stayed in the folder and the log had no line. Resolve makes the instances away from its window
+thread, so the plug-in had no service window and `postToWindowThread` answered false. After one parameter
+change the service window existed, the waiting presets applied, and later presets applied within a second.
+Another thread's first post now asks the window thread for the service window. Still to run in Resolve on
+Windows: a fresh start, the effect on a new node, no parameter touched, then an addressed preset and one to
+every instance.
 
 ### The other views of the window
 

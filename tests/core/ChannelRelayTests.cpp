@@ -6,6 +6,9 @@
 
 #include "../TestEnvironment.hpp"
 #include "../WindowThreadPump.hpp"
+#if defined(_WIN32)
+#include "WinTestHost.hpp"
+#endif
 
 #include <gtest/gtest.h>
 
@@ -407,6 +410,24 @@ TEST(ChannelPickup, AppliesAWaitingPresetWithoutACallback)
 	EXPECT_TRUE(pumpWindowThreadUntil([&] { return rig.amount() == 0.3; }));
 	relay.stop();
 }
+
+#if defined(_WIN32)
+// Resolve makes the instance on a node of the Color page away from its window thread.
+TEST(ChannelPickup, AppliesToAnInstanceMadeOnAnotherThread)
+{
+	const WinTestHost window;
+	IdleRig rig;
+	ChannelRelayExtension relay(rig.mailbox, pickupSettings());
+	std::thread([&] {
+		ASSERT_TRUE(relay.load(rig.host, 0));
+		ASSERT_TRUE(rig.host.post(EventId::AddedToDocument).ok());
+	}).join();
+	rig.host.fakes().currentPhase = Phase::None;
+	rig.enqueue(0.9, relay.record(), "First");
+	EXPECT_TRUE(pumpWindowThreadUntil([&] { return rig.amount() == 0.9; }, std::chrono::seconds(3)));
+	relay.stop();
+}
+#endif
 
 TEST(ChannelPickup, WaitsWhileAnActionRunsOrTheHostOpensNoEditBlock)
 {

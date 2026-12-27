@@ -10,6 +10,8 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <future>
 #include <optional>
 #include <string>
 #include <thread>
@@ -35,6 +37,12 @@ protected:
 		RECT r{};
 		GetClientRect(window, &r);
 		return {r.right, r.bottom};
+	}
+	static std::wstring serviceClass()
+	{
+		wchar_t name[64];
+		swprintf_s(name, L"OfxGrip_%p_Service", static_cast<void*>(win::thisModule()));
+		return name;
 	}
 
 	WinTestHost host;
@@ -266,6 +274,80 @@ TEST_F(ToolWindowTest, PostedWorkRunsLaterAndInOrder)
 	EXPECT_EQ(order, expected);
 }
 
+TEST_F(ToolWindowTest, AnotherThreadMayPostBeforeAnyWindowIsMade)
+{
+	std::vector<int> order;
+	std::promise<void> posted;
+	std::promise<void> handled;
+	std::thread poster([&] {
+		for (int i = 0; i < 3; ++i) {
+			EXPECT_TRUE(postToWindowThread([&order, i] { order.push_back(isWindowThread() ? i : -1); }));
+		}
+		posted.set_value();
+		handled.get_future().wait();
+	});
+	posted.get_future().wait();
+	EXPECT_TRUE(order.empty());
+	WinTestHost::runMessages();
+	handled.set_value();
+	poster.join();
+	EXPECT_EQ(order, (std::vector<int>{0, 1, 2}));
+}
+
+TEST_F(ToolWindowTest, WorkOfAThreadThatEndedRunsWithTheNextPost)
+{
+	std::vector<int> order;
+	std::thread([&] { EXPECT_TRUE(postToWindowThread([&] { order.push_back(0); })); }).join();
+	std::promise<void> posted;
+	std::promise<void> handled;
+	std::thread poster([&] {
+		EXPECT_TRUE(postToWindowThread([&] { order.push_back(1); }));
+		posted.set_value();
+		handled.get_future().wait();
+	});
+	posted.get_future().wait();
+	WinTestHost::runMessages();
+	handled.set_value();
+	poster.join();
+	EXPECT_EQ(order, (std::vector<int>{0, 1}));
+}
+
+TEST_F(ToolWindowTest, SeveralThreadsMayPostTheFirstWorkAtOnce)
+{
+	constexpr int kThreads = 8;
+	constexpr int kPosts = 25;
+	std::atomic<int> accepted{0};
+	std::atomic<int> done{0};
+	int ran = 0;
+	std::vector<std::thread> threads;
+	for (int t = 0; t < kThreads; ++t) {
+		threads.emplace_back([&] {
+			for (int i = 0; i < kPosts; ++i) {
+				accepted += postToWindowThread([&] { ++ran; }) ? 1 : 0;
+			}
+			++done;
+		});
+	}
+	while (done < kThreads) {
+		WinTestHost::runMessages();
+	}
+	for (std::thread& thread : threads) {
+		thread.join();
+	}
+	WinTestHost::runMessages();
+	EXPECT_EQ(accepted, kThreads * kPosts);
+	EXPECT_EQ(ran, kThreads * kPosts);
+}
+
+TEST_F(ToolWindowTest, AnotherThreadsPostNeedsTheHostsMainWindow)
+{
+	ShowWindow(host.window(), SW_HIDE);
+	if (win::hostThreadId() != 0) {
+		GTEST_SKIP() << "an earlier test of this process found the host's window";
+	}
+	std::thread([] { EXPECT_FALSE(postToWindowThread([] {})); }).join();
+}
+
 TEST_F(ToolWindowTest, AThrowingPostLeavesTheNextOneAlone)
 {
 	int ran = 0;
@@ -313,6 +395,31 @@ TEST_F(ToolWindowTest, AReleaseOnAnotherThreadDropsThePostedWork)
 	WinTestHost::runMessages();
 	EXPECT_EQ(ran, 0);
 	EXPECT_TRUE(IsWindow(static_cast<HWND>(view.get())));
+}
+
+TEST_F(ToolWindowTest, AReleaseEndsARequestForTheServiceWindow)
+{
+	int ran = 0;
+	std::thread([&] { ASSERT_TRUE(postToWindowThread([&] { ++ran; })); }).join();
+	releaseWindowPlatform();
+	EXPECT_EQ(ran, 1) << "the release runs the waiting work";
+	std::thread([] { EXPECT_FALSE(postToWindowThread([] {})); }).join();
+	WinTestHost::runMessages();
+	EXPECT_EQ(ran, 1);
+	EXPECT_EQ(FindWindowExW(HWND_MESSAGE, nullptr, serviceClass().c_str(), nullptr), nullptr);
+}
+
+TEST_F(ToolWindowTest, AReleaseOnAnotherThreadEndsARequestForTheServiceWindow)
+{
+	int ran = 0;
+	std::thread([&] {
+		ASSERT_TRUE(postToWindowThread([&] { ++ran; }));
+		releaseWindowPlatform();
+		EXPECT_FALSE(postToWindowThread([] {}));
+	}).join();
+	WinTestHost::runMessages();
+	EXPECT_EQ(ran, 0);
+	EXPECT_EQ(FindWindowExW(HWND_MESSAGE, nullptr, serviceClass().c_str(), nullptr), nullptr);
 }
 
 TEST_F(ToolWindowTest, AViewHeldAcrossTheReleaseIsSafe)
