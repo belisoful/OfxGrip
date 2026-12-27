@@ -619,6 +619,10 @@ private:
 			props.setPointer(kOfxPropInstanceData, nullptr);
 		}
 		effects_.remove(&effect);
+		{
+			const std::lock_guard<std::mutex> lock(overlaysMutex_);
+			std::erase_if(overlays_, [&effect](const auto& entry) { return entry.second == &effect; });
+		}
 		effect.instance_->components.clear();
 	}
 
@@ -650,7 +654,11 @@ private:
 			keepEdited(effect, args.name);
 		}
 		followProjectSize(effect);
-		return actions_.changed(effect, args);
+		const OfxStatus status = actions_.changed(effect, args);
+		if (!args.isClip && args.reason != ChangeReason::TimeChanged) {
+			redrawOverlays(effect);
+		}
+		return status;
 	}
 
 	// ---- the entries beside the actions -------------------------------------------------------------
@@ -698,6 +706,25 @@ private:
 		NativeOverlayParameters parameters_;
 	};
 
+	/*! Asks the host to redraw the overlays of an instance. A host draws them with the image, so a change
+	    that renders nothing would otherwise show only at the next redraw (Q-RESOLVE-057). */
+	void redrawOverlays(const ImageEffect& effect)
+	{
+		std::vector<OfxInteractHandle> handles;
+		{
+			const std::lock_guard<std::mutex> lock(overlaysMutex_);
+			for (const auto& [handle, owner] : overlays_) {
+				if (owner == &effect) {
+					handles.push_back(handle);
+				}
+			}
+		}
+		for (OfxInteractHandle handle : handles) {
+			// A host without the function redraws in its own time.
+			static_cast<void>(InteractApiV1(suites_).redraw(handle));
+		}
+	}
+
 	OfxStatus interactDispatch(Action action, const void* handle, OfxPropertySetHandle inArgs, OfxPropertySetHandle outArgs)
 	{
 		OfxPropertySetHandle set = nullptr;
@@ -729,10 +756,16 @@ private:
 				return finish("Creating the overlay", e);
 			}
 			interact.release();
+			const std::lock_guard<std::mutex> lock(overlaysMutex_);
+			overlays_[static_cast<OfxInteractHandle>(const_cast<void*>(handle))] = effect;
 			return kOfxStatOK;
 		}
 		auto* interact = static_cast<OverlayInteract*>(props.getPointer(kOfxPropInstanceData).value_or(nullptr));
 		if (action == Action::DestroyInstance) {
+			{
+				const std::lock_guard<std::mutex> lock(overlaysMutex_);
+				overlays_.erase(static_cast<OfxInteractHandle>(const_cast<void*>(handle)));
+			}
 			props.setPointer(kOfxPropInstanceData, nullptr);
 			delete interact;
 			return kOfxStatOK;
@@ -765,6 +798,9 @@ private:
 	std::map<EffectKind, Described> described_;
 	std::atomic<bool> coordinatesRefused_{false};
 	LiveInstances<ImageEffect> effects_;
+	std::mutex overlaysMutex_;
+	/*! The overlays the host shows, with their effects. */
+	std::map<OfxInteractHandle, const ImageEffect*> overlays_;
 };
 
 int registerEffect(EffectRegistration registration, EffectMaker make)

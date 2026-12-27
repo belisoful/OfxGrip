@@ -462,6 +462,21 @@ TEST(AegripAdapter, AChangeReachesTheEffectAndItsWritesTheHost)
 	EXPECT_EQ(rig.instance->instanceChanged("options"), kOfxStatOK);
 }
 
+TEST(AegripAdapter, AnArbitraryParameterShowsOnlyTheSwitchOfItsControl)
+{
+	Rig rig([](Probe& probe) {
+		probe.describe = [](EffectDescriptor& descriptor) { descriptor.updatesParameterUI = true; };
+		probe.control = [](const Everything&, ParameterId, UiParameters&) -> std::unique_ptr<EffectControl> { return nullptr; };
+		probe.appearance = [](const Probe& effect, ParamAppearance& params, const Instance&) { return params.setHidden(effect.gradient, params.entry(effect.mode) == "soft"); };
+		probe.change = [](const Probe& effect, ParamChange& change) { return change.setEntry(effect.mode, "soft"); };
+	});
+	EXPECT_TRUE(rig.flag("p11", kOfxParamPropSecret, 0));
+	EXPECT_FALSE(rig.flag("p11control", kOfxParamPropSecret, 0));
+	ASSERT_EQ(rig.instance->instanceChanged("p12"), kOfxStatOK);
+	EXPECT_TRUE(rig.flag("p11", kOfxParamPropSecret, 0));
+	EXPECT_TRUE(rig.flag("p11control", kOfxParamPropSecret, 0));
+}
+
 TEST(AegripAdapter, AnArbitraryValueInterpolatesBetweenKeyframes)
 {
 	auto seen = std::make_shared<Gradient>();

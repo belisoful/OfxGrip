@@ -312,6 +312,33 @@ TEST_F(Interact, APenDownDuringADragEndsTheDragTheHostLeftOpen)
 	EXPECT_EQ(numericValue(*instance_, "center"), (std::vector<double>{55, 55}));
 }
 
+TEST_F(Interact, AParameterChangeAsksForARedraw)
+{
+	// Q-RESOLVE-057: a parameter that renders nothing would leave the old overlay on the screen.
+	start();
+	ASSERT_TRUE(instance_->hasOverlay());
+	const int before = instance_->overlayRedrawRequests();
+	EXPECT_EQ(instance_->instanceChanged("radius"), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayRedrawRequests(), before + 1);
+	EXPECT_EQ(instance_->instanceChanged("radius", 0, kOfxChangePluginEdited), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayRedrawRequests(), before + 2);
+	// The host redraws for a new time and a new image itself.
+	EXPECT_EQ(instance_->instanceChanged("radius", 3, kOfxChangeTime), kOfxStatOK);
+	EXPECT_EQ(instance_->clipChanged(kOfxImageEffectSimpleSourceClipName), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayRedrawRequests(), before + 2);
+}
+
+TEST_F(Interact, AParameterChangeRedrawsOnlyTheOverlaysOfItsInstance)
+{
+	start();
+	const std::unique_ptr<Instance> other = host_->createInstance(kOfxImageEffectContextFilter, Project{});
+	ASSERT_NE(other, nullptr);
+	ASSERT_TRUE(other->hasOverlay());
+	EXPECT_EQ(other->instanceChanged("radius"), kOfxStatOK);
+	EXPECT_EQ(other->overlayRedrawRequests(), 1);
+	EXPECT_EQ(instance_->overlayRedrawRequests(), 0);
+}
+
 TEST_F(Interact, FallsBackToTheOpenGLInteractWithoutTheDrawSuite)
 {
 	HostOptions options = HostOptions::nuke();

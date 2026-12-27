@@ -69,7 +69,15 @@ public:
 		return owner_.ImageEffect::params().write(param.id, animated ? std::optional<Time>(now()) : std::nullopt, ParameterMap::toHost(spec, value, grid()));
 	}
 	// An input clip has no look to change.
-	Error setHidden(const ParamSpec& spec, bool hidden) override { return handle(spec) ? owner_.ImageEffect::params().setSecret(handle(spec), hidden) : Error::none(); }
+	Error setHidden(const ParamSpec& spec, bool hidden) override
+	{
+		if (spec.type == ParamType::Arbitrary) {
+			// The value itself stays hidden. The user sees the switch of its control.
+			const BooleanParam* panel = owner_.map_.panelSwitch(spec.id);
+			return panel != nullptr ? owner_.ImageEffect::params().setSecret(*panel, hidden) : Error::none();
+		}
+		return handle(spec) ? owner_.ImageEffect::params().setSecret(handle(spec), hidden) : Error::none();
+	}
 	Error setEnabled(const ParamSpec& spec, bool enabled) override { return handle(spec) ? owner_.ImageEffect::params().setEnabled(handle(spec), enabled) : Error::none(); }
 	Error setName(const ParamSpec& spec, const std::string& name) override { return handle(spec) ? owner_.ImageEffect::params().setLabel(handle(spec), name) : Error::none(); }
 	Result<std::vector<HostTime>> keyTimes(const ParamSpec& spec) override

@@ -144,7 +144,8 @@ void ParameterMap::declare(ContextDescriptor& context, const ParamSpec& spec, co
 	ParamSetDescriptor& params = context.params();
 	const std::string name = nameOf(spec.id);
 	const auto keep = [&](auto builder) {
-		builder.label(spec.name).parent(parent).secret(spec.hidden);
+		// The Fusion page gives a custom parameter a row without a control.
+		builder.label(spec.name).parent(parent).secret(spec.hidden || spec.type == ParamType::Arbitrary);
 		if (spec.hasValue()) {
 			builder.animates(spec.animates);
 		}
@@ -208,7 +209,7 @@ void ParameterMap::declare(ContextDescriptor& context, const ParamSpec& spec, co
 		break;
 	}
 	if (spec.hasControl() && HostProfile(context.host()).supports(Capability::CustomUI)) {
-		switches_[spec.id] = params.addBoolean(name + "control").label("Show " + spec.name + " Control").hint("Shows the control over the image").parent(parent).animates(false).evaluateOnChange(false).defaultValue(false);
+		switches_[spec.id] = params.addBoolean(name + "control").label("Show " + spec.name + " Control").hint("Shows the control over the image").parent(parent).animates(false).evaluateOnChange(false).defaultValue(false).secret(spec.hidden);
 	}
 }
 

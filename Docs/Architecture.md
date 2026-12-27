@@ -294,11 +294,11 @@ Effect` for the process and OpenFX one object per instance, so every `EffectAdap
 | A popup | A choice without the separators |
 | A point | A `Double2D`. The effect gets it in the pixels of the render, with y down |
 | A 3D point | A `Double3D` in percentages of the layer |
-| An arbitrary value | A custom parameter with the base64 of its flat form. Its type interpolates it |
+| An arbitrary value | A hidden custom parameter with the base64 of its flat form. Its type interpolates it |
 | A path parameter | Left out. It reads as an empty path |
 | `valueInOldProjects` | Written when an instance is restored whose saved state does not list the parameter |
 | Sequence data | A blob in the instance state. A copy takes its own identifier at the first change by the user |
-| A parameter's control | A panel over the image, which the checkbox after the parameter opens (Q-RESOLVE-019) |
+| A parameter's control | A panel over the image, which the checkbox after the parameter opens (Q-RESOLVE-019). Hiding an arbitrary parameter hides the checkbox |
 | `optionsDialog` | An Options button |
 | `EffectFeature` | A component: `descriptor.component<Licensing>(...)` |
 
@@ -718,7 +718,8 @@ through a `GlFunctions` table and is a no-op without an OpenGL library or a curr
 Linux the table comes from `libGL.so.1` or `libOpenGL.so.0`, and the context check asks GLX and
 EGL. Hosts that draw their own point handles (`Quirk::NativeXYHandles`)
 make the point parts stand down. A drag writes a parameter's value. It writes a keyframe at the
-overlay's time only when the parameter already has keys.
+overlay's time only when the parameter already has keys. After a parameter change the native layer asks
+the host to redraw the overlays of that instance (Q-RESOLVE-057).
 
 The modifier convention is FxGrip's: Alt is a fine drag, Shift constrains, the delete modifier
 (Command on macOS, Control elsewhere) clicks a vertex away, and on macOS a Control press goes to
