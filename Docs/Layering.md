@@ -1,7 +1,7 @@
 # OfxGrip Layering
 
 Date: 2026-12-24. Status: approved by the developer on 2026-12-24. Of section 9,
-steps 1 to 5 are done. The Resolve project of step 1 opens unchanged after step 5c (`Docs/Testing.md`).
+steps 1 to 7 are done. The Resolve project of step 1 opens unchanged after step 5c (`Docs/Testing.md`).
 `Docs/Architecture.md` describes the code as it is today.
 
 ## 1. Purpose
@@ -273,36 +273,38 @@ feature goes into the tools or `ofx/features`, and its manifest key and events g
 
 ## 6. The AEGrip adapter
 
-AEGrip has no code yet, and the Adobe SDK is not on the development Mac. This section sets the
-scope and the rules. The mapping below is illustrative. It comes from research notes and needs a
-check against the SDK.
+`adapters/aegrip` follows AEGrip's native API at commit `7323cbf`, which `Namespace.hpp` names. AEGrip had
+no 0.1 release at that commit, so its API can still change. `Docs/Architecture.md` describes the adapter's
+code.
 
-| Concept | Host | Likely landing point |
+| Concept | Host | Landing point |
 | --- | --- | --- |
-| Command selectors | AE, Premiere software path | The typed actions |
-| Parameters with disk IDs | Both | Native parameters with declared IDs |
-| Popup | Both | Choice. AE counts from 1 |
-| Point | Both | Double2D. AE measures pixels from the top left |
-| Layer parameter | AE | An optional clip. Resolve's Edit and Color pages cannot connect one |
-| Arbitrary data | AE | Custom holding the flattened bytes as text, with the interpolation callback |
-| Sequence data | Both | Keyed blobs in `ofxgrip_state`. Every blob is flat, and render never writes one |
-| Smart pre-render and render | AE | Region of interest, frames needed, and region of definition, then `render` |
-| Parameter checkout at another time | AE | A timed value captured in the snapshot, declared before render |
+| Command selectors | AE, Premiere software path | None. The author writes one `const Effect` per process, and `EffectAdapter`, a native `ImageEffect`, runs it for each instance |
+| Parameters with disk IDs | Both | Native parameters named `p<ID>` |
+| Popup | Both | A choice without the separators |
+| Point | Both | Double2D. The effect gets the pixels of the render, with y down |
+| 3D point | AE | Double3D in percentages of the layer |
+| Layer parameter | AE | An optional clip named `p<ID>`. Resolve's Edit and Color pages cannot connect one |
+| Arbitrary data | AE | Custom holding the flattened bytes as base64 text, with the interpolation callback |
+| Sequence data | Both | The blob `aegrip.instance` in `ofxgrip_state`. `aegrip.params` lists the parameters the saved project knew. Render never writes one |
+| Smart pre-render and render | AE | One hook, `preRender`. It runs for the region of definition, the regions of interest, the frames needed, and each render |
+| Parameter checkout at another time | AE | A read in `preRender`. The descriptor states `readsOtherTimes` |
 | Drawing in the composition window | AE | The overlay parts |
-| Drawing in the effect controls | AE | A custom parameter interact, where the host has them (Q-RESOLVE-019) |
-| GPU filter entry | Premiere | The kernel engine. Premiere reads its parameters by index only |
+| Drawing in the effect controls | AE | A panel over the image, which the checkbox `p<ID>control` opens. Resolve has no custom parameter interfaces (Q-RESOLVE-019) |
+| GPU filter entry | Premiere | `FrameKernel`, on the kernel engine |
+| Mask path | AE | Left out. It reads as an empty path |
 
-Reported at describe as unsupported: comparing, printing, and scanning arbitrary data, flags that
-change per frame, and audio.
+These have no counterpart: custom commands, external dependencies, flags that change per frame, comparing
+and printing arbitrary data, and audio.
 
 Rules:
 
 - The adapter contains no Adobe header, and no type name or constant copied from one.
-- Pre-render is one negotiation per request in After Effects and three separate actions in OpenFX.
-  The adapter offers the three-part form.
-- Channel order, pixel ranges, and 16-bit white differ from OpenFX. The adapter presents OpenFX's
-  values.
-- Work starts when AEGrip has a public 0.1 API.
+- The same `RenderInfo` gives the same answer in every run of `preRender`, because OpenFX asks for the
+  three parts in separate actions.
+- The effect reads and writes straight color. Channel order, pixel ranges, and 16-bit white are OpenFX's.
+- The parts that AEGrip has not designed yet stay out: analysis, tracking, the channel relay, native windows,
+  inference, transitions, generators, transforms, and Space.
 
 ## 7. Where today's code goes
 
@@ -402,7 +404,7 @@ Each step ends with the Full Check and leaves every sample working.
 | 5b | Move the features, one per change | The baseline matches after each |
 | 5c | Rebase `Effect` as the FxGrip adapter, move the headers, and remove the old dispatcher | The baseline matches, the Resolve project loads, and the include check covers every layer |
 | 6 | Add the blocks and archetypes, `MaskMix` first, then the Nuke and Natron modules | One sample per archetype |
-| 7 | Add the AEGrip adapter | AEGrip 0.1 has a public API, and one AEGrip example runs on OpenFX |
+| 7 | Add the AEGrip adapter | One AEGrip example runs on OpenFX |
 
 Step 4 built the layer as section 3 describes. The code settled these points:
 
@@ -524,6 +526,15 @@ Step 6 added the blocks, the archetypes, and the Nuke and Natron modules:
 - The Nuke and Natron modules run in the mini host only. No live Nuke or Natron has run them.
 - A run of `InferenceVideoEffect` that failed at once posted `Failed` twice. It posts it once.
 - The baseline records gained the two requests for Nuke's plane suites. No other line changes.
+
+Step 7 added the AEGrip adapter:
+
+- The plan was to wait for AEGrip 0.1. The developer started the step on 2026-12-27, before that release.
+- AEGrip's Soften sample is the example. It renders in the mini host on the CPU and Metal, and under the
+  Resolve, Nuke, and Natron profiles. No live host and no CUDA device has run it.
+- The adapter needed no change to the native layer. `FlatType`, the flat form of arbitrary data, joined the
+  tools.
+- The baseline records do not change.
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's
 manifest declares one clip list for every context, so a clip marked as required is made optional
