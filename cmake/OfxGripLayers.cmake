@@ -17,6 +17,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/Digest
   core/Divider
   core/Error
+  core/FlatType
   core/Fmm
   core/FolderWatcher
   core/FontCatalog

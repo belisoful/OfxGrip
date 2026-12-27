@@ -64,6 +64,7 @@ add_executable(ofxgrip_core_tests
   core/CurveEditorTests.cpp
   core/CurveSetEditorTests.cpp
   core/CustomInterpolationTests.cpp
+  core/FlatTypeTests.cpp
   core/FolderWatcherTests.cpp
   core/FontCatalogTests.cpp
   core/TextImageTests.cpp
@@ -157,15 +158,34 @@ ofxgrip_add_kernels(TARGET ofxgrip_ofx_tests KERNELS fixtures/kernels/GripInspec
 # plug-in's log), so `ctest -j` runs them one at a time.
 gtest_discover_tests(ofxgrip_ofx_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
 
+# The AEGrip adapter.
+add_executable(ofxgrip_aegrip_tests
+  aegrip/AdapterTests.cpp
+  aegrip/DeclarationTests.cpp
+  aegrip/HostTimeTests.cpp
+  aegrip/InstanceTests.cpp
+  aegrip/LayerGridTests.cpp
+  aegrip/ParamEditTests.cpp
+  aegrip/PixelRectTests.cpp
+  aegrip/PreRenderTests.cpp)
+target_link_libraries(ofxgrip_aegrip_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost ofxgrip_test_main)
+ofxgrip_add_kernels(TARGET ofxgrip_aegrip_tests KERNELS "${PROJECT_SOURCE_DIR}/plugins/Soften/Soften.slang")
+if(TARGET ofxgrip_gpu_opencl)
+  target_link_libraries(ofxgrip_aegrip_tests PRIVATE OfxGrip::gpu_opencl)
+endif()
+gtest_discover_tests(ofxgrip_aegrip_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
+
 add_executable(ofxgrip_integration_tests
   integration/MiniHostTests.cpp
   integration/GainBundleTests.cpp
   integration/CheckerBundleTests.cpp
-  integration/NativeBundleTests.cpp)
+  integration/NativeBundleTests.cpp
+  integration/SoftenBundleTests.cpp)
 target_link_libraries(ofxgrip_integration_tests PRIVATE OfxGrip::minihost OfxGrip::ofxgrip ofxgrip_test_main)
 get_target_property(_gain_bundle ofxgrip_plugin_OfxGripGain OFXGRIP_BUNDLE_DIR)
 get_target_property(_checker_bundle ofxgrip_plugin_OfxGripChecker OFXGRIP_BUNDLE_DIR)
 get_target_property(_dump_bundle ofxgrip_plugin_OfxGripHostDump OFXGRIP_BUNDLE_DIR)
+get_target_property(_soften_bundle ofxgrip_plugin_OfxGripSoften OFXGRIP_BUNDLE_DIR)
 get_target_property(_spot_bundle ofxgrip_plugin_OfxGripSpot OFXGRIP_BUNDLE_DIR)
 # The native effect of Docs/Layering.md step 4. It also loads in a real host (Docs/Testing.md).
 ofxgrip_add_plugin(NAME OfxGripNativeProbe
@@ -189,11 +209,12 @@ target_compile_definitions(ofxgrip_integration_tests PRIVATE
   OFXGRIP_GAIN_BUNDLE="${_gain_bundle}"
   OFXGRIP_CHECKER_BUNDLE="${_checker_bundle}"
   OFXGRIP_HOSTDUMP_BUNDLE="${_dump_bundle}"
+  OFXGRIP_SOFTEN_BUNDLE="${_soften_bundle}"
   OFXGRIP_SPOT_BUNDLE="${_spot_bundle}"
   OFXGRIP_NATIVE_BUNDLE="${_native_bundle}"
   OFXGRIP_CURVES_BUNDLE="${_curves_bundle}"
   OFXGRIP_VIEWS_BUNDLE="${_views_bundle}")
-add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripChecker ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSpot ofxgrip_plugin_OfxGripNativeProbe ofxgrip_plugin_OfxGripCurvesProbe ofxgrip_plugin_OfxGripViewsProbe)
+add_dependencies(ofxgrip_integration_tests ofxgrip_plugin_OfxGripChecker ofxgrip_plugin_OfxGripGain ofxgrip_plugin_OfxGripHostDump ofxgrip_plugin_OfxGripSoften ofxgrip_plugin_OfxGripSpot ofxgrip_plugin_OfxGripNativeProbe ofxgrip_plugin_OfxGripCurvesProbe ofxgrip_plugin_OfxGripViewsProbe)
 if(TARGET ofxgrip_gpu_opencl)
   target_link_libraries(ofxgrip_integration_tests PRIVATE OfxGrip::gpu_opencl)
 endif()

@@ -21,7 +21,8 @@ OfxGrip is a C++20 framework for OpenFX image-effect plug-ins. It is the OpenFX 
 - **On-screen controls.** Points, lines, rectangles, circles, angle dials, polylines, boxes, and HUD text as parts over a parameters seam, drawn through the OpenFX draw suite or OpenGL, with Shift and Alt modifiers.
 - **Licensing.** A store-neutral provider interface with `static`, `trial`, and signed-`file` providers built in, the license state in every snapshot, a status toggle and a licensing menu, and a watermark on unlicensed renders over CPU, Metal, OpenCL, and CUDA frames.
 - **A headless mini host.** Loads real bundles, runs the real action order, tiles, varies render scale and bit depth, renders concurrently, hands out CPU, Metal, or OpenCL frames, drives the overlay interact, and imitates a named host's quirk profile. CI runs it with sanitizers and a coverage gate.
-- **Probe and sample plug-ins.** `HostDump` records what a host really does; `Gain` shows an effect built on the framework; `Spot` shows a Slang kernel effect with an overlay and a trial license.
+- **AEGrip's vocabulary on OpenFX.** An effect written in the style of AEGrip, the After Effects and Premiere Pro framework, runs in OpenFX hosts: one `Effect` object, typed parameter handles, a `preRender` that names its layers, and pixels that count down from the top left. See "The AEGrip adapter" in `Docs/Architecture.md`.
+- **Probe and sample plug-ins.** `HostDump` records what a host really does; `Gain` shows an effect built on the framework; `Spot` shows a Slang kernel effect with an overlay and a trial license; `Soften` shows an AEGrip effect.
 
 ## Status
 

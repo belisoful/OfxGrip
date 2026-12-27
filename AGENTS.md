@@ -121,7 +121,7 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   (`Overlay`, `OverlayPath`, `OverlayPoint`), licensing (`LicensingSeam`, `LicensingProviders`, `Watermark`,
   `Digest`), the inference seam (`Inference`, `InferenceDiskCache`), the value and math modules ported from
   FxGrip (`ColorGamut`, `Timecode`, `Curve`, `Path`, `UrlWhitelist`, `ValueDictionary`,
-  `CustomInterpolation`), the compressed image (`ImageCompression`, `CompressedImage`), and the instance
+  `CustomInterpolation`, `FlatType`), the compressed image (`ImageCompression`, `CompressedImage`), and the instance
   channel (`InstanceChannel`). They are the GripTruck candidates.
 - The stores, also in `core/`: `StoreProviders`, `FxFactoryLicensing`, `StoreKitLicensing`,
   `StoreKitTransaction`. `cmake/OfxGripLayers.cmake` lists the tools and the stores.
@@ -146,6 +146,10 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   `ChannelRelay`, `Regression`, `Telemetry`, `WindowExtension`, `KernelManifest`, `ObjectTrackerAnalysis`,
   `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`, `InferenceVideoEffect`, and the
   manifest records and former names of the native features.
+- `include/ofxgrip/adapters/aegrip/` — the AEGrip adapter, in namespace `ofxgrip::aegrip`: `Effect`,
+  `EffectDescriptor`, `Parameters`, `ParamEdit`, `PreRender`, `RenderSnapshot`, `RenderFrame`, `FrameKernel`,
+  `EffectControl`, `Instance`, `InstanceState`, `HostProfile`, `LayerGrid`, `EntryPoint`, and the value types.
+  `Namespace.hpp` names the AEGrip commit it follows. No Adobe file, type name, or constant enters it.
 - A header at `core/` or at the top of `ofx/` that says "The former place of" is a forwarding header. It
   stays for one minor release. The library includes none of them, and tests may.
 - `include/ofxgrip/c/ofxgrip_c.h`, `src/c/` — the C contract. It is additive: a point release adds
@@ -172,16 +176,18 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
 - `external/slang-prelude/` — the Slang C++ prelude the CPU backend compiles emitted kernels
   against, and the Slang CUDA prelude `nvcc` compiles a kernel's PTX against (Apache-2.0 with
   LLVM exception).
-- `src/core/`, `src/ofx/`, `src/adapters/fxgrip/`, `src/gpu/`, `src/inference/` — implementations, same split.
+- `src/core/`, `src/ofx/`, `src/adapters/`, `src/gpu/`, `src/inference/` — implementations, same split.
 - `src/mac/` — the Mac module (`ofxgrip_mac`): Objective-C++ behind the Mac seams of the tools,
   linked into them on macOS. The Mac sources of the stores are here too and build into
   `ofxgrip_stores`.
 - `src/win/` — the Windows window and view behind the `NativeWindow` and `ViewContent` seams, built
   into `ofxgrip_tools` on Windows.
 - `minihost/` — the headless OFX host (library and `ofxgrip-minihost` CLI).
-- `plugins/` — `HostDump` (probe), `Gain` (sample), `Checker` (the sample generator), and `Spot`
-  (the Slang kernel sample with an overlay and a trial license), each built into an `.ofx.bundle`.
-- `tests/core/`, `tests/ofx/`, `tests/gpu/`, `tests/inference/`, `tests/c/`, `tests/integration/` — GoogleTest. Test files mirror
+- `plugins/` — `HostDump` (probe), `Gain` (sample), `Checker` (the sample generator), `Soften` (the
+  AEGrip sample), and `Spot` (the Slang kernel sample with an overlay and a trial license), each built
+  into an `.ofx.bundle`.
+- `tests/core/`, `tests/ofx/`, `tests/gpu/`, `tests/inference/`, `tests/c/`, `tests/aegrip/`,
+  `tests/integration/` — GoogleTest. Test files mirror
   the header they cover: `ManifestTests.cpp` covers `Manifest.hpp`. `tests/core/FakeServices.hpp`
   holds the in-memory host services the host-free tests share.
 - `tests/baseline/` — the baseline of `Docs/Layering.md` step 1: test plug-ins, their records under
@@ -239,8 +245,8 @@ Rules of the layering:
 - C++20. Headers are `.hpp`, sources `.cpp`. One class or one subject per header.
 - Namespace `ofxgrip`, with the versioned inline namespace `v0` declared by `OFXGRIP_NAMESPACE_BEGIN`
   and `OFXGRIP_NAMESPACE_END` in `Types.hpp`. The FxGrip adapter is in `ofxgrip::fxgrip`, declared by
-  `OFXGRIP_FXGRIP_NAMESPACE_BEGIN` and `OFXGRIP_FXGRIP_NAMESPACE_END` in its `Namespace.hpp`. Hidden
-  visibility and static linking: the library is linked into each plug-in binary.
+  `OFXGRIP_FXGRIP_NAMESPACE_BEGIN` and `OFXGRIP_FXGRIP_NAMESPACE_END` in its `Namespace.hpp`. The AEGrip
+  adapter is in `ofxgrip::aegrip`, with macros of the same form. Hidden visibility and static linking: the library is linked into each plug-in binary.
 - Types and functions are PascalCase and camelCase. Member data ends in an underscore. Constants
   start with `k`. Enums are `enum class`.
 - `if` statements always use a block (`{}`), never a single-line body.

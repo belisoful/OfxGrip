@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: MIT
+// Copyright © 2026 Belisoful
+/*!
+	@file  EffectControl.hpp
+	@brief The controls an effect draws itself: an overlay on its layer, and a parameter's control.
+
+	Introduced in OfxGrip 0.5.0. A control composes the parts of `core/Overlay.hpp` on a canvas that counts
+	up from the bottom. An overlay's canvas is OpenFX's: square pixels of the project at full resolution.
+	`OverlayGeometry::imageBounds` is the layer. A parameter's control has a canvas of its own, in screen
+	pixels, and `imageBounds` is the size the parameter declared.
+
+	OpenFX hosts seldom let an effect draw in their parameter panel (Q-RESOLVE-019). The adapter shows a
+	parameter's control over the image, in a panel that a checkbox after the parameter opens.
+
+	The adapter makes one control for each viewer of the host. All calls come on the main thread. AEGrip's
+	cursors have no counterpart in OpenFX.
+*/
+#pragma once
+
+#include <ofxgrip/adapters/aegrip/Instance.hpp>
+#include <ofxgrip/adapters/aegrip/Namespace.hpp>
+#include <ofxgrip/adapters/aegrip/ParamEdit.hpp>
+#include <ofxgrip/adapters/aegrip/Parameters.hpp>
+
+#include <cstdint>
+#include <initializer_list>
+#include <utility>
+
+OFXGRIP_AEGRIP_NAMESPACE_BEGIN
+
+/*! Where a control lies. */
+enum class ControlPanel : std::uint8_t {
+	Composition = 0,  /*!< Over the layer. */
+	EffectControls,   /*!< The panel of a parameter. */
+};
+
+/*! What a control reaches of the applied effect. The adapter implements it. */
+class ControlHost {
+public:
+	virtual ~ControlHost() = default;
+	virtual ParamHost& params() = 0;
+	virtual const Instance& instance() = 0;
+	/*! The instance for a change by the user, which the adapter then saves. */
+	virtual Instance& editInstance() = 0;
+};
+
+/*! The parameters as a control reaches them.
+
+	@discussion The parts use the functions of `OverlayParameters`, which speak the canvas's language. A
+	point is a place on the overlay's canvas. An angle is in radians and turns counterclockwise. `value`
+	and `set` speak the effect's language: layer pixels that count down, and degrees that turn clockwise.
+	Every read gives the value at the current time. The host accepts a write in a click, a drag, or a key
+	event. */
+class UiParameters final : public OverlayParameters {
+public:
+	UiParameters(const ParamTable& params, ControlHost& host, ControlPanel panel) : params_(params), host_(host), panel_(panel) {}
+
+	bool getPoint(ParameterId id, Time time, Point2D& out) override;
+	bool setPoint(ParameterId id, Time time, const Point2D& value) override;
+	bool getNumber(ParameterId id, Time time, double& out) override;
+	bool setNumber(ParameterId id, Time time, double value) override;
+	/*! True for every point parameter over the layer, as in After Effects. The host or the adapter draws the
+	    handle. */
+	bool hostDrawsHandle(ParameterId id) override;
+
+	/*! The current value, as a render reads it. */
+	template <typename Handle>
+	typename Handle::ValueType value(Handle handle) const
+	{
+		return ParamReader(params_, host_.params()).value(handle);
+	}
+	/*! Writes a value in a click, a drag, or a key event. The user can undo it. */
+	template <typename Handle>
+	Error set(Handle handle, typename Handle::ValueType value)
+	{
+		return ParamWriter(params_, host_.params()).set(handle, std::move(value));
+	}
+
+	/*! The applied effect's data. */
+	const Instance& instance() const { return host_.instance(); }
+	/*! The applied effect's data for writing, in a click, a drag, or a key event only. No host undoes a
+	    change of it. */
+	Instance& editInstance() { return host_.editInstance(); }
+
+	ControlPanel panel() const noexcept { return panel_; }
+	const HostProfile& profile() const { return host_.params().profile(); }
+
+private:
+	/*! A declared parameter of one of the types, or null. */
+	const ParamSpec* find(ParameterId id, std::initializer_list<ParamType> types) const noexcept;
+
+	const ParamTable& params_;
+	ControlHost& host_;
+	ControlPanel panel_;
+};
+
+/*! A control the effect draws. Its parts read and write the parameters. */
+class EffectControl : public OverlayControl {
+public:
+	explicit EffectControl(UiParameters& params) : OverlayControl(params), params_(params) {}
+
+	UiParameters& params() noexcept { return params_; }
+
+private:
+	UiParameters& params_;
+};
+
+OFXGRIP_AEGRIP_NAMESPACE_END

@@ -34,6 +34,11 @@ Date: 2026-10-15. Phase 3.
               on the generation thread, then frames from the clip; InferenceVideoGenerator
    SpaceEffect  the same over SpaceStage
  ────────────────────────────────────────────────────────────────────────────────────────────────
+ ofxgrip: the AEGrip adapter (include/ofxgrip/adapters/aegrip, namespace ofxgrip::aegrip)
+   Effect     the author base, one object per process · EffectDescriptor · Parameters (typed handles) ·
+              PreRender · RenderSnapshot · RenderFrame · FrameKernel · EffectControl · Instance
+   EffectAdapter (private)  the ImageEffect that runs an EffectDeclaration for one instance
+ ────────────────────────────────────────────────────────────────────────────────────────────────
  ofxgrip: the native layer (include/ofxgrip/ofx)
    archetypes/  a base class per kind of effect: FilterEffect, GeneratorEffect, TransitionEffect,
                 RetimerEffect, TransformEffect, MultiPlaneEffect, KernelImageEffect,
@@ -107,7 +112,7 @@ Date: 2026-10-15. Phase 3.
 
 `ofxgrip_tools`, with the GPU and inference libraries, is the GripTruck candidate: it is what
 AEGrip will share once the extraction in the host libraries plan happens. `ofxgrip` holds the native
-layer and the FxGrip adapter, and contains no effect logic. The sources of both that need no OpenFX
+layer and the two adapters, and contains no effect logic. The sources of both that need no OpenFX
 header are in `ofxgrip_core`.
 
 A header that moved leaves a forwarding header at its old path for one minor release. The forwarding
@@ -268,6 +273,42 @@ differently, as the majors of a manifest do.
   own. The scene kernel draws the source's plane and particles only.
 - A label keeps its letters outside ASCII. Bytes that are not UTF-8 become `?` on a host whose cache
   breaks on them.
+
+## The AEGrip adapter
+
+`adapters/aegrip` gives an OpenFX author AEGrip's way of writing an effect. It holds the concepts of
+AEGrip at the commit that `Namespace.hpp` names. Each library stays free to follow its own hosts, so an
+effect's source can need small changes to move between the two.
+
+`EffectAdapter` (`src/adapters/aegrip/EffectAdapter.cpp`) is a native `ImageEffect`. AEGrip keeps one `const
+Effect` for the process and OpenFX one object per instance, so every `EffectAdapter` shares the
+`EffectDeclaration` and holds the instance's data.
+
+| AEGrip | OpenFX |
+| --- | --- |
+| `preRender` | Runs for the region of definition, the regions of interest, the frames needed, and each render. The same `RenderInfo` must give the same answer |
+| `resultFrom`, `setResult` | The region of definition, where the effect states `expandsOutput`. An output pixel outside the result is clear |
+| A layer request | The region of interest and the frames of a clip |
+| A parameter with the ID 7 | The parameter `p7`, with 7 as its native identifier |
+| A layer parameter | An optional clip. `LayerDefault::Self` reads `Source` while the clip has no image |
+| A popup | A choice without the separators |
+| A point | A `Double2D`. The effect gets it in the pixels of the render, with y down |
+| A 3D point | A `Double3D` in percentages of the layer |
+| An arbitrary value | A custom parameter with the base64 of its flat form. Its type interpolates it |
+| A path parameter | Left out. It reads as an empty path |
+| `valueInOldProjects` | Written when an instance is restored whose saved state does not list the parameter |
+| Sequence data | A blob in the instance state. A copy takes its own identifier at the first change by the user |
+| A parameter's control | A panel over the image, which the checkbox after the parameter opens (Q-RESOLVE-019) |
+| `optionsDialog` | An Options button |
+| `EffectFeature` | A component: `descriptor.component<Licensing>(...)` |
+
+- The effect reads and writes straight color. The `Unpremultiply` block converts the inputs and the output.
+- A hook on the main thread edits the instance's data. A render reads the copy that was published after the
+  last hook.
+- A `FrameKernel` made in the effect's constructor or in `setup` is known to the adapter. The effect
+  declares a GPU only where every one of its kernels loads.
+- `command`, `externalDependencies`, `dynamicFlags`, `messageReceived`, cursors, and AEGrip's comparison and
+  text form of an arbitrary value have no counterpart.
 
 ## State tiers (D-002)
 

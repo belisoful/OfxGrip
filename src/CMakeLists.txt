@@ -30,6 +30,7 @@ add_library(ofxgrip_tools STATIC
   core/Plist.cpp
   core/Uuid.cpp
   core/InstanceChannel.cpp
+  core/FlatType.cpp
   core/FrameData.cpp
   core/FolderWatcher.cpp
   core/ImageIOCodecs.cpp
@@ -304,6 +305,24 @@ target_include_directories(ofxgrip_openfx_headers INTERFACE "${PROJECT_SOURCE_DI
 
 add_library(ofxgrip STATIC
   ofx/host/HostProbe.cpp
+  adapters/aegrip/Effect.cpp
+  adapters/aegrip/EffectAdapter.cpp
+  adapters/aegrip/EffectControl.cpp
+  adapters/aegrip/EffectDescriptor.cpp
+  adapters/aegrip/EntryPoint.cpp
+  adapters/aegrip/FrameKernel.cpp
+  adapters/aegrip/HostProfile.cpp
+  adapters/aegrip/HostTime.cpp
+  adapters/aegrip/Instance.cpp
+  adapters/aegrip/InstanceState.cpp
+  adapters/aegrip/LayerGrid.cpp
+  adapters/aegrip/Overlays.cpp
+  adapters/aegrip/ParamEdit.cpp
+  adapters/aegrip/ParameterMap.cpp
+  adapters/aegrip/Parameters.cpp
+  adapters/aegrip/PreRender.cpp
+  adapters/aegrip/RenderFrame.cpp
+  adapters/aegrip/RenderSnapshot.cpp
   ofx/archetypes/FilterEffect.cpp
   ofx/archetypes/GeneratorEffect.cpp
   ofx/archetypes/InferenceClip.cpp

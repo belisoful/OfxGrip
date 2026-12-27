@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: MIT
+// Copyright © 2026 Belisoful
+/*!
+	@file  Effect.hpp
+	@brief The class an author derives an effect from.
+
+	Introduced in OfxGrip 0.5.0. One `Effect` exists for the whole process. The two functions that declare
+	it may write its members, and they run before anything else. Every other function is `const`, so an
+	effect cannot keep one instance's state where several renders would share it. The data of an applied
+	effect arrives as an `Instance`.
+
+	These hooks of AEGrip have no counterpart in OpenFX: `command`, `externalDependencies`, `dynamicFlags`,
+	and `messageReceived`.
+*/
+#pragma once
+
+#include <ofxgrip/adapters/aegrip/EffectControl.hpp>
+#include <ofxgrip/adapters/aegrip/EffectDescriptor.hpp>
+#include <ofxgrip/adapters/aegrip/Instance.hpp>
+#include <ofxgrip/adapters/aegrip/ParamEdit.hpp>
+#include <ofxgrip/adapters/aegrip/Parameters.hpp>
+#include <ofxgrip/adapters/aegrip/PreRender.hpp>
+#include <ofxgrip/adapters/aegrip/RenderFrame.hpp>
+#include <ofxgrip/adapters/aegrip/RenderSnapshot.hpp>
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+OFXGRIP_AEGRIP_NAMESPACE_BEGIN
+
+class FrameKernel;
+
+/*! An effect. */
+class Effect {
+public:
+	/*! The layer the default `preRender` requests: the one the effect is on. */
+	static constexpr LayerRequest kInput{1};
+
+	Effect() = default;
+	virtual ~Effect() = default;
+	Effect(const Effect&) = delete;
+	Effect& operator=(const Effect&) = delete;
+
+	/*! States what the effect is. Main thread, once. */
+	virtual void setup(EffectDescriptor& descriptor) = 0;
+	/*! Declares the parameters and keeps their handles. Main thread, once. */
+	virtual void declareParams(ParamDeclarations& params) { (void)params; }
+	/*! The host is about to unload the effect. Main thread, once. */
+	virtual void teardown() {}
+
+	/*! The effect was applied to a layer. */
+	virtual Error sequenceCreated(Instance& instance) const
+	{
+		(void)instance;
+		return Error::none();
+	}
+	/*! The effect came back from a project or a copy. */
+	virtual Error sequenceRestored(Instance& instance) const
+	{
+		(void)instance;
+		return Error::none();
+	}
+	/*! The effect was removed, or a project closes. */
+	virtual void sequenceDestroyed(const Instance& instance) const { (void)instance; }
+	/*! The user changed a parameter that notifies, or clicked a button. Main thread. */
+	virtual Error paramChanged(ParamChange& change) const
+	{
+		(void)change;
+		return Error::none();
+	}
+	/*! An instance was made or a parameter changed. The descriptor states `updatesParameterUI`. Main
+	    thread. */
+	virtual Error updateParamsUI(ParamAppearance& params, const Instance& instance) const
+	{
+		(void)params;
+		(void)instance;
+		return Error::none();
+	}
+	/*! The user clicked the effect's Options button. The descriptor states `optionsDialog`. Main
+	    thread. */
+	virtual Error options(Instance& instance) const
+	{
+		(void)instance;
+		return Error::none();
+	}
+	/*! Makes the control over the layer, once for each viewer. The descriptor states `drawsOverlay`.
+	    `params` outlives the control. Main thread. */
+	virtual std::unique_ptr<EffectControl> createOverlay(UiParameters& params) const
+	{
+		(void)params;
+		return nullptr;
+	}
+	/*! Makes the control of a parameter that was declared with `control`, once for each viewer. `params`
+	    outlives the control. Main thread. */
+	virtual std::unique_ptr<EffectControl> createControl(ParameterId parameter, UiParameters& params) const
+	{
+		(void)parameter;
+		(void)params;
+		return nullptr;
+	}
+	/*! Names the layers and the output of a render. Any thread, beside other renders. The default
+	    requests the requested part of the input as `kInput`. */
+	virtual Error preRender(PreRender& pre) const;
+	/*! Writes the output. Any thread, beside other renders. The default copies `kInput`. */
+	virtual Error render(const RenderFrame& frame) const;
+};
+
+/*! Makes the effect's object. */
+using EffectMaker = std::function<std::unique_ptr<Effect>()>;
+
+/*! A checked effect: the object, its descriptor, its parameters, and its kernels. Constant after it is
+    made. */
+class EffectDeclaration {
+public:
+	/*! Makes the effect, runs the two declaring functions, and checks what they state. Null when `problems`
+	    is not empty at the end. */
+	static std::shared_ptr<const EffectDeclaration> make(const EffectMaker& maker, std::vector<Error>& problems);
+
+	const Effect& effect() const noexcept { return *effect_; }
+	const EffectDescriptor& descriptor() const noexcept { return descriptor_; }
+	const ParamTable& params() const noexcept { return params_; }
+	/*! The kernels the effect made in its constructor and in `setup`. */
+	const std::vector<const FrameKernel*>& kernels() const noexcept { return kernels_; }
+	/*! Calls the effect's `preRender` and checks that it stated an output. */
+	Error preRender(PreRender& pre) const;
+	/*! Calls `teardown`. The framework calls this once, when no other command runs. */
+	void tearDown() const { effect_->teardown(); }
+
+private:
+	EffectDeclaration() = default;
+	std::unique_ptr<Effect> effect_;
+	EffectDescriptor descriptor_;
+	ParamTable params_;
+	std::vector<const FrameKernel*> kernels_;
+};
+
+OFXGRIP_AEGRIP_NAMESPACE_END
