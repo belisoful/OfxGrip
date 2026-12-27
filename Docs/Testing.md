@@ -337,7 +337,7 @@ The build puts the bundle in `build/debug/tests/`.
 9. Save, quit with the window open, and open the project again. The log's `created` line states the
    stored gradient, levels, and tracker.
 
-"Views Probe Metal" in the same bundle renders on Metal at half brightness and shows the live images of
+"Views Probe Metal" (macOS only) renders on Metal at half brightness and shows the live images of
 the source and the output. The log states `First render on metal`.
 
 Status: run on 2026-12-25 with Resolve 21.1.1 free on macOS. A resize by hand was not part of the run.

@@ -405,6 +405,10 @@ void ChannelRelayExtension::run()
 			nextBeat = Clock::now() + beat;
 			if (pendingCount() > 0) {
 				retryPickup_.store(true);
+				// Windows can lose a post when the thread that asked for its window ends.
+				if (pickup_ != nullptr) {
+					pickup_->posted.store(false);
+				}
 			}
 		}
 		if (pickup_ != nullptr) {
@@ -446,8 +450,14 @@ void ChannelRelayExtension::postPickup()
 			pickup->relay->pickUp();
 		}
 	});
-	if (!posted) {
-		pickup_->posted.store(false);
+	if (posted) {
+		refusalLogged_ = false;
+		return;
+	}
+	pickup_->posted.store(false);
+	if (!refusalLogged_) {
+		refusalLogged_ = true;
+		host()->services().log().info(std::to_string(pendingCount()) + " channel preset(s) wait for the next callback: the window thread takes no work");
 	}
 }
 
@@ -468,7 +478,7 @@ void ChannelRelayExtension::pickUp()
 	}
 }
 
-/*! Windows takes work from another thread only after its window thread has posted once. */
+/*! Makes the window Windows needs for posted work, so the pickup need not ask the host's thread for it. */
 void ChannelRelayExtension::prepareWindowThread()
 {
 	if (pickup_ == nullptr || windowThreadReady_.load() || !isWindowThread()) {

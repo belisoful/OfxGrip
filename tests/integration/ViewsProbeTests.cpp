@@ -22,7 +22,11 @@ TEST(ViewsProbeBundle, TheStoredLevelsAndGradientReachThePixels)
 	Bundle bundle;
 	const Error e = bundle.open(OFXGRIP_VIEWS_BUNDLE);
 	ASSERT_TRUE(e.ok()) << e.describe();
+#if defined(__APPLE__)
 	ASSERT_EQ(bundle.pluginCount(), 2);
+#else
+	ASSERT_EQ(bundle.pluginCount(), 1);
+#endif
 	MiniHost host(HostOptions::resolve21());
 	bundle.setHost(host.ofxHost());
 	ASSERT_EQ(host.load(bundle.plugin(0), OFXGRIP_VIEWS_BUNDLE), kOfxStatOK);
@@ -54,6 +58,7 @@ TEST(ViewsProbeBundle, TheStoredLevelsAndGradientReachThePixels)
 	host.unload();
 }
 
+#if defined(__APPLE__)
 TEST(ViewsProbeBundle, AMetalFrameIsTheSourceAtHalfBrightness)
 {
 	Bundle bundle;
@@ -80,3 +85,4 @@ TEST(ViewsProbeBundle, AMetalFrameIsTheSourceAtHalfBrightness)
 	}
 	host.unload();
 }
+#endif

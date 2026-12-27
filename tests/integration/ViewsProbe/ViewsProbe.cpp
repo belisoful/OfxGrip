@@ -9,8 +9,8 @@
 	live images of the render, and a web page or a video from "Address". The log states each step a
 	live run checks (Docs/Testing.md).
 
-	"Views Probe Metal" is the same effect with Metal frames. A Metal frame is the source at half
-	brightness, and its live images are copied from the host's Metal buffers.
+	"Views Probe Metal", on macOS only, is the same effect with Metal frames. A Metal frame is the
+	source at half brightness, and its live images are copied from the host's Metal buffers.
 */
 #include <ofxgrip/core/GradientEditor.hpp>
 #include <ofxgrip/core/HistogramEditor.hpp>
@@ -91,6 +91,7 @@ EffectManifest makeManifest()
 	return m;
 }
 
+#if defined(__APPLE__)
 EffectManifest makeMetalManifest()
 {
 	EffectManifest m = makeManifest();
@@ -101,6 +102,7 @@ EffectManifest makeMetalManifest()
 	m.capabilities.metalRender = pixelStageRunsOn(GpuApi::Metal);
 	return m;
 }
+#endif
 
 class ViewsProbe final : public Effect {
 public:
@@ -375,7 +377,9 @@ void registerPlugins()
 {
 	registerKernelBackends();
 	PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<ViewsProbe>>(makeManifest()));
+#if defined(__APPLE__)
 	PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<ViewsProbe>>(makeMetalManifest()));
+#endif
 }
 
 }  // namespace

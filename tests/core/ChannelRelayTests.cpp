@@ -12,6 +12,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -466,6 +467,43 @@ TEST(ChannelPickup, AppliesABroadcastOnce)
 	relay.stop();
 }
 
+TEST(ChannelPickup, AppliesAfterAnotherInstanceEndsBeforeTheWindowThreadRuns)
+{
+#if defined(_WIN32)
+	const WinTestHost window;
+#endif
+	IdleRig first;
+	IdleRig second;
+	ChannelSettings settings = pickupSettings();
+	settings.heartbeatInterval = 0.05;
+	auto ends = std::make_unique<ChannelRelayExtension>(first.mailbox, settings);
+	ChannelRelayExtension stays(second.mailbox, settings);
+	// Resolve can make an instance away from its window thread.
+	std::thread([&] {
+		ASSERT_TRUE(ends->load(first.host, 0));
+		ASSERT_TRUE(first.host.post(EventId::AddedToDocument).ok());
+		ASSERT_TRUE(stays.load(second.host, 0));
+		ASSERT_TRUE(second.host.post(EventId::AddedToDocument).ok());
+	}).join();
+	first.host.fakes().currentPhase = Phase::None;
+	second.host.fakes().currentPhase = Phase::None;
+	const auto waits = [](IdleRig& rig, ChannelRelayExtension& relay) {
+		rig.enqueue(0.9, relay.record(), "Waiting");
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+		while (relay.pendingCount() == 0 && std::chrono::steady_clock::now() < deadline) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(2));
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+		return relay.pendingCount() == 1;
+	};
+	ASSERT_TRUE(waits(first, *ends));
+	ASSERT_TRUE(waits(second, stays));
+	ends.reset();
+	EXPECT_TRUE(pumpWindowThreadUntil([&] { return second.amount() == 0.9; }));
+	EXPECT_NE(first.amount(), 0.9);
+	stays.stop();
+}
+
 TEST(ChannelPickup, WorkPostedBeforeTheEndFindsTheRelayGone)
 {
 	IdleRig rig;
@@ -483,6 +521,27 @@ TEST(ChannelPickup, WorkPostedBeforeTheEndFindsTheRelayGone)
 	std::this_thread::sleep_for(std::chrono::milliseconds(20));
 	relay.reset();
 	EXPECT_FALSE(pumpWindowThreadUntil([&] { return rig.amount() == 0.9; }, kQuiet));
+}
+
+#else
+
+TEST(ChannelPickup, LogsOnceThatPresetsWaitForACallback)
+{
+	IdleRig rig;
+	ChannelRelayExtension relay(rig.mailbox, pickupSettings());
+	ASSERT_TRUE(relay.load(rig.host, 0));
+	ASSERT_TRUE(rig.host.post(EventId::AddedToDocument).ok());
+	rig.host.fakes().currentPhase = Phase::None;
+	const ChannelInstanceRecord self = relay.record();
+	for (const std::size_t count : {std::size_t{1}, std::size_t{2}}) {
+		rig.enqueue(0.9, self, "Waiting");
+		EXPECT_TRUE(pumpWindowThreadUntil([&] { return relay.pendingCount() == count; }));
+		std::this_thread::sleep_for(kQuiet);
+	}
+	relay.stop();
+	const auto& lines = rig.host.fakes().logService.lines;
+	EXPECT_EQ(std::count_if(lines.begin(), lines.end(), [](const auto& line) { return line.second.find("wait for the next callback") != std::string::npos; }), 1);
+	EXPECT_EQ(rig.mailbox->inbox(self.pluginUuid).size(), 2u);
 }
 
 #endif

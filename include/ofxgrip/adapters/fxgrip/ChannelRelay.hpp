@@ -189,6 +189,8 @@ private:
 	std::atomic<bool> windowThreadReady_{false};
 	/*! The state of the inbox folder at the last look. Only the relay's thread uses it. */
 	std::filesystem::file_time_type inboxSeen_{};
+	/*! The log has a line about the refused pickup. Only the relay's thread uses it. */
+	bool refusalLogged_{false};
 
 	std::mutex threadMutex_;
 	std::condition_variable wake_;
