@@ -273,7 +273,7 @@ feature goes into the tools or `ofx/features`, and its manifest key and events g
 
 ## 6. The AEGrip adapter
 
-`adapters/aegrip` follows AEGrip's native API at commit `7323cbf`, which `Namespace.hpp` names. AEGrip had
+`adapters/aegrip` follows AEGrip's native API at commit `6130619`, which `Namespace.hpp` names. AEGrip had
 no 0.1 release at that commit, so its API can still change. `Docs/Architecture.md` describes the adapter's
 code.
 
@@ -302,8 +302,10 @@ Rules:
 - The adapter contains no Adobe header, and no type name or constant copied from one.
 - The same `RenderInfo` gives the same answer in every run of `preRender`, because OpenFX asks for the
   three parts in separate actions.
+- A control that the effect draws writes a parameter or the instance's data only in a click, a drag, or a key
+  event, as After Effects requires. The adapter refuses any other write.
 - The effect reads and writes straight color. Channel order, pixel ranges, and 16-bit white are OpenFX's.
-- The parts that AEGrip has not designed yet stay out: analysis, tracking, the channel relay, native windows,
+- The parts that AEGrip's native API lacks at that commit stay out: analysis, tracking, the channel relay, native windows,
   inference, transitions, generators, transforms, and Space.
 
 ## 7. Where today's code goes
@@ -531,9 +533,11 @@ Step 7 added the AEGrip adapter:
 
 - The plan was to wait for AEGrip 0.1. The developer started the step on 2026-12-27, before that release.
 - AEGrip's Soften sample is the example. It renders in the mini host on the CPU and Metal, and under the
-  Resolve, Nuke, and Natron profiles. No live host and no CUDA device has run it.
-- The adapter needed no change to the native layer. `FlatType`, the flat form of arbitrary data, joined the
-  tools.
+  Resolve, Nuke, and Natron profiles. Its kernel matches the CPU on an NVIDIA card within the
+  test's tolerance. That test calls the CUDA backend directly. No live host has run the sample.
+- The adapter uses the public native API and added nothing to it. The events of `OverlayControl`, a tool,
+  became virtual, so a control without parts takes every event itself. `FlatType`, the flat form of
+  arbitrary data, joined the tools.
 - The baseline records do not change.
 
 Step 2 changed today's code as the context table in section 3 describes, with one difference. Today's
