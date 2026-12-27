@@ -295,8 +295,10 @@ Run on 2026-12-26 with Resolve 21.1.1 free on macOS:
 7. Quit Resolve with a message for another instance in the folder. Resolve quits without a crash.
 
 Status: run on 2026-12-26 with Resolve 21.1.1 free on macOS, on the Edit page and the Color page, with the
-effect on the clip. A preset applied within about a second, also during playback. The Fusion page, an
-effect on a node, and Windows are not tested.
+effect on the clip. A preset applied within about a second, also during playback. Undo takes back the edit
+before the preset, and the preset stays. On the Fusion page the picture changes at once, Undo and Redo
+follow the preset, and the preset survives a save and a reopen. An effect on a node of the Color page and
+Windows are not tested.
 
 ### The other views of the window
 
