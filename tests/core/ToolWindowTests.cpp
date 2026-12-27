@@ -38,11 +38,20 @@ protected:
 		GetClientRect(window, &r);
 		return {r.right, r.bottom};
 	}
-	static std::wstring serviceClass()
+	/*! Tests that run at the same time in other processes have windows of the same class name. */
+	static bool hasServiceWindow()
 	{
 		wchar_t name[64];
 		swprintf_s(name, L"OfxGrip_%p_Service", static_cast<void*>(win::thisModule()));
-		return name;
+		HWND window = nullptr;
+		while ((window = FindWindowExW(HWND_MESSAGE, window, name, nullptr)) != nullptr) {
+			DWORD process = 0;
+			GetWindowThreadProcessId(window, &process);
+			if (process == GetCurrentProcessId()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	WinTestHost host;
@@ -289,6 +298,7 @@ TEST_F(ToolWindowTest, AnotherThreadMayPostBeforeAnyWindowIsMade)
 	posted.get_future().wait();
 	EXPECT_TRUE(order.empty());
 	WinTestHost::runMessages();
+	EXPECT_TRUE(hasServiceWindow());
 	handled.set_value();
 	poster.join();
 	EXPECT_EQ(order, (std::vector<int>{0, 1, 2}));
@@ -406,7 +416,7 @@ TEST_F(ToolWindowTest, AReleaseEndsARequestForTheServiceWindow)
 	std::thread([] { EXPECT_FALSE(postToWindowThread([] {})); }).join();
 	WinTestHost::runMessages();
 	EXPECT_EQ(ran, 1);
-	EXPECT_EQ(FindWindowExW(HWND_MESSAGE, nullptr, serviceClass().c_str(), nullptr), nullptr);
+	EXPECT_FALSE(hasServiceWindow());
 }
 
 TEST_F(ToolWindowTest, AReleaseOnAnotherThreadEndsARequestForTheServiceWindow)
@@ -419,7 +429,7 @@ TEST_F(ToolWindowTest, AReleaseOnAnotherThreadEndsARequestForTheServiceWindow)
 	}).join();
 	WinTestHost::runMessages();
 	EXPECT_EQ(ran, 0);
-	EXPECT_EQ(FindWindowExW(HWND_MESSAGE, nullptr, serviceClass().c_str(), nullptr), nullptr);
+	EXPECT_FALSE(hasServiceWindow());
 }
 
 TEST_F(ToolWindowTest, AViewHeldAcrossTheReleaseIsSafe)
