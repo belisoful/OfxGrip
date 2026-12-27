@@ -766,6 +766,23 @@ TEST(MiniHostClip, TheRegionOfAReducedImageIsCanonical)
 	EXPECT_EQ(rig.effect().clip("Source").regionOfDefinition(0), (RectD{8, 0, 48, 32}));
 }
 
+TEST(MiniHostClip, AClipWithoutAnInputHasNoRegionWhateverTheHostStates)
+{
+	minihost::HostOptions options = gpuHost();
+	options.emptyClipsStateRegion = true;
+	EffectRig<Ruled> rig(options);
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	const ClipInstance& source = rig.effect().clip("Source");
+	OfxRectD stated{};
+	ASSERT_EQ(rig.effect().host().suites().imageEffect->clipGetRegionOfDefinition(source.raw(), 0, &stated), kOfxStatOK);
+	EXPECT_EQ(stated.x2, kWidth);
+	EXPECT_FALSE(source.regionOfDefinition(0));
+	instance.setInput("Source", flat({0.5f, 0.5f, 0.5f, 1}));
+	EXPECT_TRUE(source.regionOfDefinition(0));
+	instance.disconnect("Source");
+	EXPECT_FALSE(source.regionOfDefinition(0));
+}
+
 TEST(KernelImageEffect, AGradientsTextureHasTheSamplesTheKernelStates)
 {
 	EffectRig<Ruled> rig;

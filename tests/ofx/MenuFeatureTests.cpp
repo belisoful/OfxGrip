@@ -3,10 +3,15 @@
 // The About and debug menus on a native effect and on a manifest-based one, through the mini host.
 #include <ofxgrip/core/About.hpp>
 #include <ofxgrip/core/Debug.hpp>
+#include <ofxgrip/ofx/effect/FileLogger.hpp>
 #include <ofxgrip/ofx/features/About.hpp>
 #include <ofxgrip/ofx/features/Debug.hpp>
 
 #include "FeatureRig.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 
 using namespace ofxgrip;
 using namespace ofxgrip::testing;
@@ -159,6 +164,72 @@ TEST(AboutFeature, RunsThePickedRowAndReturnsToTheFirst)
 	rig.edit("ofxgrip_about", 6);
 	EXPECT_TRUE(gAbout->tried.empty());
 	EXPECT_EQ(rig.value("ofxgrip_about"), 0);
+}
+
+TEST(AboutFeature, ARepeatedDialogDiffersWhereTheHostDropsARepeat)
+{
+	std::string first;
+	{
+		NativeRig rig(nativeAbout, minihost::HostOptions::resolve21());
+		for (int i = 0; i < 3; ++i) {
+			rig.edit("ofxgrip_about", 4);
+		}
+		std::vector<std::string> shown = rig.instance->messages();
+		ASSERT_EQ(shown.size(), 3u);
+		first = shown[0];
+		EXPECT_EQ(shown[1], first + " ");
+		EXPECT_EQ(shown[2], first);
+		// A render and a lasting error keep the host's rule.
+		FeedbackService& feedback = rig.effect().host().feedback();
+		{
+			const HostInstance::PhaseScope render(Phase::Render);
+			EXPECT_TRUE(feedback.message(MessageKind::Error, "e", "No frame").ok());
+			EXPECT_TRUE(feedback.message(MessageKind::Error, "e", "No frame").ok());
+		}
+		EXPECT_TRUE(feedback.setPersistentMessage(MessageKind::Error, "e", "Broken").ok());
+		EXPECT_TRUE(feedback.setPersistentMessage(MessageKind::Error, "e", "Broken").ok());
+		shown = rig.instance->messages();
+		ASSERT_EQ(shown.size(), 7u);
+		EXPECT_EQ(shown[3], shown[4]);
+		EXPECT_EQ(shown[5], shown[6]);
+	}
+	{
+		// A host that starts again has shown nothing yet.
+		NativeRig rig(nativeAbout, minihost::HostOptions::resolve21());
+		rig.edit("ofxgrip_about", 4);
+		ASSERT_EQ(rig.instance->messages().size(), 1u);
+		EXPECT_EQ(rig.instance->messages()[0], first);
+	}
+	// Every other host gets the text as it is.
+	NativeRig rig(nativeAbout);
+	rig.edit("ofxgrip_about", 4);
+	rig.edit("ofxgrip_about", 4);
+	ASSERT_EQ(rig.instance->messages().size(), 2u);
+	EXPECT_EQ(rig.instance->messages()[0], rig.instance->messages()[1]);
+}
+
+TEST(AboutFeature, ADialogTheFusionPageDoesNotShowGoesToTheLog)
+{
+	NativeRig rig(nativeAbout, minihost::HostOptions::resolve21());
+	const std::filesystem::path log = defaultLogDirectory() / "com.belisoful.ofxgrip.test.feature.native.log";
+	const auto logged = [&log] {
+		std::ifstream in(log);
+		const std::string text((std::istreambuf_iterator<char>(in)), {});
+		std::size_t count = 0;
+		for (std::size_t at = text.find("Message: Made by Belisoful"); at != std::string::npos; at = text.find("Message: Made by Belisoful", at + 1)) {
+			++count;
+		}
+		return count;
+	};
+	const std::size_t before = logged();
+	rig.edit("ofxgrip_about", 4);
+	EXPECT_EQ(logged(), before);
+	rig.instance.reset();
+	rig.instance = rig.host.createInstance(kOfxImageEffectContextFilter, rig.project, "Fusion");
+	ASSERT_NE(rig.instance, nullptr);
+	rig.edit("ofxgrip_about", 4);
+	EXPECT_EQ(logged(), before + 1);
+	EXPECT_EQ(rig.instance->messages().size(), 1u);
 }
 
 TEST(AboutFeature, IgnoresOtherParametersAndThePluginsOwnWrites)

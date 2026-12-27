@@ -27,6 +27,7 @@ description says, which suites are withheld, and which deviations it imitates:
 | Option | Registry entry |
 | --- | --- |
 | `clipsAlwaysConnected` | Q-RESOLVE-002 |
+| `emptyClipsStateRegion` | Q-RESOLVE-054. No preset sets it |
 | `ignoresThreadSafety` | No entry. The host renders on every requested thread, whatever the plug-in declares |
 | `threadSuiteDummy` | Q-RESOLVE-003 |
 | `paramCopyNoOp` | Q-RESOLVE-006 |

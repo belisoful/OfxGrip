@@ -68,6 +68,8 @@ enum class Quirk : std::uint16_t {
 	SyncRequestBeforeRenderAborts,
 	OutsideWritesNotSaved,
 	FirstKeyAddsKeyNow,
+	RepeatedMessageNotShown,
+	FusionPageShowsNoMessage,
 
 	// Generic OpenFX host variance (Q-OFX-ANY-001 to 017)
 	LegacyCacheXmlEscaping,

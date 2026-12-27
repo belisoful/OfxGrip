@@ -68,6 +68,7 @@ struct HostOptions {
 	std::set<std::string> withheldSuites;      /*!< Suite names (with `:version` for V2) the host does not vend. */
 	std::set<std::string> withheldHostProps;   /*!< Host description properties the host lacks. */
 	bool clipsAlwaysConnected{false};          /*!< Q-RESOLVE-002 */
+	bool emptyClipsStateRegion{false};         /*!< Q-RESOLVE-054: a clip without an input states the project's frame as its region. */
 	/*! Renders on every requested thread, whatever thread safety the plug-in declares. */
 	bool ignoresThreadSafety{false};
 	bool threadSuiteDummy{false};              /*!< Q-RESOLVE-003: `multiThread` runs the function once. */

@@ -54,6 +54,8 @@ public:
 		props_.setString(kOfxPropType, kOfxTypeClip);
 		props_.setString(kOfxPropName, name_);
 	}
+	/*! The region the clip states while it has no image. */
+	std::optional<RectD> emptyRegion;
 	const std::string& name() const noexcept { return name_; }
 	PropSet& props() noexcept { return props_; }
 	std::shared_ptr<const ImageBuffer> image() const
@@ -560,7 +562,12 @@ struct HostSuites {
 		Clip* clip = Clip::from(clipHandle);
 		std::shared_ptr<const ImageBuffer> image = clip->image();
 		if (!image) {
-			return kOfxStatFailed;
+			if (!clip->emptyRegion) {
+				return kOfxStatFailed;
+			}
+			const RectD& stated = *clip->emptyRegion;
+			*bounds = {stated.x1, stated.y1, stated.x2, stated.y2};
+			return kOfxStatOK;
 		}
 		const RectD b = toCanonical(image->desc().bounds, image->desc().renderScale, image->desc().pixelAspect);
 		*bounds = {b.x1, b.y1, b.x2, b.y2};
@@ -1537,6 +1544,9 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 		cp.setDoubles(kOfxImageEffectPropFrameRange, {project.firstFrame, project.lastFrame});
 		cp.setString(kOfxImageClipPropFieldOrder, kOfxImageFieldNone);
 		cp.setInt(kOfxImageClipPropConnected, instanceClip->isOutput() || options_.clipsAlwaysConnected ? 1 : 0);
+		if (options_.emptyClipsStateRegion) {
+			instanceClip->emptyRegion = RectD{0, 0, project.width * project.pixelAspect, static_cast<double>(project.height)};
+		}
 		cp.setDoubles(kOfxImageEffectPropUnmappedFrameRange, {project.firstFrame, project.lastFrame});
 		cp.setDouble(kOfxImageEffectPropUnmappedFrameRate, project.frameRate);
 		cp.setInt(kOfxImageClipPropContinuousSamples, 0);

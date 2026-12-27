@@ -27,6 +27,7 @@ extern char** environ;  // NOLINT(bugprone-reserved-identifier)
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <mutex>
 #include <set>
 #include <tuple>
 #include <utility>
@@ -219,24 +220,21 @@ private:
 	std::set<std::size_t> earlier_;   /*!< The hashes of the texts before it. */
 };
 
+/*! The last text sent, shared by every plug-in of the bundle, because the host may compare them all. */
+struct LastMessage {
+	std::mutex mutex;
+	std::string text;
+};
+LastMessage& lastMessage()
+{
+	static LastMessage last;
+	return last;
+}
+
 class HostFeedback final : public FeedbackService {
 public:
 	explicit HostFeedback(HostInstance& host) : host_(host) {}
-	Error message(MessageKind kind, std::string_view id, std::string_view text) override
-	{
-		const std::string idText(id);
-		const std::string body(text);
-		const Suites& s = host_.suites();
-		if (s.messageV1 != nullptr && s.messageV1->message != nullptr) {
-			const OfxStatus status = s.messageV1->message(host_.handle(), kindName(kind), idText.c_str(), "%s", body.c_str());
-			if (kind == MessageKind::Question) {
-				return status == kOfxStatReplyYes ? Error::none() : Error::make(ErrorCode::Value, "No");
-			}
-			return statusToError(status, "message");
-		}
-		host_.log().info(body);
-		return Error::none();
-	}
+	Error message(MessageKind kind, std::string_view id, std::string_view text) override { return send(kind, id, distinct(text)); }
 	Error setPersistentMessage(MessageKind kind, std::string_view id, std::string_view text) override
 	{
 		const Suites& s = host_.suites();
@@ -247,7 +245,7 @@ public:
 			const std::string body(text);
 			return statusToError(s.messageV2->setPersistentMessage(host_.handle(), kindName(kind), idText.c_str(), "%s", body.c_str()), "setPersistentMessage");
 		}
-		return message(kind, id, text);
+		return send(kind, id, std::string(text));
 	}
 	Error clearPersistentMessage() override
 	{
@@ -298,6 +296,41 @@ public:
 	}
 
 private:
+	/*! The text to send. A host that does not show the text it showed last gets a repeated one with a
+	    space at its end (Q-RESOLVE-055). A render keeps the host's rule, or each frame that fails
+	    would open a window. */
+	std::string distinct(std::string_view text) const
+	{
+		std::string out(text);
+		if (!host_.profile().has(Quirk::RepeatedMessageNotShown) || HostInstance::threadPhase() == Phase::Render) {
+			return out;
+		}
+		LastMessage& last = lastMessage();
+		const std::lock_guard<std::mutex> lock(last.mutex);
+		if (out == last.text) {
+			out += ' ';
+		}
+		last.text = out;
+		return out;
+	}
+	Error send(MessageKind kind, std::string_view id, const std::string& body)
+	{
+		const std::string idText(id);
+		if (host_.profile().has(Quirk::FusionPageShowsNoMessage) && host_.resolvePage() == resolve::kPageFusion) {
+			// The host answers OK and shows nothing (Q-RESOLVE-056).
+			host_.log().info("Message: " + body);
+		}
+		const Suites& s = host_.suites();
+		if (s.messageV1 != nullptr && s.messageV1->message != nullptr) {
+			const OfxStatus status = s.messageV1->message(host_.handle(), kindName(kind), idText.c_str(), "%s", body.c_str());
+			if (kind == MessageKind::Question) {
+				return status == kOfxStatReplyYes ? Error::none() : Error::make(ErrorCode::Value, "No");
+			}
+			return statusToError(status, "message");
+		}
+		host_.log().info(body);
+		return Error::none();
+	}
 	static const char* kindName(MessageKind kind) noexcept
 	{
 		switch (kind) {
@@ -523,6 +556,13 @@ HostInstance::HostInstance(const Suites& suites, const HostProfile& profile, std
 }
 
 HostInstance::~HostInstance() = default;
+
+void HostInstance::forgetLastMessage()
+{
+	LastMessage& last = lastMessage();
+	const std::lock_guard<std::mutex> lock(last.mutex);
+	last.text.clear();
+}
 
 PersistenceService& HostInstance::state() noexcept
 {

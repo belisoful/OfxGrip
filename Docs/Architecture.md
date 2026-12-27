@@ -204,6 +204,9 @@ answer and may change it.
 - Both the hard range and the display range are written for every numeric parameter
   (Q-RESOLVE-004), and `animates` is written for every parameter (Q-RESOLVE-015).
 - Message suite V2 is used only when all three pointers are non-null (Q-RESOLVE-007).
+- Resolve does not show a message whose text equals the last one it showed. The message service adds
+  a space to a repeated text there, except inside a render (Q-RESOLVE-055). The Fusion page shows no
+  message at all, so the text also goes to the log (Q-RESOLVE-056).
 - The thread suite is replaced by the plug-in's own pool when the profile says the host's is a
   stub or missing (Q-RESOLVE-003, Q-OFX-ANY-013).
 - A connected clip that returns no image is treated as unconnected (Q-RESOLVE-002).

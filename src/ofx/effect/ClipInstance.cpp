@@ -46,7 +46,8 @@ Premultiplication ClipInstance::premultiplication() const
 std::optional<RectD> ClipInstance::regionOfDefinition(Time time) const
 {
 	RectD region;
-	if (!exists() || ImageEffectApiV1(host_.suites()).clipRegionOfDefinition(raw(), time, region)) {
+	// Resolve states the project's frame for a clip without an input (Q-RESOLVE-054).
+	if (!exists() || !properties_.get(prop::clip::kConnected, true) || ImageEffectApiV1(host_.suites()).clipRegionOfDefinition(raw(), time, region)) {
 		return std::nullopt;
 	}
 	const double k = host_.canonicalScale();

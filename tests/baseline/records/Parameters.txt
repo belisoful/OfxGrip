@@ -5756,7 +5756,19 @@
   instance changed OK
   changed font value: 1 -> 2
   changed ofxgrip_family_font value: "Baseline Sans" -> "Baseline Serif"
-# edit help = spec
+# edit help
+  host OfxActionBeginInstanceChanged
+  BeginInstanceChanged
+  host OfxActionInstanceChanged
+  InstanceChanged help reason 0 @0
+  effect changed help
+  ParameterClicked help reason 0 @0
+  effect clicked 126
+  Flush
+  host OfxActionEndInstanceChanged
+  EndInstanceChanged
+  instance changed OK
+  message "OfxMessageMessage|clicked|clicked "
 # edit capsule = spec
 # edit banner = spec
 # edit status = spec

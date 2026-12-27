@@ -70,6 +70,8 @@ std::vector<QuirkInfo> makeRegistry()
 		{Quirk::SyncRequestBeforeRenderAborts, "Q-RESOLVE-045", "SyncRequestBeforeRenderAborts", "parameters", {{kResolve, kOpen, kOpen}}},
 		{Quirk::OutsideWritesNotSaved, "Q-RESOLVE-047", "OutsideWritesNotSaved", "parameters", {{kResolve, kOpen, kOpen}}},
 		{Quirk::FirstKeyAddsKeyNow, "Q-RESOLVE-048", "FirstKeyAddsKeyNow", "parameters", {{kResolve, kOpen, kOpen}}},
+		{Quirk::RepeatedMessageNotShown, "Q-RESOLVE-055", "RepeatedMessageNotShown", "UI/dialogs", {{kResolve, kOpen, kOpen}}},
+		{Quirk::FusionPageShowsNoMessage, "Q-RESOLVE-056", "FusionPageShowsNoMessage", "UI/dialogs", {{kResolve, kOpen, kOpen}}},
 
 		{Quirk::LegacyCacheXmlEscaping, "Q-OFX-ANY-001", "LegacyCacheXmlEscaping", "registration/loading", {{kAny, kOpen, kOpen}}},
 		{Quirk::OptionalSuitesVary, "Q-OFX-ANY-002", "OptionalSuitesVary", "registration/loading", {{kAny, kOpen, kOpen}}},

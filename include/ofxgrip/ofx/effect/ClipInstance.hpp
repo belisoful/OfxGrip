@@ -44,7 +44,7 @@ public:
 	/*! The frames, the frame rate, and the field order. */
 	ClipTiming timing() const { return host_.time().clipTiming(name_); }
 	/*! In the effect's canonical coordinates (`HostInstance::canonicalScale`). Empty when the clip
-	    has no image. */
+	    has no image. That includes a clip the host states as not connected (Q-RESOLVE-054). */
 	std::optional<RectD> regionOfDefinition(Time time) const;
 
 private:

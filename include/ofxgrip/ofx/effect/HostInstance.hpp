@@ -93,6 +93,9 @@ public:
 	    are inside render actions, so the phase is tracked per thread. */
 	static Phase threadPhase() noexcept { return threadPhase_; }
 	static void setThreadPhase(Phase phase) noexcept { threadPhase_ = phase; }
+	/*! Forgets the last message text sent (Q-RESOLVE-055). The load action calls it, because a new
+	    host has shown nothing yet. */
+	static void forgetLastMessage();
 	/*! Sets the calling thread's phase and restores the previous one on scope exit. */
 	class PhaseScope {
 	public:

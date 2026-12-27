@@ -311,6 +311,7 @@ private:
 			return kOfxStatErrMissingHostFeature;
 		}
 		profile_ = probeHost(suites_);
+		HostInstance::forgetLastMessage();
 		{
 			// A description follows the host's profile.
 			std::lock_guard<std::mutex> lock(describedMutex_);
