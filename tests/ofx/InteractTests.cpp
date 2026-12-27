@@ -213,9 +213,12 @@ TEST_F(Interact, PenEventsDragParametersInsideOneEdit)
 	EXPECT_EQ(instance_->overlayKeyDown(kOfxKey_a, "a"), kOfxStatReplyDefault);
 	EXPECT_EQ(seen().keys, 3);
 	EXPECT_EQ(instance_->overlayGainFocus(), kOfxStatOK);
-	// Losing focus mid-drag ends the drag and clears the modifiers.
+	// Losing focus mid-drag ends the drag where it is and clears the modifiers.
 	EXPECT_EQ(instance_->overlayPenDown({55, 55}), kOfxStatOK);
+	EXPECT_EQ(instance_->overlayPenMotion({57, 58}), kOfxStatOK);
+	const std::vector<double> dragged = numericValue(*instance_, "center");
 	EXPECT_EQ(instance_->overlayLoseFocus(), kOfxStatOK);
+	EXPECT_EQ(numericValue(*instance_, "center"), dragged);
 	EXPECT_EQ(instance_->editDepth(), 0);
 	EXPECT_EQ(instance_->overlayKeyDown(kOfxKey_plus, "+"), kOfxStatOK);
 	EXPECT_EQ(numericValue(*instance_, "count"), std::vector<double>{15});

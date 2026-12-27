@@ -158,6 +158,7 @@ private:
 	void* handle_;
 	OverlayModifiers modifiers_;
 	OverlayGeometry geometry_;
+	Point2D lastPen_;
 	double canonicalScale_{1.0};  /*!< Q-RESOLVE-041: the effect's canonical units per host unit. */
 	bool editing_{false};   /*!< A press opened an edit. */
 	bool editOpen_{false};  /*!< The host accepted it. */

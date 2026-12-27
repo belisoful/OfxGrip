@@ -403,7 +403,8 @@ OfxStatus OverlayInteract::dispatch(Action action, const PropertySet& in, const 
 	case Action::InteractLoseFocus:
 		modifiers_ = {};
 		if (control_->dragging()) {
-			control_->penUp(geometry_.imageBounds.x1 == 0 ? Point2D{} : Point2D{}, modifiers_, geometry_);
+			changedInDrag_ = control_->penUp(lastPen_, modifiers_, geometry_) || changedInDrag_;
+			endEdit();
 		}
 		closeEdit();
 		return kOfxStatOK;
@@ -433,6 +434,7 @@ OfxStatus OverlayInteract::draw(const InteractArgs& args)
 OfxStatus OverlayInteract::pen(Action action, const InteractArgs& args)
 {
 	const OverlayGeometry geometry = geometryFor(args);
+	lastPen_ = args.penPosition;
 	bool changed = false;
 	bool handled = false;
 	switch (action) {
