@@ -310,9 +310,10 @@ In the same build a preset did not apply to an effect that was just added to a n
 messages stayed in the folder and the log had no line. Resolve makes the instances away from its window
 thread, so the plug-in had no service window and `postToWindowThread` answered false. After one parameter
 change the service window existed, the waiting presets applied, and later presets applied within a second.
-Another thread's first post now asks the window thread for the service window. Still to run in Resolve on
-Windows: a fresh start, the effect on a new node, no parameter touched, then an addressed preset and one to
-every instance.
+Another thread's first post now asks the window thread for the service window. Run again on 2026-12-26 with
+`040eb86`: a fresh start, the effect on a new node, and no parameter touched. The service window did not
+exist before the first message. The addressed presets and one to every instance applied within about a
+second, and the picture followed at the next move of the playhead.
 
 ### The other views of the window
 
