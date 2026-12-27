@@ -50,33 +50,68 @@ private:
 	Placement placement_;
 };
 
+/*! A place no part covers. */
+constexpr Point2D kNowhere{-1e9, -1e9};
+
 /*! A whole control as one part of another. */
 class ControlPart : public OverlayPart {
 public:
 	ControlPart(int partId, std::unique_ptr<EffectControl> inner) : OverlayPart(partId), inner_(std::move(inner)) {}
 
-	bool hitTest(const Point2D& at, const OverlayGeometry& geometry) override { return inner_->hitTest(at, geometry) != 0; }
+	/*! The pointer moved with no button down. `over` states whether it is on this part. */
+	virtual bool hover(const Point2D& at, bool over, OverlayModifiers modifiers, const OverlayGeometry& geometry)
+	{
+		if (over || over_) {
+			point(over ? at : kNowhere, modifiers, geometry);
+		}
+		over_ = over;
+		return std::exchange(hoverChanged_, false);
+	}
+	/*! The end of a drag. */
+	virtual bool release(const Point2D& at, OverlayModifiers modifiers, const OverlayGeometry& geometry)
+	{
+		const UiParameters::UserEvent event(inner_->params());
+		return inner_->penUp(at, modifiers, geometry);
+	}
+
+	bool hitTest(const Point2D& at, const OverlayGeometry& geometry) override
+	{
+		// A control that overrides the events tells what it hits by its hovered part alone.
+		point(at, {}, geometry);
+		over_ = inner_->hoveredPart() != 0;
+		return over_;
+	}
 	bool penDown(const Point2D& at, OverlayModifiers modifiers, const OverlayGeometry& geometry) override
 	{
-		// No part hears of a release, so the last drag ends here.
-		inner_->penUp(last_, {}, geometry);
-		last_ = at;
+		const UiParameters::UserEvent event(inner_->params());
 		return inner_->penDown(at, modifiers, geometry);
 	}
 	bool drag(const Point2D& at, const Point2D&, OverlayModifiers modifiers, const OverlayGeometry& geometry) override
 	{
-		last_ = at;
+		const UiParameters::UserEvent event(inner_->params());
 		return inner_->dragging() && inner_->penMotion(at, modifiers, geometry);
 	}
-	bool keyDown(int keySymbol, OverlayModifiers modifiers, const OverlayGeometry& geometry) override { return inner_->keyDown(keySymbol, modifiers, geometry); }
+	bool keyDown(int keySymbol, OverlayModifiers modifiers, const OverlayGeometry& geometry) override
+	{
+		const UiParameters::UserEvent event(inner_->params());
+		return inner_->keyDown(keySymbol, modifiers, geometry);
+	}
 	void draw(DrawKit& kit, bool, const OverlayGeometry& geometry) override { inner_->draw(kit, geometry); }
 	// The control inside applies the modifiers.
 	bool handlesConstrainDrag() const override { return true; }
 	bool handlesFineDrag() const override { return true; }
 
 private:
+	void point(const Point2D& at, OverlayModifiers modifiers, const OverlayGeometry& geometry)
+	{
+		if (!inner_->dragging()) {
+			hoverChanged_ = inner_->penMotion(at, modifiers, geometry) || hoverChanged_;
+		}
+	}
+
 	std::unique_ptr<EffectControl> inner_;
-	Point2D last_;
+	bool over_{false};
+	bool hoverChanged_{false};
 };
 
 /*! The panel of a parameter's control, at the lower left of the layer. The open panels stack up. */
@@ -96,6 +131,8 @@ public:
 		const Point2D p = placement(geometry).in(at);
 		return p.x >= 0 && p.y >= 0 && p.x <= width_ && p.y <= height_;
 	}
+	bool hover(const Point2D& at, bool over, OverlayModifiers modifiers, const OverlayGeometry& geometry) override { return ControlPart::hover(placement(geometry).in(at), over, modifiers, inside(geometry)); }
+	bool release(const Point2D& at, OverlayModifiers modifiers, const OverlayGeometry& geometry) override { return ControlPart::release(placement(geometry).in(at), modifiers, inside(geometry)); }
 	bool penDown(const Point2D& at, OverlayModifiers modifiers, const OverlayGeometry& geometry) override { return ControlPart::penDown(placement(geometry).in(at), modifiers, inside(geometry)); }
 	bool drag(const Point2D& at, const Point2D& delta, OverlayModifiers modifiers, const OverlayGeometry& geometry) override { return ControlPart::drag(placement(geometry).in(at), delta, modifiers, inside(geometry)); }
 	bool keyDown(int keySymbol, OverlayModifiers modifiers, const OverlayGeometry& geometry) override { return isOpen(geometry) && ControlPart::keyDown(keySymbol, modifiers, inside(geometry)); }
@@ -136,6 +173,43 @@ private:
 	const PanelPart* below_;
 };
 
+/*! The overlay. It tells the controls inside of the pointer and of the end of a drag, which no part hears of. */
+class EffectOverlay final : public OverlayControl {
+public:
+	using OverlayControl::OverlayControl;
+
+	void addControl(std::unique_ptr<ControlPart> part)
+	{
+		controls_.push_back(part.get());
+		addPart(std::move(part));
+	}
+	bool penMotion(const Point2D& at, OverlayModifiers modifiers, const OverlayGeometry& geometry) override
+	{
+		bool changed = OverlayControl::penMotion(at, modifiers, geometry);
+		if (dragging()) {
+			return changed;
+		}
+		for (ControlPart* control : controls_) {
+			changed = control->hover(at, control->partId() == hoveredPart(), modifiers, geometry) || changed;
+		}
+		return changed;
+	}
+	bool penUp(const Point2D& at, OverlayModifiers modifiers, const OverlayGeometry& geometry) override
+	{
+		const int active = activePart();
+		bool changed = OverlayControl::penUp(at, modifiers, geometry);
+		for (ControlPart* control : controls_) {
+			if (control->partId() == active) {
+				changed = control->release(at, modifiers, geometry) || changed;
+			}
+		}
+		return changed;
+	}
+
+private:
+	std::vector<ControlPart*> controls_;
+};
+
 bool isPoint(const ParamSpec& spec) noexcept
 {
 	return spec.type == ParamType::Point && !spec.hidden;
@@ -151,7 +225,7 @@ bool hasOverlay(const EffectDeclaration& declaration) noexcept
 
 std::unique_ptr<OverlayControl> makeOverlay(const EffectDeclaration& declaration, const ParameterMap& map, OverlayParameters& native, UiParameters& overlay, UiParameters& panels)
 {
-	auto out = std::make_unique<OverlayControl>(native);
+	auto out = std::make_unique<EffectOverlay>(native);
 	int partId = 0;
 	// The last part added lies on top.
 	for (const ParamSpec& spec : declaration.params().specs()) {
@@ -161,7 +235,7 @@ std::unique_ptr<OverlayControl> makeOverlay(const EffectDeclaration& declaration
 	}
 	if (declaration.descriptor().drawsOverlay) {
 		if (std::unique_ptr<EffectControl> control = declaration.effect().createOverlay(overlay)) {
-			out->addPart(std::make_unique<ControlPart>(++partId, std::move(control)));
+			out->addControl(std::make_unique<ControlPart>(++partId, std::move(control)));
 		}
 	}
 	const PanelPart* below = nullptr;
@@ -171,7 +245,7 @@ std::unique_ptr<OverlayControl> makeOverlay(const EffectDeclaration& declaration
 		if (control != nullptr) {
 			auto panel = std::make_unique<PanelPart>(++partId, std::move(control), spec, open->id, below);
 			below = panel.get();
-			out->addPart(std::move(panel));
+			out->addControl(std::move(panel));
 		}
 	}
 	return out;

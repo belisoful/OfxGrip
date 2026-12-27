@@ -305,6 +305,8 @@ Effect` for the process and OpenFX one object per instance, so every `EffectAdap
 - The effect reads and writes straight color. The `Unpremultiply` block converts the inputs and the output.
 - A hook on the main thread edits the instance's data. A render reads the copy that was published after the
   last hook.
+- An effect's control hears the presses, drags, releases, and hovers on it, and every key. It writes a
+  parameter in a click, a drag, or a key event only.
 - A `FrameKernel` made in the effect's constructor or in `setup` is known to the adapter. The effect
   declares a GPU only where every one of its kernels loads.
 - `command`, `externalDependencies`, `dynamicFlags`, `messageReceived`, cursors, and AEGrip's comparison and

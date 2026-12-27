@@ -46,6 +46,8 @@ public:
 	virtual Rational frameRate() const = 0;
 	/*! How long the effect is. */
 	virtual HostTime duration() const = 0;
+	/*! The width of a layer pixel over its height. */
+	virtual double pixelAspect() const { return 1; }
 	virtual void showMessage(std::string text) = 0;
 };
 
@@ -90,6 +92,8 @@ public:
 		const LayerGrid grid = host_.grid();
 		return {static_cast<double>(grid.width()), static_cast<double>(grid.height())};
 	}
+	/*! The width of a layer pixel over its height. */
+	double pixelAspect() const { return host_.pixelAspect(); }
 	const ParamTable& table() const noexcept { return params_; }
 
 protected:

@@ -305,16 +305,17 @@ public:
 	/*! The part a press at a canvas point goes to, or 0: the part under the point, unless the
 	    modifiers ask for the contextual menu. Introduced in OfxGrip 0.5.0. */
 	int pressTarget(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
-	/*! The events. Each returns whether a parameter changed, which asks the host to redraw. */
-	bool penDown(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
-	bool penMotion(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
-	bool penUp(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
-	bool keyDown(int keySymbol, OverlayModifiers modifiers, const OverlayGeometry& geometry);
-	void draw(DrawKit& kit, const OverlayGeometry& geometry);
+	/*! The events. Each returns whether a parameter changed, which asks the host to redraw. A control
+	    that stands in for another one overrides them. */
+	virtual bool penDown(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
+	virtual bool penMotion(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
+	virtual bool penUp(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
+	virtual bool keyDown(int keySymbol, OverlayModifiers modifiers, const OverlayGeometry& geometry);
+	virtual void draw(DrawKit& kit, const OverlayGeometry& geometry);
 
 	int activePart() const noexcept { return active_; }
-	int hoveredPart() const noexcept { return hovered_; }
-	bool dragging() const noexcept { return dragging_; }
+	virtual int hoveredPart() const noexcept { return hovered_; }
+	virtual bool dragging() const noexcept { return dragging_; }
 	/*! The fraction of pointer travel a fine (Alt) drag applies. */
 	double fineDragScale{0.1};
 	/*! The modifier convention the parts read. Introduced in OfxGrip 0.5.0. */

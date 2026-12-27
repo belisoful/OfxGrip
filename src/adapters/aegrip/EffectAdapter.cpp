@@ -87,6 +87,7 @@ public:
 	HostTime currentTime() const override { return HostTime::ofFrames(now(), frameRate()); }
 	Rational frameRate() const override { return exactFrameRate(owner_.host().time().frameRate()); }
 	HostTime duration() const override { return HostTime::ofFrames(owner_.host().time().effectDuration(), frameRate()); }
+	double pixelAspect() const override { return owner_.clip(kClipSource).pixelAspect(); }
 	void showMessage(std::string text) override { owner_.host().feedback().message(MessageKind::Message, "aegrip", text); }
 
 	ParamHost& params() override { return *this; }

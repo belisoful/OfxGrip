@@ -73,14 +73,37 @@ public:
 	template <typename Handle>
 	Error set(Handle handle, typename Handle::ValueType value)
 	{
+		if (Error error = refusal()) {
+			return error;
+		}
 		return ParamWriter(params_, host_.params()).set(handle, std::move(value));
 	}
 
 	/*! The applied effect's data. */
 	const Instance& instance() const { return host_.instance(); }
-	/*! The applied effect's data for writing, in a click, a drag, or a key event only. No host undoes a
-	    change of it. */
-	Instance& editInstance() { return host_.editInstance(); }
+	/*! The applied effect's data for writing, in a click, a drag, or a key event only. It throws in
+	    any other. No host undoes a change of it. */
+	Instance& editInstance();
+
+	/*! The parameters by their disk IDs, for code that works on any declaration. */
+	ParamReader reader() const { return {params_, host_.params()}; }
+	/*! The same for writing. It throws outside a click, a drag, or a key event. */
+	ParamWriter writer() const;
+	/*! Whether the event is a click, a drag, or a key. */
+	bool isWritable() const noexcept { return writable_; }
+
+	/*! States that a click, a drag, or a key event runs while the object lives. The adapter makes it. */
+	class UserEvent {
+	public:
+		explicit UserEvent(UiParameters& params) noexcept : params_(params), before_(std::exchange(params.writable_, true)) {}
+		~UserEvent() { params_.writable_ = before_; }
+		UserEvent(const UserEvent&) = delete;
+		UserEvent& operator=(const UserEvent&) = delete;
+
+	private:
+		UiParameters& params_;
+		bool before_;
+	};
 
 	ControlPanel panel() const noexcept { return panel_; }
 	const HostProfile& profile() const { return host_.params().profile(); }
@@ -88,13 +111,17 @@ public:
 private:
 	/*! A declared parameter of one of the types, or null. */
 	const ParamSpec* find(ParameterId id, std::initializer_list<ParamType> types) const noexcept;
+	/*! The error of a write outside an event that takes one. */
+	Error refusal() const;
 
 	const ParamTable& params_;
 	ControlHost& host_;
 	ControlPanel panel_;
+	bool writable_{false};
 };
 
-/*! A control the effect draws. Its parts read and write the parameters. */
+/*! A control the effect draws. Its parts read and write the parameters. A control without parts overrides
+    the events, `hoveredPart`, and `dragging`. */
 class EffectControl : public OverlayControl {
 public:
 	explicit EffectControl(UiParameters& params) : OverlayControl(params), params_(params) {}

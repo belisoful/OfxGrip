@@ -3,6 +3,7 @@
 #include <ofxgrip/adapters/aegrip/EffectControl.hpp>
 
 #include <algorithm>
+#include <utility>
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
@@ -76,6 +77,27 @@ bool UiParameters::setNumber(ParameterId id, Time, double value)
 bool UiParameters::hostDrawsHandle(ParameterId id)
 {
 	return panel_ == ControlPanel::Composition && find(id, {ParamType::Point}) != nullptr;
+}
+
+Error UiParameters::refusal() const
+{
+	return writable_ ? Error::none() : Error::make(ErrorCode::WrongPhase, "The value cannot change now.", "a control changes a value outside a click, a drag, or a key event");
+}
+
+ParamWriter UiParameters::writer() const
+{
+	if (Error error = refusal()) {
+		throw OfxGripException(std::move(error));
+	}
+	return {params_, host_.params()};
+}
+
+Instance& UiParameters::editInstance()
+{
+	if (Error error = refusal()) {
+		throw OfxGripException(std::move(error));
+	}
+	return host_.editInstance();
 }
 
 OFXGRIP_AEGRIP_NAMESPACE_END

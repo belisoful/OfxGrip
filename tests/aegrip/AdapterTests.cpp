@@ -9,6 +9,8 @@
 #include <ofxgrip/adapters/aegrip/InstanceState.hpp>
 #include <ofxgrip/ofx/components/MaskMix.hpp>
 
+#include "ofxKeySyms.h"
+
 #include <atomic>
 #include <optional>
 #include <stdexcept>
@@ -529,6 +531,93 @@ TEST(AegripAdapter, ThePointsHaveHandlesAndTheOverlayUsesTheHostsCoordinates)
 	rig.instance->overlayPenMotion({62, 25});
 	rig.instance->overlayPenUp({62, 25});
 	EXPECT_EQ(ofxgrip::minihost::numericValue(*rig.instance, "p1"), std::vector<double>{25});
+}
+
+/*! A control without parts, which takes the events itself. */
+class StandIn final : public EffectControl {
+public:
+	StandIn(UiParameters& params, FloatSliderParam radius, std::vector<std::string>& events) : EffectControl(params), radius_(radius), events_(events) {}
+	int hoveredPart() const noexcept override { return over_ ? 1 : 0; }
+	bool dragging() const noexcept override { return dragging_; }
+	bool penDown(const Point2D&, OverlayModifiers, const OverlayGeometry&) override
+	{
+		dragging_ = over_;
+		return note("down");
+	}
+	bool penMotion(const Point2D& at, OverlayModifiers, const OverlayGeometry&) override
+	{
+		if (dragging_) {
+			EXPECT_TRUE(params().writer().write(radius_.id, {Value(at.y), nullptr}).ok());
+			return note("drag");
+		}
+		return std::exchange(over_, at.x > 50) != over_ && note(over_ ? "enter" : "leave");
+	}
+	bool penUp(const Point2D&, OverlayModifiers, const OverlayGeometry&) override
+	{
+		dragging_ = false;
+		return note("up");
+	}
+	bool keyDown(int, OverlayModifiers, const OverlayGeometry&) override { return note("key"); }
+	void draw(DrawKit&, const OverlayGeometry&) override
+	{
+		note("draw");
+		EXPECT_EQ(params().set(radius_, 1).code(), ErrorCode::WrongPhase);
+		EXPECT_THROW((void)params().writer(), OfxGripException);
+		EXPECT_THROW((void)params().editInstance(), OfxGripException);
+		EXPECT_EQ(params().reader().read(radius_.id).value.as<double>(), params().value(radius_));
+	}
+
+private:
+	bool note(const std::string& what)
+	{
+		events_.push_back(what + (params().isWritable() ? " writable" : ""));
+		return true;
+	}
+	FloatSliderParam radius_;
+	std::vector<std::string>& events_;
+	bool over_{false};
+	bool dragging_{false};
+};
+
+TEST(AegripAdapter, AControlWithoutPartsHearsEveryEvent)
+{
+	std::vector<std::string> events;
+	Rig rig([&events](Probe& probe) {
+		probe.describe = [](EffectDescriptor& descriptor) { descriptor.drawsOverlay = true; };
+		probe.control = [&events](const Everything& effect, ParameterId id, UiParameters& params) -> std::unique_ptr<EffectControl> {
+			return id == kParameterIdNone ? std::make_unique<StandIn>(params, effect.radius, events) : nullptr;
+		};
+	});
+	ASSERT_EQ(rig.instance->overlayDraw(), kOfxStatOK);
+	events.clear();
+	rig.instance->overlayPenMotion({45, 5});
+	rig.instance->overlayPenMotion({60, 5});
+	rig.instance->overlayPenMotion({61, 5});
+	rig.instance->overlayPenDown({61, 5});
+	rig.instance->overlayPenMotion({61, 25});
+	rig.instance->overlayPenUp({61, 25});
+	rig.instance->overlayKeyDown(kOfxKey_a);
+	rig.instance->overlayPenMotion({45, 5});
+	EXPECT_EQ(events, (std::vector<std::string>{"enter", "down writable", "drag writable", "up writable", "key writable", "leave"}));
+	EXPECT_EQ(ofxgrip::minihost::numericValue(*rig.instance, "p1"), std::vector<double>{25});
+	ASSERT_EQ(rig.instance->overlayDraw(), kOfxStatOK);
+	EXPECT_EQ(events.back(), "draw");
+}
+
+TEST(AegripAdapter, AControlReadsTheShapeOfTheLayersPixels)
+{
+	double aspect = 0;
+	Rig rig([&aspect](Probe& probe) {
+		probe.describe = [](EffectDescriptor& descriptor) { descriptor.drawsOverlay = true; };
+		probe.control = [&aspect](const Everything&, ParameterId, UiParameters& params) -> std::unique_ptr<EffectControl> {
+			aspect = params.reader().pixelAspect();
+			return nullptr;
+		};
+	});
+	rig.project.pixelAspect = 2;
+	rig.open();
+	ASSERT_EQ(rig.instance->overlayDraw(), kOfxStatOK);
+	EXPECT_EQ(aspect, 2);
 }
 
 TEST(AegripAdapter, AFailureOfTheEffectFailsTheActionOnly)
