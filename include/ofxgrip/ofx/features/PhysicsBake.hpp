@@ -52,6 +52,7 @@ private:
 	FrameData data_;
 	FrameDataSimulationStore store_;
 	bool loadedFromDocument_{false};
+	/*! The bake needs a save although no step changed. Guarded by the store's lock. */
 	bool dirtyOverride_{false};
 	/*! From the request for a sync until the next flush. Guarded by the store's lock. */
 	bool syncRequested_{false};

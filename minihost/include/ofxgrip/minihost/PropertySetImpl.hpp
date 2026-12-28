@@ -21,6 +21,7 @@
 #include "ofxCore.h"
 #include "ofxProperty.h"
 
+#include <functional>
 #include <map>
 #include <mutex>
 #include <set>
@@ -71,6 +72,8 @@ public:
 	bool isWithheld(const std::string& name) const { return withheld_.count(name) != 0; }
 	/*! Records the names of rejected writes, for tests. */
 	std::vector<std::string> rejectedWrites;
+	/*! Called on the writing thread after the plug-in set an int through the suite, with no lock held. */
+	std::function<void(const std::string& name, int value)> pluginIntObserver;
 
 	OfxPropertySetHandle handle() noexcept { return reinterpret_cast<OfxPropertySetHandle>(this); }
 	static PropSet* from(OfxPropertySetHandle handle) noexcept { return reinterpret_cast<PropSet*>(handle); }

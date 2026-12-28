@@ -101,6 +101,19 @@ TEST(PhysicsBakeFeature, SavesWhileRenderThreadsWriteSteps)
 	EXPECT_EQ(gBake->steps().size(), 120u);
 }
 
+// Q-RESOLVE-059: the store asks for a sync, and the host delivers it inside the save.
+TEST(PhysicsBakeFeature, SavesWhenTheHostSyncsInsideTheRequest)
+{
+	minihost::HostOptions options = minihost::HostOptions::spec();
+	options.syncInsideSyncRequest = true;
+	NativeRig rig(baked, options);
+	gBake->store().setTransforms(5, body(5));
+	ASSERT_TRUE(rig.instance->render({}).ok());
+	EXPECT_TRUE(rig.instance->prepareToSave());
+	rig.openWith(rig.saved());
+	EXPECT_EQ(gBake->steps(), std::vector<long>{5});
+}
+
 TEST(PhysicsBakeFeature, AManifestEffectHasItByAProperty)
 {
 	EffectManifest m;

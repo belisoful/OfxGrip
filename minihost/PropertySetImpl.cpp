@@ -202,7 +202,17 @@ struct PropSuite {
 	static OfxStatus setPointer(OfxPropertySetHandle h, const char* p, int i, void* v) { return h ? ps(h)->set<void*>(p, i, v) : kOfxStatErrBadHandle; }
 	static OfxStatus setString(OfxPropertySetHandle h, const char* p, int i, const char* v) { return h ? ps(h)->set<std::string>(p, i, std::string(v ? v : "")) : kOfxStatErrBadHandle; }
 	static OfxStatus setDouble(OfxPropertySetHandle h, const char* p, int i, double v) { return h ? ps(h)->set<double>(p, i, v) : kOfxStatErrBadHandle; }
-	static OfxStatus setInt(OfxPropertySetHandle h, const char* p, int i, int v) { return h ? ps(h)->set<int>(p, i, v) : kOfxStatErrBadHandle; }
+	static OfxStatus setInt(OfxPropertySetHandle h, const char* p, int i, int v)
+	{
+		if (!h) {
+			return kOfxStatErrBadHandle;
+		}
+		const OfxStatus status = ps(h)->set<int>(p, i, v);
+		if (status == kOfxStatOK && ps(h)->pluginIntObserver) {
+			ps(h)->pluginIntObserver(p, v);
+		}
+		return status;
+	}
 	static OfxStatus setPointerN(OfxPropertySetHandle h, const char* p, int n, void* const* v)
 	{
 		if (!h) {

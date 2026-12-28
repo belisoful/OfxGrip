@@ -2194,7 +2194,8 @@ TEST(ReducedPlayback, EverySyncOnTheColorPageWritesTheStateUpToALimit)
 		}
 		return count;
 	};
-	EXPECT_EQ(syncs(), 8);
+	// The first sync writes twice, because the host delivers another inside it (Q-RESOLVE-059).
+	EXPECT_EQ(syncs(), 7);
 	// Resolve syncs at the switch to Full and can leave that write out of the project it saves later.
 	const std::string reduced = savedState(*instance);
 	instance->props().setDoubles(kOfxImageEffectPropProjectSize, {200, 100});

@@ -36,6 +36,7 @@
 #include <optional>
 #include <sstream>
 #include <thread>
+#include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
 namespace minihost {
@@ -208,6 +209,8 @@ thread_local std::vector<DrawCall>* currentDrawCalls = nullptr;
 
 /*! The actions the current thread is inside. */
 thread_local int actionDepth = 0;
+/*! The instance whose `syncPrivateData` this thread delivers, but not inside a request for another. */
+thread_local const Instance* syncingInstance = nullptr;
 
 struct ActionScope {
 	ActionScope() { ++actionDepth; }
@@ -1074,6 +1077,7 @@ HostOptions HostOptions::resolve21()
 	o.colorPageDropsCreationWrites = true;
 	o.abortsOnEarlySyncRequest = true;
 	o.dropsOutsideWrites = true;
+	o.syncInsideSyncRequest = true;
 	o.generatorOutputWithoutComponents = true;
 	// Live scan of 21.1.1 free on 2026-10-14: parametric, OpenGL render, progress V2, and dialog
 	// are absent; interact and the OFX 1.5 draw suite are present; Metal render is "true" on
@@ -1570,6 +1574,16 @@ std::unique_ptr<Instance> MiniHost::createInstance(const std::string& context, c
 			active->erase(name);
 		};
 	}
+	if (options_.syncInsideSyncRequest) {
+		instance->object_->params().props().pluginIntObserver = [target = instance.get()](const std::string& name, int value) {
+			if (syncingInstance == target && name == kOfxPropParamSetNeedsSyncing && value != 0) {
+				// Once for each save. What Resolve does when the inner sync asks again is not known.
+				syncingInstance = nullptr;
+				target->dispatch(kOfxActionSyncPrivateData, nullptr, nullptr);
+				syncingInstance = target;
+			}
+		};
+	}
 	if (!resolvePage.empty()) {
 		// Resolve states the page on the instance and passes the action no arguments.
 		instance->object_->props().setString("OfxImageEffectPropResolvePage", resolvePage);
@@ -1838,7 +1852,9 @@ OfxStatus Instance::clipChanged(const std::string& clipName, Time time)
 
 OfxStatus Instance::syncPrivateData()
 {
+	const Instance* const outer = std::exchange(syncingInstance, this);
 	const OfxStatus s = dispatch(kOfxActionSyncPrivateData, nullptr, nullptr);
+	syncingInstance = outer;
 	return s == kOfxStatReplyDefault ? kOfxStatOK : s;
 }
 

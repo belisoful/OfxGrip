@@ -6,6 +6,7 @@
 
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 
+#include <optional>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -20,19 +21,25 @@ Error PhysicsBake::created(ImageEffect& effect)
 
 Error PhysicsBake::flush(ImageEffect& effect)
 {
-	PersistenceService& state = effect.host().state();
-	return store_.locked([&](FrameData& data) {
+	const std::optional<Bytes> bake = store_.locked([&](FrameData& data) -> std::optional<Bytes> {
 		syncRequested_ = false;
 		if (!data.dirty() && !dirtyOverride_) {
-			return Error::none();
-		}
-		if (Error e = state.store(kPersistenceKey, data.encode())) {
-			return e;
+			return std::nullopt;
 		}
 		data.clearDirty();
 		dirtyOverride_ = false;
-		return Error::none();
+		return data.encode();
 	});
+	if (!bake) {
+		return Error::none();
+	}
+	// Q-RESOLVE-059: the store asks the host for a sync, which can flush again on this thread before the
+	// store returns. The lock is free across it, and the bake counts as saved.
+	const Error e = effect.host().state().store(kPersistenceKey, *bake);
+	if (e) {
+		store_.locked([&](FrameData&) { dirtyOverride_ = true; });
+	}
+	return e;
 }
 
 Error PhysicsBake::rendered(ImageEffect& effect, RenderFrame&)
