@@ -345,6 +345,9 @@ TEST_F(Mutations, OfATextReadSafely)
 
 TEST_F(Mutations, OfAStoreKitTransactionDoNotVerify)
 {
+#if !defined(__APPLE__)
+	GTEST_SKIP() << "App Store signatures are checked only on the Mac";
+#else
 	Bytes root;
 	ASSERT_TRUE(base64Decode(ofxgrip::testing::storekit::kTestRoot, root));
 	const std::string jws = ofxgrip::testing::storekit::kPerpetual;
@@ -354,6 +357,7 @@ TEST_F(Mutations, OfAStoreKitTransactionDoNotVerify)
 		EXPECT_TRUE(!verified || out.productId == "com.example.forge.pro") << out.productId;
 		return verified;
 	}, kRounds / 4);
+#endif
 }
 
 TEST_F(Mutations, OfAKernelsTextsReadSafely)

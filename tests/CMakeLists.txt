@@ -18,6 +18,16 @@ add_library(ofxgrip_test_main STATIC TestMain.cpp)
 target_link_libraries(ofxgrip_test_main PUBLIC GTest::gtest)
 target_compile_definitions(ofxgrip_test_main PUBLIC OFXGRIP_TEST_ROOT="${CMAKE_BINARY_DIR}")
 
+# A test file that this list lacks would never run, and nothing else would tell.
+file(READ CMakeLists.txt OFXGRIP_TEST_LIST)
+file(GLOB_RECURSE OFXGRIP_TEST_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS *Tests.cpp *Tests.mm)
+foreach(test_file IN LISTS OFXGRIP_TEST_FILES)
+  string(FIND "${OFXGRIP_TEST_LIST}" "${test_file}" found)
+  if(found EQUAL -1)
+    message(FATAL_ERROR "tests/CMakeLists.txt does not list tests/${test_file}, so its tests would never run")
+  endif()
+endforeach()
+
 add_executable(ofxgrip_core_tests
   core/TypesTests.cpp
   core/ErrorTests.cpp
@@ -60,6 +70,8 @@ add_executable(ofxgrip_core_tests
   core/OverlayPointTests.cpp
   core/WatermarkTests.cpp
   core/LicensingTests.cpp
+  core/LicensingProvidersTests.cpp
+  core/MutationTests.cpp
   core/FxFactoryLicensingTests.cpp
   core/StoreKitLicensingTests.cpp
   core/StoreKitTransactionTests.cpp
