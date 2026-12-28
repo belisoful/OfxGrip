@@ -31,6 +31,7 @@ struct Shared {
 	id<MTLCommandQueue> queue;
 	std::mutex mutex;
 	NSMutableArray<SCNRenderer*>* renderers;
+	id<MTLTexture> shapes;
 };
 
 Shared* shared()
@@ -155,15 +156,58 @@ SCNMaterial* unlitMaterial(id contents)
 	return material;
 }
 
+// The shapes texture holds a cell per ParticleShape in a row. A clear margin keeps the filter of
+// each level inside a cell.
+constexpr int kShapeCount = 3;
+constexpr int kShapeCell = 64;
+constexpr int kShapeMargin = 8;
+constexpr int kShapeLevels = 4;
+
+/*! The shapes as white with the shape in alpha. One geometry then draws every sprite in depth
+    order, whatever its shape. */
+id<MTLTexture> shapesTexture(Shared& s)
+{
+	std::lock_guard lock(s.mutex);
+	if (s.shapes != nil) {
+		return s.shapes;
+	}
+	MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA32Float width:kShapeCount * kShapeCell height:kShapeCell mipmapped:YES];
+	d.mipmapLevelCount = kShapeLevels;
+	d.usage = MTLTextureUsageShaderRead;
+	d.storageMode = MTLStorageModeShared;
+	id<MTLTexture> texture = [s.device newTextureWithDescriptor:d];
+	for (int level = 0; level < kShapeLevels && texture != nil; ++level) {
+		const int cell = kShapeCell >> level;
+		const int width = kShapeCount * cell;
+		const float radius = 0.5f * static_cast<float>(cell) - static_cast<float>(kShapeMargin >> level);
+		std::vector<simd_float4> texels(static_cast<std::size_t>(width * cell), simd_make_float4(1, 1, 1, 1));
+		for (int y = 0; y < cell; ++y) {
+			for (int x = 0; x < cell; ++x) {
+				const float away = std::hypot(static_cast<float>(x) + 0.5f - 0.5f * static_cast<float>(cell), static_cast<float>(y) + 0.5f - 0.5f * static_cast<float>(cell));
+				const float left = std::max(0.0f, 1.0f - away * away / (radius * radius));
+				const auto at = [&](ParticleShape shape) -> simd_float4& { return texels[static_cast<std::size_t>(y * width + static_cast<int>(shape) * cell + x)]; };
+				at(ParticleShape::Disc).w = std::clamp(radius - away + 0.5f, 0.0f, 1.0f);
+				at(ParticleShape::Soft).w = left * left;
+			}
+		}
+		[texture replaceRegion:MTLRegionMake2D(0, 0, static_cast<NSUInteger>(width), static_cast<NSUInteger>(cell)) mipmapLevel:static_cast<NSUInteger>(level) withBytes:texels.data() bytesPerRow:static_cast<NSUInteger>(width) * sizeof(simd_float4)];
+	}
+	s.shapes = texture;
+	return texture;
+}
+
 /*! Camera-facing quads, in the order given, as one geometry with vertex colors. */
-SCNNode* quadsNode(const std::vector<ParticleSprite>& sprites, const std::vector<std::size_t>& order, const Float4x4& cameraToWorld, NSInteger renderingOrder)
+SCNNode* quadsNode(Shared& shared, const std::vector<ParticleSprite>& sprites, const std::vector<std::size_t>& order, const Float4x4& cameraToWorld, NSInteger renderingOrder)
 {
 	if (order.empty()) {
 		return nil;
 	}
 	const Float3 right{cameraToWorld.columns[0].x, cameraToWorld.columns[0].y, cameraToWorld.columns[0].z};
 	const Float3 up{cameraToWorld.columns[1].x, cameraToWorld.columns[1].y, cameraToWorld.columns[1].z};
+	const bool shaped = std::any_of(order.begin(), order.end(), [&](std::size_t k) { return sprites[k].shape != ParticleShape::Square; });
+	id<MTLTexture> shapes = shaped ? shapesTexture(shared) : nil;
 	std::vector<SCNVector3> positions;
+	std::vector<CGPoint> places;
 	std::vector<simd_float4> colors;
 	std::vector<std::uint32_t> indices;
 	positions.reserve(order.size() * 4);
@@ -174,13 +218,22 @@ SCNNode* quadsNode(const std::vector<ParticleSprite>& sprites, const std::vector
 		const float h = 0.5f * s.size;
 		const float c = std::cos(s.angle);
 		const float n = std::sin(s.angle);
-		const simd_float4 color = simd_make_float4(std::clamp(s.color.x, 0.0f, 1.0f), std::clamp(s.color.y, 0.0f, 1.0f),
+		simd_float4 color = simd_make_float4(std::clamp(s.color.x, 0.0f, 1.0f), std::clamp(s.color.y, 0.0f, 1.0f),
 		                                           std::clamp(s.color.z, 0.0f, 1.0f), std::clamp(s.color.w, 0.0f, 1.0f));
+		if (shapes != nil && color.w > 0) {
+			// SceneKit multiplies a vertex color by its own alpha once more when the material has a texture.
+			color = simd_make_float4(color.xyz / color.w, color.w);
+		}
 		const auto base = static_cast<std::uint32_t>(positions.size());
 		for (const auto& [u, v] : {std::pair{-h, -h}, std::pair{h, -h}, std::pair{h, h}, std::pair{-h, h}}) {
 			const Float3 p = s.position + right * (u * c - v * n) + up * (u * n + v * c);
 			positions.push_back(SCNVector3Make(p.x, p.y, p.z));
 			colors.push_back(color);
+			if (shapes != nil) {
+				// A square reads one texel of its own cell, so its edge stays the quad's.
+				const float reach = s.shape == ParticleShape::Square ? 0.0f : 0.5f - static_cast<float>(kShapeMargin) / static_cast<float>(kShapeCell);
+				places.push_back(CGPointMake((static_cast<float>(s.shape) + 0.5f + (u > 0 ? reach : -reach)) / static_cast<float>(kShapeCount), 0.5f + (v > 0 ? reach : -reach)));
+			}
 		}
 		for (std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) {
 			indices.push_back(base + i);
@@ -201,8 +254,15 @@ SCNNode* quadsNode(const std::vector<ParticleSprite>& sprites, const std::vector
 	                                                            primitiveType:SCNGeometryPrimitiveTypeTriangles
 	                                                           primitiveCount:static_cast<NSInteger>(indices.size() / 3)
 	                                                            bytesPerIndex:sizeof(std::uint32_t)];
-	SCNGeometry* geometry = [SCNGeometry geometryWithSources:@[vertices, vertexColors] elements:@[element]];
-	geometry.firstMaterial = unlitMaterial(NSColor.whiteColor);
+	NSArray<SCNGeometrySource*>* sources = @[vertices, vertexColors];
+	if (shapes != nil) {
+		sources = [sources arrayByAddingObject:[SCNGeometrySource geometrySourceWithTextureCoordinates:places.data() count:static_cast<NSInteger>(places.size())]];
+	}
+	SCNGeometry* geometry = [SCNGeometry geometryWithSources:sources elements:@[element]];
+	geometry.firstMaterial = unlitMaterial(shapes != nil ? static_cast<id>(shapes) : NSColor.whiteColor);
+	if (shapes != nil) {
+		geometry.firstMaterial.diffuse.mipFilter = SCNFilterModeLinear;
+	}
 	SCNNode* node = [SCNNode nodeWithGeometry:geometry];
 	node.renderingOrder = renderingOrder;
 	return node;
@@ -445,10 +505,10 @@ Error SceneKitEngine::render(const SceneRenderRequest& request)
 			}
 			(isBehind ? behind : front).push_back(i);
 		}
-		if (SCNNode* node = quadsNode(request.particles, behind, camera.cameraToWorld, -1)) {
+		if (SCNNode* node = quadsNode(*s, request.particles, behind, camera.cameraToWorld, -1)) {
 			[scene.rootNode addChildNode:node];
 		}
-		if (SCNNode* node = quadsNode(request.particles, front, camera.cameraToWorld, 1)) {
+		if (SCNNode* node = quadsNode(*s, request.particles, front, camera.cameraToWorld, 1)) {
 			[scene.rootNode addChildNode:node];
 		}
 		if (content_) {

@@ -48,7 +48,7 @@ Value vector(Float3 v, float w)
 }
 
 // The sprites as the kernel reads them: three float texels each, in columns of kSceneSpriteRows.
-std::shared_ptr<ImageBuffer> spriteTexture(const std::vector<PlacedSprite>& sprites, float squeeze)
+std::shared_ptr<ImageBuffer> spriteTexture(const std::vector<PlacedSprite>& sprites)
 {
 	const int count = static_cast<int>(sprites.size());
 	const int columns = std::max(1, (count + kSceneSpriteRows - 1) / kSceneSpriteRows);
@@ -71,9 +71,8 @@ std::shared_ptr<ImageBuffer> spriteTexture(const std::vector<PlacedSprite>& spri
 		const PlacedSprite& s = sprites[static_cast<std::size_t>(i)];
 		const int x = 3 * (i / kSceneSpriteRows);
 		const int y = i % kSceneSpriteRows;
-		const float reach = s.half * 1.41421356f;
 		put(x, y, s.centerX, s.centerY, s.half, s.depth);
-		put(x + 1, y, s.cosine, s.sine, reach / squeeze, reach);
+		put(x + 1, y, s.cosine, s.sine, static_cast<float>(s.shape), s.half * 1.41421356f);
 		put(x + 2, y, s.color.x, s.color.y, s.color.z, s.color.w);
 	}
 	return buffer;
@@ -138,7 +137,7 @@ Error renderSceneKernel(const KernelSceneRequest& request)
 	values[kSpriteCount] = Value(static_cast<int>(raster.sprites.size()));
 	values[kFlags] = Value(flags);
 
-	const std::shared_ptr<ImageBuffer> sprites = spriteTexture(raster.sprites, raster.squeeze);
+	const std::shared_ptr<ImageBuffer> sprites = spriteTexture(raster.sprites);
 	KernelImage spriteImage;
 	spriteImage.connected = true;
 	spriteImage.cpu = sprites->view();

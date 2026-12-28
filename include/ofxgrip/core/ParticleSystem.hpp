@@ -34,6 +34,16 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
+/*! What a particle draws inside its square. Introduced in OfxGrip 0.5.0. */
+enum class ParticleShape : std::uint8_t {
+	/*! The whole square. */
+	Square = 0,
+	/*! The circle the square encloses. */
+	Disc,
+	/*! The same circle, full at the center and fading to nothing at the edge. */
+	Soft,
+};
+
 /*! The emission and particle parameters. Angles are radians. Colors are linear RGBA in [0, 1].
     Introduced in OfxGrip 0.5.0. */
 struct ParticleConfiguration {
@@ -89,6 +99,8 @@ struct ParticleConfiguration {
 	std::uint32_t maximumCount{0};
 	/*! The seed of the per-particle variation. */
 	std::uint32_t seed{0};
+	/*! The shape every particle draws as. */
+	ParticleShape shape{ParticleShape::Square};
 	bool operator==(const ParticleConfiguration&) const = default;
 };
 

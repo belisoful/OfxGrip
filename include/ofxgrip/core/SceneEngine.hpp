@@ -12,7 +12,8 @@
 	  `layerTransform`, facing +Z. Each destination pixel casts a ray from the camera and samples
 	  the source bilinearly where the ray meets the plane.
 	- A particle is a camera-facing square of its size, turned by its angle, and colored by its
-	  premultiplied color. Four fixed samples per pixel smooth its edges.
+	  premultiplied color. Its shape fills the square or the circle inside it. Four fixed samples
+	  per pixel smooth its edges.
 	- Particles and the layer composite back to front per pixel with "over", so a particle behind
 	  the layer hides where the layer is opaque.
 
@@ -47,6 +48,8 @@ struct ParticleSprite {
 	float angle{0};
 	/*! Linear RGBA, not premultiplied. */
 	Float4 color{1, 1, 1, 1};
+	/*! What the sprite fills of the square. */
+	ParticleShape shape{ParticleShape::Square};
 	bool operator==(const ParticleSprite&) const = default;
 };
 
@@ -77,6 +80,7 @@ struct PlacedSprite {
 	float cosine{1};
 	float sine{0};
 	Float4 color;      /*!< Premultiplied and clamped to [0, 1]. */
+	ParticleShape shape{ParticleShape::Square};
 };
 
 /*! A frame's raster setup, shared by every engine that draws what `CpuSceneEngine` draws.
@@ -148,9 +152,10 @@ struct SceneKitPhysics {
 /*! The SceneKit engine: FxGrip's `FxGripSceneKitEffect` engine. Null where SceneKit is absent.
     Introduced in OfxGrip 0.5.0.
     @discussion The engine builds a scene per render: the camera, the scene's lights, the source
-    as an unlit plane at the layer transform, the particles as camera-facing quads, and the
-    content the hook adds. The particles behind the layer at their centers draw before it and the
-    rest after it. It renders on the system's Metal device and writes the destination's pixels. */
+    as an unlit plane at the layer transform, the particles as camera-facing quads with their
+    shapes, and the content the hook adds. The particles behind the layer at their centers draw
+    before it and the rest after it. It renders on the system's Metal device and writes the
+    destination's pixels. */
 std::unique_ptr<SceneEngine> makeSceneKitEngine(SceneKitContent content = {}, SceneKitPhysics physics = {});
 
 /*! Places an inter-particle force on a SceneKit node: FxGrip's

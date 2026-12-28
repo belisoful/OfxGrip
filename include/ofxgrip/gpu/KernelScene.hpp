@@ -6,9 +6,9 @@
 	       every kernel backend.
 
 	Introduced in OfxGrip 0.5.0. `kernels/GripScene.slang` draws what `CpuSceneEngine` draws. The
-	kernels library embeds its Metal, C++, SPIR-V, and CUDA builds. `prepareSceneRaster` places
-	and sorts the sprites on the CPU, and the dispatch carries them in a 32-bit float texture, so
-	the kernel contract stays constants and textures. Each pixel tests every sprite, so the cost
+	kernels library embeds its Metal, C++, SPIR-V, CUDA, and OpenCL builds. `prepareSceneRaster`
+	places and sorts the sprites on the CPU, and the dispatch carries them in a 32-bit float texture,
+	so the kernel contract stays constants and textures. Each pixel tests every sprite, so the cost
 	grows with the product of the pixel and sprite counts.
 */
 #pragma once

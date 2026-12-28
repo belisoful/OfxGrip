@@ -123,20 +123,36 @@ Float3 turnDirection(const Float4x4& m, Float3 v) noexcept
 // Four samples on a rotated grid inside a pixel.
 constexpr std::array<std::array<float, 2>, 4> kSamples{{{0.375f, 0.125f}, {0.875f, 0.375f}, {0.125f, 0.625f}, {0.625f, 0.875f}}};
 
-// The number of the four samples a sprite covers in the pixel whose lower-left corner is (x, y).
-int spriteCoverage(const PlacedSprite& s, float squeeze, float x, float y) noexcept
+// How much of a sprite's shape is at a point (lx, ly) from its center.
+float shapeWeight(const PlacedSprite& s, float lx, float ly) noexcept
 {
-	int inside = 0;
+	if (s.shape == ParticleShape::Square) {
+		return std::abs(lx) <= s.half && std::abs(ly) <= s.half ? 1.0f : 0.0f;
+	}
+	const float reached = lx * lx + ly * ly;
+	const float edge = s.half * s.half;
+	if (!(reached < edge)) {
+		return 0.0f;
+	}
+	if (s.shape == ParticleShape::Disc) {
+		return 1.0f;
+	}
+	const float left = 1.0f - reached / edge;
+	return left * left;
+}
+
+// The mean of a sprite's shape over the four samples of the pixel whose lower-left corner is (x, y).
+float spriteCoverage(const PlacedSprite& s, float squeeze, float x, float y) noexcept
+{
+	float sum = 0;
 	for (const auto& [ox, oy] : kSamples) {
 		const float dx = (x + ox - s.centerX) * squeeze;
 		const float dy = y + oy - s.centerY;
 		const float lx = dx * s.cosine + dy * s.sine;
 		const float ly = dy * s.cosine - dx * s.sine;
-		if (std::abs(lx) <= s.half && std::abs(ly) <= s.half) {
-			++inside;
-		}
+		sum += shapeWeight(s, lx, ly);
 	}
-	return inside;
+	return sum / 4.0f;
 }
 
 }  // namespace
@@ -146,7 +162,7 @@ void appendSprites(const ParticleSystem& system, const Float4x4& systemToWorld, 
 	const std::vector<float> sizes = system.renderedSizes();
 	const std::vector<Float4> colors = system.renderedColors();
 	for (std::size_t i = 0; i < system.count(); ++i) {
-		out.push_back({systemToWorld.transformPoint(system.positions()[i]), sizes[i], system.angles()[i], colors[i]});
+		out.push_back({systemToWorld.transformPoint(system.positions()[i]), sizes[i], system.angles()[i], colors[i], system.configuration().shape});
 	}
 }
 
@@ -201,6 +217,7 @@ Error prepareSceneRaster(const SceneSnapshot& scene, const ImageDesc* source, st
 		s.half = 0.5f * sprite.size * p11 / depth * 0.5f * static_cast<float>(extent.height());
 		s.cosine = std::cos(sprite.angle);
 		s.sine = std::sin(sprite.angle);
+		s.shape = sprite.shape;
 		s.color = {std::clamp(sprite.color.x, 0.0f, 1.0f) * alpha, std::clamp(sprite.color.y, 0.0f, 1.0f) * alpha,
 		           std::clamp(sprite.color.z, 0.0f, 1.0f) * alpha, alpha};
 		out.sprites.push_back(s);
@@ -268,8 +285,8 @@ Error CpuSceneEngine::render(const SceneRenderRequest& request)
 		const Rgba color{s.color.x, s.color.y, s.color.z, s.color.w};
 		for (int y = y1; y < y2; ++y) {
 			for (int x = x1; x < x2; ++x) {
-				const int inside = spriteCoverage(s, squeeze, static_cast<float>(x), static_cast<float>(y));
-				if (inside == 0) {
+				const float coverage = spriteCoverage(s, squeeze, static_cast<float>(x), static_cast<float>(y));
+				if (coverage <= 0) {
 					continue;
 				}
 				const std::size_t i = indexOf(x, y);
@@ -277,7 +294,7 @@ Error CpuSceneEngine::render(const SceneRenderRequest& request)
 					accumulated[i] = over(layer[i], accumulated[i]);
 					layerApplied[i] = 1;
 				}
-				accumulated[i] = over(scaled(color, static_cast<float>(inside) / 4.0f), accumulated[i]);
+				accumulated[i] = over(scaled(color, coverage), accumulated[i]);
 			}
 		}
 	}

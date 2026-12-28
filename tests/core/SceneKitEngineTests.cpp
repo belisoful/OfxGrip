@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 
 using namespace ofxgrip;
@@ -128,6 +129,53 @@ TEST(SceneKitEngine, MatchesTheReferenceForATurnedLayerAndParticles)
 	// Edges along the layer and the sprites, and the plane's texture filter, differ slightly.
 	EXPECT_LE(differing(want, got, 0.02f), 120 * 80 / 25);
 	EXPECT_LE(differing(want, got, 0.5f), 120 * 80 / 200);
+}
+
+TEST(SceneKitEngine, ShapesMatchTheReference)
+{
+	std::unique_ptr<SceneEngine> engine = makeSceneKitEngine();
+	ASSERT_NE(engine, nullptr);
+	if (!hasDevice(*engine)) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	// Three shapes side by side, and a disc over a soft one that is over a square, half opaque.
+	std::vector<ParticleSprite> sprites;
+	const std::array shapes{ParticleShape::Square, ParticleShape::Disc, ParticleShape::Soft};
+	for (std::size_t i = 0; i < shapes.size(); ++i) {
+		const float step = static_cast<float>(i);
+		sprites.push_back({{step * 0.45f - 0.45f, 0.2f, 0}, 0.35f, 0.4f * step, {1, 0.5f, 0.25f, 1}, shapes[i]});
+		sprites.push_back({{step * 0.08f, -0.25f, 0.1f * step}, 0.3f, 0, {step / 2, 1 - step / 2, 0.5f, 0.5f}, shapes[2 - i]});
+	}
+	CpuSceneEngine reference;
+	ImageBuffer want = makeImage(160, 100);
+	ImageBuffer got = makeImage(160, 100);
+	ASSERT_TRUE(reference.render({defaultScene(), {}, false, sprites, want.view()}).ok());
+	const Error e = engine->render({defaultScene(), {}, false, sprites, got.view()});
+	ASSERT_TRUE(e.ok()) << e.describe();
+	EXPECT_GT(channel(want, 125, 70, 3), 0.9f) << "the center of the soft sprite";
+	// The edges of the square and the disc smooth in other steps.
+	EXPECT_LE(differing(want, got, 0.03f), 160 * 100 / 25);
+	EXPECT_LE(differing(want, got, 0.5f), 160 * 100 / 200);
+}
+
+TEST(SceneKitEngine, AHalfOpaqueParticleCompositesLikeTheReference)
+{
+	std::unique_ptr<SceneEngine> engine = makeSceneKitEngine();
+	ASSERT_NE(engine, nullptr);
+	if (!hasDevice(*engine)) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	for (const ParticleShape shape : {ParticleShape::Square, ParticleShape::Disc}) {
+		const std::vector<ParticleSprite> sprites{{{0, 0, 0}, 0.6f, 0, {1, 0.5f, 0.25f, 0.5f}, shape}, {{0, 0, 0.1f}, 0.3f, 0, {0, 1, 0, 0.25f}, shape}};
+		CpuSceneEngine reference;
+		ImageBuffer want = makeImage(32, 32);
+		ImageBuffer got = makeImage(32, 32);
+		ASSERT_TRUE(reference.render({defaultScene(), {}, false, sprites, want.view()}).ok());
+		ASSERT_TRUE(engine->render({defaultScene(), {}, false, sprites, got.view()}).ok());
+		for (std::size_t c = 0; c < 4; ++c) {
+			EXPECT_NEAR(channel(got, 16, 16, c), channel(want, 16, 16, c), 5e-3f) << "channel " << c << " of shape " << static_cast<int>(shape);
+		}
+	}
 }
 
 TEST(SceneKitEngine, TheContentHookReceivesTheSceneAndTheCamera)

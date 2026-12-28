@@ -37,7 +37,7 @@ SpaceEffectFactory::SpaceEffectFactory(EffectManifest base, ParameterId firstSce
 	manifest_.capabilities.cpuRender = true;
 	manifest_.capabilities.metalRender = hasSceneKernelBuild(GpuApi::Metal);
 	manifest_.capabilities.cudaRender = hasSceneKernelBuild(GpuApi::Cuda);
-	manifest_.capabilities.openCLRender = false;
+	manifest_.capabilities.openCLRender = hasSceneKernelBuild(GpuApi::OpenCL);
 	manifest_.capabilities.openGLRender = false;
 	if (Error e = manifest_.validate()) {
 		error_ = e;
@@ -50,6 +50,7 @@ void SpaceEffectFactory::onLoad(const HostProfile&, LogService& log)
 	// A GPU path stays declared only when this machine loads the scene kernel's build for it.
 	manifest_.capabilities.metalRender = manifest_.capabilities.metalRender && SpaceStage::runsOn(GpuApi::Metal, &log);
 	manifest_.capabilities.cudaRender = manifest_.capabilities.cudaRender && SpaceStage::runsOn(GpuApi::Cuda, &log);
+	manifest_.capabilities.openCLRender = manifest_.capabilities.openCLRender && SpaceStage::runsOn(GpuApi::OpenCL, &log);
 	manifest_.capabilities.cudaStream = manifest_.capabilities.cudaStream && manifest_.capabilities.cudaRender;
 	if (error_) {
 		log.error("The Space effect's manifest is invalid: " + error_.describe());
@@ -73,6 +74,7 @@ void SpaceEffectFactory::setSceneEngineMaker(SceneEngineMaker maker)
 	const bool kernelOnly = !sceneEngineMaker_;
 	manifest_.capabilities.metalRender = kernelOnly && hasSceneKernelBuild(GpuApi::Metal);
 	manifest_.capabilities.cudaRender = kernelOnly && hasSceneKernelBuild(GpuApi::Cuda);
+	manifest_.capabilities.openCLRender = kernelOnly && hasSceneKernelBuild(GpuApi::OpenCL);
 }
 
 OFXGRIP_FXGRIP_NAMESPACE_END

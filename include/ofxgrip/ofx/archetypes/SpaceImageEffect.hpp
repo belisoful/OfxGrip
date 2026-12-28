@@ -8,8 +8,8 @@
 	Introduced in OfxGrip 0.5.0. The effect runs in the Filter and the General context. A frame without
 	a source still has its particles.
 
-	The scene kernel draws the frame on the CPU, on Metal, and on CUDA. An effect with an engine of its
-	own, such as the one `makeSceneKitEngine` makes, draws CPU frames. An emitter's particles follow
+	The scene kernel draws the frame on the CPU, on Metal, on CUDA, and on OpenCL. An effect with an
+	engine of its own, such as the one `makeSceneKitEngine` makes, draws CPU frames. An emitter's particles follow
 	from its setup and the frame alone, so frames render in any order and on any thread.
 */
 #pragma once

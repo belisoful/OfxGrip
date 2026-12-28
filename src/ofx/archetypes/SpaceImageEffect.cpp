@@ -13,9 +13,11 @@ void SpaceImageEffect::describe(EffectDescriptor& effect)
 	effect.contexts = {EffectKind::Filter, EffectKind::General};
 	effect.metalRender = !hasEngine();
 	effect.cudaRender = !hasEngine();
+	effect.openCLRender = !hasEngine();
 	configure(effect);
 	effect.metalRender = effect.metalRender && SpaceStage::runsOn(GpuApi::Metal, effect.log);
 	effect.cudaRender = effect.cudaRender && SpaceStage::runsOn(GpuApi::Cuda, effect.log);
+	effect.openCLRender = effect.openCLRender && SpaceStage::runsOn(GpuApi::OpenCL, effect.log);
 	effect.cudaStream = effect.cudaStream && effect.cudaRender;
 }
 

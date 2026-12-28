@@ -153,6 +153,41 @@ TEST(CpuSceneEngine, ASpriteKeepsItsWorldSizeAndTurns)
 	EXPECT_EQ(covered(wide), 16 * 32);
 }
 
+TEST(CpuSceneEngine, AShapeFillsTheSquareOrTheCircleInsideIt)
+{
+	CpuSceneEngine engine;
+	const auto drawn = [&](ParticleShape shape, float angle) {
+		ImageBuffer out = makeImage(64, 64);
+		EXPECT_TRUE(engine.render({defaultScene(), {}, true, {{{0, 0, 0}, 0.5f, angle, {1, 1, 1, 1}, shape}}, out.view()}).ok());
+		return out;
+	};
+	const auto total = [](const ImageBuffer& image) {
+		double sum = 0;
+		for (int y = 0; y < 64; ++y) {
+			for (int x = 0; x < 64; ++x) {
+				sum += at(image, x, y).a;
+			}
+		}
+		return sum;
+	};
+	// The square is 32 pixels wide, so the circle's radius is 16.
+	const double circle = std::numbers::pi * 16 * 16;
+	EXPECT_NEAR(total(drawn(ParticleShape::Square, 0)), 32 * 32, 1e-6);
+	EXPECT_NEAR(total(drawn(ParticleShape::Disc, 0)), circle, circle * 0.01);
+	EXPECT_NEAR(total(drawn(ParticleShape::Soft, 0)), circle / 3, circle * 0.01) << "the mean of (1 - r^2)^2 over a disc is a third";
+	EXPECT_NEAR(total(drawn(ParticleShape::Disc, 0.7f)), circle, circle * 0.01) << "a turn changes nothing";
+
+	const ImageBuffer disc = drawn(ParticleShape::Disc, 0);
+	EXPECT_EQ(at(disc, 32, 32).a, 1);
+	EXPECT_EQ(at(disc, 32, 46).a, 1);
+	EXPECT_EQ(at(disc, 17, 17).a, 0) << "the corner of the square";
+	const ImageBuffer soft = drawn(ParticleShape::Soft, 0);
+	EXPECT_GT(at(soft, 32, 32).a, 0.98);
+	EXPECT_NEAR(at(soft, 40, 32).a, 0.52, 0.05) << "half way out";
+	EXPECT_LT(at(soft, 47, 32).a, 0.02);
+	EXPECT_EQ(at(soft, 17, 17).a, 0);
+}
+
 TEST(CpuSceneEngine, WritesEveryLayoutAndRefusesABadFrame)
 {
 	ImageBuffer source = makeImage(8, 8);
@@ -190,6 +225,7 @@ TEST(CpuSceneEngine, SpritesComeFromAParticleSystemInTheWorld)
 	c.lifeSpan = 10;
 	c.size = 0.25f;
 	c.sizeAtEnd = 0.0f;
+	c.shape = ParticleShape::Soft;
 	system.setConfiguration(c);
 	ASSERT_TRUE(system.setParticles({.positions = {{1, 0, 0}}, .velocities = {{}}}).ok());
 	system.advanceToStep(300);
@@ -199,4 +235,5 @@ TEST(CpuSceneEngine, SpritesComeFromAParticleSystemInTheWorld)
 	EXPECT_EQ(sprites[0].position, (Float3{1, 2, 0}));
 	EXPECT_NEAR(sprites[0].size, 0.125, 1e-3);
 	EXPECT_EQ(sprites[0].color, c.color);
+	EXPECT_EQ(sprites[0].shape, ParticleShape::Soft);
 }

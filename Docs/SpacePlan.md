@@ -139,9 +139,9 @@ Consequences:
    `kernels/GripScene.slang` with `KernelSceneEngine`. Both engines draw from one
    `SceneRaster`, which places and sorts the sprites on the CPU. The kernel contract carries
    constants and textures, so the kernel reads the sprites from a float texture, three texels per
-   sprite. The kernel's PTX comes from the Windows machine's CUDA 12.8 toolkit. The effect base
+   sprite. A particle draws as a square, a disc, or a soft disc (`ParticleShape`). The kernel's PTX comes from the Windows machine's CUDA 12.8 toolkit. The effect base
    is done: `SpaceEffect` declares the scene parameters and renders through the scene kernel on
-   CPU, Metal, and CUDA frames. Its `ParticleEmitter` keeps checkpoints of an instance's
+   CPU, Metal, CUDA, and OpenCL frames. OpenCL runs `kernels/GripScene.cl`. Its `ParticleEmitter` keeps checkpoints of an instance's
    simulation, so frames render in any order with the particles of a straight run.
 4. Add the bake and its persistence. Done: `PhysicsBakeExtension`.
 5. Add the SceneKit engine in the Mac module. Done: `makeSceneKitEngine` builds a scene per

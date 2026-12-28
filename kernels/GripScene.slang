@@ -2,13 +2,14 @@
 // Copyright © 2026 Belisoful. MIT License.
 //
 // The kernel renderer of the Space scene: the source layer as a plane in 3D, and camera-facing
-// square particles, composited back to front per pixel. It draws what CpuSceneEngine draws
+// particles, composited back to front per pixel. It draws what CpuSceneEngine draws
 // (core/SceneEngine.cpp) from the same SceneRaster. The CPU places and sorts the sprites, and
 // the sprites texture carries them, three texels per sprite:
 //   texel 0 → (center x, center y, half side, depth)
-//   texel 1 → (cosine, sine, reach / squeeze, reach), where reach = half side × √2
+//   texel 1 → (cosine, sine, shape, reach), where reach = half side × √2
 //   texel 2 → the premultiplied color
 // Sprite i sits at column 3 × (i / kSceneSpriteRows), row i % kSceneSpriteRows.
+// GripScene.cl is this kernel in OpenCL C.
 import GripKernel;
 
 /* FxGripShader
@@ -60,6 +61,10 @@ static const int kSceneUnpremultiplyOutput = 8;
 static const int kSceneAlphaOutput = 16;
 static const int kSceneSpriteRows = 4096;
 
+// The values of ParticleShape.
+static const float kSceneSquare = 0.0;
+static const float kSceneDisc = 1.0;
+
 float4 gripOver(float4 top, float4 under)
 {
     return top + under * (1.0 - top.a);
@@ -96,6 +101,27 @@ float4 gripSampleSource(float2 point)
     float4 c = gripSourceTexel(o + int2(0, 1), size);
     float4 d = gripSourceTexel(o + int2(1, 1), size);
     return lerp(lerp(a, b, t.x), lerp(c, d, t.x), t.y);
+}
+
+/// How much of a sprite's shape is at a point from its center.
+float gripShapeWeight(float shape, float halfSide, float2 at)
+{
+    if (shape == kSceneSquare)
+    {
+        return abs(at.x) <= halfSide && abs(at.y) <= halfSide ? 1.0 : 0.0;
+    }
+    float reached = dot(at, at);
+    float edge = halfSide * halfSide;
+    if (!(reached < edge))
+    {
+        return 0.0;
+    }
+    if (shape == kSceneDisc)
+    {
+        return 1.0;
+    }
+    float left = 1.0 - reached / edge;
+    return left * left;
 }
 
 [shader("compute")]
@@ -145,23 +171,20 @@ void gripSceneKernel(uint3 tid : SV_DispatchThreadID)
         int2 at = int2(3 * (i / kSceneSpriteRows), i % kSceneSpriteRows);
         float4 placement = sprites.Load(int3(at, 0));
         float4 turn = sprites.Load(int3(at.x + 1, at.y, 0));
-        if (abs(center.x - placement.x) > turn.z + 1.0 || abs(center.y - placement.y) > turn.w + 1.0)
+        if (abs(center.x - placement.x) > turn.w / squeeze + 1.0 || abs(center.y - placement.y) > turn.w + 1.0)
         {
             continue;
         }
-        int inside = 0;
+        float coverage = 0.0;
         for (int k = 0; k < 4; ++k)
         {
             float dx = (corner.x + samples[k].x - placement.x) * squeeze;
             float dy = corner.y + samples[k].y - placement.y;
             float lx = dx * turn.x + dy * turn.y;
             float ly = dy * turn.x - dx * turn.y;
-            if (abs(lx) <= placement.z && abs(ly) <= placement.z)
-            {
-                inside += 1;
-            }
+            coverage += gripShapeWeight(turn.z, placement.z, float2(lx, ly));
         }
-        if (inside == 0)
+        if (coverage <= 0.0)
         {
             continue;
         }
@@ -171,7 +194,7 @@ void gripSceneKernel(uint3 tid : SV_DispatchThreadID)
             layerApplied = true;
         }
         float4 color = sprites.Load(int3(at.x + 2, at.y, 0));
-        accumulated = gripOver(color * (float(inside) / 4.0), accumulated);
+        accumulated = gripOver(color * (coverage / 4.0), accumulated);
     }
     if (!layerApplied)
     {

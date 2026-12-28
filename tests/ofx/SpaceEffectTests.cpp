@@ -169,6 +169,21 @@ TEST_F(SpaceEffectTest, MetalFramesMatchCpuFrames)
 	EXPECT_LE(differing(cpu.image, metal.image, 1e-3f), 64 * 36 / 100);
 }
 
+TEST_F(SpaceEffectTest, OpenCLFramesMatchCpuFrames)
+{
+	HostOptions options = HostOptions::spec();
+	options.openCLRenderSupported = true;
+	start(options);
+	const RenderResult cpu = renderAt(48);
+	ASSERT_TRUE(cpu.ok());
+	const RenderResult openCL = renderAt(48, GpuApi::OpenCL);
+	ASSERT_TRUE(openCL.ok());
+	if (openCL.gpu != GpuApi::OpenCL) {
+		GTEST_SKIP() << "The frames were not handed in OpenCL";
+	}
+	EXPECT_LE(differing(cpu.image, openCL.image, 1e-3f), 64 * 36 / 100);
+}
+
 TEST_F(SpaceEffectTest, ASceneKitFactoryDrawsTheKernelsFramesOnTheCpu)
 {
 	const RenderResult kernelStart = renderAt(0);
