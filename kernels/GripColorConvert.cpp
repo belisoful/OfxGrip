@@ -28,7 +28,7 @@ struct GripColorUniforms_0
 };
 
 
-#line 29 "GripKernel.slang"
+#line 30 "GripKernel.slang"
 struct GripTileMap_0
 {
     Vector<float, 4>  u_0;
@@ -36,7 +36,7 @@ struct GripTileMap_0
 };
 
 
-#line 41
+#line 43
 struct GripTile_0
 {
     Vector<float, 4>  destinationBounds_0;
@@ -44,10 +44,11 @@ struct GripTile_0
     uint32_t textureCount_0;
     uint32_t reserved_0;
     FixedArray<GripTileMap_0, 16>  textures_0;
+    Vector<float, 4>  imageBounds_0;
 };
 
 
-#line 41
+#line 43
 struct GlobalParams_0
 {
     GripColorUniforms_0* uniforms_0;
@@ -58,7 +59,7 @@ struct GlobalParams_0
 };
 
 
-#line 41
+#line 43
 struct KernelContext_0
 {
     GlobalParams_0* globalParams_0;
@@ -74,21 +75,74 @@ static float dot_0(Vector<float, 3>  x_0, Vector<float, 3>  y_0)
 }
 
 
+#line 8082
+static bool any_0(Vector<bool, 3>  x_1)
+{
+
+#line 8082
+    bool result_0 = false;
+
+#line 8082
+    int32_t i_0 = int(0);
+
+#line 8142
+    for(;;)
+    {
+
+#line 8142
+        if(i_0 < int(3))
+        {
+        }
+        else
+        {
+
+#line 8142
+            break;
+        }
+
+#line 8143
+        if(result_0)
+        {
+
+#line 8143
+            result_0 = true;
+
+#line 8143
+        }
+        else
+        {
+
+#line 8143
+            result_0 = (bool((_slang_vector_get_element(x_1, i_0))));
+
+#line 8143
+        }
+
+#line 8142
+        i_0 = i_0 + int(1);
+
+#line 8142
+    }
+
+    return result_0;
+}
+
+
 #line 9341
-static float clamp_0(float x_1, float minBound_0, float maxBound_0)
+static float clamp_0(float x_2, float minBound_0, float maxBound_0)
 {
 
 #line 9353
-    return (F32_min(((F32_max((x_1), (minBound_0)))), (maxBound_0)));
+    return (F32_min(((F32_max((x_2), (minBound_0)))), (maxBound_0)));
 }
 
 
 #line 10374
-static float dot_1(Vector<float, 2>  x_2, Vector<float, 2>  y_1)
+static float dot_1(Vector<float, 2>  x_3, Vector<float, 2>  y_1)
 {
 
 #line 10401
-    return x_2.x * y_1.x + x_2.y * y_1.y;
+    return x_3.x * y_1.x + x_3.y * y_1.y;
 }
 
 
@@ -465,52 +519,52 @@ static float gripEncode_0(int32_t transfer_3, GripCurve_0 * curve_3, float linea
 static Vector<uint32_t, 2>  gripTileSize_0(KernelContext_0 * kernelContext_0)
 {
 
-#line 54 "GripKernel.slang"
+#line 57 "GripKernel.slang"
     return Vector<uint32_t, 2> (uint32_t(kernelContext_0->globalParams_0->tile_0->destinationBounds_0.z - kernelContext_0->globalParams_0->tile_0->destinationBounds_0.x), uint32_t(kernelContext_0->globalParams_0->tile_0->destinationBounds_0.w - kernelContext_0->globalParams_0->tile_0->destinationBounds_0.y));
 }
 
 
-#line 54
+#line 57
 static bool gripInsideTile_0(Vector<uint32_t, 2>  _S2, KernelContext_0 * kernelContext_1)
 {
 
-#line 54
+#line 57
     Vector<uint32_t, 2>  _S3 = gripTileSize_0(kernelContext_1);
 
-#line 54
+#line 57
     bool _S4;
 
-#line 62
+#line 65
     if((_S2.x) < (_S3.x))
     {
 
-#line 62
+#line 65
         _S4 = (_S2.y) < (_S3.y);
 
-#line 62
+#line 65
     }
     else
     {
 
-#line 62
+#line 65
         _S4 = false;
 
-#line 62
+#line 65
     }
 
-#line 62
+#line 65
     return _S4;
 }
 
 
-#line 62
+#line 65
 static Vector<float, 2>  gripImagePixel_0(Vector<uint32_t, 2>  _S5, KernelContext_0 * kernelContext_2)
 {
 
-#line 62
+#line 65
     Vector<float, 4>  d_0 = kernelContext_2->globalParams_0->tile_0->destinationBounds_0;
 
-#line 70
+#line 73
     if(((kernelContext_2->globalParams_0->tile_0->reserved_0) & 1U) != 0U)
     {
         return Vector<float, 2> (d_0.x + float(_S5.x) + 0.5f, d_0.y + float(_S5.y) + 0.5f);
@@ -519,20 +573,20 @@ static Vector<float, 2>  gripImagePixel_0(Vector<uint32_t, 2>  _S5, KernelContex
 }
 
 
-#line 74
+#line 77
 static Vector<float, 2>  gripTexCoord_0(uint32_t _S6, Vector<float, 2>  _S7, KernelContext_0 * kernelContext_3)
 {
 
-#line 81
+#line 92
     if(_S6 >= 16U)
     {
         return (Vector<float, 2> )0.0f;
     }
 
-#line 83
+#line 94
     Vector<float, 4>  _S8 = kernelContext_3->globalParams_0->tile_0->textures_0[_S6].u_0;
 
-#line 83
+#line 94
     Vector<float, 4>  _S9 = kernelContext_3->globalParams_0->tile_0->textures_0[_S6].v_0;
 
 
@@ -691,46 +745,49 @@ void _gripColorConvert(void* _S10, void* entryPointParams_0, void* globalParams_
 
 #line 170
     Vector<float, 3>  rgb_1 = Vector<float, 3> (_S20, _S24, _S28);
-    float _S29 = dot_0((&kernelContext_4)->globalParams_0->uniforms_0->row0_0, rgb_1);
 
-#line 171
-    float _S30 = dot_0((&kernelContext_4)->globalParams_0->uniforms_0->row1_0, rgb_1);
-
-#line 171
-    float _S31 = dot_0((&kernelContext_4)->globalParams_0->uniforms_0->row2_0, rgb_1);
-    int32_t _S32 = (&kernelContext_4)->globalParams_0->uniforms_0->encode_0;
+    if(any_0(((&kernelContext_4)->globalParams_0->uniforms_0->row0_0) != Vector<float, 3> (1.0f, 0.0f, 0.0f)))
+    {
 
 #line 172
-    GripCurve_0 _S33 = encode_1;
+        curved_0 = true;
 
 #line 172
-    float _S34 = gripEncode_0(_S32, &_S33, _S29);
+    }
+    else
+    {
 
 #line 172
-    int32_t _S35 = (&kernelContext_4)->globalParams_0->uniforms_0->encode_0;
+        curved_0 = any_0(((&kernelContext_4)->globalParams_0->uniforms_0->row1_0) != Vector<float, 3> (0.0f, 1.0f, 0.0f));
 
 #line 172
-    GripCurve_0 _S36 = encode_1;
+    }
 
 #line 172
-    float _S37 = gripEncode_0(_S35, &_S36, _S30);
+    bool gamut_0;
 
 #line 172
-    int32_t _S38 = (&kernelContext_4)->globalParams_0->uniforms_0->encode_0;
+    if(curved_0)
+    {
 
 #line 172
-    GripCurve_0 _S39 = encode_1;
+        gamut_0 = true;
 
 #line 172
-    float _S40 = gripEncode_0(_S38, &_S39, _S31);
+    }
+    else
+    {
 
 #line 172
-    Vector<float, 3>  rgb_2 = Vector<float, 3> (_S34, _S37, _S40);
-    if(unpremultiply_0)
+        gamut_0 = any_0(((&kernelContext_4)->globalParams_0->uniforms_0->row2_0) != Vector<float, 3> (0.0f, 0.0f, 1.0f));
+
+#line 172
+    }
+    if(gamut_0)
     {
 
 #line 173
-        rgb_0 = rgb_2 * (Vector<float, 3> )color_0.w;
+        rgb_0 = Vector<float, 3> (dot_0((&kernelContext_4)->globalParams_0->uniforms_0->row0_0, rgb_1), dot_0((&kernelContext_4)->globalParams_0->uniforms_0->row1_0, rgb_1), dot_0((&kernelContext_4)->globalParams_0->uniforms_0->row2_0, rgb_1));
 
 #line 173
     }
@@ -738,9 +795,65 @@ void _gripColorConvert(void* _S10, void* entryPointParams_0, void* globalParams_
     {
 
 #line 173
-        rgb_0 = rgb_2;
+        rgb_0 = rgb_1;
 
 #line 173
+    }
+
+
+
+    int32_t _S29 = (&kernelContext_4)->globalParams_0->uniforms_0->encode_0;
+
+#line 177
+    float _S30 = rgb_0.x;
+
+#line 177
+    GripCurve_0 _S31 = encode_1;
+
+#line 177
+    float _S32 = gripEncode_0(_S29, &_S31, _S30);
+
+#line 177
+    int32_t _S33 = (&kernelContext_4)->globalParams_0->uniforms_0->encode_0;
+
+#line 177
+    float _S34 = rgb_0.y;
+
+#line 177
+    GripCurve_0 _S35 = encode_1;
+
+#line 177
+    float _S36 = gripEncode_0(_S33, &_S35, _S34);
+
+#line 177
+    int32_t _S37 = (&kernelContext_4)->globalParams_0->uniforms_0->encode_0;
+
+#line 177
+    float _S38 = rgb_0.z;
+
+#line 177
+    GripCurve_0 _S39 = encode_1;
+
+#line 177
+    float _S40 = gripEncode_0(_S37, &_S39, _S38);
+
+#line 177
+    Vector<float, 3>  rgb_2 = Vector<float, 3> (_S32, _S36, _S40);
+    if(unpremultiply_0)
+    {
+
+#line 178
+        rgb_0 = rgb_2 * (Vector<float, 3> )color_0.w;
+
+#line 178
+    }
+    else
+    {
+
+#line 178
+        rgb_0 = rgb_2;
+
+#line 178
     }
 
 

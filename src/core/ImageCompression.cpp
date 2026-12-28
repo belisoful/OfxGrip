@@ -246,9 +246,34 @@ std::optional<Bytes> systemDecompress(std::span<const std::uint8_t> block, std::
 	if (block.empty() || length == 0) {
 		return std::nullopt;
 	}
-	// One spare byte: a block that holds more than `length` fills it, and the count shows it.
-	Bytes out(length + 1);
-	if (compression_decode_buffer(out.data(), out.size(), block.data(), block.size(), nullptr, Algorithm) != length) {
+	// `length` is a claim of the data, so the buffer grows to it only as the block fills it. One spare
+	// byte: a block that holds more than `length` fills it, and the count shows it.
+	constexpr std::size_t kFirstCapacity = std::size_t{1} << 20;
+	Bytes out(std::min(length + 1, std::max(kFirstCapacity, block.size() * 4)));
+	std::size_t written = 0;
+	compression_stream stream{};
+	if (compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, Algorithm) != COMPRESSION_STATUS_OK) {
+		return std::nullopt;
+	}
+	stream.src_ptr = block.data();
+	stream.src_size = block.size();
+	compression_status status = COMPRESSION_STATUS_OK;
+	while (status == COMPRESSION_STATUS_OK && written < length + 1) {
+		if (written == out.size()) {
+			out.resize(std::min(length + 1, out.size() * 4));
+		}
+		stream.dst_ptr = out.data() + written;
+		stream.dst_size = out.size() - written;
+		const std::size_t room = stream.dst_size;
+		const std::size_t left = stream.src_size;
+		status = compression_stream_process(&stream, COMPRESSION_STREAM_FINALIZE);
+		written += room - stream.dst_size;
+		if (stream.dst_size == room && stream.src_size == left) {
+			break;
+		}
+	}
+	compression_stream_destroy(&stream);
+	if (status == COMPRESSION_STATUS_ERROR || written != length) {
 		return std::nullopt;
 	}
 	out.resize(length);
@@ -380,7 +405,8 @@ std::optional<Bytes> lz4Compress(std::span<const std::uint8_t> data)
 
 std::optional<Bytes> lz4Decompress(std::span<const std::uint8_t> block, std::size_t length)
 {
-	if (block.empty() || length == 0) {
+	// No byte of a block stands for more than 255 bytes, so a longer length allocates nothing.
+	if (block.empty() || length == 0 || length / 255 > block.size()) {
 		return std::nullopt;
 	}
 	Bytes out(length);

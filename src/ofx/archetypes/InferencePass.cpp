@@ -2,6 +2,9 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/archetypes/InferencePass.hpp>
 
+#include <ofxgrip/core/Codec.hpp>
+#include <ofxgrip/core/Digest.hpp>
+
 #include <cmath>
 #include <utility>
 
@@ -56,19 +59,27 @@ std::shared_ptr<InferenceDiskCache> InferencePass::diskTier(PathService& paths)
 	return disk_;
 }
 
+std::string InferencePass::exactText(const Value& value)
+{
+	Bytes bytes;
+	ByteWriter writer(bytes);
+	writeValue(writer, value);
+	return hexDigest(sha256(bytes));
+}
+
 std::string InferencePass::signature(const RenderSnapshot& snapshot, const InferenceBackend& backend, const std::map<std::string, Value>& parameters)
 {
 	const RenderInfo& info = snapshot.info();
 	std::string out = backend.identifier();
-	out += "|" + std::to_string(info.renderScale.x) + "x" + std::to_string(info.renderScale.y);
+	out += "|" + exactText(Value(info.renderScale.x)) + "x" + exactText(Value(info.renderScale.y));
 	if (info.transition) {
-		out += "|transition=" + std::to_string(*info.transition);
+		out += "|transition=" + exactText(Value(*info.transition));
 	}
 	if (info.sourceTime) {
-		out += "|sourceTime=" + std::to_string(*info.sourceTime);
+		out += "|sourceTime=" + exactText(Value(*info.sourceTime));
 	}
 	for (const auto& [key, value] : parameters) {
-		out += "|" + key + "=" + value.toString();
+		out += "|" + key + "=" + exactText(value);
 	}
 	return out;
 }
@@ -78,7 +89,7 @@ std::string InferencePass::inputsSignature(const std::map<std::string, Inference
 	std::string out;
 	for (const auto& [key, item] : inputs) {
 		out += "|in:" + key + "=";
-		out += item.isImage() ? "#" + InferenceDiskCache::key({}, item.image->view()) : item.value.toString();
+		out += item.isImage() ? "#" + InferenceDiskCache::key({}, item.image->view()) : exactText(item.value);
 	}
 	return out;
 }
@@ -132,7 +143,8 @@ Error InferencePass::render(RenderFrame& frame, Run run, LogService& log, PathSe
 			key = {};
 			key.desc = frame.output.desc;
 		}
-		diskKey = InferenceDiskCache::key(run.signature, key);
+		// A pass without a source can depend on the time alone.
+		diskKey = InferenceDiskCache::key(run.source.valid() ? run.signature : run.signature + "|at=" + std::to_string(number), key);
 		if (InferenceImage stored = disk->find(diskKey)) {
 			cache_.store(number, run.signature, stored, source);
 			return convertInferenceImage(stored->view(), frame.output, run.window);

@@ -259,6 +259,47 @@ std::vector<PresetMenuEntry> presetMenuEntriesForTag(const EffectManifest& manif
 
 // ---- PresetManager ------------------------------------------------------------------------------
 
+namespace {
+
+/*! What the numbers of a preset file count, by the framework that wrote it. */
+struct PresetUnits {
+	std::string_view framework;
+	Point2D projectSize;
+	Point2D projectOffset;
+	double pixelAspect{1};
+
+	/*! A value of a file in this adapter's terms: canonical coordinates, and angles in degrees. */
+	Value toModel(const ParameterSpec& spec, const Value& value) const
+	{
+		// FxPlug hands a plug-in fractions of the image and radians, and FxGrip and FxFactory store those.
+		const bool fxPlug = framework == "FxGrip" || framework == "FxFactory";
+		if (fxPlug && spec.type == ParameterType::Angle && (value.is<double>() || value.is<int>())) {
+			return Value(value.toDouble() * 57.295779513082320877);
+		}
+		if (spec.type != ParameterType::Point && spec.type != ParameterType::Point3D) {
+			return value;
+		}
+		Point2D scale{1, 1};
+		Point2D origin;
+		if (fxPlug && projectSize.x > 0 && projectSize.y > 0) {
+			scale = projectSize;
+			origin = projectOffset;
+		} else if (framework == "AEGrip" && pixelAspect > 0) {
+			// AEGrip counts the pixels of the layer.
+			scale.x = pixelAspect;
+		}
+		if (const Point2D* point = value.tryAs<Point2D>()) {
+			return Value(Point2D{point->x * scale.x + origin.x, point->y * scale.y + origin.y});
+		}
+		if (const Point3D* point = value.tryAs<Point3D>()) {
+			return Value(Point3D{point->x * scale.x + origin.x, point->y * scale.y + origin.y, point->z * scale.y});
+		}
+		return value;
+	}
+};
+
+}  // namespace
+
 PresetManager::PresetManager(EffectHost& host, MetaManager* meta) : host_(host), meta_(meta) {}
 
 Preset PresetManager::capture(std::string_view name, std::string_view tag, const PresetCaptureOptions& options) const
@@ -373,10 +414,12 @@ Error PresetManager::apply(const Preset& preset, const PresetApplyOptions& optio
 		}
 		return spec;
 	};
+	TimeService& project = host_.services().time();
+	const PresetUnits units{preset.framework, project.projectSize(), project.projectOffset(), project.projectPixelAspect()};
 	auto convert = [&](const ParameterSpec& spec, const Value& value, Value& out) {
-		Value source = value;
+		Value source = units.toModel(spec, value);
 		if (options.remap) {
-			if (std::optional<Value> remapped = options.remap(spec, value)) {
+			if (std::optional<Value> remapped = options.remap(spec, source)) {
 				source = std::move(*remapped);
 			}
 		}

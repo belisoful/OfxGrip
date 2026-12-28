@@ -15,7 +15,9 @@
 #include <ofxgrip/gpu/MetalKernelBackend.hpp>
 #endif
 
+#include <array>
 #include <cstring>
+#include <limits>
 #include <tuple>
 
 using namespace ofxgrip;
@@ -99,6 +101,52 @@ TEST(PixelStage, BlendsByTheMixTheMaskAndTheChannels)
 	EXPECT_EQ(at(frame, 1, 0), (std::vector<float>{1, 0.5f, 1, 0}));  // outside the window
 }
 
+TEST(PixelStage, ABlendIsExactAtBothEndsForInfinitePixels)
+{
+	constexpr float kInfinity = std::numeric_limits<float>::infinity();
+	ImageBuffer original = flat(kBounds, Components::RGBA, {0.25f, kInfinity, 0.5f, 1});
+	const std::vector<float> made{kInfinity, 0.5f, 0.75f, 1};
+	const std::vector<float> wanted{0.25f, 0.5f, 0.75f, 1};
+	ImageBuffer frame = flat(kBounds, Components::RGBA, made);
+	PixelStage stage;
+	stage.operation = PixelOperation::Blend;
+	stage.channels = {0, 1, 1, 1};
+	stage.original = stageImage(original);
+	stage.image = stageImage(frame);
+	stage.destination = stage.image;
+	ASSERT_TRUE(runPixelStage(stage).ok());
+	EXPECT_EQ(at(frame, 1, 1), wanted);
+#if defined(OFXGRIP_HAS_METAL)
+	const std::shared_ptr<metal::MetalContext> context = metal::MetalContext::systemDefault();
+	if (!context) {
+		return;
+	}
+	MetalKernelBackend::registerWithEngine();
+	const ImageBuffer source = flat(kBounds, Components::RGBA, made);
+	const auto image = [&](const metal::MetalBuffer& buffer) {
+		KernelImage out;
+		out.connected = true;
+		out.gpu.api = GpuApi::Metal;
+		out.gpu.device = context->device();
+		out.gpu.queue = context->queue();
+		out.gpu.handle = buffer.handle();
+		out.gpu.desc = source.desc();
+		out.gpu.rowBytes = static_cast<std::ptrdiff_t>(source.rowBytes());
+		return out;
+	};
+	const metal::MetalBuffer before = context->newBuffer(original.bytes().size(), original.bytes().data());
+	const metal::MetalBuffer after = context->newBuffer(source.bytes().size(), source.bytes().data());
+	const metal::MetalBuffer to = context->newBuffer(source.bytes().size());
+	stage.original = image(before);
+	stage.image = image(after);
+	stage.destination = image(to);
+	ASSERT_TRUE(runPixelStage(stage).ok());
+	ASSERT_TRUE(context->waitIdle().ok());
+	const auto* p = static_cast<const float*>(to.contents());
+	EXPECT_EQ(std::vector<float>(p, p + 4), wanted);
+#endif
+}
+
 TEST(PixelStage, AMaskReadsItsAlphaInEveryLayout)
 {
 	for (const auto& [components, values, cover] : std::vector<std::tuple<Components, std::vector<float>, float>>{{Components::Alpha, {0.25f}, 0.25f}, {Components::RGBA, {1, 1, 1, 0.25f}, 0.25f}, {Components::RGB, {0, 0, 0}, 1}, {Components::Alpha, {7}, 1}}) {
@@ -135,7 +183,61 @@ TEST(PixelStage, RefusesAMixOfPlacesAndObeysTheAbort)
 	EXPECT_FALSE(pixelStageRunsOn(GpuApi::D3D12));
 }
 
+TEST(PixelStage, ReportsTheHostsFailedLoop)
+{
+	/*! Runs the first band, as a host does whose loop stops at an error. */
+	class Failing final : public ThreadingService {
+	public:
+		unsigned cpuCount() override { return 4; }
+		Error parallelFor(unsigned count, const std::function<void(unsigned, unsigned)>& work) override
+		{
+			work(0, count);
+			return Error::make(ErrorCode::HostCall, "The loop failed");
+		}
+		bool isSpawnedThread() override { return false; }
+	};
+	Failing threads;
+	ImageBuffer frame = flat({0, 0, 8, 64}, Components::RGBA, {1, 1, 1, 0.5f});
+	PixelStage stage;
+	stage.image = stageImage(frame);
+	stage.destination = stage.image;
+	stage.threading = &threads;
+	EXPECT_EQ(runPixelStage(stage).code(), ErrorCode::HostCall);
+}
+
 #if defined(OFXGRIP_HAS_METAL)
+TEST(PixelStage, AnInfiniteChannelLeavesTheOthers)
+{
+	const std::shared_ptr<metal::MetalContext> context = metal::MetalContext::systemDefault();
+	if (!context) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	MetalKernelBackend::registerWithEngine();
+	const std::array<float, 8> pixels{0.25f, 0.5f, std::numeric_limits<float>::infinity(), 1};
+	const metal::MetalBuffer from = context->newBuffer(sizeof pixels, pixels.data());
+	const metal::MetalBuffer to = context->newBuffer(sizeof pixels);
+	const auto image = [&](const metal::MetalBuffer& buffer) {
+		KernelImage out;
+		out.connected = true;
+		out.gpu.api = GpuApi::Metal;
+		out.gpu.device = context->device();
+		out.gpu.queue = context->queue();
+		out.gpu.handle = buffer.handle();
+		out.gpu.desc.bounds = out.gpu.desc.regionOfDefinition = {0, 0, 2, 1};
+		out.gpu.desc.depth = BitDepth::Float;
+		out.gpu.desc.components = Components::RGBA;
+		out.gpu.rowBytes = sizeof pixels;
+		return out;
+	};
+	PixelStage copy;
+	copy.image = image(from);
+	copy.destination = image(to);
+	ASSERT_TRUE(runPixelStage(copy).ok());
+	ASSERT_TRUE(context->waitIdle().ok());
+	const auto* p = static_cast<const float*>(to.contents());
+	EXPECT_EQ(std::vector<float>(p, p + 4), std::vector<float>(pixels.begin(), pixels.begin() + 4));
+}
+
 TEST(PixelStage, MetalMatchesTheCpu)
 {
 	const std::shared_ptr<metal::MetalContext> context = metal::MetalContext::systemDefault();

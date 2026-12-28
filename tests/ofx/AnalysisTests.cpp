@@ -184,3 +184,45 @@ TEST_F(AnalysisFeature, AManifestEffectSavesWhenAnEditCloses)
 	ASSERT_TRUE(FrameData::decode(rig.saved().at(std::string(Analysis::kPersistenceKey)), {}, stored).ok());
 	EXPECT_EQ(stored.frames(), std::vector<long>{4});
 }
+
+TEST_F(AnalysisFeature, APassLeavesTheFilesADuplicateNames)
+{
+	const Bytes first(200, 1);
+	const Bytes second(200, 2);
+	const Bytes* made = &first;
+	gWork = [&made](long, Bytes& record, bool& store) {
+		record = *made;
+		store = true;
+		return Error::none();
+	};
+	NativeRig rig(analyzed);
+	rig.instance->setInput("Source", minihost::makeRampImage(8, 4, BitDepth::Float));
+	gAnalysis->data().setSpillThreshold(100);
+	gRequest.last = 1;
+	press(rig);
+	ASSERT_TRUE(gAnalysis->data().isSpilled(0));
+	const std::string uuid = gAnalysis->data().instanceUuid;
+	const std::map<std::string, Bytes> project = rig.saved();
+
+	// Another pass writes files of its own, so the saved project still opens with its records.
+	made = &second;
+	press(rig);
+	EXPECT_NE(gAnalysis->data().instanceUuid, uuid);
+	EXPECT_EQ(gAnalysis->recordAt(0), second);
+	rig.openWith(project);
+	EXPECT_EQ(gAnalysis->data().instanceUuid, uuid);
+	EXPECT_EQ(gAnalysis->recordAt(0), first);
+
+	// A pass that adds a record keeps the others, in files of its own.
+	gAnalysis->data().setSpillThreshold(100);
+	gRequest.first = gRequest.last = 5;
+	gRequest.clearFirst = false;
+	rig.instance->setInput("Source", minihost::makeRampImage(8, 4, BitDepth::Float));
+	press(rig);
+	ASSERT_TRUE(gResult.error.ok()) << gResult.error.describe();
+	EXPECT_EQ(gAnalysis->recordAt(0), first);
+	EXPECT_EQ(gAnalysis->recordAt(5), second);
+	rig.openWith(project);
+	EXPECT_EQ(gAnalysis->data().frames(), (std::vector<long>{0, 1}));
+	EXPECT_EQ(gAnalysis->recordAt(1), first);
+}

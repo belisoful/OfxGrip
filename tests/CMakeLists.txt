@@ -35,7 +35,10 @@ add_executable(ofxgrip_core_tests
   core/ImageCompressionTests.cpp
   core/CompressedImageTests.cpp
   core/CodecTests.cpp
+  core/JsonValueTests.cpp
+  core/NumberTests.cpp
   core/PlistTests.cpp
+  core/StringTableTests.cpp
   core/PresetTests.cpp
   core/PresetsTests.cpp
   core/InstanceChannelTests.cpp
@@ -99,7 +102,7 @@ add_executable(ofxgrip_core_tests
   core/Transform2DTests.cpp
   core/UrlWhitelistTests.cpp
   core/ValueDictionaryTests.cpp)
-target_link_libraries(ofxgrip_core_tests PRIVATE OfxGrip::core ofxgrip_test_main)
+target_link_libraries(ofxgrip_core_tests PRIVATE OfxGrip::core ofxgrip_test_main nlohmann_json::nlohmann_json)
 if(APPLE)
   # The SceneKit engine's physics test builds its scene content in Objective-C++.
   target_sources(ofxgrip_core_tests PRIVATE core/SceneKitPhysicsTests.mm core/SceneKitInteractionTests.mm core/PanelWindowTests.mm core/ContentViewTests.mm core/MediaViewMacTests.mm)

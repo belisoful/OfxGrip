@@ -15,7 +15,6 @@ namespace {
 
 constexpr std::string_view kMagic = "OGGR";
 constexpr std::uint32_t kVersion = 1;
-constexpr std::uint32_t kMaximumStops = 4096;
 // A midpoint at an end would put the whole blend in one point.
 constexpr double kMidpointMargin = 1e-3;
 
@@ -139,9 +138,10 @@ Error GradientData::decode(std::span<const std::uint8_t> bytes, GradientData& ou
 	if (version != kVersion) {
 		return Error::make(ErrorCode::Codec, "The gradient has a version this build does not read").with("version", std::to_string(version));
 	}
-	if (!r.u32(count) || count > kMaximumStops) {
+	if (!r.u32(count)) {
 		return malformed();
 	}
+	// A count the input cannot hold stops at its first missing byte.
 	std::vector<GradientStop> stops;
 	for (std::uint32_t i = 0; i < count; ++i) {
 		GradientStop stop;

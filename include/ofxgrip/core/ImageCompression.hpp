@@ -60,7 +60,8 @@ struct ImageGeometry {
 	std::size_t pixelBytes() const noexcept { return bytesPerComponent(depth) * componentCount(components); }
 	std::size_t rowBytes() const noexcept { return pixelBytes() * static_cast<std::size_t>(width > 0 ? width : 0); }
 	std::size_t byteCount() const noexcept { return rowBytes() * static_cast<std::size_t>(height > 0 ? height : 0); }
-	bool valid() const noexcept { return width > 0 && height > 0 && pixelBytes() > 0; }
+	/*! Whether the layout names pixels, and their byte count fits a signed size. */
+	bool valid() const noexcept { return width > 0 && height > 0 && pixelBytes() > 0 && static_cast<std::uint64_t>(height) <= static_cast<std::uint64_t>(PTRDIFF_MAX) / rowBytes(); }
 	bool operator==(const ImageGeometry&) const = default;
 };
 

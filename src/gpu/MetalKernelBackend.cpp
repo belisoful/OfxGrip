@@ -60,6 +60,11 @@ bool MetalKernelBackend::available() const noexcept
 	return metal::MetalContext::available();
 }
 
+void MetalKernelBackend::releaseDeviceState()
+{
+	metal::MetalContext::releaseAll();
+}
+
 void MetalKernelBackend::registerWithEngine()
 {
 	static std::once_flag once;

@@ -80,8 +80,17 @@ void gripPixelStage(uint3 tid : SV_DispatchThreadID)
             float cover = clamp(gripStageTexel(mask, gripTexCoord(tile, 2, imagePixel), uniforms.maskAlpha).a, 0.0, 1.0);
             amount *= uniforms.invertMask != 0 ? 1.0 - cover : cover;
         }
-        color = uniforms.operation == 3 ? before + (color - before) * (amount * uniforms.channels)
-                                        : color * amount + before * (1.0 - color.a * amount);
+        if (uniforms.operation == 3)
+        {
+            // Exact at both ends, where a pixel that is not finite would spoil the mix.
+            float4 weight = amount * uniforms.channels;
+            float4 mixed = before + (color - before) * weight;
+            color = select(weight == 0.0, before, select(weight == 1.0, color, mixed));
+        }
+        else
+        {
+            color = color * amount + before * (1.0 - color.a * amount);
+        }
     }
     // An overlay may have another layout than the frame under it.
     int alphaOnly = uniforms.operation == 4 ? uniforms.originalAlpha : uniforms.imageAlpha;

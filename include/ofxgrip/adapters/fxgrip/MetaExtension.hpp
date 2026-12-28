@@ -28,6 +28,9 @@ class MetaExtension final : public Extension {
 public:
 	/*! The persistence key the encoded manager is stored under. */
 	static constexpr std::string_view kPersistenceKey = "ofxgrip.meta";
+	/*! The key of what the manifest gave when the manager was stored. A tag or a value in it that the
+	    stored manager lacks was removed, and stays so. A project has it from the first removal on. */
+	static constexpr std::string_view kSeedKey = "ofxgrip.meta.seed";
 	/*! The event priority target presets apply at. */
 	static constexpr int kPriorityTargetPresets = -10;
 
@@ -51,8 +54,13 @@ private:
 	void loadStored();
 	void onChange(const ChangeEvent& change);
 	void save();
+	/*! Whether a tag or a value of the manifest was removed. */
+	bool lacksSeed() const;
 
 	MetaManager manager_;
+	/*! The manifest's tags and meta, encoded. */
+	Bytes seed_;
+	bool storesSeed_{false};
 	bool loadedFromDocument_{false};
 };
 

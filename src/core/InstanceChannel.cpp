@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <system_error>
 
@@ -28,7 +29,6 @@ OFXGRIP_NAMESPACE_BEGIN
 namespace {
 
 constexpr const char* kExtension = ".plist";
-constexpr const char* kTemporarySuffix = ".tmp";
 
 namespace keys {
 constexpr const char* kPluginUuid = "pluginUUID";
@@ -83,6 +83,13 @@ double realAt(const PlistValue& plist, const char* key)
 {
 	const PlistValue* v = plist.get(key);
 	return v == nullptr ? 0.0 : v->toDouble(0.0);
+}
+
+/*! Whether two times in milliseconds lie more than `seconds` apart. A time that far in the future
+    comes from a clock that was wrong. */
+bool isApartBy(double seconds, std::int64_t now, std::int64_t then) noexcept
+{
+	return std::abs(static_cast<double>(now) - static_cast<double>(then)) > seconds * 1000.0;
 }
 
 std::string reasonOf(const Error& error)
@@ -191,7 +198,7 @@ std::string ChannelInstanceRecord::recordName() const
 
 bool ChannelInstanceRecord::isStaleAfter(double seconds, std::int64_t now) const
 {
-	return static_cast<double>(now - lastSeen) > seconds * 1000.0;
+	return isApartBy(seconds, now, lastSeen);
 }
 
 // ---- ChannelMessage -----------------------------------------------------------------------------
@@ -278,23 +285,8 @@ Error ChannelMailbox::write(const std::filesystem::path& file, const PlistValue&
 	if (ec) {
 		return Error::make(ErrorCode::Failed, "The channel folder cannot be created").with("path", file.parent_path().string());
 	}
-	const std::filesystem::path temporary = file.parent_path() / (file.filename().string() + "." + makeUuid() + kTemporarySuffix);
-	{
-		std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-		if (!out) {
-			return Error::make(ErrorCode::Failed, "The channel file cannot be written").with("path", temporary.string());
-		}
-		out << writePlist(plist);
-		if (!out) {
-			out.close();
-			std::filesystem::remove(temporary, ec);
-			return Error::make(ErrorCode::Failed, "The channel file cannot be written").with("path", temporary.string());
-		}
-	}
-	if (Error e = replaceFile(temporary, file)) {
-		std::error_code ignored;
-		std::filesystem::remove(temporary, ignored);
-		return Error::make(ErrorCode::Failed, "The channel file cannot be replaced").with("path", file.string()).with("reason", reasonOf(e));
+	if (Error e = writeSharedFile(file, writePlist(plist))) {
+		return Error::make(ErrorCode::Failed, "The channel file cannot be written").with("path", file.string()).with("reason", reasonOf(e));
 	}
 	return Error::none();
 }
@@ -340,8 +332,15 @@ std::size_t ChannelMailbox::removeStaleInstanceRecords(double seconds) const
 {
 	const std::int64_t at = now();
 	std::size_t removed = 0;
-	for (const ChannelInstanceRecord& record : instanceRecords()) {
-		if (record.isStaleAfter(seconds, at) && removeInstanceRecord(record).ok()) {
+	for (const std::filesystem::path& file : plistFiles(instancesDirectory())) {
+		PlistValue plist;
+		ChannelInstanceRecord record;
+		if (!readPlistFile(file, plist) || !ChannelInstanceRecord::fromPlist(plist, record) || !record.isStaleAfter(seconds, at)) {
+			continue;
+		}
+		// A copied file does not have the name its record gives.
+		std::error_code ec;
+		if (std::filesystem::remove(file, ec)) {
 			++removed;
 		}
 	}
@@ -373,7 +372,7 @@ std::optional<ChannelPresence> ChannelMailbox::companionPresence() const
 bool ChannelMailbox::isCompanionPresent(double seconds) const
 {
 	const std::optional<ChannelPresence> presence = companionPresence();
-	return presence && static_cast<double>(now() - presence->lastSeen) <= seconds * 1000.0;
+	return presence && !isApartBy(seconds, now(), presence->lastSeen);
 }
 
 Error ChannelMailbox::post(const std::filesystem::path& directory, ChannelMessage& message, ChannelMessage* out) const
@@ -478,7 +477,7 @@ std::size_t ChannelMailbox::removeStaleBroadcasts(std::string_view pluginUuid, d
 	const std::int64_t at = now();
 	std::size_t removed = 0;
 	for (const ChannelMessage& message : inbox(pluginUuid)) {
-		if (!message.addressed() && static_cast<double>(at - message.date) > seconds * 1000 && remove(message).ok()) {
+		if (!message.addressed() && isApartBy(seconds, at, message.date) && remove(message).ok()) {
 			++removed;
 		}
 	}

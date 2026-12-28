@@ -55,14 +55,19 @@ enum class SimulationMode : std::uint8_t {
 	SessionCache = 1,
 };
 
-/*! The store. Introduced in OfxGrip 0.5.0. */
+/*! The store. It holds the steps of one simulation at a time. Introduced in OfxGrip 0.5.0.
+    @discussion A simulation is known by its signature: what its steps follow from beyond the time. Renders
+    of an effect before and after a change overlap, so each reads and stores under the signature of its own.
+    A render first calls `invalidateIfSignatureChanged`. A call without a signature reads and stores for
+    whichever simulation the store holds, which is safe where one render runs at a time. */
 class SimulationStore {
 public:
 	virtual ~SimulationStore() = default;
-	/*! A step's transforms, or nothing on a miss. */
-	virtual std::optional<BodyTransforms> transformsAt(long step) const = 0;
-	/*! Stores a step's transforms. An empty map is ignored. */
-	virtual void setTransforms(long step, const BodyTransforms& transforms) = 0;
+	/*! A step's transforms, or nothing on a miss and for another simulation than the stored one. */
+	virtual std::optional<BodyTransforms> transformsAt(long step, std::optional<std::string_view> signature = std::nullopt) const = 0;
+	/*! Stores a step's transforms. An empty map is ignored, and so is a step of another simulation than the
+	    stored one. A store without a signature takes this one. */
+	virtual void setTransforms(long step, const BodyTransforms& transforms, std::optional<std::string_view> signature = std::nullopt) = 0;
 	/*! Removes every step. */
 	virtual void invalidate() = 0;
 	/*! Removes every step when `signature` differs from the stored one, then stores it. */
@@ -72,8 +77,8 @@ public:
 /*! The session cache. Introduced in OfxGrip 0.5.0. */
 class MemorySimulationStore final : public SimulationStore {
 public:
-	std::optional<BodyTransforms> transformsAt(long step) const override;
-	void setTransforms(long step, const BodyTransforms& transforms) override;
+	std::optional<BodyTransforms> transformsAt(long step, std::optional<std::string_view> signature = std::nullopt) const override;
+	void setTransforms(long step, const BodyTransforms& transforms, std::optional<std::string_view> signature = std::nullopt) override;
 	void invalidate() override;
 	void invalidateIfSignatureChanged(std::string_view signature) override;
 
@@ -83,15 +88,18 @@ private:
 	std::optional<std::string> signature_;
 };
 
-/*! The store over a `FrameData`, which the caller owns and keeps alive. Introduced in OfxGrip 0.5.0. */
+/*! The store over a `FrameData`, which the caller owns and keeps alive. Introduced in OfxGrip 0.5.0.
+    @discussion Bytes that the host saved, and the ones its undo holds, can still name the spill files of removed
+    steps. Removing steps therefore leaves their files, and the frame data takes a new `instanceUuid`, so later
+    steps go to files of their own. */
 class FrameDataSimulationStore final : public SimulationStore {
 public:
-	/*! The record that holds the signature. `FrameData` encodes a frame index in 32 bits. */
+	/*! The record that holds the signature. No step of a simulation has this number. */
 	static constexpr long kSignatureRecord = std::numeric_limits<std::int32_t>::min();
 
 	explicit FrameDataSimulationStore(FrameData& frameData) : frameData_(frameData) {}
-	std::optional<BodyTransforms> transformsAt(long step) const override;
-	void setTransforms(long step, const BodyTransforms& transforms) override;
+	std::optional<BodyTransforms> transformsAt(long step, std::optional<std::string_view> signature = std::nullopt) const override;
+	void setTransforms(long step, const BodyTransforms& transforms, std::optional<std::string_view> signature = std::nullopt) override;
 	void invalidate() override;
 	void invalidateIfSignatureChanged(std::string_view signature) override;
 	/*! The stored signature. */
@@ -113,6 +121,8 @@ public:
 	}
 
 private:
+	/*! Drops every record and leaves its file. */
+	void forget();
 	FrameData& frameData_;
 	mutable std::mutex mutex_;
 };

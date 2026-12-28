@@ -193,6 +193,12 @@ FAKE_EXPORT nfk_result* nfk_backend_run(nfk_backend* backend, const nfk_payload*
 		result->storage.push_back(std::move(bytes));
 		outputs["image"] = {{"$nfk", "buffer"}, {"index", 0}, {"as", form == "png" ? "image" : "pixelBuffer"}, {"length", length}, {"format", format}, {"width", form == "nogeometry" ? 0 : width},
 		                    {"height", height}, {"planes", Json::array({{{"offset", offset}, {"bytesPerRow", rowBytes}, {"rows", height}}})}};
+		if (form == "wrapping") {
+			// The offset, the rows, and one row add up to a small number in 64 bits.
+			outputs["image"]["planes"][0]["offset"] = ~std::uint64_t{0} - 15;
+		} else if (form == "wrongtype") {
+			outputs["image"]["width"] = "4";
+		}
 		result->buffers.push_back(nfk_buffer{sizeof(nfk_buffer), 0, result->storage.back().data(), length, nullptr, nullptr, -1, 0});
 	}
 	// The other inputs and the parameters come back so a test sees what crossed.

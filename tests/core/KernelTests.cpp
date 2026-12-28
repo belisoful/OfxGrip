@@ -13,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -853,4 +854,80 @@ TEST(KernelMetadata, AKernelColorSpaceResolvesAgainstTheHosts)
 	space.primaries = "nonsense";
 	space.transfer = "nonsense";
 	EXPECT_EQ(space.resolve(pq), pq);
+}
+
+TEST(KernelLayout, EveryCountAndOffsetIsInRange)
+{
+	const auto layoutJson = [](const char* offset, const char* group = "[8, 8, 1]", const char* version = "1.0") {
+		return std::string(R"({"version": ")") + version + R"(", "entryPoints": [{"name": "main", "stage": "compute", "threadGroupSize": )" + group + R"(}], "parameters": [
+		 {"name": "u", "binding": {"kind": "uniform", "offset": 0, "size": 8}, "type": {"kind": "constantBuffer", "elementType": {"kind": "struct", "name": "Uniforms",
+		  "sizes": [{"kind": "uniform", "value": 16}],
+		  "fields": [{"name": "amount", "binding": {"kind": "uniform", "offset": )" + offset + R"(, "size": 4}, "type": {"kind": "scalar", "scalarType": "float32"}}]}}},
+		 {"name": "destination", "binding": {"kind": "uniform", "offset": 8, "size": 8}, "type": {"kind": "resource", "baseShape": "texture2D", "access": "readWrite"}}]})";
+	};
+	KernelLayout out;
+	EXPECT_TRUE(KernelLayout::parse(layoutJson("0"), out).ok());
+	EXPECT_TRUE(KernelLayout::parse(layoutJson("12"), out).ok());
+	for (const char* offset : {"13", "1000", "18446744073709551612", "1e300"}) {
+		EXPECT_FALSE(KernelLayout::parse(layoutJson(offset), out).ok()) << offset;
+	}
+	for (const char* group : {"[4294967296, 8, 1]", "[1e300, 8, 1]"}) {
+		EXPECT_FALSE(KernelLayout::parse(layoutJson("0", group), out).ok()) << group;
+	}
+	for (const char* version : {"4294967297.0", "+1.0", ".0", "1"}) {
+		EXPECT_EQ(KernelLayout::parse(layoutJson("0", "[8, 8, 1]", version), out).code(), ErrorCode::Codec) << version;
+	}
+}
+
+TEST(KernelMetadata, AFieldOfTheWrongTypeIsAnError)
+{
+	for (const char* field : {"key: 5", "key: 'a', label: 5", "key: 'a', hint: 5", "key: 'a', increment: 'x'", "key: 'a', digits: 'x'", "key: 'a', options: [{ key: 5 }]",
+	                          "key: 'a', default: { red: 'x', green: 0, blue: 0 }", "key: 'a', curves: [{ role: 1 }]"}) {
+		KernelMetadata out;
+		Error error;
+		EXPECT_NO_THROW(error = KernelMetadata::scan(std::string("/* FxGripShader { parameters: [{ id: 1, type: 'float', ") + field + " }] } */", out)) << field;
+		EXPECT_EQ(error.code(), ErrorCode::InvalidManifest) << field;
+	}
+	KernelMetadata out;
+	EXPECT_EQ(KernelMetadata::scan("/* FxGripShader { parameters: [{ id: 4294967297, key: 'a', type: 'float' }] } */", out).code(), ErrorCode::InvalidManifest);
+	ASSERT_TRUE(KernelMetadata::scan("/* FxGripShader { large: 5000000000 } */", out).ok());
+	EXPECT_EQ(out.properties.at("large"), Value(5e9));
+}
+
+TEST(KernelMetadata, ABlockAfterACommentOnItsLineIsNoBlock)
+{
+	EXPECT_EQ(kernelMetadataBlocks("/* a */ /* FxGripShader {} */").size(), 0u);
+	EXPECT_EQ(kernelMetadataBlocks("/* a\n */ /* FxGripShader {} */").size(), 0u);
+	EXPECT_EQ(kernelMetadataBlocks("/* a */\n \t/* FxGripShader {} */").size(), 1u);
+	EXPECT_EQ(kernelMetadataBlocks(" /* FxGripShader {} */").size(), 1u);
+	EXPECT_EQ(kernelMetadataBlocks("x /* FxGripShader {} */").size(), 0u);
+}
+
+TEST(KernelMetadata, ManyCommentsOnOneLineReadInLinearTime)
+{
+	// The time of a scan that walks back to the start of the line is minutes.
+	std::string source;
+	for (int i = 0; i < 100'000; ++i) {
+		source += "/*FxGripShader{}*/ ";
+	}
+	const auto start = std::chrono::steady_clock::now();
+	EXPECT_EQ(kernelMetadataBlocks(source).size(), 1u);
+	EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds(20));
+}
+
+TEST(KernelValues, AComponentIsClampedToTheRangeOfItsType)
+{
+	const auto written = [](KernelScalarType type, double value, auto zero) {
+		writeKernelComponents(type, 1, {value}, reinterpret_cast<std::uint8_t*>(&zero));
+		return zero;
+	};
+	const double nan = std::numeric_limits<double>::quiet_NaN();
+	EXPECT_EQ(written(KernelScalarType::UInt32, 5e9, std::uint32_t{0}), std::numeric_limits<std::uint32_t>::max());
+	EXPECT_EQ(written(KernelScalarType::UInt32, -1, std::uint32_t{1}), 0u);
+	EXPECT_EQ(written(KernelScalarType::Int32, -1e300, std::int32_t{0}), std::numeric_limits<std::int32_t>::min());
+	EXPECT_EQ(written(KernelScalarType::Int16, 40'000, std::int16_t{0}), std::numeric_limits<std::int16_t>::max());
+	EXPECT_EQ(written(KernelScalarType::UInt16, 65'535.4, std::uint16_t{0}), std::numeric_limits<std::uint16_t>::max());
+	EXPECT_EQ(written(KernelScalarType::Int8, -200, std::int8_t{0}), std::numeric_limits<std::int8_t>::min());
+	EXPECT_EQ(written(KernelScalarType::UInt8, 254.6, std::uint8_t{0}), 255);
+	EXPECT_EQ(written(KernelScalarType::Int32, nan, std::int32_t{1}), 0);
 }

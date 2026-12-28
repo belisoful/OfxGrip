@@ -2,7 +2,12 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Rules.hpp>
 
+#include "../TestEnvironment.hpp"
+
 #include <gtest/gtest.h>
+
+#include <limits>
+#include <string>
 
 using namespace ofxgrip;
 
@@ -168,4 +173,61 @@ TEST(Rules, MapContextAnswersOptionsAndValues)
 	ASSERT_TRUE(Rule::parse("x == 'soft'", rule).ok());
 	bool out = true;
 	EXPECT_EQ(rule.evaluate(plain, out).code(), ErrorCode::Value);
+}
+
+TEST(Rules, ALongChainAndDeepNestingStayOffTheStack)
+{
+	MapRuleContext context;
+	context.values["a"] = Value(true);
+	context.values["b"] = Value(false);
+	std::string chain = "a";
+	for (int i = 0; i < 30'000; ++i) {
+		chain += "&&a";
+	}
+	Rule rule;
+	bool out = false;
+	ASSERT_TRUE(Rule::parse(chain, rule).ok());
+	ASSERT_TRUE(rule.evaluate(context, out).ok());
+	EXPECT_TRUE(out);
+	ASSERT_TRUE(Rule::parse(chain + " && b || b", rule).ok());
+	ASSERT_TRUE(rule.evaluate(context, out).ok());
+	EXPECT_FALSE(out);
+
+	const std::string deep(Rule::kMaximumDepth, '!');
+	EXPECT_TRUE(Rule::parse(deep + "a", rule).ok());
+	EXPECT_EQ(Rule::parse("!" + deep + "a", rule).code(), ErrorCode::InvalidManifest);
+	EXPECT_EQ(Rule::parse(std::string(200'000, '('), rule).code(), ErrorCode::InvalidManifest);
+}
+
+TEST(Rules, NumbersReadTheSameInEveryLocale)
+{
+	const ofxgrip::testing::GermanNumbers german;
+	if (!german.active()) {
+		GTEST_SKIP() << "no German locale";
+	}
+	MapRuleContext context;
+	context.values["amount"] = Value(0.7);
+	Rule rule;
+	bool out = false;
+	ASSERT_TRUE(Rule::parse("amount > 0.5", rule).ok());
+	ASSERT_TRUE(rule.evaluate(context, out).ok());
+	EXPECT_TRUE(out);
+}
+
+TEST(Rules, ANanEqualsNothingAndHasNoOrder)
+{
+	MapRuleContext context;
+	context.values["a"] = Value(std::numeric_limits<double>::quiet_NaN());
+	for (const char* text : {"a == 5", "a == a", "a < 5", "a <= 5", "a > 5", "a >= 5", "a in (1, 5)"}) {
+		Rule rule;
+		bool out = true;
+		ASSERT_TRUE(Rule::parse(text, rule).ok()) << text;
+		ASSERT_TRUE(rule.evaluate(context, out).ok()) << text;
+		EXPECT_FALSE(out) << text;
+	}
+	Rule rule;
+	bool out = false;
+	ASSERT_TRUE(Rule::parse("a != 5", rule).ok());
+	ASSERT_TRUE(rule.evaluate(context, out).ok());
+	EXPECT_TRUE(out);
 }

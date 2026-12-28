@@ -4,6 +4,7 @@
 
 #include "StoredFrames.hpp"
 
+#include <ofxgrip/core/Number.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 
 #include "ofxImageEffect.h"
@@ -53,7 +54,7 @@ bool viewOf(const Suites& suites, OfxPropertySetHandle imageHandle, ImageView& o
 /*! The index a record of a time is stored under. OpenFX counts time in frames. */
 long frameIndexOf(Time time)
 {
-	return static_cast<long>(std::floor(time + 1e-9));
+	return integerFrom<long>(std::floor(time + 1e-9));
 }
 
 class CalledPass final : public AnalysisPass {
@@ -119,9 +120,7 @@ AnalysisResult Analysis::run(ImageEffect& effect, const AnalysisRequest& request
 		result.error = Error::make(ErrorCode::Value, "The analysis range is empty");
 		return result;
 	}
-	if (request.clearFirst) {
-		data_.clear();
-	}
+	startNewFiles(data_, !request.clearFirst);
 	const long count = static_cast<long>(std::floor((last - first) / step)) + 1;
 	host.log().info("Analyzes " + std::to_string(count) + " frames of " + request.clip + " from " + std::to_string(first) + " to " + std::to_string(last));
 	pass.began(request.backward ? last : first);

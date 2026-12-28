@@ -265,9 +265,6 @@ float2 gripTexCoord_0(uint _S8, float2 _S9, KernelContext_0 thread* kernelContex
 
 
     thread float4 color_0 = _S14;
-
-#line 65
-    float4 _S15;
     if(((&kernelContext_5)->uniforms_0->operation_0) == int(1))
     {
         color_0.xyz = color_0.xyz * float3(color_0.w) ;
@@ -281,13 +278,13 @@ float2 gripTexCoord_0(uint _S8, float2 _S9, KernelContext_0 thread* kernelContex
         {
 
 #line 70
-            float3 _S16;
+            float3 _S15;
 
             if((color_0.w) > 0.0f)
             {
 
 #line 72
-                _S16 = color_0.xyz / float3(color_0.w) ;
+                _S15 = color_0.xyz / float3(color_0.w) ;
 
 #line 72
             }
@@ -295,13 +292,13 @@ float2 gripTexCoord_0(uint _S8, float2 _S9, KernelContext_0 thread* kernelContex
             {
 
 #line 72
-                _S16 = color_0.xyz;
+                _S15 = color_0.xyz;
 
 #line 72
             }
 
 #line 72
-            color_0.xyz = _S16;
+            color_0.xyz = _S15;
 
 #line 70
         }
@@ -312,10 +309,10 @@ float2 gripTexCoord_0(uint _S8, float2 _S9, KernelContext_0 thread* kernelContex
             {
 
 #line 74
-                float2 _S17 = gripTexCoord_0(1U, _S12, &kernelContext_5);
+                float2 _S16 = gripTexCoord_0(1U, _S12, &kernelContext_5);
 
 #line 74
-                float4 _S18 = gripStageTexel_0((&kernelContext_5)->original_0, _S17, (&kernelContext_5)->uniforms_0->originalAlpha_0, &kernelContext_5);
+                float4 _S17 = gripStageTexel_0((&kernelContext_5)->original_0, _S16, (&kernelContext_5)->uniforms_0->originalAlpha_0, &kernelContext_5);
 
 
                 float amount_0 = (&kernelContext_5)->uniforms_0->mix_0;
@@ -326,12 +323,12 @@ float2 gripTexCoord_0(uint _S8, float2 _S9, KernelContext_0 thread* kernelContex
                 {
 
 #line 78
-                    float2 _S19 = gripTexCoord_0(2U, _S12, &kernelContext_5);
+                    float2 _S18 = gripTexCoord_0(2U, _S12, &kernelContext_5);
 
 #line 78
-                    float4 _S20 = gripStageTexel_0((&kernelContext_5)->mask_0, _S19, (&kernelContext_5)->uniforms_0->maskAlpha_0, &kernelContext_5);
+                    float4 _S19 = gripStageTexel_0((&kernelContext_5)->mask_0, _S18, (&kernelContext_5)->uniforms_0->maskAlpha_0, &kernelContext_5);
 
-                    float cover_0 = clamp(_S20.w, 0.0f, 1.0f);
+                    float cover_0 = clamp(_S19.w, 0.0f, 1.0f);
                     if(((&kernelContext_5)->uniforms_0->invertMask_0) != int(0))
                     {
 
@@ -367,22 +364,20 @@ float2 gripTexCoord_0(uint _S8, float2 _S9, KernelContext_0 thread* kernelContex
                 if(((&kernelContext_5)->uniforms_0->operation_0) == int(3))
                 {
 
-#line 83
-                    _S15 = _S18 + (color_0 - _S18) * (float4(amount_1)  * (&kernelContext_5)->uniforms_0->channels_0);
+                    float4 weight_0 = float4(amount_1)  * (&kernelContext_5)->uniforms_0->channels_0;
+
+                    color_0 = select(select(_S17 + (color_0 - _S17) * weight_0, color_0, weight_0 == (float4(1.0f) )), _S17, weight_0 == (float4(0.0f) ));
 
 #line 83
                 }
                 else
                 {
 
-#line 83
-                    _S15 = color_0 * float4(amount_1)  + _S18 * float4((1.0f - color_0.w * amount_1)) ;
+#line 92
+                    color_0 = color_0 * float4(amount_1)  + _S17 * float4((1.0f - color_0.w * amount_1)) ;
 
 #line 83
                 }
-
-#line 83
-                color_0 = _S15;
 
 #line 74
             }
@@ -396,42 +391,45 @@ float2 gripTexCoord_0(uint _S8, float2 _S9, KernelContext_0 thread* kernelContex
 #line 66
     int alphaOnly_1;
 
-#line 87
+#line 96
     if(((&kernelContext_5)->uniforms_0->operation_0) == int(4))
     {
 
-#line 87
+#line 96
         alphaOnly_1 = (&kernelContext_5)->uniforms_0->originalAlpha_0;
 
-#line 87
+#line 96
     }
     else
     {
 
-#line 87
+#line 96
         alphaOnly_1 = (&kernelContext_5)->uniforms_0->imageAlpha_0;
 
-#line 87
+#line 96
     }
+
+#line 96
+    float4 _S20;
     if(alphaOnly_1 != int(0))
     {
 
-#line 88
-        _S15 = float4(color_0.w) ;
+#line 97
+        _S20 = float4(color_0.w) ;
 
-#line 88
+#line 97
     }
     else
     {
 
-#line 88
-        _S15 = color_0;
+#line 97
+        _S20 = color_0;
 
-#line 88
+#line 97
     }
 
-#line 88
-    (&kernelContext_5)->destination_0.write(_S15,_S10);
+#line 97
+    (&kernelContext_5)->destination_0.write(_S20,_S10);
     return;
 }
 

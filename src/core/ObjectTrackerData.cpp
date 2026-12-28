@@ -5,7 +5,9 @@
 #include <ofxgrip/core/Codec.hpp>
 #include <ofxgrip/core/Plist.hpp>
 
+#include <algorithm>
 #include <iterator>
+#include <limits>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -13,8 +15,6 @@ namespace {
 
 constexpr std::string_view kMagic = "OGOT";
 constexpr std::uint32_t kVersion = 1;
-constexpr std::uint32_t kMaximumAnchors = 4096;
-constexpr std::uint32_t kMaximumSamples = 10'000'000;
 
 void writeRect(ByteWriter& w, const RectD& r)
 {
@@ -106,8 +106,9 @@ std::optional<TrackerTransform> ObjectTrackerData::transformAt(int frame) const
 		double sumHeight = 0;
 		double sumRotation = 0;
 		int count = 0;
-		const auto last = samples_.upper_bound(frame + smoothing);
-		for (auto it = samples_.lower_bound(frame - smoothing); it != last; ++it) {
+		// The ends of the window can leave the range of a frame number.
+		const auto last = samples_.upper_bound(static_cast<int>(std::min<std::int64_t>(std::int64_t{frame} + smoothing, std::numeric_limits<int>::max())));
+		for (auto it = samples_.lower_bound(static_cast<int>(std::max<std::int64_t>(std::int64_t{frame} - smoothing, std::numeric_limits<int>::min()))); it != last; ++it) {
 			const RectD& box = it->second.box;
 			sumX += box.x1;
 			sumY += box.y1;
@@ -202,9 +203,10 @@ Error ObjectTrackerData::decode(std::span<const std::uint8_t> bytes, ObjectTrack
 	value.includeLeadingFilters = (flags & 1) != 0;
 	value.enabled = (flags & 2) != 0;
 	std::uint32_t anchors = 0;
-	if (!r.u32(value.lowerLeftParameter) || !r.u32(value.upperRightParameter) || !r.u32(value.centerParameter) || !r.u32(value.angleParameter) || !r.u32(anchors) || anchors > kMaximumAnchors) {
+	if (!r.u32(value.lowerLeftParameter) || !r.u32(value.upperRightParameter) || !r.u32(value.centerParameter) || !r.u32(value.angleParameter) || !r.u32(anchors)) {
 		return malformed();
 	}
+	// A count the input cannot hold stops at its first missing byte.
 	for (std::uint32_t i = 0; i < anchors; ++i) {
 		ParameterId id = 0;
 		if (!r.u32(id)) {
@@ -213,7 +215,7 @@ Error ObjectTrackerData::decode(std::span<const std::uint8_t> bytes, ObjectTrack
 		value.anchorParameters.push_back(id);
 	}
 	std::uint32_t count = 0;
-	if (!r.u32(count) || count > kMaximumSamples) {
+	if (!r.u32(count)) {
 		return malformed();
 	}
 	for (std::uint32_t i = 0; i < count; ++i) {

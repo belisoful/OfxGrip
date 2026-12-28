@@ -2,6 +2,10 @@
 // Copyright © 2026 Belisoful
 #include "JsonValue.hpp"
 
+#include <array>
+#include <initializer_list>
+#include <vector>
+
 OFXGRIP_NAMESPACE_BEGIN
 
 namespace json {
@@ -24,7 +28,7 @@ bool readValue(const Json& j, Value& out)
 		return true;
 	}
 	if (j.is_number_integer()) {
-		out = Value(j.get<int>());
+		out = Value::whole(j.get<double>());
 		return true;
 	}
 	if (j.is_number_float()) {
@@ -56,29 +60,40 @@ bool readValue(const Json& j, Value& out)
 		return false;
 	}
 	if (j.is_object()) {
-		if (j.contains("red") && j.contains("green") && j.contains("blue")) {
-			if (j.contains("alpha")) {
-				out = Value(RGBA{j["red"].get<double>(), j["green"].get<double>(), j["blue"].get<double>(), j["alpha"].get<double>()});
-			} else {
-				out = Value(RGB{j["red"].get<double>(), j["green"].get<double>(), j["blue"].get<double>()});
+		// The members in the order given, or nothing when one is missing or is no number.
+		const auto numbers = [&j](std::initializer_list<const char*> keys) {
+			std::vector<double> found;
+			for (const char* key : keys) {
+				const auto it = j.find(key);
+				if (it == j.end() || !it->is_number()) {
+					return std::vector<double>();
+				}
+				found.push_back(it->get<double>());
 			}
-			return true;
-		}
-		if (j.contains("r") && j.contains("g") && j.contains("b")) {
-			if (j.contains("a")) {
-				out = Value(RGBA{j["r"].get<double>(), j["g"].get<double>(), j["b"].get<double>(), j["a"].get<double>()});
-			} else {
-				out = Value(RGB{j["r"].get<double>(), j["g"].get<double>(), j["b"].get<double>()});
+			return found;
+		};
+		for (const auto& [red, green, blue, alpha] : {std::array{"red", "green", "blue", "alpha"}, std::array{"r", "g", "b", "a"}}) {
+			if (!j.contains(red) || !j.contains(green) || !j.contains(blue)) {
+				continue;
 			}
-			return true;
+			if (j.contains(alpha)) {
+				const std::vector<double> c = numbers({red, green, blue, alpha});
+				out = c.empty() ? Value() : Value(RGBA{c[0], c[1], c[2], c[3]});
+				return !c.empty();
+			}
+			const std::vector<double> c = numbers({red, green, blue});
+			out = c.empty() ? Value() : Value(RGB{c[0], c[1], c[2]});
+			return !c.empty();
 		}
 		if (j.contains("x") && j.contains("y")) {
 			if (j.contains("z")) {
-				out = Value(Point3D{j["x"].get<double>(), j["y"].get<double>(), j["z"].get<double>()});
-			} else {
-				out = Value(Point2D{j["x"].get<double>(), j["y"].get<double>()});
+				const std::vector<double> p = numbers({"x", "y", "z"});
+				out = p.empty() ? Value() : Value(Point3D{p[0], p[1], p[2]});
+				return !p.empty();
 			}
-			return true;
+			const std::vector<double> p = numbers({"x", "y"});
+			out = p.empty() ? Value() : Value(Point2D{p[0], p[1]});
+			return !p.empty();
 		}
 	}
 	return false;

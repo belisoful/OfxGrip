@@ -174,7 +174,10 @@ Error imageFrom(const Json& entry, const NfkBuffer& buffer, InferenceImage& out)
 		return Error::make(ErrorCode::Unsupported, "InferKit returned a pixel format OfxGrip does not read").with("format", std::to_string(format));
 	}
 	const std::uint64_t needed = static_cast<std::uint64_t>(width) * sourcePixelBytes;
-	if (buffer.bytes == nullptr || rowBytes < needed || offset + rowBytes * static_cast<std::uint64_t>(height - 1) + needed > buffer.length) {
+	const std::uint64_t room = offset < buffer.length ? buffer.length - offset : 0;
+	// Divided, so no geometry wraps the sum.
+	const bool fits = needed <= room && (height == 1 || rowBytes <= (room - needed) / static_cast<std::uint64_t>(height - 1));
+	if (buffer.bytes == nullptr || rowBytes < needed || !fits) {
 		return Error::make(ErrorCode::Codec, "InferKit returned a pixel buffer shorter than its geometry");
 	}
 	auto image = std::make_shared<ImageBuffer>(desc);
@@ -331,39 +334,43 @@ Error InferKitBackend::run(const InferenceRequest& request, InferenceResult& res
 	if (!document.is_object() || !document.contains("outputs") || !document["outputs"].is_object()) {
 		return Error::make(ErrorCode::Codec, "InferKit returned a result with no outputs").with("model", impl_->catalogIdentifier);
 	}
-	const std::uint32_t count = impl_->nfk.resultBufferCount(reply);
-	for (const auto& [name, entry] : document["outputs"].items()) {
-		if (entry.is_object() && entry.value("$nfk", std::string()) == "buffer") {
-			const std::uint32_t index = entry.value("index", std::uint32_t{0});
-			const NfkBuffer* buffer = index < count ? impl_->nfk.resultBuffer(reply, index) : nullptr;
-			if (buffer == nullptr) {
-				return Error::make(ErrorCode::Codec, "InferKit named a buffer its result does not carry").with("output", name);
-			}
-			const std::string as = entry.value("as", std::string());
-			if (as == "pixelBuffer") {
-				InferenceImage image;
-				if (Error e = imageFrom(entry, *buffer, image)) {
-					return e.with("output", name);
+	try {
+		const std::uint32_t count = impl_->nfk.resultBufferCount(reply);
+		for (const auto& [name, entry] : document["outputs"].items()) {
+			if (entry.is_object() && entry.value("$nfk", std::string()) == "buffer") {
+				const std::uint32_t index = entry.value("index", std::uint32_t{0});
+				const NfkBuffer* buffer = index < count ? impl_->nfk.resultBuffer(reply, index) : nullptr;
+				if (buffer == nullptr) {
+					return Error::make(ErrorCode::Codec, "InferKit named a buffer its result does not carry").with("output", name);
 				}
-				result.outputs[name] = InferenceItem(std::move(image));
-			} else if (as == "cgImage" || as == "image") {
-				return Error::make(ErrorCode::Unsupported, "InferKit returned a PNG-encoded image; ask the model for a pixel buffer").with("output", name);
+				const std::string as = entry.value("as", std::string());
+				if (as == "pixelBuffer") {
+					InferenceImage image;
+					if (Error e = imageFrom(entry, *buffer, image)) {
+						return e.with("output", name);
+					}
+					result.outputs[name] = InferenceItem(std::move(image));
+				} else if (as == "cgImage" || as == "image") {
+					return Error::make(ErrorCode::Unsupported, "InferKit returned a PNG-encoded image; ask the model for a pixel buffer").with("output", name);
+				} else {
+					const std::uint64_t length = std::min<std::uint64_t>(entry.value("length", buffer->length), buffer->length);
+					const auto* bytes = static_cast<const std::uint8_t*>(buffer->bytes);
+					result.outputs[name] = InferenceItem(Value(bytes != nullptr ? Bytes(bytes, bytes + length) : Bytes()));
+				}
+			} else if (entry.is_boolean()) {
+				result.outputs[name] = InferenceItem(Value(entry.get<bool>()));
+			} else if (entry.is_number_integer()) {
+				result.outputs[name] = InferenceItem(Value::whole(entry.get<double>()));
+			} else if (entry.is_number()) {
+				result.outputs[name] = InferenceItem(Value(entry.get<double>()));
+			} else if (entry.is_string()) {
+				result.outputs[name] = InferenceItem(Value(entry.get<std::string>()));
 			} else {
-				const std::uint64_t length = std::min<std::uint64_t>(entry.value("length", buffer->length), buffer->length);
-				const auto* bytes = static_cast<const std::uint8_t*>(buffer->bytes);
-				result.outputs[name] = InferenceItem(Value(bytes != nullptr ? Bytes(bytes, bytes + length) : Bytes()));
+				result.outputs[name] = InferenceItem(Value(entry.dump()));
 			}
-		} else if (entry.is_boolean()) {
-			result.outputs[name] = InferenceItem(Value(entry.get<bool>()));
-		} else if (entry.is_number_integer()) {
-			result.outputs[name] = InferenceItem(Value(static_cast<int>(entry.get<std::int64_t>())));
-		} else if (entry.is_number()) {
-			result.outputs[name] = InferenceItem(Value(entry.get<double>()));
-		} else if (entry.is_string()) {
-			result.outputs[name] = InferenceItem(Value(entry.get<std::string>()));
-		} else {
-			result.outputs[name] = InferenceItem(Value(entry.dump()));
 		}
+	} catch (const Json::exception& e) {
+		return Error::make(ErrorCode::Codec, "InferKit returned a field of the wrong type", e.what()).with("model", impl_->catalogIdentifier);
 	}
 	return Error::none();
 }

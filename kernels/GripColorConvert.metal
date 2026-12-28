@@ -381,7 +381,7 @@ float gripEncode_0(int transfer_3, const GripCurve_0 thread* curve_3, float line
 }
 
 
-#line 29 "GripKernel.slang"
+#line 30 "GripKernel.slang"
 struct GripTileMap_0
 {
     float4 u_0;
@@ -389,7 +389,7 @@ struct GripTileMap_0
 };
 
 
-#line 41
+#line 43
 struct GripTile_0
 {
     float4 destinationBounds_0;
@@ -397,6 +397,7 @@ struct GripTile_0
     uint textureCount_0;
     uint reserved_0;
     array<GripTileMap_0, int(16)> textures_0;
+    float4 imageBounds_0;
 };
 
 
@@ -428,52 +429,52 @@ struct KernelContext_0
 uint2 gripTileSize_0(KernelContext_0 thread* kernelContext_0)
 {
 
-#line 54 "GripKernel.slang"
+#line 57 "GripKernel.slang"
     return uint2(uint(kernelContext_0->tile_0->destinationBounds_0.z - kernelContext_0->tile_0->destinationBounds_0.x), uint(kernelContext_0->tile_0->destinationBounds_0.w - kernelContext_0->tile_0->destinationBounds_0.y));
 }
 
 
-#line 54
+#line 57
 bool gripInsideTile_0(uint2 _S2, KernelContext_0 thread* kernelContext_1)
 {
 
-#line 54
+#line 57
     uint2 _S3 = gripTileSize_0(kernelContext_1);
 
-#line 54
+#line 57
     bool _S4;
 
-#line 62
+#line 65
     if((_S2.x) < (_S3.x))
     {
 
-#line 62
+#line 65
         _S4 = (_S2.y) < (_S3.y);
 
-#line 62
+#line 65
     }
     else
     {
 
-#line 62
+#line 65
         _S4 = false;
 
-#line 62
+#line 65
     }
 
-#line 62
+#line 65
     return _S4;
 }
 
 
-#line 62
+#line 65
 float2 gripImagePixel_0(uint2 _S5, KernelContext_0 thread* kernelContext_2)
 {
 
-#line 62
+#line 65
     float4 d_0 = kernelContext_2->tile_0->destinationBounds_0;
 
-#line 70
+#line 73
     if(((kernelContext_2->tile_0->reserved_0) & 1U) != 0U)
     {
         return float2(d_0.x + float(_S5.x) + 0.5f, d_0.y + float(_S5.y) + 0.5f);
@@ -482,11 +483,11 @@ float2 gripImagePixel_0(uint2 _S5, KernelContext_0 thread* kernelContext_2)
 }
 
 
-#line 74
+#line 77
 float2 gripTexCoord_0(uint _S6, float2 _S7, KernelContext_0 thread* kernelContext_3)
 {
 
-#line 81
+#line 92
     if(_S6 >= 16U)
     {
         return float2(0.0f) ;
@@ -653,46 +654,49 @@ float2 gripTexCoord_0(uint _S6, float2 _S7, KernelContext_0 thread* kernelContex
 
 #line 170
     float3 rgb_1 = float3(_S15, _S19, _S23);
-    float _S24 = dot((&kernelContext_4)->uniforms_0->row0_0, rgb_1);
 
-#line 171
-    float _S25 = dot((&kernelContext_4)->uniforms_0->row1_0, rgb_1);
-
-#line 171
-    float _S26 = dot((&kernelContext_4)->uniforms_0->row2_0, rgb_1);
-    int _S27 = (&kernelContext_4)->uniforms_0->encode_0;
+    if(any(((&kernelContext_4)->uniforms_0->row0_0) != float3(1.0f, 0.0f, 0.0f)))
+    {
 
 #line 172
-    thread GripCurve_0 _S28 = encode_1;
+        curved_0 = true;
 
 #line 172
-    float _S29 = gripEncode_0(_S27, &_S28, _S24);
+    }
+    else
+    {
 
 #line 172
-    int _S30 = (&kernelContext_4)->uniforms_0->encode_0;
+        curved_0 = any(((&kernelContext_4)->uniforms_0->row1_0) != float3(0.0f, 1.0f, 0.0f));
 
 #line 172
-    thread GripCurve_0 _S31 = encode_1;
+    }
 
 #line 172
-    float _S32 = gripEncode_0(_S30, &_S31, _S25);
+    bool gamut_0;
 
 #line 172
-    int _S33 = (&kernelContext_4)->uniforms_0->encode_0;
+    if(curved_0)
+    {
 
 #line 172
-    thread GripCurve_0 _S34 = encode_1;
+        gamut_0 = true;
 
 #line 172
-    float _S35 = gripEncode_0(_S33, &_S34, _S26);
+    }
+    else
+    {
 
 #line 172
-    float3 rgb_2 = float3(_S29, _S32, _S35);
-    if(unpremultiply_0)
+        gamut_0 = any(((&kernelContext_4)->uniforms_0->row2_0) != float3(0.0f, 0.0f, 1.0f));
+
+#line 172
+    }
+    if(gamut_0)
     {
 
 #line 173
-        rgb_0 = rgb_2 * float3(color_0.w) ;
+        rgb_0 = float3(dot((&kernelContext_4)->uniforms_0->row0_0, rgb_1), dot((&kernelContext_4)->uniforms_0->row1_0, rgb_1), dot((&kernelContext_4)->uniforms_0->row2_0, rgb_1));
 
 #line 173
     }
@@ -700,9 +704,65 @@ float2 gripTexCoord_0(uint _S6, float2 _S7, KernelContext_0 thread* kernelContex
     {
 
 #line 173
-        rgb_0 = rgb_2;
+        rgb_0 = rgb_1;
 
 #line 173
+    }
+
+
+
+    int _S24 = (&kernelContext_4)->uniforms_0->encode_0;
+
+#line 177
+    float _S25 = rgb_0.x;
+
+#line 177
+    thread GripCurve_0 _S26 = encode_1;
+
+#line 177
+    float _S27 = gripEncode_0(_S24, &_S26, _S25);
+
+#line 177
+    int _S28 = (&kernelContext_4)->uniforms_0->encode_0;
+
+#line 177
+    float _S29 = rgb_0.y;
+
+#line 177
+    thread GripCurve_0 _S30 = encode_1;
+
+#line 177
+    float _S31 = gripEncode_0(_S28, &_S30, _S29);
+
+#line 177
+    int _S32 = (&kernelContext_4)->uniforms_0->encode_0;
+
+#line 177
+    float _S33 = rgb_0.z;
+
+#line 177
+    thread GripCurve_0 _S34 = encode_1;
+
+#line 177
+    float _S35 = gripEncode_0(_S32, &_S34, _S33);
+
+#line 177
+    float3 rgb_2 = float3(_S27, _S31, _S35);
+    if(unpremultiply_0)
+    {
+
+#line 178
+        rgb_0 = rgb_2 * float3(color_0.w) ;
+
+#line 178
+    }
+    else
+    {
+
+#line 178
+        rgb_0 = rgb_2;
+
+#line 178
     }
 
 

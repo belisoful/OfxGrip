@@ -6,6 +6,9 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
+#include <optional>
+
 using namespace ofxgrip;
 
 namespace {
@@ -169,4 +172,19 @@ TEST(ObjectTrackerData, RefusesOtherBytes)
 	Bytes badShape = bytes;
 	badShape[12] = 9;
 	EXPECT_FALSE(ObjectTrackerData::decode(badShape, out).ok());
+}
+
+TEST(ObjectTrackerData, ASmoothingOfAnySizeAveragesTheSamplesInReach)
+{
+	ObjectTrackerData data;
+	data.smoothing = std::numeric_limits<int>::max();
+	const RectD box{0.1, 0.1, 0.2, 0.2};
+	for (const int frame : {std::numeric_limits<int>::min() + 2, -5, 1, 2, 3, std::numeric_limits<int>::max()}) {
+		data.setSample(frame, TrackerSample{box, 0, 1});
+	}
+	for (const int frame : {std::numeric_limits<int>::min() + 2, 2, std::numeric_limits<int>::max()}) {
+		const std::optional<TrackerTransform> transform = data.transformAt(frame);
+		ASSERT_TRUE(transform.has_value()) << frame;
+		EXPECT_NEAR(transform->location.x, 0.15, 1e-9) << frame;
+	}
 }

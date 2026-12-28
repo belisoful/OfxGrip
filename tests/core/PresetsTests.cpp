@@ -334,6 +334,19 @@ TEST(Presets, CapturesAndAppliesInsideTheTagBoundary)
 	EXPECT_EQ(plainCapture.meta.at(kAmount).at("unit"), Value("px"));
 }
 
+TEST(Presets, ReadsThePlacesOfAFileInTheUnitsOfItsFramework)
+{
+	FakeEffectHost host(manifest());
+	PresetManager manager(host, nullptr);
+	Preset preset;
+	preset.values[kCenter] = Value(Point2D{0.5, 0.25});
+	for (const auto& [framework, expected] : {std::pair<const char*, Point2D>{"FxGrip", {960, 270}}, {"FxFactory", {960, 270}}, {"OfxGrip", {0.5, 0.25}}, {"AEGrip", {0.5, 0.25}}}) {
+		preset.framework = framework;
+		ASSERT_TRUE(manager.apply(preset).ok());
+		EXPECT_EQ(host.params().valueRef(kCenter), Value(expected)) << framework;
+	}
+}
+
 TEST(Presets, CapturesKeyframesFromTheEffectStart)
 {
 	FakeEffectHost host(manifest());

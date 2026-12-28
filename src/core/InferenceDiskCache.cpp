@@ -299,9 +299,8 @@ Error InferenceDiskCache::store(const std::string& key, const ImageView& image)
 		const Bytes header = encodeHeader(image.desc, pixels.size());
 		out.write(reinterpret_cast<const char*>(header.data()), static_cast<std::streamsize>(header.size()));
 		out.write(reinterpret_cast<const char*>(pixels.data()), static_cast<std::streamsize>(pixels.size()));
-		out.flush();
+		out.close();
 		if (!out) {
-			out.close();
 			std::filesystem::remove(temporary, ec);
 			return Error::make(ErrorCode::Failed, "The inference cache could not write a file").with("path", temporary.string());
 		}

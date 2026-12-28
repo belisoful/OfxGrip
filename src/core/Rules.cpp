@@ -2,9 +2,10 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Rules.hpp>
 
+#include <ofxgrip/core/Number.hpp>
+
 #include <algorithm>
-#include <cmath>
-#include <cstdlib>
+#include <compare>
 #include <map>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -87,9 +88,7 @@ Error tokenize(std::string_view text, std::vector<Token>& out)
 				++j;
 			}
 			token.text = std::string(text.substr(i, j - i));
-			char* end = nullptr;
-			token.number = std::strtod(token.text.c_str(), &end);
-			if (end == nullptr || *end != '\0') {
+			if (!parseNumber(token.text, token.number)) {
 				return syntaxError("bad number", i);
 			}
 			token.kind = TokenKind::Number;
@@ -210,12 +209,15 @@ private:
 		if (Error e = parseAnd(out)) {
 			return e;
 		}
+		// One node holds every term, so the depth of the tree does not grow with the length of a rule.
+		std::vector<NodePtr> terms{out};
 		while (accept(TokenKind::Or)) {
-			NodePtr rhs;
-			if (Error e = parseAnd(rhs)) {
+			if (Error e = parseAnd(terms.emplace_back())) {
 				return e;
 			}
-			out = make(RuleOp::Or, {out, rhs});
+		}
+		if (terms.size() > 1) {
+			out = make(RuleOp::Or, std::move(terms));
 		}
 		return Error::none();
 	}
@@ -225,27 +227,41 @@ private:
 		if (Error e = parseUnary(out)) {
 			return e;
 		}
+		std::vector<NodePtr> terms{out};
 		while (accept(TokenKind::And)) {
-			NodePtr rhs;
-			if (Error e = parseUnary(rhs)) {
+			if (Error e = parseUnary(terms.emplace_back())) {
 				return e;
 			}
-			out = make(RuleOp::And, {out, rhs});
+		}
+		if (terms.size() > 1) {
+			out = make(RuleOp::And, std::move(terms));
 		}
 		return Error::none();
 	}
 
 	Error parseUnary(NodePtr& out)
 	{
-		if (accept(TokenKind::Not)) {
-			NodePtr inner;
-			if (Error e = parseUnary(inner)) {
-				return e;
-			}
-			out = make(RuleOp::Not, {inner});
-			return Error::none();
+		// Each `not` and each parenthesis comes through here once.
+		if (depth_ > Rule::kMaximumDepth) {
+			return syntaxError("nested too deep", peek().position);
 		}
-		return parsePrimary(out);
+		++depth_;
+		Error error = parseNot(out);
+		--depth_;
+		return error;
+	}
+
+	Error parseNot(NodePtr& out)
+	{
+		if (!accept(TokenKind::Not)) {
+			return parsePrimary(out);
+		}
+		NodePtr inner;
+		if (Error e = parseUnary(inner)) {
+			return e;
+		}
+		out = make(RuleOp::Not, {inner});
+		return Error::none();
 	}
 
 	Error parseOperand(NodePtr& out)
@@ -340,6 +356,7 @@ private:
 
 	std::vector<Token> tokens_;
 	std::size_t pos_{0};
+	int depth_{0};
 	std::vector<std::string>& references_;
 };
 
@@ -378,8 +395,9 @@ Error operandValue(const RuleNode& node, const RuleContext& context, Value& out)
 }
 
 /*! Compares two operands. A choice parameter (an int reference) against a string literal
-    compares through the option index. Returns -1, 0, or 1 in `order`, or an error. */
-Error compareOperands(const RuleNode& left, const RuleNode& right, const RuleContext& context, int& order, bool& equalOnly)
+    compares through the option index. A NaN has no order to any number. `equalOnly` tells that the
+    kind has equality alone, where `unordered` stands for a difference. */
+Error compareOperands(const RuleNode& left, const RuleNode& right, const RuleContext& context, std::partial_ordering& order, bool& equalOnly)
 {
 	Value a;
 	Value b;
@@ -408,18 +426,15 @@ Error compareOperands(const RuleNode& left, const RuleNode& right, const RuleCon
 		a = resolved;
 	}
 	if (isNumeric(a) && isNumeric(b)) {
-		const double x = a.toDouble();
-		const double y = b.toDouble();
-		order = x < y ? -1 : (x > y ? 1 : 0);
+		order = a.toDouble() <=> b.toDouble();
 		return Error::none();
 	}
 	if (a.kind() == ValueKind::String && b.kind() == ValueKind::String) {
-		const int c = a.as<std::string>().compare(b.as<std::string>());
-		order = c < 0 ? -1 : (c > 0 ? 1 : 0);
+		order = a.as<std::string>() <=> b.as<std::string>();
 		return Error::none();
 	}
 	if (a.kind() == b.kind()) {
-		order = a == b ? 0 : 1;
+		order = a == b ? std::partial_ordering::equivalent : std::partial_ordering::unordered;
 		equalOnly = true;
 		return Error::none();
 	}
@@ -466,42 +481,26 @@ Error evaluateNode(const RuleNode& node, const RuleContext& context, bool& out)
 		out = !inner;
 		return Error::none();
 	}
-	case RuleOp::And: {
-		bool a = false;
-		bool b = false;
-		if (Error e = evaluateNode(*node.children[0], context, a)) {
-			return e;
-		}
-		if (!a) {
-			out = false;
-			return Error::none();
-		}
-		if (Error e = evaluateNode(*node.children[1], context, b)) {
-			return e;
-		}
-		out = b;
-		return Error::none();
-	}
+	case RuleOp::And:
 	case RuleOp::Or: {
-		bool a = false;
-		bool b = false;
-		if (Error e = evaluateNode(*node.children[0], context, a)) {
-			return e;
+		const bool decides = node.op == RuleOp::Or;
+		for (const std::shared_ptr<const RuleNode>& term : node.children) {
+			bool value = false;
+			if (Error e = evaluateNode(*term, context, value)) {
+				return e;
+			}
+			if (value == decides) {
+				out = decides;
+				return Error::none();
+			}
 		}
-		if (a) {
-			out = true;
-			return Error::none();
-		}
-		if (Error e = evaluateNode(*node.children[1], context, b)) {
-			return e;
-		}
-		out = b;
+		out = !decides;
 		return Error::none();
 	}
 	case RuleOp::In: {
 		out = false;
 		for (std::size_t i = 1; i < node.children.size(); ++i) {
-			int order = 0;
+			std::partial_ordering order = std::partial_ordering::unordered;
 			bool equalOnly = false;
 			if (Error e = compareOperands(*node.children[0], *node.children[i], context, order, equalOnly)) {
 				return e;
@@ -519,7 +518,7 @@ Error evaluateNode(const RuleNode& node, const RuleContext& context, bool& out)
 	case RuleOp::LessEqual:
 	case RuleOp::Greater:
 	case RuleOp::GreaterEqual: {
-		int order = 0;
+		std::partial_ordering order = std::partial_ordering::unordered;
 		bool equalOnly = false;
 		if (Error e = compareOperands(*node.children[0], *node.children[1], context, order, equalOnly)) {
 			return e;

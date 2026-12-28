@@ -122,7 +122,7 @@ std::shared_ptr<LicensingProvider> sharedProvider(const LicensingSpec& spec)
 			}
 		}
 	}
-	std::shared_ptr<LicensingProvider> provider = LicensingProviders::create(spec.provider, spec.settings);
+	std::shared_ptr<LicensingProvider> provider = createLicensingProvider(spec);
 	if (provider) {
 		entries->push_back({spec.provider, spec.settings, provider});
 	}
@@ -158,6 +158,15 @@ std::optional<LicenseStatus> forcedStatus(int index)
 }
 
 }  // namespace
+
+std::shared_ptr<LicensingProvider> createLicensingProvider(const LicensingSpec& spec)
+{
+	std::shared_ptr<LicensingProvider> provider = LicensingProviders::create(spec.provider, spec.settings);
+	if (auto* file = dynamic_cast<FileLicensingProvider*>(provider.get())) {
+		file->setReveal(revealInFileBrowser);
+	}
+	return provider;
+}
 
 LicenseState licenseStateFor(LicenseStatus status) noexcept
 {
@@ -276,6 +285,7 @@ void Licensing::destroyed(ImageEffect&) noexcept
 
 Error Licensing::changed(ImageEffect& effect, const InstanceChangedArgs& change)
 {
+	showStatus();
 	if (change.isClip) {
 		return Error::none();
 	}
@@ -299,8 +309,15 @@ Error Licensing::changed(ImageEffect& effect, const InstanceChangedArgs& change)
 	return Error::none();
 }
 
+Error Licensing::flush(ImageEffect&)
+{
+	showStatus();
+	return Error::none();
+}
+
 void Licensing::buildSnapshot(ImageEffect&, RenderSnapshotBuilder& builder)
 {
+	recheckLapse();
 	std::lock_guard<std::mutex> lock(mutex_);
 	builder.setLicense(licenseStateFor(status_));
 	if (entitlement_) {
@@ -324,34 +341,88 @@ LicenseStatus Licensing::gatedStatus(LicenseStatus raw) const
 	return status;
 }
 
-void Licensing::applyStatus(LicenseStatus raw, bool fromProvider)
+bool Licensing::take(LicenseStatus raw, std::optional<unsigned> answersBefore)
 {
-	bool changed = false;
-	std::optional<LicenseEntitlement> entitlement;
+	const bool gates = provider_ && provider_->has(LicensingCapability::VersionGating);
+	// A license for an earlier version does not unlock this one, whoever reports it.
+	if (gates && licensedMajor_ != 0 && licenseStatusUnlocks(raw)) {
+		raw = provider_->statusForVersion(productId_, licensedMajor_);
+	}
+	const bool states = provider_ && provider_->has(LicensingCapability::Entitlement);
+	std::optional<LicenseEntitlement> entitlement = states ? provider_->entitlement(productId_) : std::nullopt;
+	const bool upgrade = gates && provider_->upgradeAvailable(productId_);
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (answersBefore && *answersBefore != answers_) {
+		return false;
+	}
+	++answers_;
+	asked_ = std::chrono::steady_clock::now();
+	raw_ = raw;
+	if (states) {
+		entitlement_ = std::move(entitlement);
+	}
+	upgrade_ = upgrade;
+	LicenseStatus gated = gatedStatus(raw);
+	if (gated == LicenseStatus::Expired && raw != LicenseStatus::Expired) {
+		upgrade_ = true;
+	}
+	if (debugOverride_) {
+		gated = *debugOverride_;
+	}
+	const bool changed = gated != status_;
+	status_ = gated;
+	changes_ += changed ? 1 : 0;
+	return changed;
+}
+
+void Licensing::recheckLapse()
+{
+	if (!provider_ || provider_->reportsLapses()) {
+		return;
+	}
+	unsigned answers = 0;
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
-		raw_ = raw;
-		if (provider_ && provider_->has(LicensingCapability::Entitlement)) {
-			entitlement_ = provider_->entitlement(productId_);
+		const bool lapses = raw_ == LicenseStatus::Trial || raw_ == LicenseStatus::OfflineGrace || (licenseStatusUnlocks(raw_) && entitlement_ && entitlement_->expiresAt != 0);
+		const auto now = std::chrono::steady_clock::now();
+		if (!lapses || now - asked_ < recheck) {
+			return;
 		}
-		upgrade_ = provider_ && provider_->has(LicensingCapability::VersionGating) && provider_->upgradeAvailable(productId_);
-		LicenseStatus gated = gatedStatus(raw);
-		if (gated == LicenseStatus::Expired && raw != LicenseStatus::Expired) {
-			upgrade_ = true;
-		}
-		if (debugOverride_) {
-			gated = *debugOverride_;
-		}
-		changed = gated != status_;
-		status_ = gated;
-		changes_ += changed ? 1 : 0;
-		entitlement = entitlement_;
+		// One render asks, and the others use the last answer meanwhile.
+		asked_ = now;
+		answers = answers_;
 	}
-	if (!changed || effect_ == nullptr) {
+	if (take(provider_->status(productId_), answers)) {
+		std::lock_guard<std::mutex> lock(mutex_);
+		unshown_ = true;
+	}
+}
+
+void Licensing::showStatus()
+{
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (!std::exchange(unshown_, false)) {
+			return;
+		}
+	}
+	saveStatus(true);
+}
+
+void Licensing::applyStatus(LicenseStatus raw, bool fromProvider)
+{
+	if (take(raw)) {
+		saveStatus(fromProvider);
+	}
+}
+
+void Licensing::saveStatus(bool fromProvider)
+{
+	if (effect_ == nullptr) {
 		return;
 	}
 	HostInstance& host = effect_->host();
-	if (entitlement) {
+	if (const std::optional<LicenseEntitlement> entitlement = this->entitlement()) {
 		if (Error e = host.state().store(kPersistenceKey, entitlement->encode())) {
 			host.log().warning("The license was not saved with the instance: " + e.describe());
 		}
@@ -392,11 +463,7 @@ void Licensing::writeToggle()
 
 void Licensing::refresh()
 {
-	LicenseStatus raw = LicenseStatus::Unknown;
-	if (provider_) {
-		raw = licensedMajor_ != 0 && provider_->has(LicensingCapability::VersionGating) ? provider_->statusForVersion(productId_, licensedMajor_) : provider_->status(productId_);
-	}
-	applyStatus(raw, false);
+	applyStatus(provider_ ? provider_->status(productId_) : LicenseStatus::Unknown, false);
 }
 
 LicenseStatus Licensing::status() const

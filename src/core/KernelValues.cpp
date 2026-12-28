@@ -3,6 +3,7 @@
 #include <ofxgrip/core/KernelValues.hpp>
 
 #include <ofxgrip/core/Image.hpp>
+#include <ofxgrip/core/Number.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -103,22 +104,22 @@ void writeKernelComponents(KernelScalarType type, unsigned count, const std::vec
 			storeScalar(slot, floatToHalf(static_cast<float>(v)));
 			break;
 		case KernelScalarType::Int32:
-			storeScalar(slot, static_cast<std::int32_t>(std::llround(v)));
+			storeScalar(slot, integerFrom<std::int32_t>(std::round(v)));
 			break;
 		case KernelScalarType::UInt32:
-			storeScalar(slot, static_cast<std::uint32_t>(std::max(0.0, std::round(v))));
+			storeScalar(slot, integerFrom<std::uint32_t>(std::round(v)));
 			break;
 		case KernelScalarType::Int16:
-			storeScalar(slot, static_cast<std::int16_t>(std::llround(v)));
+			storeScalar(slot, integerFrom<std::int16_t>(std::round(v)));
 			break;
 		case KernelScalarType::UInt16:
-			storeScalar(slot, static_cast<std::uint16_t>(std::max(0.0, std::round(v))));
+			storeScalar(slot, integerFrom<std::uint16_t>(std::round(v)));
 			break;
 		case KernelScalarType::Int8:
-			storeScalar(slot, static_cast<std::int8_t>(std::llround(v)));
+			storeScalar(slot, integerFrom<std::int8_t>(std::round(v)));
 			break;
 		case KernelScalarType::UInt8:
-			storeScalar(slot, static_cast<std::uint8_t>(std::max(0.0, std::round(v))));
+			storeScalar(slot, integerFrom<std::uint8_t>(std::round(v)));
 			break;
 		case KernelScalarType::Bool:
 			storeScalar(slot, static_cast<std::uint8_t>(v != 0.0 ? 1 : 0));
@@ -228,7 +229,7 @@ int kernelFrameOffset(const KernelFrame& frame, const KernelValueMap& values) no
 		const auto multiplier = values.find(frame.offsetParameter);
 		offset *= multiplier != values.end() ? multiplier->second.toDouble(0.0) : 0.0;
 	}
-	return static_cast<int>(std::clamp(offset, static_cast<double>(std::numeric_limits<int>::min()), static_cast<double>(std::numeric_limits<int>::max())));
+	return integerFrom<int>(offset);
 }
 
 Bytes packKernelUniforms(const KernelLayout& layout, const KernelBindingPlan& plan, const KernelValueMap& values, double pixelScaleX)

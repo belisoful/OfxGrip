@@ -146,7 +146,8 @@ std::optional<Bytes> linuxDeflate(std::span<const std::uint8_t> data)
 std::optional<Bytes> linuxInflate(std::span<const std::uint8_t> block, std::size_t length)
 {
 	const Zlib& z = zlib();
-	if (!z.complete() || block.empty() || length == 0 || block.size() > UINT_MAX || length >= UINT_MAX) {
+	// DEFLATE expands a byte to at most 1032, so a longer length allocates nothing.
+	if (!z.complete() || block.empty() || length == 0 || length / 1032 > block.size() || block.size() > UINT_MAX || length >= UINT_MAX) {
 		return std::nullopt;
 	}
 	ZStream stream{};

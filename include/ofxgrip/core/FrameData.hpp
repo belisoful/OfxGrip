@@ -33,15 +33,20 @@ OFXGRIP_NAMESPACE_BEGIN
 /*! The store. */
 class FrameData {
 public:
-	/*! The codec version this build writes. */
+	/*! The codec version this build writes when every number fits it: 32-bit frame numbers and up to
+	    65535 header entries. Every release reads it. */
 	static constexpr std::uint16_t kCodecVersion = 1;
+	/*! The version for larger numbers, with 64-bit frame numbers. Introduced in OfxGrip 0.5.0. */
+	static constexpr std::uint16_t kWideCodecVersion = 2;
 	/*! The default spill threshold in bytes. */
 	static constexpr std::size_t kDefaultSpillThreshold = 64 * 1024;
 	/*! A threshold that never spills. */
 	static constexpr std::size_t kNeverSpill = static_cast<std::size_t>(-1);
 
 	/*! Header entries: the frame duration in seconds for arbitrary rates, the instance UUID the
-	    spill files are named by, and free entries an effect adds. */
+	    spill files are named by, and free entries an effect adds. The UUID holds up to 64 letters,
+	    digits, `-`, and `_`. A store with another one never spills. `decode` drops another one with
+	    the records it spilled, and keeps the rest. */
 	double frameDuration{1.0 / 24.0};
 	std::string instanceUuid;
 	std::map<std::string, Value> header;
@@ -52,6 +57,8 @@ public:
 	bool has(long frame) const noexcept;
 	/*! The record at the frame or the nearest earlier one. `foundFrame` receives its index. */
 	std::optional<Bytes> latestAtOrBefore(long frame, long* foundFrame = nullptr) const;
+	/*! `remove` and `clear` also delete the spill files. Another store decoded from the same bytes then reads
+	    those records as missing. */
 	void remove(long frame);
 	void clear();
 	std::vector<long> frames() const;
@@ -64,7 +71,7 @@ public:
 	const std::filesystem::path& spillDirectory() const noexcept { return spillDirectory_; }
 	void setSpillThreshold(std::size_t bytes) noexcept { spillThreshold_ = bytes; }
 	std::size_t spillThreshold() const noexcept { return spillThreshold_; }
-	/*! The spill file for a frame. */
+	/*! The spill file for a frame, or an empty path when `instanceUuid` is not a file name. */
 	std::filesystem::path spillFileFor(long frame) const;
 	/*! Whether a record lives in a spill file. */
 	bool isSpilled(long frame) const noexcept;

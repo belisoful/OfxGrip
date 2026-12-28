@@ -2,9 +2,10 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/HistogramEditor.hpp>
 
+#include <ofxgrip/core/Number.hpp>
+
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -295,9 +296,7 @@ std::vector<ViewMenuItem> HistogramEditor::menu(const Point2D&)
 std::string HistogramEditor::readout() const
 {
 	ChannelLevels levels = levels_.channel(channel_);
-	std::array<char, 48> text{};
-	std::snprintf(text.data(), text.size(), "%s %.2f", levelName(active_), valueOf(levels, active_));
-	return text.data();
+	return std::string(levelName(active_)) + " " + fixedNumber(valueOf(levels, active_), 2);
 }
 
 void HistogramEditor::draw(DrawKit& kit)

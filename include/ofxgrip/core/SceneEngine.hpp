@@ -69,6 +69,10 @@ struct SceneRenderRequest {
 	ImageView destination;
 	/*! The render time in seconds. An engine with a simulation advances it to this time. */
 	double time{0};
+	/*! The signature of the simulation: what its steps follow from beyond the time, such as the bodies, the
+	    gravity, and the initial conditions. An engine that keeps steps drops them when the signature
+	    changes. Without one, the engine keeps the steps until the store's owner drops them. */
+	std::optional<std::string> simulation{};
 };
 
 /*! A sprite placed in destination pixels. Introduced in OfxGrip 0.5.0. */
@@ -140,7 +144,8 @@ using SceneKitContent = std::function<void(void* scene, void* cameraNode, const 
     @discussion A render simulates the scene's physics world from `startTime` to the render time
     in fixed steps, so a frame reproduces the same poses in any order. With a simulation store
     (`SceneEngine::installSimulationStore`, or `sessionCache`), each simulated step's poses of
-    the named physics bodies are stored, and a stored step replays without simulating. */
+    the named physics bodies are stored, and a stored step replays without simulating. The content
+    hook builds the bodies, so the caller names the simulation in `SceneRenderRequest::simulation`. */
 struct SceneKitPhysics {
 	bool enabled{false};
 	double startTime{0};

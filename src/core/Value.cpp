@@ -3,10 +3,19 @@
 #include <ofxgrip/core/Value.hpp>
 
 #include <cmath>
+#include <limits>
+#include <locale>
 #include <sstream>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
+
+Value Value::whole(double number)
+{
+	constexpr double kLowest = std::numeric_limits<int>::min();
+	constexpr double kHighest = std::numeric_limits<int>::max();
+	return number >= kLowest && number <= kHighest ? Value(static_cast<int>(number)) : Value(number);
+}
 
 double Value::toDouble(double fallback) const noexcept
 {
@@ -74,6 +83,7 @@ std::string Value::toText(std::string fallback) const
 std::string Value::toString() const
 {
 	std::ostringstream out;
+	out.imbue(std::locale::classic());
 	switch (kind()) {
 	case ValueKind::Empty:
 		out << "<empty>";

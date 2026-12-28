@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/SharedFile.hpp>
 
+#include <ofxgrip/core/Uuid.hpp>
+
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -131,6 +133,33 @@ Error replaceFile(const std::filesystem::path& source, const std::filesystem::pa
 }
 
 #endif
+
+Error writeSharedFile(const std::filesystem::path& target, std::span<const std::uint8_t> bytes)
+{
+	std::filesystem::path temporary = target;
+	temporary += "." + makeUuid() + ".tmp";
+	std::error_code ignored;
+	{
+		std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+		out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+		// The last bytes reach the disk with the close, so its result counts.
+		out.close();
+		if (!out) {
+			std::filesystem::remove(temporary, ignored);
+			return Error::make(ErrorCode::Failed, "The file cannot be written").with("path", target.string());
+		}
+	}
+	if (Error e = replaceFile(temporary, target)) {
+		std::filesystem::remove(temporary, ignored);
+		return e;
+	}
+	return Error::none();
+}
+
+Error writeSharedFile(const std::filesystem::path& target, std::string_view text)
+{
+	return writeSharedFile(target, std::span(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+}
 
 std::string safeFileName(std::string_view name)
 {

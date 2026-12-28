@@ -35,6 +35,13 @@ namespace metal {
 
 class MetalContext;
 
+/*! The largest width and height of a texture that every Metal device takes. Introduced in OfxGrip 0.5.0. */
+inline constexpr unsigned kMaximumTextureSide = 16384;
+/*! What a context's pool keeps for the next frame: at most so many times its largest buffer, and never more
+    than so many bytes. The buffers that came back longest ago leave first. Introduced in OfxGrip 0.5.0. */
+inline constexpr std::size_t kMostPooledFrames = 8;
+inline constexpr std::size_t kMostPooledBytes = std::size_t{1} << 30;
+
 /*! The pixel formats the backend wraps host frames in. Introduced in OfxGrip 0.4.0. */
 enum class MetalPixelFormat : std::uint8_t {
 	Invalid = 0,
@@ -212,12 +219,16 @@ public:
 
 	/*! Whether the process has a Metal device. */
 	static bool available() noexcept;
-	/*! The context for a host's `id<MTLCommandQueue>`. One per queue for the process lifetime;
+	/*! The context for a host's `id<MTLCommandQueue>`. One per queue until `releaseAll`;
 	    null for a null queue. */
 	static std::shared_ptr<MetalContext> forQueue(void* commandQueue);
 	/*! A context over the system default device and a queue the backend owns, for hosts and
 	    tests. One per process. Null without a device. */
 	static std::shared_ptr<MetalContext> systemDefault();
+	/*! Drops every context, with its queue and its pooled buffers, and every compiled library and
+	    pipeline. A context that someone still holds ends with its last holder, and a later call makes new
+	    ones. Called when no render is in flight. Introduced in OfxGrip 0.5.0. */
+	static void releaseAll();
 
 	/*! The `id<MTLCommandQueue>`. */
 	void* queue() const noexcept;
@@ -234,7 +245,8 @@ public:
 	    no value. Introduced in OfxGrip 0.4.0. */
 	Error pipeline(std::string_view libraryName, std::string_view source, std::string_view function, const std::vector<MetalFunctionConstant>& constants, MetalPipeline& out);
 	MetalCommandBuffer commandBuffer();
-	/*! A texture over a buffer's rows, with no copy. `bytesPerRow` must be a multiple of the
+	/*! A texture over a buffer's rows, with no copy. Fails with `Unsupported` past
+	    `kMaximumTextureSide`, as `newTexture` does. `bytesPerRow` must be a multiple of the
 	    format's linear alignment; `linearTextureAlignment` tells it. Introduced in OfxGrip 0.4.0. */
 	Error textureOverBuffer(void* buffer, std::size_t offset, std::size_t bytesPerRow, unsigned width, unsigned height, MetalPixelFormat format, bool shaderWrite, MetalTexture& out);
 	/*! A private texture, for intermediates. */

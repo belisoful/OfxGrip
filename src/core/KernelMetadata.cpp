@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/KernelMetadata.hpp>
 
+#include <ofxgrip/core/Number.hpp>
 #include <ofxgrip/core/Rules.hpp>
 
 #include "JsonValue.hpp"
@@ -122,7 +123,7 @@ Error readControl(const Json& j, const std::string& path, KernelParameter& out)
 		out.increment = j["delta"].get<double>();
 	}
 	if (j.contains("digits")) {
-		out.digits = j["digits"].get<int>();
+		out.digits = integerFrom<int>(j["digits"].get<double>());
 	}
 	if (j.contains("options") || j.contains("items")) {
 		const Json& items = j.contains("options") ? j["options"] : j["items"];
@@ -207,8 +208,8 @@ Error readRecord(const Json& j, const std::string& path, KernelParameter& out)
 		return json::fail(path, "expected an object");
 	}
 	if (j.contains("id")) {
-		if (!j["id"].is_number_unsigned()) {
-			return json::fail(path + ".id", "expected an unsigned integer");
+		if (!j["id"].is_number_unsigned() || j["id"].get<std::uint64_t>() > std::numeric_limits<ParameterId>::max()) {
+			return json::fail(path + ".id", "expected an unsigned integer of 32 bits");
 		}
 		out.id = j["id"].get<ParameterId>();
 	}
@@ -656,18 +657,11 @@ std::vector<std::string> kernelMetadataBlocks(std::string_view source)
 		if (open == std::string_view::npos) {
 			break;
 		}
-		// The opener must start a line (leading blanks allowed).
-		std::size_t lineStart = open;
-		while (lineStart > 0 && source[lineStart - 1] != '\n') {
-			--lineStart;
-		}
-		bool startsLine = true;
-		for (std::size_t i = lineStart; i < open; ++i) {
-			if (source[i] != ' ' && source[i] != '\t') {
-				startsLine = false;
-				break;
-			}
-		}
+		// The opener must start a line (leading blanks allowed). An earlier comment ends at `pos`, so
+		// blanks alone after it are not the start of a line.
+		const std::string_view before = source.substr(pos, open - pos);
+		const std::size_t last = before.find_last_not_of(" \t");
+		const bool startsLine = last == std::string_view::npos ? pos == 0 : before[last] == '\n';
 		const std::size_t close = source.find("*/", open + 2);
 		if (close == std::string_view::npos) {
 			break;
@@ -697,7 +691,10 @@ ColorSpace KernelColorSpace::resolve(const ColorSpace& host) const noexcept
 	return space;
 }
 
-Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
+namespace {
+
+/*! Reads the blocks. A field of another type throws `Json::exception`. */
+Error readBlocks(std::string_view source, KernelMetadata& out)
 {
 	KernelMetadata result;
 	const std::vector<std::string> blocks = kernelMetadataBlocks(source);
@@ -750,7 +747,7 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 			if (value.is_boolean()) {
 				result.properties[name] = Value(value.get<bool>());
 			} else if (value.is_number_integer()) {
-				result.properties[name] = Value(value.get<int>());
+				result.properties[name] = Value::whole(value.get<double>());
 			} else if (value.is_number_float()) {
 				result.properties[name] = Value(value.get<double>());
 			} else if (value.is_string()) {
@@ -780,6 +777,17 @@ Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
 	}
 	out = std::move(result);
 	return Error::none();
+}
+
+}  // namespace
+
+Error KernelMetadata::scan(std::string_view source, KernelMetadata& out)
+{
+	try {
+		return readBlocks(source, out);
+	} catch (const Json::exception& e) {
+		return Error::make(ErrorCode::InvalidManifest, "The kernel metadata carries a field of the wrong type", e.what());
+	}
 }
 
 const KernelBinding* KernelMetadata::bindingForKey(std::string_view key) const noexcept

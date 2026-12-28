@@ -6,6 +6,8 @@
 
 #include <gtest/gtest.h>
 
+#include <vector>
+
 using namespace ofxgrip;
 
 namespace {
@@ -95,4 +97,12 @@ TEST(Gradient, CustomInterpolationBlendsTwoGradients)
 	GradientData mid;
 	ASSERT_TRUE(GradientData::fromText(interpolateCustomText(left, right, 0.5), mid).ok());
 	EXPECT_EQ(mid, redToBlue().interpolated(GradientData::blackToWhite(), 0.5));
+}
+
+TEST(Gradient, StopsOfAnyCountComeBack)
+{
+	const GradientData gradient(std::vector<GradientStop>(5000));
+	GradientData back;
+	ASSERT_TRUE(GradientData::decode(gradient.encode(), back).ok());
+	EXPECT_EQ(back, gradient);
 }

@@ -91,7 +91,7 @@ struct ChannelInstanceRecord {
 	static bool fromPlist(const PlistValue& plist, ChannelInstanceRecord& out);
 	/*! The file name stem: the process identifier and the instance ID. */
 	std::string recordName() const;
-	/*! Whether the record was last refreshed more than `seconds` before `now`. */
+	/*! Whether the record was last refreshed more than `seconds` before `now`, or more than that after it. */
 	bool isStaleAfter(double seconds, std::int64_t now) const;
 	bool operator==(const ChannelInstanceRecord&) const = default;
 };
@@ -146,7 +146,7 @@ public:
 	/*! Writes the companion's presence, stamped with the clock. */
 	Error writeCompanionPresence(std::string_view identifier, std::string_view version) const;
 	std::optional<ChannelPresence> companionPresence() const;
-	/*! Whether a companion refreshed its presence within `seconds`. */
+	/*! Whether a companion refreshed its presence within `seconds`. A time further ahead than that is not one. */
 	bool isCompanionPresent(double seconds) const;
 
 	/*! Drops a payload in a plug-in's inbox for one instance, or for every instance when
@@ -163,7 +163,8 @@ public:
 	std::vector<ChannelMessage> outbox() const;
 	/*! Removes a message file. A file already gone is not an error. */
 	Error remove(const ChannelMessage& message) const;
-	/*! Removes a plug-in's messages for every instance that are older than `seconds`. 0 removes none.
+	/*! Removes a plug-in's messages for every instance that are older than `seconds`, or dated further
+	    ahead than that. 0 removes none.
 	    Returns the count removed. Introduced in OfxGrip 0.5.0. */
 	std::size_t removeStaleBroadcasts(std::string_view pluginUuid, double seconds) const;
 	/*! Removes every inbox and outbox message. Returns the count removed. */

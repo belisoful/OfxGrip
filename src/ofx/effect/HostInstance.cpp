@@ -451,15 +451,14 @@ public:
 	std::filesystem::path userSupportDirectory() override { return defaultUserSupportDirectory(host_.pluginId()); }
 	std::filesystem::path logDirectory() override { return defaultLogDirectory(); }
 	std::filesystem::path channelDirectory() override { return defaultChannelDirectory(); }
-	bool openUrl(std::string_view url) override { return launch(std::string(url), false); }
-	bool reveal(const std::filesystem::path& path) override { return launch(path.string(), true); }
+	bool openUrl(std::string_view url) override;
+	bool reveal(const std::filesystem::path& path) override { return revealInFileBrowser(path); }
 
 private:
-	static bool launch(const std::string& target, bool isPath);
 	HostInstance& host_;
 };
 
-bool HostPaths::launch(const std::string& target, bool isPath)
+static bool launch(const std::string& target, bool isPath)
 {
 	if (target.empty()) {
 		return false;
@@ -497,6 +496,21 @@ bool HostPaths::launch(const std::string& target, bool isPath)
 	return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 #endif
 }
+
+bool HostPaths::openUrl(std::string_view url)
+{
+	return launch(std::string(url), false);
+}
+
+bool revealInFileBrowser(const std::filesystem::path& path)
+{
+#if defined(_WIN32)
+	return !path.empty() && reinterpret_cast<std::intptr_t>(ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+#else
+	return launch(path.string(), true);
+#endif
+}
+
 thread_local Phase HostInstance::threadPhase_ = Phase::None;
 
 namespace {

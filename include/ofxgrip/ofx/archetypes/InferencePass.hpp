@@ -74,7 +74,10 @@ public:
 	/*! The backend's identifier, the render scale, the transition, the source time, and the
 	    parameters. */
 	static std::string signature(const RenderSnapshot& snapshot, const InferenceBackend& backend, const std::map<std::string, Value>& parameters);
-	/*! Inputs as text for a signature: a value as text, an image by a digest of its pixels. */
+	/*! A digest of a value for a signature. Two values that differ at all have two texts, which
+	    `Value::toString` does not promise. */
+	static std::string exactText(const Value& value);
+	/*! Inputs as text for a signature: a value as its exact text, an image by a digest of its pixels. */
 	static std::string inputsSignature(const std::map<std::string, InferenceItem>& inputs);
 	/*! A builder that copies an image into a request. The image outlives the call of `render`. */
 	static Builder copying(const ImageView& source, std::string inputName);

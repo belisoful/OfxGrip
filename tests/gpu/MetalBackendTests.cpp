@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 // The Metal backend on the system default device. Every test skips on a machine without one.
 #include <ofxgrip/gpu/MetalBackend.hpp>
+#include <ofxgrip/gpu/MetalKernelBackend.hpp>
 
 #include <gtest/gtest.h>
 
@@ -237,4 +238,70 @@ TEST(MetalBackend, ReportsErrors)
 	MetalCommandBuffer assigned;
 	assigned = std::move(moved);
 	EXPECT_TRUE(assigned.committed());
+}
+
+TEST(MetalBackend, AFrameWiderThanATextureGivesAnError)
+{
+	OFXGRIP_METAL_OR_SKIP();
+	constexpr unsigned kWide = 17000;
+	const MetalBuffer rows = context->newBuffer(std::size_t{kWide} * 16);
+	MetalTexture texture;
+	EXPECT_EQ(context->textureOverBuffer(rows.handle(), 0, std::size_t{kWide} * 16, kWide, 1, MetalPixelFormat::RGBA32Float, true, texture).code(), ErrorCode::Unsupported);
+	EXPECT_EQ(context->newTexture(1, kWide, MetalPixelFormat::RGBA32Float, true, texture).code(), ErrorCode::Unsupported);
+	EXPECT_FALSE(texture.valid());
+	EXPECT_TRUE(context->newTexture(kMaximumTextureSide, 1, MetalPixelFormat::RGBA32Float, true, texture).ok());
+}
+
+TEST(MetalBackend, ThePoolStaysNearTheLargestRequest)
+{
+	OFXGRIP_METAL_OR_SKIP();
+	context->drainPool();
+	std::size_t largest = 0;
+	for (std::size_t rows = 1; rows <= 100; ++rows) {
+		largest = rows * 4096;
+		const MetalBuffer buffer = context->scratch(largest);
+		ASSERT_TRUE(buffer.valid());
+	}
+	EXPECT_LE(context->pooledBytes(), kMostPooledFrames * largest);
+	EXPECT_GE(context->pooledBytes(), largest) << "the last one waits for the next frame";
+	context->drainPool();
+}
+
+TEST(MetalBackend, AShortBufferHoldsItsBytesAndZeros)
+{
+	OFXGRIP_METAL_OR_SKIP();
+	// On the heap, where the sanitizer sees a read past the end.
+	const std::vector<std::uint8_t> one{7};
+	const MetalBuffer buffer = context->newBuffer(one.size(), one.data());
+	ASSERT_GE(buffer.length(), 4u);
+	const auto* bytes = static_cast<const std::uint8_t*>(buffer.contents());
+	EXPECT_EQ(bytes[0], 7);
+	EXPECT_EQ(bytes[1], 0);
+	EXPECT_EQ(bytes[buffer.length() - 1], 0);
+}
+
+TEST(MetalBackend, ReleasingTheDeviceStateEndsEveryContext)
+{
+	{
+		OFXGRIP_METAL_OR_SKIP();
+	}
+	void* queue = nullptr;
+	{
+		const std::shared_ptr<MetalContext> system = MetalContext::systemDefault();
+		MetalPipeline pipeline;
+		ASSERT_TRUE(system->pipeline("ofxgrip.tests", kShader, "fillIndex", pipeline).ok());
+		queue = system->queue();
+	}
+	std::weak_ptr<MetalContext> host = MetalContext::forQueue(queue);
+	std::weak_ptr<MetalContext> system = MetalContext::systemDefault();
+	{
+		const MetalBuffer buffer = host.lock()->scratch(1 << 16);
+	}
+	MetalKernelBackend().releaseDeviceState();
+	EXPECT_TRUE(host.expired());
+	EXPECT_TRUE(system.expired());
+	const std::shared_ptr<MetalContext> again = MetalContext::systemDefault();
+	ASSERT_NE(again, nullptr) << "a later call makes a new one";
+	MetalPipeline pipeline;
+	EXPECT_TRUE(again->pipeline("ofxgrip.tests", kShader, "fillIndex", pipeline).ok());
 }

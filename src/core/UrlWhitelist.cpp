@@ -12,7 +12,6 @@ namespace {
 
 constexpr std::string_view kMagic = "OGUW";
 constexpr std::uint32_t kVersion = 1;
-constexpr std::uint32_t kMaximumPatterns = 4096;
 
 constexpr char lower(char c) noexcept
 {
@@ -117,7 +116,7 @@ UrlWhitelist UrlWhitelist::defaultVideo()
 bool UrlWhitelist::add(std::string_view pattern)
 {
 	const std::string_view normalized = trimmed(pattern);
-	if (normalized.empty() || contains(normalized)) {
+	if (normalized.empty() || patterns_.size() >= kMaximumPatterns || contains(normalized)) {
 		return false;
 	}
 	patterns_.emplace_back(normalized);

@@ -243,14 +243,23 @@ TEST(ValueDictionary, Codec)
 	Bytes badTag = ValueDictionary().encode();
 	badTag[13] = 7;
 	EXPECT_EQ(ValueDictionary::decode(badTag, decoded).code(), ErrorCode::Codec);
-	// Nesting past the limit is refused.
+	// Nesting past the limit is written empty, and refused in bytes from elsewhere.
 	ValueNode deep = ValueNode(Value(1));
 	for (int i = 0; i < 70; ++i) {
 		deep = ValueNode(ValueNode::Array{deep});
 	}
 	ValueDictionary tower;
 	tower.set("deep", deep);
-	EXPECT_EQ(ValueDictionary::decode(tower.encode(), decoded).code(), ErrorCode::Codec);
+	tower.set("other", Value(2));
+	ASSERT_TRUE(ValueDictionary::decode(tower.encode(), decoded).ok());
+	ASSERT_NE(decoded.find("other"), nullptr);
+	Bytes nested = ValueDictionary().encode();
+	nested.resize(13);
+	nested.insert(nested.end(), {2, 1, 0, 0, 0, 1, 0, 0, 0, 'k'});
+	for (int i = 0; i < 70; ++i) {
+		nested.insert(nested.end(), {1, 1, 0, 0, 0});
+	}
+	EXPECT_EQ(ValueDictionary::decode(nested, decoded).code(), ErrorCode::Codec);
 }
 
 TEST(ValueDictionary, AHistogramWritesAChannelAndRgbWritesTheThreeColors)

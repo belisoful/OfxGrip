@@ -3,8 +3,11 @@
 #include <ofxgrip/core/ParticleInteraction.hpp>
 #include <ofxgrip/core/SimulationStore.hpp>
 
+#include "../TestEnvironment.hpp"
+
 #include <gtest/gtest.h>
 
+#include <filesystem>
 #include <thread>
 #include <vector>
 
@@ -95,20 +98,73 @@ TEST(SimulationStore, BodyTransformsRoundTripBitForBit)
 TEST(SimulationStore, MemoryStoreRoundTripsAndInvalidatesOnANewSignature)
 {
 	MemorySimulationStore store;
-	EXPECT_FALSE(store.transformsAt(3).has_value());
-	store.setTransforms(3, pose(1));
-	store.setTransforms(4, {});
-	EXPECT_EQ(store.transformsAt(3), pose(1));
-	EXPECT_FALSE(store.transformsAt(4).has_value());
+	EXPECT_FALSE(store.transformsAt(3, "a").has_value());
+	store.setTransforms(3, pose(1), "a");
+	store.setTransforms(4, {}, "a");
+	EXPECT_EQ(store.transformsAt(3, "a"), pose(1));
+	EXPECT_FALSE(store.transformsAt(4, "a").has_value());
 	store.invalidate();
-	EXPECT_FALSE(store.transformsAt(3).has_value());
+	EXPECT_FALSE(store.transformsAt(3, "a").has_value());
 
+	store.setTransforms(1, pose(2), "a");
 	store.invalidateIfSignatureChanged("a");
-	store.setTransforms(1, pose(2));
-	store.invalidateIfSignatureChanged("a");
-	EXPECT_TRUE(store.transformsAt(1).has_value());
+	EXPECT_TRUE(store.transformsAt(1, "a").has_value());
 	store.invalidateIfSignatureChanged("b");
-	EXPECT_FALSE(store.transformsAt(1).has_value());
+	EXPECT_FALSE(store.transformsAt(1, "b").has_value());
+}
+
+TEST(SimulationStore, AStepBelongsToTheSimulationItWasMadeFor)
+{
+	MemorySimulationStore memory;
+	FrameData data;
+	FrameDataSimulationStore framed(data);
+	for (SimulationStore* store : {static_cast<SimulationStore*>(&memory), static_cast<SimulationStore*>(&framed)}) {
+		store->invalidateIfSignatureChanged("gravity 9.8");
+		store->setTransforms(0, pose(0), "gravity 9.8");
+		store->invalidateIfSignatureChanged("gravity 1.6");
+		// A render from before the change is still at work.
+		store->setTransforms(1, pose(1), "gravity 9.8");
+		EXPECT_FALSE(store->transformsAt(1, "gravity 1.6").has_value());
+		store->setTransforms(1, pose(2), "gravity 1.6");
+		EXPECT_EQ(store->transformsAt(1, "gravity 1.6"), pose(2));
+		EXPECT_FALSE(store->transformsAt(1, "gravity 9.8").has_value());
+	}
+}
+
+TEST(SimulationStore, RemovingStepsIsAChangeToSave)
+{
+	FrameData data;
+	FrameDataSimulationStore store(data);
+	data.set(4, Bytes{1});
+	data.clearDirty();
+	store.invalidate();
+	EXPECT_TRUE(data.dirty());
+	EXPECT_EQ(data.size(), 0u);
+	data.clearDirty();
+	store.invalidate();
+	EXPECT_FALSE(data.dirty()) << "nothing to remove";
+}
+
+TEST(SimulationStore, DroppedStepsLeaveTheFilesASavedProjectNames)
+{
+	const std::filesystem::path spill = std::filesystem::path(OFXGRIP_TEST_ROOT) / "test-tmp" / ofxgrip::testing::currentTestTag();
+	std::filesystem::remove_all(spill);
+	FrameData data;
+	data.instanceUuid = "BAKE";
+	data.setSpillDirectory(spill);
+	data.setSpillThreshold(8);
+	FrameDataSimulationStore store(data);
+	store.invalidateIfSignatureChanged("a");
+	store.setTransforms(1, pose(1), "a");
+	const Bytes project = data.encode();
+
+	store.invalidateIfSignatureChanged("b");
+	store.setTransforms(1, pose(2), "b");
+	(void)data.encode();
+	FrameData duplicate;
+	ASSERT_TRUE(FrameData::decode(project, spill, duplicate).ok());
+	EXPECT_EQ(FrameDataSimulationStore(duplicate).transformsAt(1, "a"), pose(1));
+	EXPECT_EQ(store.transformsAt(1, "b"), pose(2));
 }
 
 TEST(SimulationStore, FrameDataStorePersistsStepsAndKeepsTheSignatureApart)
@@ -116,33 +172,33 @@ TEST(SimulationStore, FrameDataStorePersistsStepsAndKeepsTheSignatureApart)
 	FrameData data;
 	FrameDataSimulationStore store(data);
 	store.invalidateIfSignatureChanged("gravity 9.8");
-	store.setTransforms(0, pose(0));
-	store.setTransforms(5, pose(5));
-	store.setTransforms(FrameDataSimulationStore::kSignatureRecord, pose(9));
+	store.setTransforms(0, pose(0), "gravity 9.8");
+	store.setTransforms(5, pose(5), "gravity 9.8");
+	store.setTransforms(FrameDataSimulationStore::kSignatureRecord, pose(9), "gravity 9.8");
 	EXPECT_EQ(store.signature(), "gravity 9.8");
-	EXPECT_EQ(store.transformsAt(5), pose(5));
-	EXPECT_FALSE(store.transformsAt(FrameDataSimulationStore::kSignatureRecord).has_value());
+	EXPECT_EQ(store.transformsAt(5, "gravity 9.8"), pose(5));
+	EXPECT_FALSE(store.transformsAt(FrameDataSimulationStore::kSignatureRecord, "gravity 9.8").has_value());
 
 	// The bake survives an encode and decode of the frame data.
 	FrameData reopened;
 	ASSERT_TRUE(FrameData::decode(data.encode(), {}, reopened).ok());
 	FrameDataSimulationStore again(reopened);
 	EXPECT_EQ(again.signature(), "gravity 9.8");
-	EXPECT_EQ(again.transformsAt(0), pose(0));
+	EXPECT_EQ(again.transformsAt(0, "gravity 9.8"), pose(0));
 	again.invalidateIfSignatureChanged("gravity 9.8");
-	EXPECT_TRUE(again.transformsAt(0).has_value());
+	EXPECT_TRUE(again.transformsAt(0, "gravity 9.8").has_value());
 
 	again.invalidate();
-	EXPECT_FALSE(again.transformsAt(0).has_value());
+	EXPECT_FALSE(again.transformsAt(0, "gravity 9.8").has_value());
 	EXPECT_EQ(again.signature(), "gravity 9.8");
-	again.setTransforms(2, pose(2));
+	again.setTransforms(2, pose(2), "gravity 9.8");
 	again.invalidateIfSignatureChanged("gravity 1.6");
-	EXPECT_FALSE(again.transformsAt(2).has_value());
+	EXPECT_FALSE(again.transformsAt(2, "gravity 1.6").has_value());
 	EXPECT_EQ(again.signature(), "gravity 1.6");
 	EXPECT_EQ(reopened.frames(), (std::vector<long>{FrameDataSimulationStore::kSignatureRecord}));
 
 	data.set(7, Bytes{1, 2, 3});
-	EXPECT_FALSE(store.transformsAt(7).has_value());
+	EXPECT_FALSE(store.transformsAt(7, "gravity 9.8").has_value());
 	FrameData empty;
 	EXPECT_FALSE(FrameDataSimulationStore(empty).signature().has_value());
 }
@@ -156,16 +212,16 @@ TEST(SimulationStore, StoresAreSafeAcrossRenderThreads)
 	for (int t = 0; t < 4; ++t) {
 		threads.emplace_back([&, t]() {
 			for (long step = 0; step < 50; ++step) {
-				memory.setTransforms(step * 4 + t, pose(static_cast<float>(step)));
-				framed.setTransforms(step * 4 + t, pose(static_cast<float>(step)));
-				(void)memory.transformsAt(step);
-				(void)framed.transformsAt(step);
+				memory.setTransforms(step * 4 + t, pose(static_cast<float>(step)), "");
+				framed.setTransforms(step * 4 + t, pose(static_cast<float>(step)), "");
+				(void)memory.transformsAt(step, "");
+				(void)framed.transformsAt(step, "");
 			}
 		});
 	}
 	for (std::thread& t : threads) {
 		t.join();
 	}
-	EXPECT_EQ(memory.transformsAt(199), pose(49));
-	EXPECT_EQ(framed.transformsAt(199), pose(49));
+	EXPECT_EQ(memory.transformsAt(199, ""), pose(49));
+	EXPECT_EQ(framed.transformsAt(199, ""), pose(49));
 }

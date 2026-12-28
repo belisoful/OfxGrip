@@ -9,6 +9,7 @@
 #include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <thread>
 
 using namespace ofxgrip;
@@ -83,4 +84,29 @@ TEST(SharedFile, AReaderNeverBlocksAReplaceOrSeesAPartialFile)
 	reader.join();
 	EXPECT_EQ(failedWrites, 0);
 	EXPECT_EQ(badReads.load(), 0);
+}
+
+TEST(SharedFile, AWriteTakesThePlaceOfTheOldContent)
+{
+	const std::filesystem::path folder = std::filesystem::temp_directory_path() / ("ofxgrip-sharedfile-write-" + ofxgrip::testing::currentTestTag());
+	std::filesystem::remove_all(folder);
+	std::filesystem::create_directories(folder);
+	const std::filesystem::path file = folder / "text";
+	ASSERT_TRUE(writeSharedFile(file, "one").ok());
+	ASSERT_TRUE(writeSharedFile(file, "two").ok());
+	std::string text;
+	ASSERT_TRUE(readSharedFile(file, text));
+	EXPECT_EQ(text, "two");
+	EXPECT_FALSE(writeSharedFile(folder / "missing" / "text", "three").ok());
+#if !defined(_WIN32)
+	{
+		const ofxgrip::testing::FullDisk full;
+		EXPECT_FALSE(writeSharedFile(file, std::string(2000, 'x')).ok());
+	}
+	ASSERT_TRUE(readSharedFile(file, text));
+	EXPECT_EQ(text, "two");
+#endif
+	// No attempt leaves a file of its own.
+	EXPECT_EQ(std::distance(std::filesystem::directory_iterator(folder), std::filesystem::directory_iterator()), 1);
+	std::filesystem::remove_all(folder);
 }

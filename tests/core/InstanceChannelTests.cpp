@@ -11,6 +11,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 
 using namespace ofxgrip;
 
@@ -255,4 +256,59 @@ TEST(InstanceChannel, CarriesAPayloadWithoutReadingIt)
 	text.payload = PlistValue("no preset");
 	EXPECT_FALSE(channelPreset(text, preset).ok());
 	EXPECT_EQ(preset.name, "Kept");
+}
+
+#if !defined(_WIN32)
+TEST(InstanceChannel, AMessageThatDoesNotFitTheDiskIsAnError)
+{
+	const ChannelMailbox mailbox(freshRoot());
+	{
+		const ofxgrip::testing::FullDisk full;
+		EXPECT_FALSE(mailbox.enqueue(PlistValue(std::string(2000, 'x')), "UUID-A", "", 0, "companion", "note").ok());
+	}
+	EXPECT_TRUE(mailbox.inbox("UUID-A").empty());
+}
+#endif
+
+TEST(InstanceChannel, AFileNestedDeeperThanTheStackIsSkipped)
+{
+	const ChannelMailbox mailbox(freshRoot());
+	ASSERT_TRUE(mailbox.enqueue(PlistValue("hello"), "UUID-A", "", 0, "companion", "note").ok());
+	std::string deep = "<plist version=\"1.0\">";
+	for (int i = 0; i < 100'000; ++i) {
+		deep += "<array>";
+	}
+	std::ofstream(mailbox.inboxDirectory("UUID-A") / "deep.plist") << deep;
+	EXPECT_EQ(mailbox.inbox("UUID-A").size(), 1u);
+}
+
+TEST(InstanceChannel, TheStaleFileIsTheOneRemoved)
+{
+	ChannelMailbox mailbox(freshRoot());
+	const std::int64_t now = 1'000'000'000;
+	mailbox.clock = [] { return now; };
+	ChannelInstanceRecord record = makeRecord("UUID-A", "instance", 41);
+	ASSERT_TRUE(mailbox.writeInstanceRecord(record).ok());
+	ChannelInstanceRecord old = record;
+	old.lastSeen = 5;
+	std::ofstream(mailbox.instancesDirectory() / "copy of it.plist") << writePlist(old.toPlist());
+	EXPECT_EQ(mailbox.removeStaleInstanceRecords(60), 1u);
+	EXPECT_EQ(mailbox.instanceRecords(), std::vector<ChannelInstanceRecord>{record});
+}
+
+TEST(InstanceChannel, ATimeFarInTheFutureIsNotPresent)
+{
+	ChannelMailbox mailbox(freshRoot());
+	std::int64_t now = 2'000'000'000;
+	mailbox.clock = [&now] { return now; };
+	ASSERT_TRUE(mailbox.writeCompanionPresence("companion", "1").ok());
+	ASSERT_TRUE(mailbox.enqueue(PlistValue("hello"), "UUID-A", "", 0, "companion", "note").ok());
+	now = 1'000'000'000;
+	EXPECT_FALSE(mailbox.isCompanionPresent(10));
+	EXPECT_EQ(mailbox.removeStaleBroadcasts("UUID-A", 10), 1u);
+	ChannelInstanceRecord record;
+	for (const std::int64_t seen : {std::numeric_limits<std::int64_t>::min(), std::numeric_limits<std::int64_t>::max()}) {
+		record.lastSeen = seen;
+		EXPECT_TRUE(record.isStaleAfter(10, now));
+	}
 }

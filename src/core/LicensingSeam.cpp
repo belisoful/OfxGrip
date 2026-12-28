@@ -4,10 +4,12 @@
 
 #include <ofxgrip/core/Codec.hpp>
 #include <ofxgrip/core/LicensingProviders.hpp>
+#include <ofxgrip/core/Number.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <mutex>
 #include <utility>
@@ -70,6 +72,56 @@ bool digits(std::string_view text, std::size_t from, std::size_t count, std::int
 	return true;
 }
 
+std::int64_t daysInMonth(std::int64_t year, std::int64_t month) noexcept
+{
+	if (month == 2) {
+		return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) ? 29 : 28;
+	}
+	return month == 4 || month == 6 || month == 9 || month == 11 ? 30 : 31;
+}
+
+/*! The position after a fraction of a second at `at`, or `at` where none is. */
+std::size_t pastFraction(std::string_view text, std::size_t at) noexcept
+{
+	if (text.size() < at + 2 || text[at] != '.') {
+		return at;
+	}
+	std::size_t end = at + 1;
+	while (end < text.size() && text[end] >= '0' && text[end] <= '9') {
+		++end;
+	}
+	return end == at + 1 ? at : end;
+}
+
+/*! The seconds a zone is ahead of UTC: `Z`, `+hh:mm`, `+hhmm`, `+hh`, or nothing for UTC. */
+bool zoneOffset(std::string_view text, std::int64_t& out) noexcept
+{
+	out = 0;
+	if (text.empty() || text == "Z") {
+		return true;
+	}
+	if (text[0] != '+' && text[0] != '-') {
+		return false;
+	}
+	std::int64_t hours = 0;
+	std::int64_t minutes = 0;
+	if (!digits(text, 1, 2, hours)) {
+		return false;
+	}
+	std::string_view rest = text.substr(3);
+	if (rest.starts_with(':') && rest.size() == 3) {
+		rest.remove_prefix(1);
+	}
+	if (!rest.empty() && (rest.size() != 2 || !digits(rest, 0, 2, minutes))) {
+		return false;
+	}
+	if (hours > 23 || minutes > 59) {
+		return false;
+	}
+	out = (hours * 3600 + minutes * 60) * (text[0] == '-' ? -1 : 1);
+	return true;
+}
+
 }  // namespace
 
 bool parseIso8601(std::string_view text, std::int64_t& out) noexcept
@@ -80,26 +132,31 @@ bool parseIso8601(std::string_view text, std::int64_t& out) noexcept
 	if (!digits(text, 0, 4, year) || text.size() < 10 || text[4] != '-' || !digits(text, 5, 2, month) || text[7] != '-' || !digits(text, 8, 2, day)) {
 		return false;
 	}
-	if (month < 1 || month > 12 || day < 1 || day > 31) {
+	if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
 		return false;
 	}
 	std::int64_t hour = 0;
 	std::int64_t minute = 0;
 	std::int64_t second = 0;
-	if (text.size() > 10) {
-		if (text[10] != 'T' && text[10] != ' ') {
+	std::int64_t zone = 0;
+	std::size_t at = 10;
+	if (text.size() > at) {
+		if ((text[at] != 'T' && text[at] != ' ') || !digits(text, 11, 2, hour) || text.size() < 16 || text[13] != ':' || !digits(text, 14, 2, minute)) {
 			return false;
 		}
-		if (!digits(text, 11, 2, hour) || text.size() < 16 || text[13] != ':' || !digits(text, 14, 2, minute)) {
-			return false;
-		}
-		if (text.size() >= 19 && text[16] == ':') {
+		at = 16;
+		if (text.size() > at && text[at] == ':') {
 			if (!digits(text, 17, 2, second)) {
 				return false;
 			}
+			at = pastFraction(text, 19);
+		}
+		// A leap second reads as the second after it.
+		if (hour > 23 || minute > 59 || second > 60 || !zoneOffset(text.substr(at), zone)) {
+			return false;
 		}
 	}
-	out = daysFromCivil(year, static_cast<unsigned>(month), static_cast<unsigned>(day)) * 86400 + hour * 3600 + minute * 60 + second;
+	out = daysFromCivil(year, static_cast<unsigned>(month), static_cast<unsigned>(day)) * 86400 + hour * 3600 + minute * 60 + second - zone;
 	return true;
 }
 
@@ -207,11 +264,15 @@ Error LicenseEntitlement::decode(std::span<const std::uint8_t> bytes, LicenseEnt
 	if (status > static_cast<std::uint8_t>(LicenseStatus::Revoked) || kind > static_cast<std::uint8_t>(LicenseKind::Trial)) {
 		return Error::make(ErrorCode::Codec, "The entitlement carries an unknown status or kind");
 	}
+	// An expiry that is no number must not read as none.
+	if (!std::isfinite(issued) || !std::isfinite(expires) || !std::isfinite(updates)) {
+		return Error::make(ErrorCode::Codec, "The entitlement carries an unreadable date");
+	}
 	e.status = static_cast<LicenseStatus>(status);
 	e.kind = static_cast<LicenseKind>(kind);
-	e.issuedAt = static_cast<std::int64_t>(issued);
-	e.expiresAt = static_cast<std::int64_t>(expires);
-	e.updatesUntil = static_cast<std::int64_t>(updates);
+	e.issuedAt = integerFrom<std::int64_t>(issued);
+	e.expiresAt = integerFrom<std::int64_t>(expires);
+	e.updatesUntil = integerFrom<std::int64_t>(updates);
 	e.willRenew = renew != 0;
 	e.inBillingRetry = retry != 0;
 	out = std::move(e);
@@ -245,15 +306,15 @@ std::string LicenseEntitlement::toJson() const
 	if (!machineId.empty()) {
 		j["machineId"] = machineId;
 	}
-	return j.dump(2);
+	// A dump throws on invalid UTF-8 otherwise.
+	return j.dump(2, ' ', false, Json::error_handler_t::replace);
 }
 
-Error LicenseEntitlement::fromJson(std::string_view json, LicenseEntitlement& out)
+namespace {
+
+/*! Reads the fields. A field of another type throws `Json::exception`. */
+Error entitlementFrom(const Json& j, LicenseEntitlement& out)
 {
-	Json j = Json::parse(json, nullptr, false, true);
-	if (j.is_discarded() || !j.is_object()) {
-		return Error::make(ErrorCode::Codec, "The entitlement JSON is unreadable");
-	}
 	LicenseEntitlement e;
 	e.productId = j.value("productId", "");
 	e.providerName = j.value("providerName", "");
@@ -272,7 +333,7 @@ Error LicenseEntitlement::fromJson(std::string_view json, LicenseEntitlement& ou
 			continue;
 		}
 		if (j[name].is_number()) {
-			*target = static_cast<std::int64_t>(j[name].get<double>());
+			*target = integerFrom<std::int64_t>(j[name].get<double>());
 		} else if (!j[name].is_string() || !parseIso8601(j[name].get<std::string>(), *target)) {
 			return Error::make(ErrorCode::Codec, "The entitlement carries an unreadable date").with("field", name);
 		}
@@ -283,6 +344,21 @@ Error LicenseEntitlement::fromJson(std::string_view json, LicenseEntitlement& ou
 	e.machineId = j.value("machineId", "");
 	out = std::move(e);
 	return Error::none();
+}
+
+}  // namespace
+
+Error LicenseEntitlement::fromJson(std::string_view json, LicenseEntitlement& out)
+{
+	const Json j = Json::parse(json, nullptr, false, true);
+	if (j.is_discarded() || !j.is_object()) {
+		return Error::make(ErrorCode::Codec, "The entitlement JSON is unreadable");
+	}
+	try {
+		return entitlementFrom(j, out);
+	} catch (const Json::exception& e) {
+		return Error::make(ErrorCode::Codec, "The entitlement carries a field of the wrong type", e.what());
+	}
 }
 
 // ---- registry -----------------------------------------------------------------------------------

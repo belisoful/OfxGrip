@@ -88,6 +88,7 @@ public:
 	void set(std::string key, PlistValue value);
 	/*! A numeric view: bool, integer, and real convert; anything else is `fallback`. */
 	double toDouble(double fallback = 0.0) const noexcept;
+	/*! A real rounds to the nearest integer, clamped to the range. A NaN is `fallback`. */
 	std::int64_t toInteger(std::int64_t fallback = 0) const noexcept;
 	/*! A string view: a string returns itself; anything else is `fallback`. */
 	std::string toString(std::string fallback = {}) const;
@@ -99,9 +100,15 @@ private:
 	Storage storage_;
 };
 
-/*! Parses an XML plist. The root may be any node. */
+/*! The deepest nesting `parsePlist` reads, with the root at 1. A host calls an effect on threads with
+    small stacks. Introduced in OfxGrip 0.5.0. */
+inline constexpr int kPlistMaximumDepth = 128;
+
+/*! Parses an XML plist. The root may be any node. The text comes out as valid UTF-8, with U+FFFD in
+    place of bytes and character numbers that are none. */
 Error parsePlist(std::string_view xml, PlistValue& out);
-/*! Writes an XML plist with the standard header, tab-indented as Foundation writes it. */
+/*! Writes an XML plist with the standard header, tab-indented as Foundation writes it. A character
+    XML cannot hold, as a control character, is written as U+FFFD. */
 std::string writePlist(const PlistValue& root);
 
 /*! Converts a parameter value to its preset file encoding: numbers and strings as themselves,
@@ -109,7 +116,8 @@ std::string writePlist(const PlistValue& root);
     `red`/`green`/`blue`(/`alpha`) dicts, bytes as data. An empty value encodes as an empty dict. */
 PlistValue plistFromValue(const Value& value);
 /*! The inverse. A dict with color keys reads as RGB or RGBA, with point keys as a point; a
-    `<true/>` or `<false/>` reads as a bool. Returns false for an array or an unknown dict. */
+    `<true/>` or `<false/>` reads as a bool, and an integer out of the range of an `int` as a
+    double. Returns false for an array or an unknown dict. */
 bool valueFromPlist(const PlistValue& plist, Value& out);
 
 /*! Base64, shared with the state parameter and plist data nodes. */

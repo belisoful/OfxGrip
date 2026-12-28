@@ -2,10 +2,12 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Plist.hpp>
 
+#include <ofxgrip/core/Number.hpp>
+
+#include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -132,7 +134,7 @@ std::int64_t PlistValue::toInteger(std::int64_t fallback) const noexcept
 	switch (kind()) {
 	case PlistKind::Bool: return as<bool>() ? 1 : 0;
 	case PlistKind::Integer: return as<std::int64_t>();
-	case PlistKind::Real: return static_cast<std::int64_t>(std::llround(as<double>()));
+	case PlistKind::Real: return std::isnan(as<double>()) ? fallback : integerFrom<std::int64_t>(std::round(as<double>()));
 	default: return fallback;
 	}
 }
@@ -145,6 +147,66 @@ std::string PlistValue::toString(std::string fallback) const
 // ---- reader -------------------------------------------------------------------------------------
 
 namespace {
+
+/*! The character a text holds in place of one XML or UTF-8 cannot. */
+constexpr char32_t kReplacementCharacter = 0xFFFD;
+
+/*! Whether XML 1.0 allows a character. */
+constexpr bool isXmlCharacter(char32_t c) noexcept
+{
+	return c == '\t' || c == '\n' || c == '\r' || (c >= 0x20 && c < 0xD800) || (c >= 0xE000 && c < 0xFFFE) || (c >= 0x10000 && c <= 0x10FFFF);
+}
+
+void appendCharacter(std::string& out, char32_t code)
+{
+	if (!isXmlCharacter(code)) {
+		code = kReplacementCharacter;
+	}
+	if (code < 0x80) {
+		out.push_back(static_cast<char>(code));
+	} else if (code < 0x800) {
+		out.push_back(static_cast<char>(0xC0 | (code >> 6)));
+		out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+	} else if (code < 0x10000) {
+		out.push_back(static_cast<char>(0xE0 | (code >> 12)));
+		out.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
+		out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+	} else {
+		out.push_back(static_cast<char>(0xF0 | (code >> 18)));
+		out.push_back(static_cast<char>(0x80 | ((code >> 12) & 0x3F)));
+		out.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
+		out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+	}
+}
+
+/*! Takes the character at `position` and moves past it. A byte that starts no valid UTF-8 sequence
+    is taken alone and gives the replacement character. */
+char32_t takeCharacter(std::string_view text, std::size_t& position) noexcept
+{
+	const auto lead = static_cast<std::uint8_t>(text[position++]);
+	if (lead < 0x80) {
+		return lead;
+	}
+	const std::size_t more = lead >= 0xF0 ? 3 : (lead >= 0xE0 ? 2 : 1);
+	if (lead < 0xC2 || lead > 0xF4 || text.size() - position < more) {
+		return kReplacementCharacter;
+	}
+	char32_t code = lead & (0x3Fu >> more);
+	for (std::size_t i = 0; i < more; ++i) {
+		const auto next = static_cast<std::uint8_t>(text[position + i]);
+		if ((next & 0xC0) != 0x80) {
+			return kReplacementCharacter;
+		}
+		code = (code << 6) | (next & 0x3Fu);
+	}
+	// A form longer than needed is no UTF-8. `appendCharacter` replaces the surrogates.
+	constexpr std::array<char32_t, 4> kShortest{0, 0x80, 0x800, 0x10000};
+	if (code < kShortest[more]) {
+		return kReplacementCharacter;
+	}
+	position += more;
+	return code;
+}
 
 class XmlReader {
 public:
@@ -162,7 +224,7 @@ public:
 			out = PlistValue();
 			return Error::none();
 		}
-		if (Error e = parseNode(out)) {
+		if (Error e = parseNode(out, 1)) {
 			return e;
 		}
 		skipSpace();
@@ -172,8 +234,12 @@ public:
 		return Error::none();
 	}
 
-	Error parseNode(PlistValue& out)
+private:
+	Error parseNode(PlistValue& out, int depth)
 	{
+		if (depth > kPlistMaximumDepth) {
+			return fail("nested too deep");
+		}
 		skipSpace();
 		std::string tag;
 		bool selfClosing = false;
@@ -201,7 +267,7 @@ public:
 					}
 					std::string key = unescape(textUntilClose("key"));
 					PlistValue value;
-					if (Error e = parseNode(value)) {
+					if (Error e = parseNode(value, depth + 1)) {
 						return e;
 					}
 					dict.emplace_back(std::move(key), std::move(value));
@@ -219,7 +285,7 @@ public:
 						break;
 					}
 					PlistValue value;
-					if (Error e = parseNode(value)) {
+					if (Error e = parseNode(value, depth + 1)) {
 						return e;
 					}
 					array.push_back(std::move(value));
@@ -238,19 +304,19 @@ public:
 		}
 		if (tag == "integer") {
 			const std::string trimmed = trim(body);
-			char* end = nullptr;
-			const long long v = std::strtoll(trimmed.c_str(), &end, 10);
-			if (trimmed.empty() || end == nullptr || *end != '\0') {
+			// `from_chars` takes no leading plus sign.
+			const char* first = trimmed.data() + (trimmed.starts_with('+') && !trimmed.starts_with("+-") ? 1 : 0);
+			const char* last = trimmed.data() + trimmed.size();
+			std::int64_t v = 0;
+			if (const auto result = std::from_chars(first, last, v); result.ec != std::errc() || result.ptr != last) {
 				return fail("bad integer");
 			}
-			out = PlistValue(static_cast<std::int64_t>(v));
+			out = PlistValue(v);
 			return Error::none();
 		}
 		if (tag == "real") {
-			const std::string trimmed = trim(body);
-			char* end = nullptr;
-			const double v = std::strtod(trimmed.c_str(), &end);
-			if (trimmed.empty() || end == nullptr || *end != '\0') {
+			double v = 0.0;
+			if (!parseNumber(trim(body), v)) {
 				return fail("bad real");
 			}
 			out = PlistValue(v);
@@ -271,7 +337,6 @@ public:
 		return fail("unknown node <" + tag + ">");
 	}
 
-private:
 	Error fail(std::string why)
 	{
 		failed_ = true;
@@ -375,60 +440,61 @@ private:
 		return body;
 	}
 
-	static std::string unescape(const std::string& in)
+	/*! Text with its entities resolved, as valid UTF-8. */
+	static std::string unescape(std::string_view in)
 	{
+		// The longest entity is a character number with a few leading zeros.
+		constexpr std::size_t kLongestEntity = 16;
 		std::string out;
 		out.reserve(in.size());
-		for (std::size_t i = 0; i < in.size(); ++i) {
+		for (std::size_t i = 0; i < in.size();) {
 			if (in[i] != '&') {
-				out.push_back(in[i]);
+				appendCharacter(out, takeCharacter(in, i));
 				continue;
 			}
-			const std::size_t semi = in.find(';', i);
-			if (semi == std::string::npos) {
+			++i;
+			const std::string_view rest = in.substr(i, kLongestEntity);
+			const std::size_t length = rest.find(';');
+			char32_t code = 0;
+			if (length == std::string_view::npos || !characterOf(rest.substr(0, length), code)) {
 				out.push_back('&');
 				continue;
 			}
-			const std::string_view entity(in.data() + i + 1, semi - i - 1);
-			if (entity == "lt") {
-				out.push_back('<');
-			} else if (entity == "gt") {
-				out.push_back('>');
-			} else if (entity == "amp") {
-				out.push_back('&');
-			} else if (entity == "quot") {
-				out.push_back('"');
-			} else if (entity == "apos") {
-				out.push_back('\'');
-			} else if (!entity.empty() && entity[0] == '#') {
-				const unsigned long code = entity.size() > 1 && (entity[1] == 'x' || entity[1] == 'X') ? std::strtoul(std::string(entity.substr(2)).c_str(), nullptr, 16) : std::strtoul(std::string(entity.substr(1)).c_str(), nullptr, 10);
-				appendUtf8(out, code);
-			} else {
-				out.push_back('&');
-				continue;
-			}
-			i = semi;
+			appendCharacter(out, code);
+			i += length + 1;
 		}
 		return out;
 	}
 
-	static void appendUtf8(std::string& out, unsigned long code)
+	/*! The character an entity names, without its `&` and `;`. */
+	static bool characterOf(std::string_view entity, char32_t& out)
 	{
-		if (code < 0x80) {
-			out.push_back(static_cast<char>(code));
-		} else if (code < 0x800) {
-			out.push_back(static_cast<char>(0xC0 | (code >> 6)));
-			out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
-		} else if (code < 0x10000) {
-			out.push_back(static_cast<char>(0xE0 | (code >> 12)));
-			out.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
-			out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+		if (entity == "lt") {
+			out = '<';
+		} else if (entity == "gt") {
+			out = '>';
+		} else if (entity == "amp") {
+			out = '&';
+		} else if (entity == "quot") {
+			out = '"';
+		} else if (entity == "apos") {
+			out = '\'';
 		} else {
-			out.push_back(static_cast<char>(0xF0 | (code >> 18)));
-			out.push_back(static_cast<char>(0x80 | ((code >> 12) & 0x3F)));
-			out.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3F)));
-			out.push_back(static_cast<char>(0x80 | (code & 0x3F)));
+			if (!entity.starts_with('#')) {
+				return false;
+			}
+			entity.remove_prefix(1);
+			const bool hexadecimal = entity.starts_with('x') || entity.starts_with('X');
+			entity.remove_prefix(hexadecimal ? 1 : 0);
+			std::uint32_t code = 0;
+			const auto result = std::from_chars(entity.data(), entity.data() + entity.size(), code, hexadecimal ? 16 : 10);
+			if (result.ec == std::errc::invalid_argument || result.ptr != entity.data() + entity.size()) {
+				return false;
+			}
+			// A number out of range leaves 0, which is no XML character.
+			out = code;
 		}
+		return true;
 	}
 
 	std::string_view text_;
@@ -440,12 +506,15 @@ std::string escapeXml(std::string_view in)
 {
 	std::string out;
 	out.reserve(in.size());
-	for (char c : in) {
-		switch (c) {
+	for (std::size_t i = 0; i < in.size();) {
+		const char32_t code = takeCharacter(in, i);
+		switch (code) {
 		case '<': out += "&lt;"; break;
 		case '>': out += "&gt;"; break;
 		case '&': out += "&amp;"; break;
-		default: out.push_back(c); break;
+		// A reader of XML turns a bare carriage return into a line feed.
+		case '\r': out += "&#13;"; break;
+		default: appendCharacter(out, code); break;
 		}
 	}
 	return out;
@@ -580,7 +649,7 @@ bool valueFromPlist(const PlistValue& plist, Value& out)
 		out = Value(plist.as<bool>());
 		return true;
 	case PlistKind::Integer:
-		out = Value(static_cast<int>(plist.as<std::int64_t>()));
+		out = Value::whole(static_cast<double>(plist.as<std::int64_t>()));
 		return true;
 	case PlistKind::Real:
 		out = Value(plist.as<double>());

@@ -394,3 +394,32 @@ TEST(StoreKitLicensing, ARecordThatFailsTheCheckDoesNotCount)
 	GTEST_SKIP() << "App Store signatures are checked only on the Mac";
 #endif
 }
+
+TEST(StoreKitLicensing, AnUnreadableDateRefusesTheRecord)
+{
+	for (const char* key : {"purchaseDate", "expiresAt", "revokedAt", "verifiedAt"}) {
+		PlistValue plist(PlistDict{{"productID", PlistValue("com.example.forge.yearly")}});
+		StoreKitEntitlementRecord record;
+		EXPECT_TRUE(StoreKitEntitlementRecord::fromPlist(plist, record));
+		plist.set(key, PlistValue(PlistDate{"soon"}));
+		EXPECT_FALSE(StoreKitEntitlementRecord::fromPlist(plist, record)) << key;
+		plist.set(key, PlistValue("2027-01-01T00:00:00Z"));
+		EXPECT_FALSE(StoreKitEntitlementRecord::fromPlist(plist, record)) << key;
+	}
+}
+
+#if !defined(_WIN32)
+TEST(StoreKitLicensing, ASaveThatDoesNotFitTheDiskKeepsTheRecords)
+{
+	StoreKitEntitlementStore store(recordsFile());
+	StoreKitEntitlementRecord record;
+	record.productId = "one";
+	ASSERT_TRUE(store.save({{"one", record}}).ok());
+	record.jws = std::string(2000, 'x');
+	{
+		const ofxgrip::testing::FullDisk full;
+		EXPECT_FALSE(store.save({{"one", record}}).ok());
+	}
+	EXPECT_TRUE(store.record("one").has_value());
+}
+#endif

@@ -185,7 +185,7 @@ TEST(InferKitBackend, ReportsEveryFailure)
 		ErrorCode code;
 	};
 	for (const Case& c : {Case{"garbage", ErrorCode::Codec}, Case{"nooutputs", ErrorCode::Codec}, Case{"dangling", ErrorCode::Codec}, Case{"png", ErrorCode::Unsupported},
-	                      Case{"unknown", ErrorCode::Unsupported}, Case{"short", ErrorCode::Codec}, Case{"nogeometry", ErrorCode::Codec}}) {
+	                      Case{"unknown", ErrorCode::Unsupported}, Case{"short", ErrorCode::Codec}, Case{"nogeometry", ErrorCode::Codec}, Case{"wrapping", ErrorCode::Codec}, Case{"wrongtype", ErrorCode::Codec}}) {
 		std::shared_ptr<InferKitBackend> odd = open("fake/invert", std::string("{\"output\": \"") + c.output + "\"}");
 		InferenceResult result;
 		EXPECT_EQ(odd->run(requestWith(ramp(4, 2)), result).code(), c.code) << c.output;

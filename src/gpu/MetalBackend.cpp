@@ -11,6 +11,7 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
 namespace metal {
@@ -103,6 +104,9 @@ const std::string& MetalPipeline::function() const noexcept
 
 namespace {
 
+// The tables below are never destroyed: a static destructor calls no GPU driver.
+// `MetalContext::releaseAll` empties them.
+
 /*! Compiled libraries and pipelines for one device, shared by every context on that device. */
 struct DeviceCache {
 	std::mutex mutex;
@@ -122,20 +126,33 @@ struct DeviceCache {
 
 std::mutex& registryMutex()
 {
-	static std::mutex m;
-	return m;
+	static auto* m = new std::mutex;
+	return *m;
 }
 
 std::map<void*, std::shared_ptr<DeviceCache>>& deviceCaches()
 {
-	static std::map<void*, std::shared_ptr<DeviceCache>> caches;
-	return caches;
+	static auto* caches = new std::map<void*, std::shared_ptr<DeviceCache>>;
+	return *caches;
 }
 
 std::map<void*, std::shared_ptr<MetalContext>>& contexts()
 {
-	static std::map<void*, std::shared_ptr<MetalContext>> table;
-	return table;
+	static auto* table = new std::map<void*, std::shared_ptr<MetalContext>>;
+	return *table;
+}
+
+/*! The context over the process's own queue, made on first use. Its mutex comes before the registry's. */
+struct SystemContext {
+	std::mutex mutex;
+	bool tried{false};
+	std::shared_ptr<MetalContext> context;
+};
+
+SystemContext& systemContext()
+{
+	static auto* system = new SystemContext;
+	return *system;
 }
 
 std::shared_ptr<DeviceCache> cacheFor(MTL::Device* device)
@@ -319,10 +336,36 @@ struct MetalContext::Impl {
 		}
 	}
 
+	/*! Keeps a buffer for the next request, and releases the ones that came back longest ago while the
+	    pool is past its limit. */
 	void returnToPool(MTL::Buffer* buffer)
 	{
-		std::lock_guard<std::mutex> lock(poolMutex);
-		pool.push_back(buffer);
+		std::vector<MTL::Buffer*> leaving;
+		{
+			std::lock_guard<std::mutex> lock(poolMutex);
+			pool.push_back(buffer);
+			std::size_t total = 0;
+			for (MTL::Buffer* each : pool) {
+				total += static_cast<std::size_t>(each->length());
+			}
+			while (pool.size() > 1 && total > limitOfPool()) {
+				total -= static_cast<std::size_t>(pool.front()->length());
+				leaving.push_back(pool.front());
+				pool.erase(pool.begin());
+			}
+		}
+		for (MTL::Buffer* each : leaving) {
+			each->release();
+		}
+	}
+
+	std::size_t limitOfPool() const
+	{
+		std::size_t largest = 0;
+		for (MTL::Buffer* each : pool) {
+			largest = std::max(largest, static_cast<std::size_t>(each->length()));
+		}
+		return std::min(largest * kMostPooledFrames, kMostPooledBytes);
 	}
 
 	void hold(MTL::CommandBuffer* buffer, std::vector<MetalBuffer> buffers, std::vector<MetalTexture> textures)
@@ -406,7 +449,12 @@ std::shared_ptr<MetalContext> MetalContext::forQueue(void* commandQueue)
 
 std::shared_ptr<MetalContext> MetalContext::systemDefault()
 {
-	static std::shared_ptr<MetalContext> context = []() -> std::shared_ptr<MetalContext> {
+	SystemContext& system = systemContext();
+	std::lock_guard<std::mutex> systemLock(system.mutex);
+	if (std::exchange(system.tried, true)) {
+		return system.context;
+	}
+	system.context = []() -> std::shared_ptr<MetalContext> {
 		MTL::Device* device = MTL::CreateSystemDefaultDevice();
 		if (device == nullptr) {
 			return nullptr;
@@ -425,7 +473,25 @@ std::shared_ptr<MetalContext> MetalContext::systemDefault()
 		contexts()[queue] = made;
 		return made;
 	}();
-	return context;
+	return system.context;
+}
+
+void MetalContext::releaseAll()
+{
+	std::shared_ptr<MetalContext> system;
+	{
+		std::lock_guard<std::mutex> lock(systemContext().mutex);
+		system = std::exchange(systemContext().context, nullptr);
+		systemContext().tried = false;
+	}
+	std::map<void*, std::shared_ptr<MetalContext>> leaving;
+	std::map<void*, std::shared_ptr<DeviceCache>> caches;
+	{
+		std::lock_guard<std::mutex> lock(registryMutex());
+		leaving.swap(contexts());
+		caches.swap(deviceCaches());
+	}
+	// The objects end here, with no lock held.
 }
 
 void* MetalContext::queue() const noexcept
@@ -577,15 +643,15 @@ MetalBuffer MetalContext::newBuffer(std::size_t length, const void* initial)
 {
 	impl_->sweep();
 	const std::size_t size = std::max<std::size_t>(length, 16);
-	MTL::Buffer* made = initial != nullptr && length > 0 ? impl_->device->newBuffer(initial, size, MTL::ResourceStorageModeShared) : impl_->device->newBuffer(size, MTL::ResourceStorageModeShared);
+	MTL::Buffer* made = impl_->device->newBuffer(size, MTL::ResourceStorageModeShared);
 	if (made == nullptr) {
 		return {};
 	}
-	if (initial == nullptr) {
-		std::memset(made->contents(), 0, size);
-	} else if (length < size) {
-		std::memset(static_cast<std::uint8_t*>(made->contents()) + length, 0, size - length);
+	const std::size_t filled = initial == nullptr ? 0 : length;
+	if (filled > 0) {
+		std::memcpy(made->contents(), initial, filled);
 	}
+	std::memset(static_cast<std::uint8_t*>(made->contents()) + filled, 0, size - filled);
 	MetalBuffer buffer;
 	buffer.impl_ = std::make_shared<MetalBuffer::Impl>();
 	buffer.impl_->buffer = made;
@@ -643,6 +709,15 @@ MTL::TextureDescriptor* textureDescriptor(MetalPixelFormat format, unsigned widt
 	return descriptor;
 }
 
+/*! Metal ends the process for a larger texture. */
+Error problemWithSize(unsigned width, unsigned height)
+{
+	if (width <= kMaximumTextureSide && height <= kMaximumTextureSide) {
+		return Error::none();
+	}
+	return Error::make(ErrorCode::Unsupported, "The frame is larger than a Metal texture").with("width", std::to_string(width)).with("height", std::to_string(height));
+}
+
 }  // namespace
 
 Error MetalContext::textureOverBuffer(void* buffer, std::size_t offset, std::size_t bytesPerRow, unsigned width, unsigned height, MetalPixelFormat format, bool shaderWrite, MetalTexture& out)
@@ -652,6 +727,9 @@ Error MetalContext::textureOverBuffer(void* buffer, std::size_t offset, std::siz
 	}
 	if (format == MetalPixelFormat::Invalid || width == 0 || height == 0) {
 		return Error::make(ErrorCode::Format, "The texture has no usable format or size");
+	}
+	if (Error e = problemWithSize(width, height)) {
+		return e;
 	}
 	const std::size_t alignment = linearTextureAlignment(format);
 	if (bytesPerRow < width * metalPixelBytes(format) || (alignment != 0 && bytesPerRow % alignment != 0) || (alignment != 0 && offset % alignment != 0)) {
@@ -681,6 +759,9 @@ Error MetalContext::newTexture(unsigned width, unsigned height, MetalPixelFormat
 {
 	if (format == MetalPixelFormat::Invalid || width == 0 || height == 0) {
 		return Error::make(ErrorCode::Format, "The texture has no usable format or size");
+	}
+	if (Error e = problemWithSize(width, height)) {
+		return e;
 	}
 	PoolScope pool;
 	MTL::Texture* texture = impl_->device->newTexture(textureDescriptor(format, width, height, shaderWrite, false));

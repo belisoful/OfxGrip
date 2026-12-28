@@ -14,7 +14,6 @@ namespace {
 
 constexpr std::string_view kMagic = "OGPD";
 constexpr std::uint32_t kVersion = 1;
-constexpr std::uint32_t kMaximumVertices = 1u << 20;
 
 constexpr Point2D add(Point2D a, Point2D b) noexcept
 {
@@ -247,7 +246,7 @@ Error PathData::decode(std::span<const std::uint8_t> bytes, PathData& out)
 	if (version != kVersion) {
 		return Error::make(ErrorCode::Codec, "The path has a version this build does not read").with("version", std::to_string(version));
 	}
-	if (!r.u8(closed) || closed > 1 || !r.u32(count) || count > kMaximumVertices) {
+	if (!r.u8(closed) || closed > 1 || !r.u32(count)) {
 		return malformed();
 	}
 	PathData decoded;

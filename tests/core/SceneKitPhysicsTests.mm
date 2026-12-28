@@ -116,15 +116,41 @@ TEST(SceneKitPhysics, AnInstalledStoreReplaysTheSteps)
 		GTEST_SKIP() << "No Metal device";
 	}
 	ASSERT_TRUE(e.ok()) << e.describe();
-	ASSERT_TRUE(store.transformsAt(0).has_value());
-	const std::optional<BodyTransforms> last = store.transformsAt(30);
+	ASSERT_TRUE(store.transformsAt(0, {}).has_value());
+	const std::optional<BodyTransforms> last = store.transformsAt(30, {});
 	ASSERT_TRUE(last.has_value());
 	ASSERT_EQ(last->count("box"), 1u);
 	EXPECT_LT(last->at("box").columns[3].y, 0.3f);
-	EXPECT_FALSE(store.transformsAt(31).has_value());
+	EXPECT_FALSE(store.transformsAt(31, {}).has_value());
 
 	// A stored step replays: the frame is the simulated one.
 	ImageBuffer replayed = makeImage(64, 64);
 	ASSERT_TRUE(engine->render({defaultScene(), {}, true, {}, replayed.view(), 0.5}).ok());
 	EXPECT_TRUE(samePixels(simulated, replayed));
+}
+
+TEST(SceneKitPhysics, AnotherSimulationDropsTheKeptSteps)
+{
+	double gravity = -10;
+	SceneKitPhysics physics;
+	physics.enabled = true;
+	physics.sessionCache = true;
+	const std::unique_ptr<SceneEngine> engine = makeSceneKitEngine([&gravity](void* scene, void* renderer, const SceneRenderRequest& request) {
+		addBox(scene, renderer, request);
+		((__bridge SCNScene*)scene).physicsWorld.gravity = SCNVector3Make(0, gravity, 0);
+	}, physics);
+	const auto rowAt = [&](const char* simulation) {
+		ImageBuffer out = makeImage(64, 64);
+		SceneRenderRequest request{defaultScene(), {}, true, {}, out.view(), 0.2};
+		request.simulation = simulation;
+		const Error error = engine->render(request);
+		return error ? -2 : lowestWhiteRow(out);
+	};
+	const int heavy = rowAt("gravity 10");
+	if (heavy == -2) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	gravity = 0;
+	EXPECT_EQ(rowAt("gravity 10"), heavy) << "kept steps replay";
+	EXPECT_GT(rowAt("no gravity"), heavy + 2);
 }

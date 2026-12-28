@@ -28,6 +28,7 @@ add_library(ofxgrip_tools STATIC
   core/ImageCompression.cpp
   core/CompressedImage.cpp
   core/Plist.cpp
+  core/Number.cpp
   core/Uuid.cpp
   core/InstanceChannel.cpp
   core/FlatType.cpp

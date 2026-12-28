@@ -9,6 +9,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <string>
+
 using namespace ofxgrip;
 namespace fixtures = ofxgrip::testing::storekit;
 
@@ -147,4 +150,20 @@ TEST_F(StoreKitSignature, RefusesAChangedPayloadOrSignature)
 	std::string flipped = signature;
 	flipped[10] = flipped[10] == 'A' ? 'B' : 'A';
 	EXPECT_FALSE(check(header + "." + part(fixtures::kPerpetual, 1) + "." + flipped).ok());
+}
+
+TEST(StoreKitTransaction, ATimeOutOfRangeReadsWithoutUndefinedBehavior)
+{
+	const auto part = [](std::string_view text) {
+		std::string out = base64Encode(Bytes(text.begin(), text.end()));
+		while (!out.empty() && out.back() == '=') {
+			out.pop_back();
+		}
+		std::replace(out.begin(), out.end(), '+', '-');
+		std::replace(out.begin(), out.end(), '/', '_');
+		return out;
+	};
+	const std::string jws = part(R"({"alg":"ES256","x5c":["AAAA","AAAA"]})") + "." + part(R"({"productId":"p","bundleId":"b","signedDate":1e300})") + "." + part(std::string(64, 'a'));
+	StoreKitTransaction transaction;
+	EXPECT_FALSE(verifyStoreKitTransaction(jws, transaction).ok());
 }

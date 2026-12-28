@@ -6,10 +6,16 @@
 
 #include <gtest/gtest.h>
 
+#include <clocale>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+
+#if !defined(_WIN32)
+#include <csignal>
+#include <sys/resource.h>
+#endif
 
 namespace ofxgrip::testing {
 
@@ -71,5 +77,45 @@ inline std::string currentTestTag()
 	std::snprintf(text, sizeof text, "%08x", static_cast<unsigned>(hash));
 	return text;
 }
+
+/*! Sets a process locale whose decimal separator is a comma while it lives, as a host can. */
+class GermanNumbers {
+public:
+	GermanNumbers()
+	{
+		for (const char* name : {"de_DE.UTF-8", "de_DE.utf8", "German_Germany.1252"}) {
+			active_ = active_ || std::setlocale(LC_NUMERIC, name) != nullptr;
+		}
+	}
+	~GermanNumbers() { std::setlocale(LC_NUMERIC, "C"); }
+	GermanNumbers(const GermanNumbers&) = delete;
+	GermanNumbers& operator=(const GermanNumbers&) = delete;
+	/*! Whether the system has the locale. */
+	bool active() const noexcept { return active_; }
+
+private:
+	bool active_{false};
+};
+
+#if !defined(_WIN32)
+/*! Stops every file of the process at 512 bytes while it lives, as a full disk does. */
+class FullDisk {
+public:
+	FullDisk()
+	{
+		std::signal(SIGXFSZ, SIG_IGN);
+		getrlimit(RLIMIT_FSIZE, &before_);
+		rlimit small = before_;
+		small.rlim_cur = 512;
+		setrlimit(RLIMIT_FSIZE, &small);
+	}
+	~FullDisk() { setrlimit(RLIMIT_FSIZE, &before_); }
+	FullDisk(const FullDisk&) = delete;
+	FullDisk& operator=(const FullDisk&) = delete;
+
+private:
+	rlimit before_{};
+};
+#endif
 
 }  // namespace ofxgrip::testing

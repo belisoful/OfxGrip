@@ -234,7 +234,7 @@ std::vector<ManifestFeature> Effect::makeFeatures()
 		add(std::make_unique<SceneCapture>(0), {{EventId::BuildSnapshot, kPriorityDefault}});
 	}
 	if (!services_->manifest().licensing.empty() && services_->binding(kParameterIdLicenseStatus) != nullptr) {
-		licensing_ = add(manifestLicensing(*services_), {{EventId::CreateInstance, Licensing::kPriority}, {EventId::InstanceChanged, Debug::kPriority - 1}, {EventId::BuildSnapshot, kPriorityDefault}, {EventId::DestroyInstance, kPriorityDefault}});
+		licensing_ = add(manifestLicensing(*services_), {{EventId::CreateInstance, Licensing::kPriority}, {EventId::InstanceChanged, Debug::kPriority - 1}, {EventId::BuildSnapshot, kPriorityDefault}, {EventId::Flush, kPriorityFrameworkFlush}, {EventId::DestroyInstance, kPriorityDefault}});
 	}
 	const auto menu = [](int priority) { return std::map<EventId, int>{{EventId::CreateInstance, priority}, {EventId::InstanceChanged, priority}, {EventId::DestroyInstance, priority}}; };
 	if (!services_->manifest().about.empty() && services_->binding(kParameterIdAboutMenu) != nullptr) {
@@ -301,7 +301,7 @@ std::shared_ptr<LicensingProvider> EffectFactory::licensingProvider()
 		licensingProviderCreated_ = true;
 		const LicensingSpec& spec = manifest().licensing;
 		if (!spec.empty()) {
-			licensingProvider_ = LicensingProviders::create(spec.provider, spec.settings);
+			licensingProvider_ = createLicensingProvider(spec);
 		}
 	}
 	return licensingProvider_;

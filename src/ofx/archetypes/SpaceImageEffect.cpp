@@ -47,7 +47,7 @@ std::optional<ClipRegions> SpaceImageEffect::regionsOfInterest(const RegionArgs&
 
 Error SpaceImageEffect::render(RenderFrame& frame)
 {
-	return stage_.render(frame, host().log(), [&](const SceneSnapshot& scene, std::vector<ParticleSprite>& out) { return particles(frame, scene, out); });
+	return stage_.render(frame, host().log(), [&](const SceneSnapshot& scene, std::vector<ParticleSprite>& out) { return particles(frame, scene, out); }, simulationSignature(frame.snapshot));
 }
 
 OFXGRIP_NAMESPACE_END

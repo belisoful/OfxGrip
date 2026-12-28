@@ -29,6 +29,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <vector>
 
 using namespace ofxgrip;
@@ -219,6 +220,45 @@ TEST(KernelColor, TheCpuKernelMatchesTheColorGamutMath)
 			}
 		}
 	}
+}
+
+namespace {
+
+/*! Linear pixels whose green is infinite, as an overexposed float frame can hold. */
+ImageBuffer withInfiniteGreen()
+{
+	ImageBuffer out = image({0, 0, 4, 4}, BitDepth::Float, Components::RGBA, Premultiplication::Unpremultiplied);
+	const float pixel[4] = {0.25f, std::numeric_limits<float>::infinity(), 0.5f, 1};
+	for (int y = 0; y < 4; ++y) {
+		for (int x = 0; x < 4; ++x) {
+			for (std::size_t c = 0; c < 4; ++c) {
+				writeComponent(out.view().pixel(x, y), BitDepth::Float, c, pixel[c]);
+			}
+		}
+	}
+	return out;
+}
+
+/*! A conversion with a transfer curve and no matrix. */
+ColorConversion toSrgb()
+{
+	ColorConversion conversion;
+	conversion.encode = ColorTransfer::Srgb;
+	return conversion;
+}
+
+}  // namespace
+
+TEST(KernelColor, AnInfiniteChannelLeavesTheOthersWithoutAMatrix)
+{
+	ImageBuffer source = withInfiniteGreen();
+	ImageBuffer out = image({0, 0, 4, 4}, BitDepth::Float, Components::RGBA, Premultiplication::Unpremultiplied);
+	KernelDispatch d = convertDispatch(GpuApi::None, toSrgb(), false);
+	d.destination = cpuImage(out);
+	d.sources = {cpuImage(source)};
+	ASSERT_TRUE(KernelEngine::shared().run(d).ok());
+	EXPECT_NEAR(at(out, 1, 1, 0), fromLinear(ColorTransfer::Srgb, 0.25), 2e-4);
+	EXPECT_NEAR(at(out, 1, 1, 2), fromLinear(ColorTransfer::Srgb, 0.5), 2e-4);
 }
 
 TEST(KernelEngine, AColorPassConvertsAroundTheKernelOnTheCpu)
@@ -474,6 +514,36 @@ TEST(KernelEngine, AColorPassOnOpenCLMatchesTheCpu)
 #endif
 
 #if defined(OFXGRIP_HAS_METAL)
+
+TEST(KernelColor, AnInfiniteChannelLeavesTheOthersWithoutAMatrixOnMetal)
+{
+	const std::shared_ptr<metal::MetalContext> context = metal::MetalContext::systemDefault();
+	if (!context) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	MetalKernelBackend::registerWithEngine();
+	const ImageBuffer source = withInfiniteGreen();
+	const metal::MetalBuffer from = context->newBuffer(source.bytes().size(), source.bytes().data());
+	const metal::MetalBuffer to = context->newBuffer(source.bytes().size());
+	const auto over = [&](const metal::MetalBuffer& buffer) {
+		KernelImage k;
+		k.connected = true;
+		k.gpu.api = GpuApi::Metal;
+		k.gpu.queue = context->queue();
+		k.gpu.handle = buffer.handle();
+		k.gpu.desc = source.desc();
+		k.gpu.rowBytes = static_cast<std::ptrdiff_t>(source.rowBytes());
+		return k;
+	};
+	KernelDispatch d = convertDispatch(GpuApi::Metal, toSrgb(), false);
+	d.destination = over(to);
+	d.sources = {over(from)};
+	ASSERT_TRUE(KernelEngine::shared().run(d).ok());
+	ASSERT_TRUE(context->waitIdle().ok());
+	const auto* p = static_cast<const float*>(to.contents());
+	EXPECT_NEAR(p[0], fromLinear(ColorTransfer::Srgb, 0.25), 2e-4);
+	EXPECT_NEAR(p[2], fromLinear(ColorTransfer::Srgb, 0.5), 2e-4);
+}
 
 TEST(KernelEngine, AColorPassOnMetalMatchesTheCpu)
 {

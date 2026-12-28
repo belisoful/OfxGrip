@@ -187,7 +187,7 @@ struct KernelMetadata {
 
 	/*! Scans every metadata block of a source. No block → an empty result and success. A block
 	    that does not parse → `ErrorCode::Codec`; a record that breaks a rule →
-	    `ErrorCode::InvalidParameter`. */
+	    `ErrorCode::InvalidParameter`; a field of the wrong type → `ErrorCode::InvalidManifest`. */
 	static Error scan(std::string_view source, KernelMetadata& out);
 
 	/*! The binding whose key matches, or null. */

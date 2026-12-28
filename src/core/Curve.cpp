@@ -18,8 +18,6 @@ constexpr std::string_view kCurveSetMagic = "OGCS";
 constexpr std::uint32_t kCurveSetVersion = 1;
 // The grid a mismatched pair of curves blends on. Odd, so x = 0.5 is a sample.
 constexpr std::size_t kBlendSamples = 33;
-constexpr std::uint32_t kMaximumCurves = 4096;
-constexpr std::uint32_t kMaximumPoints = 65536;
 
 void identityRamp(std::span<float> lut) noexcept
 {
@@ -36,6 +34,10 @@ std::vector<CurvePoint> prepared(std::span<const CurvePoint> points, bool fold)
 	if (fold) {
 		for (CurvePoint& point : sorted) {
 			point.x -= std::floor(point.x);
+			// A tiny negative x rounds up to 1, which is 0 on the circle.
+			if (point.x >= 1.0f) {
+				point.x = 0.0f;
+			}
 		}
 	}
 	std::stable_sort(sorted.begin(), sorted.end(), [](const CurvePoint& a, const CurvePoint& b) { return a.x < b.x; });
@@ -385,9 +387,7 @@ Error CurveSet::decode(std::span<const std::uint8_t> bytes, CurveSet& out)
 	if (version != kCurveSetVersion) {
 		return Error::make(ErrorCode::Codec, "The curve set has a version this build does not read").with("version", std::to_string(version));
 	}
-	if (count > kMaximumCurves) {
-		return malformed();
-	}
+	// A count the input cannot hold stops at its first missing byte.
 	CurveSet decoded;
 	for (std::uint32_t c = 0; c < count; ++c) {
 		std::string key;
@@ -397,14 +397,16 @@ Error CurveSet::decode(std::span<const std::uint8_t> bytes, CurveSet& out)
 		if (!r.str(key) || !r.u8(domain) || !r.u8(role) || !r.u32(pointCount)) {
 			return malformed();
 		}
-		if (domain > static_cast<std::uint8_t>(CurveDomain::Circular) || role > static_cast<std::uint8_t>(CurveRole::MultiplierOne) || pointCount > kMaximumPoints) {
+		if (domain > static_cast<std::uint8_t>(CurveDomain::Circular) || role > static_cast<std::uint8_t>(CurveRole::MultiplierOne)) {
 			return malformed();
 		}
-		std::vector<Point2D> points(pointCount);
-		for (Point2D& point : points) {
+		std::vector<Point2D> points;
+		for (std::uint32_t i = 0; i < pointCount; ++i) {
+			Point2D point;
 			if (!r.f64(point.x) || !r.f64(point.y)) {
 				return malformed();
 			}
+			points.push_back(point);
 		}
 		decoded.setCurve(key, CurveData(points, static_cast<CurveRole>(role), static_cast<CurveDomain>(domain)));
 	}

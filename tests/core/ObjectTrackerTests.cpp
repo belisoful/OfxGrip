@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <numbers>
 #include <vector>
 
@@ -314,4 +315,21 @@ TEST(ObjectTracker, TheMacTracksARectanglesTurnWithVision)
 	EXPECT_GT(next->rotation, seed.rotation + 0.02);
 	EXPECT_LT(quarterTurnError(next->rotation, angle + 0.1), 0.1);
 #endif
+}
+
+TEST(ObjectTracker, ANanCountsAsZeroInTheHalfResolutionBlock)
+{
+	const TrackerFactoryScope scope(&makeRecordingEngine);
+	ImageBuffer image = floatFrame(2, 2);
+	for (int y = 20; y < 22; ++y) {
+		for (int x = 10; x < 12; ++x) {
+			setFloat(image, x, y, {1, 1, 1, 1});
+		}
+	}
+	setFloat(image, 10, 20, {std::numeric_limits<float>::quiet_NaN(), 1, 1, 1});
+	ObjectTracker tracker;
+	tracker.halfResolution = true;
+	ASSERT_TRUE(tracker.start(image.view(), {0, 0, 1, 1}));
+	const std::vector<std::uint8_t>& seen = gRecording.frames.at(0);
+	EXPECT_EQ(std::vector<int>(seen.begin(), seen.begin() + 4), (std::vector<int>{191, 255, 255, 255}));
 }

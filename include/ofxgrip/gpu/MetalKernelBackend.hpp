@@ -33,6 +33,9 @@ public:
 	/*! A scratch buffer filled with the pixels. The buffer is shared memory, so the copy is
 	    done when the call returns. Introduced in OfxGrip 0.5.0. */
 	Error uploadImage(const KernelImage& like, const ImageView& pixels, KernelImage& out) override;
+	/*! Drops every context with its queue, its pooled buffers, and its compiled kernels.
+	    Introduced in OfxGrip 0.5.0. */
+	void releaseDeviceState() override;
 	/*! Registers the backend with `KernelEngine::shared()`. Idempotent. */
 	static void registerWithEngine();
 };

@@ -299,12 +299,10 @@ Error Preset::save(const std::filesystem::path& file) const
 {
 	std::error_code ec;
 	std::filesystem::create_directories(file.parent_path(), ec);
-	std::ofstream out(file, std::ios::binary | std::ios::trunc);
-	if (!out) {
+	if (writeSharedFile(file, serialize())) {
 		return Error::make(ErrorCode::Failed, "The preset file cannot be written").with("path", file.string());
 	}
-	out << serialize();
-	return out ? Error::none() : Error::make(ErrorCode::Failed, "The preset file cannot be written").with("path", file.string());
+	return Error::none();
 }
 
 std::string Preset::makeUuid()

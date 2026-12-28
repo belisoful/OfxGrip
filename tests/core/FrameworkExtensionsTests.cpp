@@ -101,6 +101,36 @@ TEST(MetaExtension, LoadsAndMergesTheStoredManager)
 	EXPECT_TRUE(broken.fakes().logService.contains("unreadable"));
 }
 
+TEST(MetaExtension, ARemovedTagOfTheManifestStaysRemoved)
+{
+	std::map<std::string, Bytes, std::less<>> project;
+	{
+		FakeEffectHost host(manifest());
+		ExtensionSystem system(host);
+		auto* ext = static_cast<MetaExtension*>(system.load(std::make_unique<MetaExtension>()));
+		host.post(EventId::CreateInstance);
+		ext->manager().removeTag(kSoftness, "seeded");
+		ext->manager().removeMeta(kSoftness, "unit");
+		host.post(EventId::Flush);
+		project.insert(host.fakes().persist.blobs.begin(), host.fakes().persist.blobs.end());
+	}
+	EXPECT_EQ(project.count(std::string(MetaExtension::kSeedKey)), 1u);
+	// A later version of the plug-in brings another tag.
+	EffectManifest later = manifest();
+	for (ParameterSpec& spec : later.parameters) {
+		if (spec.id == kSoftness) {
+			spec.tags.push_back("later");
+		}
+	}
+	FakeEffectHost host(later);
+	host.fakes().persist.blobs.insert(project.begin(), project.end());
+	ExtensionSystem system(host);
+	auto* ext = static_cast<MetaExtension*>(system.load(std::make_unique<MetaExtension>()));
+	host.post(EventId::CreateInstance);
+	EXPECT_EQ(ext->manager().tags(kSoftness), std::vector<std::string>{"later"});
+	EXPECT_FALSE(ext->manager().meta(kSoftness, "unit").has_value());
+}
+
 TEST(MetaExtension, AppliesTargetPresetsInSectionOrder)
 {
 	FakeEffectHost host(manifest());

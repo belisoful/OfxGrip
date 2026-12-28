@@ -16,6 +16,7 @@
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/core/Value.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <span>
@@ -36,6 +37,9 @@ std::string_view urlHost(std::string_view url) noexcept;
 /*! The allow-list. */
 class UrlWhitelist {
 public:
+	/*! The most patterns a list holds. A pattern after them is dropped. */
+	static constexpr std::size_t kMaximumPatterns = 4096;
+
 	/*! An empty list, which blocks every URL. */
 	UrlWhitelist() = default;
 	/*! A list of the patterns, in order. Surrounding white space is trimmed, and an empty or
@@ -50,7 +54,8 @@ public:
 	static UrlWhitelist defaultVideo();
 
 	const std::vector<std::string>& patterns() const noexcept { return patterns_; }
-	/*! Appends a pattern. Returns false when the trimmed pattern is empty or present. */
+	/*! Appends a pattern. Returns false when the trimmed pattern is empty or present, or the list is
+	    full. */
 	bool add(std::string_view pattern);
 	/*! Removes a pattern. Returns false when it is not present. */
 	bool remove(std::string_view pattern);

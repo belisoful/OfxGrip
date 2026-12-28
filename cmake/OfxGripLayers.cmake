@@ -51,6 +51,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/LinuxCompression
   core/MacClassNames
   core/NativeWindow
+  core/Number
   core/ObjectTracker
   core/ObjectTrackerData
   core/Overlay

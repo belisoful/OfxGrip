@@ -22,4 +22,9 @@ struct LoadedFrames {
     that cannot be read is discarded with a warning that calls it `what`. */
 LoadedFrames loadStoredFrames(HostInstance& host, std::string_view key, const char* spillFolder, const char* what, FrameData& data);
 
+/*! Gives the data files of its own for its large records, before records change. A duplicate of the effect
+    and the saved project can name the files it has now, so those stay. `keepsRecords` says whether the data
+    keeps its records. One whose file is gone is left out. */
+void startNewFiles(FrameData& data, bool keepsRecords);
+
 OFXGRIP_NAMESPACE_END

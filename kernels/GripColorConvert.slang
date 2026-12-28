@@ -168,7 +168,12 @@ void gripColorConvert(uint3 tid : SV_DispatchThreadID)
     GripCurve decode = gripDecodeCurve(uniforms.decode);
     GripCurve encode = gripEncodeCurve(uniforms.encode);
     rgb = float3(gripDecode(uniforms.decode, decode, rgb.r), gripDecode(uniforms.decode, decode, rgb.g), gripDecode(uniforms.decode, decode, rgb.b));
-    rgb = float3(dot(uniforms.row0, rgb), dot(uniforms.row1, rgb), dot(uniforms.row2, rgb));
+    // The identity would mix an infinite channel into the others.
+    bool gamut = any(uniforms.row0 != float3(1.0, 0.0, 0.0)) || any(uniforms.row1 != float3(0.0, 1.0, 0.0)) || any(uniforms.row2 != float3(0.0, 0.0, 1.0));
+    if (gamut)
+    {
+        rgb = float3(dot(uniforms.row0, rgb), dot(uniforms.row1, rgb), dot(uniforms.row2, rgb));
+    }
     rgb = float3(gripEncode(uniforms.encode, encode, rgb.r), gripEncode(uniforms.encode, encode, rgb.g), gripEncode(uniforms.encode, encode, rgb.b));
     if (unpremultiply)
     {

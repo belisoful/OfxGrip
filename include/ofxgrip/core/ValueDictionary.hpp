@@ -139,7 +139,8 @@ public:
 	    The result keeps this dictionary's lock and exempt paths. */
 	ValueDictionary interpolated(const ValueDictionary& right, double weight, const CustomInterpolator& custom = {}) const;
 
-	/*! The dictionary as bytes: the same bytes on every platform. */
+	/*! The dictionary as bytes: the same bytes on every platform. An array or a map nested deeper
+	    than 64 levels is written as an empty value. */
 	Bytes encode() const;
 	/*! Reads a dictionary `encode` wrote. Other bytes leave `out` empty and return an error. */
 	static Error decode(std::span<const std::uint8_t> bytes, ValueDictionary& out);

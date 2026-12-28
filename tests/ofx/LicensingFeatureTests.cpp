@@ -11,6 +11,8 @@
 #include "FeatureRig.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <thread>
 
 using namespace ofxgrip;
@@ -317,4 +319,71 @@ TEST(LicensingFeature, TakesReportsFromTheProvidersThreadUntilTheInstanceEnds)
 	});
 	test.rig->instance.reset();
 	reports.join();
+}
+
+TEST(LicensingFeature, AReportIsHeldToTheVersionToo)
+{
+	LicensingSpec spec;
+	spec.licensedVersion = "2";
+	Licensed test(spec, LicenseStatus::Unlicensed);
+	test.provider->licensedMajor = 1;
+	test.provider->setStatus(LicenseStatus::Licensed);
+	EXPECT_EQ(test.feature->status(), LicenseStatus::Unlicensed) << "a license for 1.x";
+	test.provider->licensedMajor = 2;
+	test.provider->setStatus(LicenseStatus::Licensed);
+	EXPECT_EQ(test.feature->status(), LicenseStatus::Licensed);
+}
+
+namespace {
+
+/*! A store whose license ends with time, which it does not report. */
+class Lapsing final : public LicensingProvider {
+public:
+	std::string name() const override { return "lapsing"; }
+	bool available() const override { return true; }
+	LicenseStatus status(std::string_view) override
+	{
+		++asked;
+		return now;
+	}
+	void startObserving(std::string_view, LicenseStatusHandler) override {}
+	void stopObserving(std::string_view) override {}
+	bool reportsLapses() const noexcept override { return reports; }
+	std::atomic<LicenseStatus> now{LicenseStatus::Trial};
+	std::atomic<int> asked{0};
+	bool reports{false};
+};
+
+}  // namespace
+
+TEST(LicensingFeature, ARenderAsksAgainForAStatusThatEndsWithTime)
+{
+	const auto provider = std::make_shared<Lapsing>();
+	Licensing* feature = nullptr;
+	NativeRig rig([&](ContextDescriptor& context) {
+		feature = &context.add<Licensing>(LicensingSpec{}, LicensedProduct{"com.test.lapsing", "Lapsing", Version{1, 0, 0}}, provider);
+	});
+	const auto rendered = [&] {
+		RenderSnapshotBuilder builder;
+		feature->buildSnapshot(rig.effect(), builder);
+		return builder.build().license();
+	};
+	const int asked = provider->asked;
+	provider->now = LicenseStatus::Expired;
+	EXPECT_EQ(rendered(), LicenseState::Trial) << "the last answer still holds";
+	EXPECT_EQ(provider->asked, asked);
+
+	feature->recheck = std::chrono::steady_clock::duration::zero();
+	EXPECT_EQ(rendered(), LicenseState::Unlicensed);
+	EXPECT_EQ(feature->status(), LicenseStatus::Expired);
+	EXPECT_EQ(provider->asked, asked + 1);
+	EXPECT_EQ(rendered(), LicenseState::Unlicensed);
+	EXPECT_EQ(provider->asked, asked + 1) << "an ended license does not end again";
+
+	// A store that reports the end itself is not asked.
+	provider->now = LicenseStatus::Trial;
+	feature->refresh();
+	provider->reports = true;
+	provider->now = LicenseStatus::Expired;
+	EXPECT_EQ(rendered(), LicenseState::Trial);
 }

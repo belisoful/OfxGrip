@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -113,7 +114,8 @@ TimecodeComponents timecodeComponents(std::int64_t frameIndex, const FrameRate& 
 	if (nominal <= 0) {
 		return result;
 	}
-	std::int64_t index = std::max<std::int64_t>(frameIndex, 0);
+	// Below the last quarter of the range, so the skipped numbers add without overflow.
+	std::int64_t index = std::clamp<std::int64_t>(frameIndex, 0, std::numeric_limits<std::int64_t>::max() / 4);
 	const bool drops = dropFrame && supportsDropFrame(rate);
 	if (drops) {
 		const std::int64_t framesPerMinute = framesInSeconds(kSecondsPerMinute, rate);

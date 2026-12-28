@@ -4,7 +4,9 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <numbers>
+#include <vector>
 
 using namespace ofxgrip;
 
@@ -215,6 +217,16 @@ TEST(CpuSceneEngine, WritesEveryLayoutAndRefusesABadFrame)
 	EXPECT_EQ(covered(out, 0.0), 0);
 	MemorySimulationStore store;
 	EXPECT_FALSE(engine.installSimulationStore(store));
+}
+
+TEST(CpuSceneEngine, AParticlePastEveryPixelStaysInTheFrame)
+{
+	ImageBuffer out = makeImage(16, 16);
+	CpuSceneEngine engine;
+	ASSERT_TRUE(engine.render({defaultScene(), {}, true, {{{1e30f, -1e30f, 0}, 0.5f, 0, {1, 1, 1, 1}}}, out.view()}).ok());
+	EXPECT_EQ(covered(out, 0.0), 0);
+	ASSERT_TRUE(engine.render({defaultScene(), {}, true, {{{0, 0, 0}, 1e10f, 0, {1, 1, 1, 1}}}, out.view()}).ok());
+	EXPECT_EQ(covered(out), 16 * 16) << "a particle larger than an integer counts covers the frame";
 }
 
 TEST(CpuSceneEngine, SpritesComeFromAParticleSystemInTheWorld)

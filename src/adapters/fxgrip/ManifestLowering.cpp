@@ -327,7 +327,7 @@ std::vector<ParameterSpec> frameworkParameters(const EffectManifest& manifest, b
 		out.push_back(debugMenuParameter(kParameterIdDebugMenu, kDebugMenuParameterKey, !manifest.licensing.empty()));
 	}
 	if (!manifest.licensing.empty()) {
-		std::shared_ptr<LicensingProvider> provider = LicensingProviders::create(manifest.licensing.provider, manifest.licensing.settings);
+		std::shared_ptr<LicensingProvider> provider = createLicensingProvider(manifest.licensing);
 		out.push_back(licenseStatusParameter(kParameterIdLicenseStatus, kLicenseStatusParameterKey));
 		out.push_back(licensingMenuParameter(manifest.licensing, provider.get(), kParameterIdLicensingMenu, kLicensingMenuParameterKey));
 	}

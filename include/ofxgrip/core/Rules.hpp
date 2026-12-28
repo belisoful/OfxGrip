@@ -67,6 +67,9 @@ struct RuleNode;
 /*! A parsed rule. An empty rule evaluates to true. Copies share the parsed tree. */
 class Rule {
 public:
+	/*! The deepest nesting of `not` and parentheses a rule can have. Introduced in OfxGrip 0.5.0. */
+	static constexpr int kMaximumDepth = 64;
+
 	Rule() = default;
 	/*! Parses `text`. An empty or blank text parses to an empty rule. A syntax error carries the
 	    character position in its developer message. */
@@ -75,8 +78,8 @@ public:
 	const std::string& text() const noexcept { return text_; }
 	/*! The parameter keys the rule reads, in order of first appearance. */
 	const std::vector<std::string>& references() const noexcept { return references_; }
-	/*! Evaluates the rule. An unknown key or an incomparable pair of values is an error, and
-	    `out` is left false. */
+	/*! Evaluates the rule. A NaN equals nothing and has no order. An unknown key or an incomparable
+	    pair of values is an error, and `out` is left false. */
 	Error evaluate(const RuleContext& context, bool& out) const;
 
 private:

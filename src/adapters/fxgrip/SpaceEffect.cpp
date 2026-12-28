@@ -25,7 +25,7 @@ Error SpaceEffect::onRegionsOfInterest(const RegionArgs& args, const RenderSnaps
 
 Error SpaceEffect::render(RenderContext& context)
 {
-	return stage_.render(context, services().log(), [&](const SceneSnapshot& scene, std::vector<ParticleSprite>& out) { return buildParticles(context, scene, out); });
+	return stage_.render(context, services().log(), [&](const SceneSnapshot& scene, std::vector<ParticleSprite>& out) { return buildParticles(context, scene, out); }, simulationSignature(context.snapshot));
 }
 
 // ---- SpaceEffectFactory -------------------------------------------------------------------------

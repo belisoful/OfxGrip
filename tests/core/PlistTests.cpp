@@ -2,7 +2,13 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/Plist.hpp>
 
+#include "../TestEnvironment.hpp"
+
 #include <gtest/gtest.h>
+
+#include <chrono>
+#include <limits>
+#include <string>
 
 using namespace ofxgrip;
 
@@ -167,4 +173,89 @@ TEST(Plist, Base64)
 	EXPECT_TRUE(base64Decode(" TW\nE=", out));
 	EXPECT_EQ(out, (Bytes{'M', 'a'}));
 	EXPECT_FALSE(base64Decode("T$", out));
+}
+
+namespace {
+
+Error parsed(const std::string& node, PlistValue& out)
+{
+	return parsePlist("<plist version=\"1.0\">" + node + "</plist>", out);
+}
+
+std::string nested(int depth)
+{
+	std::string text;
+	for (int i = 0; i < depth; ++i) {
+		text += "<array>";
+	}
+	for (int i = 0; i < depth; ++i) {
+		text += "</array>";
+	}
+	return text;
+}
+
+}  // namespace
+
+TEST(Plist, NestingPastTheLimitIsAnError)
+{
+	PlistValue out;
+	EXPECT_TRUE(parsed(nested(kPlistMaximumDepth), out).ok());
+	EXPECT_EQ(parsed(nested(kPlistMaximumDepth + 1), out).code(), ErrorCode::Codec);
+	EXPECT_EQ(parsed(nested(200'000), out).code(), ErrorCode::Codec);
+}
+
+TEST(Plist, NumbersReadTheSameInEveryLocale)
+{
+	const ofxgrip::testing::GermanNumbers german;
+	if (!german.active()) {
+		GTEST_SKIP() << "no German locale";
+	}
+	PlistValue out;
+	ASSERT_TRUE(parsePlist(writePlist(PlistValue(0.5)), out).ok());
+	EXPECT_EQ(out.toDouble(), 0.5);
+	EXPECT_FALSE(parsed("<real>0,5</real>", out).ok());
+}
+
+TEST(Plist, TextIsValidXmlAndUtf8InBothDirections)
+{
+	const std::string replacement = "\xEF\xBF\xBD";
+	PlistValue out;
+	for (const char* node : {"&#xD800;", "&#x110000;", "&#xFFFFFFFFFF;", "&#0;", "\xC3", "\xFF", "\xED\xA0\x80"}) {
+		ASSERT_TRUE(parsed(std::string("<string>a") + node + "</string>", out).ok()) << node;
+		EXPECT_EQ(out.toString().substr(0, 4), "a" + replacement) << node;
+	}
+	ASSERT_TRUE(parsed("<string>&#x1F600;&#233;&amp;&other;&</string>", out).ok());
+	EXPECT_EQ(out.toString(), "\xF0\x9F\x98\x80\xC3\xA9&&other;&");
+	EXPECT_EQ(writePlist(PlistValue(std::string("a\x01"))).find('\x01'), std::string::npos);
+	// A carriage return and a tab come back as they were.
+	const std::string text = "line\r\n\tnext \xC3\xA9 \xF0\x9F\x98\x80";
+	ASSERT_TRUE(parsePlist(writePlist(PlistValue(text)), out).ok());
+	EXPECT_EQ(out.toString(), text);
+}
+
+TEST(Plist, AnIntegerOutOfRangeIsAnErrorOrADouble)
+{
+	PlistValue out;
+	EXPECT_EQ(parsed("<integer>99999999999999999999</integer>", out).code(), ErrorCode::Codec);
+	EXPECT_FALSE(parsed("<integer>+-5</integer>", out).ok());
+	ASSERT_TRUE(parsed("<integer>+5</integer>", out).ok());
+	EXPECT_EQ(out.toInteger(), 5);
+	ASSERT_TRUE(parsed("<integer>5000000000</integer>", out).ok());
+	EXPECT_EQ(out.toInteger(), 5'000'000'000);
+	Value value;
+	ASSERT_TRUE(valueFromPlist(out, value));
+	EXPECT_EQ(value, Value(5e9));
+	EXPECT_EQ(PlistValue(std::numeric_limits<double>::quiet_NaN()).toInteger(7), 7);
+	EXPECT_EQ(PlistValue(1e300).toInteger(7), std::numeric_limits<std::int64_t>::max());
+}
+
+TEST(Plist, AmpersandsAloneReadInLinearTime)
+{
+	// The time of the quadratic search is minutes.
+	const std::string text(2'000'000, '&');
+	PlistValue out;
+	const auto start = std::chrono::steady_clock::now();
+	ASSERT_TRUE(parsed("<string>" + text + "</string>", out).ok());
+	EXPECT_EQ(out.toString(), text);
+	EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds(20));
 }

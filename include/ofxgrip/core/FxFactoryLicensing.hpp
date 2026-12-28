@@ -118,6 +118,7 @@ public:
 	explicit FxFactoryLicensingProvider(std::shared_ptr<FxFactoryRuntime> runtime = systemFxFactoryRuntime());
 	std::string name() const override { return std::string(kFxFactoryProviderName); }
 	bool available() const override;
+	bool reportsLapses() const noexcept override { return true; }
 	LicenseStatus status(std::string_view productId) override;
 	/*! The status for the major version. FxFactory before 9.0.6 licenses every version. */
 	LicenseStatus statusForVersion(std::string_view productId, unsigned major) override;

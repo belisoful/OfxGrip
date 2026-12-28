@@ -15,6 +15,7 @@
 #include <ofxgrip/core/LicensingSeam.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <string>
@@ -91,8 +92,10 @@ private:
 /*! `file`: a license file `<directory>/<productId>.license` holding an entitlement's JSON plus
     a `signature` field: the HMAC-SHA256 of the canonical fields under the `secret` setting,
     which the vendor embeds in the plug-in. A missing file reads Unlicensed; a bad signature,
-    product, or kind reads Revoked; a lapsed `expiresAt` reads Expired. The `machineId` field,
-    when present, must equal the `machineId` setting. `showLicenseEntry` reveals the folder. */
+    product, or kind reads Revoked, and so does every file without a `secret`; a lapsed
+    `expiresAt` reads Expired. The `machineId` field, when present, must equal the `machineId`
+    setting. `showLicenseEntry` shows the folder through the function that `setReveal` gives.
+    Without one, the provider offers no license entry. */
 class FileLicensingProvider final : public LicensingProvider {
 public:
 	explicit FileLicensingProvider(const LicensingSettings& settings = {});
@@ -105,10 +108,17 @@ public:
 	void stopObserving(std::string_view productId) override;
 	std::uint32_t capabilities() const override;
 	std::optional<LicenseEntitlement> entitlement(std::string_view productId) override;
+	bool showLicenseEntry(std::string_view productId) override;
+	/*! Writes the key, which is the text of a license file. A key that does not unlock the product is
+	    an error and changes nothing. */
 	void activateLicenseKey(std::string_view key, std::string_view productId, LicenseCompletion completion) override;
 	void deactivateLicense(std::string_view productId, LicenseCompletion completion) override;
+	std::vector<std::string> hostConfigurationProblems(const std::filesystem::path& bundle) override;
 	void setDirectory(std::filesystem::path directory) { directory_ = std::move(directory); }
 	const std::filesystem::path& directory() const noexcept { return directory_; }
+	/*! Gives the function that shows a folder to the user, as `PathService::reveal` does. Call it
+	    before the provider is in use. Introduced in OfxGrip 0.5.0. */
+	void setReveal(std::function<bool(const std::filesystem::path&)> reveal) { reveal_ = std::move(reveal); }
 	/*! The path a product's license file lives at. */
 	std::filesystem::path licensePath(std::string_view productId) const;
 	/*! Re-reads the file and reports a changed status to the observer. */
@@ -117,7 +127,8 @@ public:
 	/*! The canonical text a license's signature covers: the entitlement's JSON fields in a
 	    fixed order, without the signature. */
 	static std::string canonicalText(const LicenseEntitlement& entitlement, unsigned licensedMajor);
-	/*! Writes a signed license file for an entitlement. The vendor's tooling calls this. */
+	/*! Writes a signed license file for an entitlement. The vendor's tooling calls this. An empty
+	    secret and a field with a control character are errors. */
 	static Error writeLicenseFile(const std::filesystem::path& path, const LicenseEntitlement& entitlement, unsigned licensedMajor, std::string_view secret);
 
 private:
@@ -126,9 +137,11 @@ private:
 		unsigned licensedMajor{0};
 		LicenseStatus status{LicenseStatus::Unlicensed};
 	};
-	Record read(std::string_view productId);
+	Record read(std::string_view productId) const;
+	Record recordFrom(std::string_view text, std::string_view productId) const;
 	std::int64_t now() const;
 	std::filesystem::path directory_;
+	std::function<bool(const std::filesystem::path&)> reveal_;
 	std::string secret_;
 	std::string machineId_;
 	std::int64_t fixedNow_{0};

@@ -4,6 +4,9 @@
 
 #include <ofxgrip/core/Uuid.hpp>
 
+#include <optional>
+#include <utility>
+
 OFXGRIP_NAMESPACE_BEGIN
 
 LoadedFrames loadStoredFrames(HostInstance& host, std::string_view key, const char* spillFolder, const char* what, FrameData& data)
@@ -26,6 +29,24 @@ LoadedFrames loadStoredFrames(HostInstance& host, std::string_view key, const ch
 		result.fresh = true;
 	}
 	return result;
+}
+
+void startNewFiles(FrameData& data, bool keepsRecords)
+{
+	FrameData fresh;
+	fresh.frameDuration = data.frameDuration;
+	fresh.instanceUuid = makeUuid();
+	fresh.header = data.header;
+	fresh.setSpillDirectory(data.spillDirectory());
+	fresh.setSpillThreshold(data.spillThreshold());
+	if (keepsRecords) {
+		for (const long frame : data.frames()) {
+			if (std::optional<Bytes> record = data.at(frame)) {
+				fresh.set(frame, std::move(*record));
+			}
+		}
+	}
+	data = std::move(fresh);
 }
 
 OFXGRIP_NAMESPACE_END

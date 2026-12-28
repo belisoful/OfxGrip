@@ -100,7 +100,11 @@ GRIP_KERNEL(gripColorConvert)
     const bool unpremultiply = (decode != 0 || encode != 0) && grip.values.premultiplied != 0 && color.w > 0.0f;
     float3 rgb = unpremultiply ? color.xyz / color.w : color.xyz;
     rgb = (float3)(gripDecode(decode, rgb.x), gripDecode(decode, rgb.y), gripDecode(decode, rgb.z));
-    rgb = (float3)(dot(grip.values.row0, rgb), dot(grip.values.row1, rgb), dot(grip.values.row2, rgb));
+    // The identity would mix an infinite channel into the others.
+    bool gamut = any(grip.values.row0 != (float3)(1.0f, 0.0f, 0.0f)) || any(grip.values.row1 != (float3)(0.0f, 1.0f, 0.0f)) || any(grip.values.row2 != (float3)(0.0f, 0.0f, 1.0f));
+    if (gamut) {
+        rgb = (float3)(dot(grip.values.row0, rgb), dot(grip.values.row1, rgb), dot(grip.values.row2, rgb));
+    }
     rgb = (float3)(gripEncode(encode, rgb.x), gripEncode(encode, rgb.y), gripEncode(encode, rgb.z));
     gripWrite(destination, texel, (float4)(unpremultiply ? rgb * color.w : rgb, color.w));
 }

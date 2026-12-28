@@ -162,3 +162,10 @@ TEST(Timecode, TheInverse)
 	EXPECT_EQ(frameIndexForTimecode(TimecodeComponents{}, k2997), 0);
 	EXPECT_EQ(frameIndexForTimecode(timecodeComponents(5, k2997, false), {0, 0}), 0);
 }
+
+TEST(Timecode, TheLargestFrameNumberHasATimecode)
+{
+	for (const bool drops : {false, true}) {
+		EXPECT_TRUE(timecodeComponents(std::numeric_limits<std::int64_t>::max(), frameRateFor(StandardFrameRate::Fps29_97), drops).valid);
+	}
+}

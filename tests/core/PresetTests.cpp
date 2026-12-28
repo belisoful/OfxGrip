@@ -115,6 +115,30 @@ TEST(Preset, RoundTripsThroughTheFileForm)
 	EXPECT_EQ(back.meta.at(107).at("unit"), Value("px"));
 }
 
+TEST(Preset, ASaveThatFailsKeepsTheOldFile)
+{
+	const std::filesystem::path folder = std::filesystem::temp_directory_path() / "ofxgrip-preset-save";
+	std::filesystem::remove_all(folder);
+	const std::filesystem::path file = folder / "Look.fxpreset";
+	ASSERT_TRUE(samplePreset().save(file).ok());
+	Preset other = samplePreset();
+	other.name = "Other";
+	Preset back;
+	other.tags[104] = std::vector<std::string>(500, "a tag that needs its room");
+#if !defined(_WIN32)
+	{
+		const ofxgrip::testing::FullDisk full;
+		EXPECT_FALSE(other.save(file).ok());
+	}
+	ASSERT_TRUE(Preset::load(file, back).ok());
+	EXPECT_EQ(back.name, samplePreset().name);
+#endif
+	ASSERT_TRUE(other.save(file).ok());
+	ASSERT_TRUE(Preset::load(file, back).ok());
+	EXPECT_EQ(back.name, "Other");
+	std::filesystem::remove_all(folder);
+}
+
 TEST(Preset, ReadsAnFxFactoryFile)
 {
 	Preset p;

@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -41,6 +42,9 @@ protected:
 	virtual void declare(ContextDescriptor& context) { (void)context; }
 	/*! Appends the particles of the frame, in world space. Runs on render threads. */
 	virtual Error particles(const RenderFrame& frame, const SceneSnapshot& scene, std::vector<ParticleSprite>& out);
+	/*! Names the simulation of a frame: what its steps follow from beyond the time, such as a gravity slider.
+	    Another name drops the steps the engine keeps. The default names none, and the steps stay. */
+	virtual std::optional<std::string> simulationSignature(const RenderSnapshot& snapshot) const { (void)snapshot; return std::nullopt; }
 	/*! Makes the instance's engine. Null keeps the scene kernel. */
 	virtual std::unique_ptr<SceneEngine> makeEngine() const { return nullptr; }
 	/*! Whether `makeEngine` makes one. The effect then declares CPU frames only. */

@@ -226,6 +226,19 @@ Error prepareSceneRaster(const SceneSnapshot& scene, const ImageDesc* source, st
 	return Error::none();
 }
 
+namespace {
+
+/*! A coordinate as a pixel of a range. A particle close to the camera reaches past every integer. */
+int pixelWithin(float coordinate, int first, int last) noexcept
+{
+	if (!(coordinate > static_cast<float>(first))) {
+		return first;
+	}
+	return coordinate >= static_cast<float>(last) ? last : static_cast<int>(coordinate);
+}
+
+}  // namespace
+
 Error CpuSceneEngine::render(const SceneRenderRequest& request)
 {
 	const ImageView& destination = request.destination;
@@ -278,10 +291,10 @@ Error CpuSceneEngine::render(const SceneRenderRequest& request)
 	const float squeeze = raster.squeeze;
 	for (const PlacedSprite& s : raster.sprites) {
 		const float reach = s.half * 1.41421356f;
-		const int x1 = std::max(bounds.x1, static_cast<int>(std::floor(s.centerX - reach / squeeze)));
-		const int x2 = std::min(bounds.x2, static_cast<int>(std::ceil(s.centerX + reach / squeeze)) + 1);
-		const int y1 = std::max(bounds.y1, static_cast<int>(std::floor(s.centerY - reach)));
-		const int y2 = std::min(bounds.y2, static_cast<int>(std::ceil(s.centerY + reach)) + 1);
+		const int x1 = pixelWithin(std::floor(s.centerX - reach / squeeze), bounds.x1, bounds.x2);
+		const int x2 = pixelWithin(std::ceil(s.centerX + reach / squeeze) + 1.0f, bounds.x1, bounds.x2);
+		const int y1 = pixelWithin(std::floor(s.centerY - reach), bounds.y1, bounds.y2);
+		const int y2 = pixelWithin(std::ceil(s.centerY + reach) + 1.0f, bounds.y1, bounds.y2);
 		const Rgba color{s.color.x, s.color.y, s.color.z, s.color.w};
 		for (int y = y1; y < y2; ++y) {
 			for (int x = x1; x < x2; ++x) {

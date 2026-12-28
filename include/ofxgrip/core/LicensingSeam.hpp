@@ -144,6 +144,10 @@ public:
 	virtual void startObserving(std::string_view productId, LicenseStatusHandler handler) = 0;
 	virtual void stopObserving(std::string_view productId) = 0;
 	virtual std::uint32_t capabilities() const { return 0; }
+	/*! Whether the store itself reports the end of a trial, a grace period, or a license. A caller asks
+	    any other provider again from time to time, also in a render, so `status` must not block there.
+	    Introduced in OfxGrip 0.5.0. */
+	virtual bool reportsLapses() const noexcept { return false; }
 	bool has(LicensingCapability capability) const noexcept { return (capabilities() & static_cast<std::uint32_t>(capability)) != 0; }
 
 	virtual std::optional<LicenseEntitlement> entitlement(std::string_view productId) { (void)productId; return std::nullopt; }
@@ -190,8 +194,9 @@ public:
 	static void addBuiltIns(void (*registerAll)());
 };
 
-/*! Parses an ISO 8601 date or date-time (`2026-10-11`, `2026-10-11T12:00:00Z`) into Unix
-    seconds. Returns false for anything else. */
+/*! Parses an ISO 8601 date or date-time (`2026-10-11`, `2026-10-11T12:00:00Z`,
+    `2026-10-11T14:00:00+02:00`) into Unix seconds. A time without a zone is in UTC, and a fraction
+    of a second is dropped. Returns false for anything else. */
 bool parseIso8601(std::string_view text, std::int64_t& out) noexcept;
 /*! Renders Unix seconds as an ISO 8601 date-time in UTC. */
 std::string formatIso8601(std::int64_t seconds);

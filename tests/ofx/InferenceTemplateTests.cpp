@@ -2,10 +2,13 @@
 // Copyright © 2026 Belisoful
 // The generator and clip templates through the adapter and the mini host: the placeholder, the
 // generator's inputs in the signature, the clip lifecycle, and the clip output's path forms.
+#include <ofxgrip/core/InferenceDiskCache.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 #include <ofxgrip/ofx/InferenceGenerator.hpp>
 #include <ofxgrip/ofx/InferenceVideoEffect.hpp>
 #include <ofxgrip/ofx/Plugin.hpp>
+
+#include "../TestEnvironment.hpp"
 
 #include "ofxImageEffect.h"
 
@@ -239,6 +242,36 @@ TEST_F(InferenceTemplateTest, AGeneratorsInputsKeyItsCache)
 	gPainter->fails = true;
 	gLevel = 0.5;
 	EXPECT_EQ(renderedRed(), 0.0f);
+}
+
+TEST_F(InferenceTemplateTest, InputsThatDifferPastTheSixthDigitAreTwoInputs)
+{
+	gLevel = 0.12345671;
+	start<LevelGenerator>(EffectKind::Generator);
+	EXPECT_FLOAT_EQ(renderedRed(), 0.12345671f);
+	gLevel = 0.12345679;
+	EXPECT_FLOAT_EQ(renderedRed(), 0.12345679f);
+	EXPECT_EQ(gPainter->runs.load(), 2);
+}
+
+TEST_F(InferenceTemplateTest, AStoredFrameOfAGeneratorServesItsTimeOnly)
+{
+	start<LevelGenerator>(EffectKind::Generator);
+	const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("ofxgrip-inferencetemplate-disk-" + ofxgrip::testing::currentTestTag());
+	const auto disk = std::make_shared<InferenceDiskCache>(dir, 1 << 20);
+	disk->clear();
+	LevelGenerator& generator = effect<LevelGenerator>();
+	generator.setDiskCache(disk);
+	RenderRequest request;
+	ASSERT_TRUE(instance_->render(request).ok());
+	request.time = 5;
+	ASSERT_TRUE(instance_->render(request).ok());
+	EXPECT_EQ(gPainter->runs.load(), 2) << "the backend can draw by the time";
+	EXPECT_EQ(disk->fileCount(), 2u);
+	generator.inferenceCache().clear();
+	ASSERT_TRUE(instance_->render(request).ok());
+	EXPECT_EQ(gPainter->runs.load(), 2) << "the folder holds this time";
+	disk->clear();
 }
 
 TEST_F(InferenceTemplateTest, AClipGenerationMovesThroughItsStatesAndTheRenderFollows)

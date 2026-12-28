@@ -18,7 +18,6 @@ constexpr std::uint8_t kNodeValue = 0;
 constexpr std::uint8_t kNodeArray = 1;
 constexpr std::uint8_t kNodeMap = 2;
 constexpr int kMaximumDepth = 64;
-constexpr std::uint32_t kMaximumPaths = 65536;
 
 double lerp(double left, double right, double weight) noexcept
 {
@@ -135,8 +134,14 @@ struct Blender {
 	}
 };
 
-void writeNode(ByteWriter& w, const ValueNode& node)
+/*! Writes an entry. One nested deeper than a reader follows is written empty. */
+void writeNode(ByteWriter& w, const ValueNode& node, int depth)
 {
+	if (depth == kMaximumDepth && node.value() == nullptr) {
+		w.u8(kNodeValue);
+		writeValue(w, Value());
+		return;
+	}
 	if (const Value* value = node.value()) {
 		w.u8(kNodeValue);
 		writeValue(w, *value);
@@ -146,7 +151,7 @@ void writeNode(ByteWriter& w, const ValueNode& node)
 		w.u8(kNodeArray);
 		w.u32(static_cast<std::uint32_t>(array->size()));
 		for (const ValueNode& element : *array) {
-			writeNode(w, element);
+			writeNode(w, element, depth + 1);
 		}
 		return;
 	}
@@ -155,7 +160,7 @@ void writeNode(ByteWriter& w, const ValueNode& node)
 	w.u32(static_cast<std::uint32_t>(map.size()));
 	for (const auto& [key, child] : map) {
 		w.str(key);
-		writeNode(w, child);
+		writeNode(w, child, depth + 1);
 	}
 }
 
@@ -431,7 +436,7 @@ Bytes ValueDictionary::encode() const
 	for (const std::string& path : exemptPaths_) {
 		w.str(path);
 	}
-	writeNode(w, ValueNode(entries_));
+	writeNode(w, ValueNode(entries_), 0);
 	return out;
 }
 
@@ -449,7 +454,7 @@ Error ValueDictionary::decode(std::span<const std::uint8_t> bytes, ValueDictiona
 	}
 	std::uint8_t locked = 0;
 	std::uint32_t pathCount = 0;
-	if (!r.u8(locked) || locked > 1 || !r.u32(pathCount) || pathCount > kMaximumPaths) {
+	if (!r.u8(locked) || locked > 1 || !r.u32(pathCount)) {
 		return malformed();
 	}
 	ValueDictionary decoded;

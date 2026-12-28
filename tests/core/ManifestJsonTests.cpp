@@ -100,6 +100,20 @@ TEST(ManifestJson, ReportsBadInputWithAPath)
 	EXPECT_NE(e.describe().find("kind"), std::string::npos);
 }
 
+TEST(ManifestJson, AMemberOfAnotherTypeIsAnErrorWithAPath)
+{
+	EffectManifest manifest;
+	for (const auto& [text, path] : {
+			 std::pair{R"({"parameters": [{"id": 1, "key": 5, "type": "Float"}]})", "$.parameters[0]"},
+			 std::pair{R"({"effect": {"name": 5}})", "$.effect"},
+			 std::pair{R"({"migrations": [{"from": 1, "rename": {"a": 5}}]})", "$.migrations"},
+			 std::pair{R"({"schemaVersion": "two"})", "$"}}) {
+		Error error;
+		ASSERT_NO_THROW(error = parseManifestJson(text, manifest)) << text;
+		EXPECT_NE(error.describe().find(path), std::string::npos) << error.describe();
+	}
+}
+
 TEST(ManifestJson, AcceptsFxGripStyleKeys)
 {
 	EffectManifest m;

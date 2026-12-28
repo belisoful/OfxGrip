@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
+#include <optional>
 #include <random>
 
 using namespace ofxgrip;
@@ -308,4 +309,54 @@ TEST(CompressedImage, CopiesShareTheStoredBytes)
 	const CompressedImage copy = *image;
 	EXPECT_EQ(copy.payload().data(), image->payload().data());
 	EXPECT_EQ(copy, *image);
+}
+
+TEST(CompressedImage, AnImageOfEveryDepthDecodesFromItsBytes)
+{
+	for (const BitDepth depth : {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float}) {
+		ImageDesc desc;
+		desc.bounds = desc.regionOfDefinition = {0, 0, 4, 2};
+		desc.depth = depth;
+		const std::optional<CompressedImage> made = CompressedImage::make(ImageBuffer(desc).view(), Compression::LZ4);
+		ASSERT_TRUE(made.has_value()) << toString(depth);
+		EXPECT_TRUE(CompressedImage::decode(made->encode()).has_value()) << toString(depth);
+	}
+}
+
+TEST(CompressedImage, AnImageLargerThanTheAddressSpaceIsRefused)
+{
+	ImageDesc desc;
+	desc.bounds = desc.regionOfDefinition = {0, 0, 1, 1};
+	const std::optional<CompressedImage> made = CompressedImage::make(ImageBuffer(desc).view(), Compression::None);
+	ASSERT_TRUE(made.has_value());
+	Bytes bytes = made->encode();
+	// The width and the height follow the signature and the version. 2^30 by 2^30 pixels of 16 bytes
+	// are 0 bytes in 64 bits, which is the length of an empty payload.
+	for (const std::size_t place : {std::size_t{5}, std::size_t{9}}) {
+		bytes[place] = 0;
+		bytes[place + 3] = 0x40;
+	}
+	constexpr std::size_t kPayloadLength = 24;
+	ASSERT_EQ(bytes[kPayloadLength], 16);
+	bytes[kPayloadLength] = 0;
+	bytes.resize(bytes.size() - 16);
+	EXPECT_FALSE(CompressedImage::decode(bytes).has_value());
+}
+
+TEST(CompressedImage, TwoComponentsKeepTheirValuesInALossyCodec)
+{
+	ImageGeometry geometry;
+	geometry.width = geometry.height = 32;
+	geometry.components = Components::XY;
+	geometry.depth = BitDepth::UInt8;
+	Bytes pixels(geometry.byteCount());
+	for (std::size_t i = 0; i < pixels.size(); i += 2) {
+		pixels[i] = 200;
+		pixels[i + 1] = 50;
+	}
+	for (const Compression compression : {Compression::LZ4, Compression::JPEG, Compression::HEIC}) {
+		const std::optional<CompressedImage> made = CompressedImage::make(pixels, geometry.rowBytes(), geometry, compression);
+		ASSERT_TRUE(made.has_value()) << toString(compression);
+		EXPECT_EQ(made->pixels(), pixels) << toString(compression);
+	}
 }

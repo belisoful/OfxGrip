@@ -5,7 +5,7 @@
 	@brief The feature that licenses an effect through a store.
 
 	Introduced in OfxGrip 0.5.0. The feature owns one provider and caches its status, so a render never
-	waits on a store. It puts the license state into every render snapshot, marks a frame by the status
+	waits on a store. A status that ends with time alone is asked for again after `recheck`. It puts the license state into every render snapshot, marks a frame by the status
 	the frame was rendered under, and offers the store's actions in one menu.
 
 	A provider is chosen by name: `static` (a status set in code), `trial` (a timed trial in the support
@@ -35,6 +35,7 @@
 #include <ofxgrip/core/Watermark.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -70,6 +71,9 @@ struct LicensedProduct {
 	Version version;   /*!< This build, where `LicensingSpec::productVersion` is empty. */
 };
 
+/*! The provider a declaration names, or null. It can show its files in the user's file browser. */
+std::shared_ptr<LicensingProvider> createLicensingProvider(const LicensingSpec& spec);
+
 class Licensing : public Component {
 public:
 	/*! The state key of the cached entitlement. */
@@ -85,11 +89,16 @@ public:
 	Licensing(LicensingSpec spec, LicensedProduct product, std::shared_ptr<LicensingProvider> provider = nullptr);
 	~Licensing() override;
 
+	/*! How long an answer holds that ends with time alone: a trial, an offline grace period, or a license
+	    with an end. A provider that reports such an end itself is not asked again. */
+	std::chrono::steady_clock::duration recheck{std::chrono::minutes(1)};
+
 	int priority() const noexcept override { return kPriority; }
 	void describe(ContextDescriptor& context) override;
 	Error created(ImageEffect& effect) override;
 	void destroyed(ImageEffect& effect) noexcept override;
 	Error changed(ImageEffect& effect, const InstanceChangedArgs& change) override;
+	Error flush(ImageEffect& effect) override;
 	void buildSnapshot(ImageEffect& effect, RenderSnapshotBuilder& builder) override;
 	std::optional<WatermarkConfiguration> watermark(ImageEffect& effect, const RenderSnapshot& snapshot) override;
 
@@ -149,6 +158,15 @@ protected:
 
 private:
 	void applyStatus(LicenseStatus raw, bool fromProvider);
+	/*! Takes a status without a call to the host. An answer to a question states the number of answers
+	    from before it, and an answer that came meanwhile is newer. Returns whether the status changed. */
+	bool take(LicenseStatus raw, std::optional<unsigned> answersBefore = std::nullopt);
+	/*! Asks the provider again when the status can have ended with time. Safe in a render. */
+	void recheckLapse();
+	/*! Shows a status that a render took to the host: the saved entitlement and the toggle. */
+	void showStatus();
+	/*! Saves the entitlement and sets the toggle, after a change of the status. */
+	void saveStatus(bool fromProvider);
 	LicenseStatus gatedStatus(LicenseStatus raw) const;
 	void writeToggle();
 	void stopObserving();
@@ -176,6 +194,10 @@ private:
 	std::optional<LicenseStatus> debugOverride_;
 	std::optional<LicenseEntitlement> entitlement_;
 	bool upgrade_{false};
+	unsigned answers_{0};
+	std::chrono::steady_clock::time_point asked_{};
+	/*! A render took a status, and the host does not show it yet. */
+	bool unshown_{false};
 	int changes_{0};
 };
 

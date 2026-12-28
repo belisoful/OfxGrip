@@ -97,10 +97,12 @@ Error RenderFrame::forEachBand(const std::function<void(const RectI& band)>& wor
 		bandCount = std::max(1u, threading_.cpuCount() * 2);
 	}
 	const RectI window = args.renderWindow.empty() ? output.desc.bounds : args.renderWindow.intersect(output.desc.bounds);
-	return processBands(
+	Error failure;
+	const Error error = processBands(
 	    window, bandCount,
-	    [this](unsigned count, const std::function<void(unsigned)>& fn) { threading_.parallelFor(count, [&fn](unsigned index, unsigned) { fn(index); }); },
+	    [this, &failure](unsigned count, const std::function<void(unsigned)>& fn) { failure = threading_.parallelFor(count, [&fn](unsigned index, unsigned) { fn(index); }); },
 	    [this]() { return abortRequested(); }, work);
+	return error ? error : failure;
 }
 
 OFXGRIP_NAMESPACE_END

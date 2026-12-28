@@ -40,6 +40,7 @@ void MetaExtension::seedFromManifest()
 			manager_.seed(*spec);
 		}
 	}
+	seed_ = manager_.encode();
 }
 
 void MetaExtension::loadStored()
@@ -54,8 +55,25 @@ void MetaExtension::loadStored()
 		host()->services().log().warning("The stored meta is unreadable and was discarded: " + e.describe());
 		return;
 	}
+	// What the manifest gave at the save and the stored manager lacks was removed, and stays so.
+	Bytes earlier;
+	MetaManager given;
+	storesSeed_ = persistence.load(kSeedKey, earlier).ok();
+	if (storesSeed_ && MetaManager::decode(earlier, given).ok()) {
+		for (const ParameterId id : given.parameters()) {
+			for (const std::string& tag : given.tags(id)) {
+				manager_.removeTag(id, tag);
+			}
+			for (const std::string& key : given.metaKeys(id)) {
+				manager_.removeMeta(id, key);
+			}
+		}
+	}
 	manager_.mergeFrom(loaded);
 	loadedFromDocument_ = true;
+	if (earlier == seed_ && manager_.encode() == stored) {
+		manager_.clearDirty();
+	}
 }
 
 void MetaExtension::handle(Event& event)
@@ -164,12 +182,35 @@ Error MetaExtension::applyTargetPreset(const TargetPreset& preset)
 	return first;
 }
 
+bool MetaExtension::lacksSeed() const
+{
+	MetaManager given;
+	if (MetaManager::decode(seed_, given)) {
+		return false;
+	}
+	for (const ParameterId id : given.parameters()) {
+		for (const std::string& tag : given.tags(id)) {
+			if (!manager_.hasTag(id, tag)) {
+				return true;
+			}
+		}
+		for (const std::string& key : given.metaKeys(id)) {
+			if (!manager_.meta(id, key).has_value()) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 void MetaExtension::save()
 {
 	if (!manager_.dirty()) {
 		return;
 	}
-	if (host()->services().persistence().store(kPersistenceKey, manager_.encode()).ok()) {
+	PersistenceService& persistence = host()->services().persistence();
+	storesSeed_ = storesSeed_ || lacksSeed();
+	if ((!storesSeed_ || persistence.store(kSeedKey, seed_).ok()) && persistence.store(kPersistenceKey, manager_.encode()).ok()) {
 		manager_.clearDirty();
 	}
 }

@@ -181,6 +181,9 @@ public:
 		if (!geometry.valid() || pixels.size() != geometry.byteCount()) {
 			return std::nullopt;
 		}
+		if (geometry.components == Components::XY) {
+			return std::nullopt;  // A container holds one, three, or four channels.
+		}
 		const int depth = containerDepthFor(compression_, geometry.depth);
 		const std::size_t unit = static_cast<std::size_t>(depth / 8);
 		const std::size_t sourceChannels = componentCount(geometry.components);

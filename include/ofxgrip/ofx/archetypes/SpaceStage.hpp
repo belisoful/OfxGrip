@@ -22,6 +22,8 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -34,8 +36,9 @@ class SpaceStage {
 public:
 	/*! Appends the particles of a frame, in world space. */
 	using Particles = std::function<Error(const SceneSnapshot& scene, std::vector<ParticleSprite>& out)>;
-	/*! Draws the source layer and the particles. */
-	Error render(RenderFrame& frame, LogService& log, const Particles& particles);
+	/*! Draws the source layer and the particles. `simulation` names the frame's simulation for an engine
+	    that keeps steps (`SceneRenderRequest::simulation`). */
+	Error render(RenderFrame& frame, LogService& log, const Particles& particles, std::optional<std::string> simulation = std::nullopt);
 
 	/*! Whether the source is drawn as a plane. */
 	bool drawsLayer() const noexcept { return drawsLayer_; }
@@ -55,7 +58,7 @@ public:
 	static bool runsOn(GpuApi api, LogService* log);
 
 private:
-	Error renderWithEngine(RenderFrame& frame, const SceneSnapshot& scene, const Particles& particles);
+	Error renderWithEngine(RenderFrame& frame, const SceneSnapshot& scene, const Particles& particles, std::optional<std::string> simulation);
 	bool drawsLayer_{true};
 	std::unique_ptr<SceneEngine> engine_;
 	GpuApi cpuAccelerator_{GpuApi::None};

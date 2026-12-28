@@ -57,6 +57,10 @@ public:
 	Value(std::string_view v) : storage_(std::string(v)) {}  // NOLINT(google-explicit-constructor)
 	Value(Bytes v) : storage_(std::move(v)) {}  // NOLINT(google-explicit-constructor)
 
+	/*! A whole number as an `Int` where it is in range, else as a `Double`. Introduced in OfxGrip
+	    0.5.0. */
+	static Value whole(double number);
+
 	ValueKind kind() const noexcept { return static_cast<ValueKind>(storage_.index()); }
 	bool empty() const noexcept { return storage_.index() == 0; }
 

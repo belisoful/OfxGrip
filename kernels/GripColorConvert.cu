@@ -13,7 +13,7 @@ struct GripColorUniforms_0
 };
 
 
-#line 29 "GripKernel.slang"
+#line 30 "GripKernel.slang"
 struct GripTileMap_0
 {
     float4  u_0;
@@ -21,7 +21,7 @@ struct GripTileMap_0
 };
 
 
-#line 41
+#line 43
 struct GripTile_0
 {
     float4  destinationBounds_0;
@@ -29,6 +29,7 @@ struct GripTile_0
     uint textureCount_0;
     uint reserved_0;
     FixedArray<GripTileMap_0, 16>  textures_0;
+    float4  imageBounds_0;
 };
 
 
@@ -56,12 +57,65 @@ static __device__ float dot_0(float3  x_0, float3  y_0)
 }
 
 
+#line 8082
+static __device__ bool any_0(bool3  x_1)
+{
+
+#line 8082
+    bool result_0 = false;
+
+#line 8082
+    int i_0 = int(0);
+
+#line 8142
+    for(;;)
+    {
+
+#line 8142
+        if(i_0 < int(3))
+        {
+        }
+        else
+        {
+
+#line 8142
+            break;
+        }
+
+#line 8143
+        if(result_0)
+        {
+
+#line 8143
+            result_0 = true;
+
+#line 8143
+        }
+        else
+        {
+
+#line 8143
+            result_0 = (bool((_slang_vector_get_element(x_1, i_0))));
+
+#line 8143
+        }
+
+#line 8142
+        i_0 = i_0 + int(1);
+
+#line 8142
+    }
+
+    return result_0;
+}
+
+
 #line 9341
-static __device__ float clamp_0(float x_1, float minBound_0, float maxBound_0)
+static __device__ float clamp_0(float x_2, float minBound_0, float maxBound_0)
 {
 
 #line 9353
-    return (F32_min(((F32_max((x_1), (minBound_0)))), (maxBound_0)));
+    return (F32_min(((F32_max((x_2), (minBound_0)))), (maxBound_0)));
 }
 
 
@@ -84,11 +138,11 @@ static __device__ float3  slang_ldg_0(float3  * ptr_0)
 
 
 #line 10374 "hlsl.meta.slang"
-static __device__ float dot_1(float2  x_2, float2  y_1)
+static __device__ float dot_1(float2  x_3, float2  y_1)
 {
 
 #line 10401
-    return x_2.x * y_1.x + x_2.y * y_1.y;
+    return x_3.x * y_1.x + x_3.y * y_1.y;
 }
 
 
@@ -495,55 +549,55 @@ static __device__ uint2  gripTileSize_0()
 #line 2840
     float4  _S8 = __ldg(&globalParams_0->tile_0->destinationBounds_0);
 
-#line 54 "GripKernel.slang"
+#line 57 "GripKernel.slang"
     return make_uint2 (uint(_S8.z - _S8.x), uint(_S8.w - _S8.y));
 }
 
 
-#line 54
+#line 57
 static __device__ bool gripInsideTile_0(uint2  _S9)
 {
 
-#line 54
+#line 57
     uint2  _S10 = gripTileSize_0();
 
-#line 54
+#line 57
     bool _S11;
 
-#line 62
+#line 65
     if((_S9.x) < (_S10.x))
     {
 
-#line 62
+#line 65
         _S11 = (_S9.y) < (_S10.y);
 
-#line 62
+#line 65
     }
     else
     {
 
-#line 62
+#line 65
         _S11 = false;
 
-#line 62
+#line 65
     }
 
-#line 62
+#line 65
     return _S11;
 }
 
 
-#line 62
+#line 65
 static __device__ float2  gripImagePixel_0(uint2  _S12)
 {
 
-#line 62
+#line 65
     float4  _S13 = __ldg(&globalParams_0->tile_0->destinationBounds_0);
 
-#line 62
+#line 65
     uint _S14 = __ldg(&globalParams_0->tile_0->reserved_0);
 
-#line 70
+#line 73
     if((_S14 & 1U) != 0U)
     {
         return make_float2 (_S13.x + float(_S12.x) + 0.5f, _S13.y + float(_S12.y) + 0.5f);
@@ -552,23 +606,23 @@ static __device__ float2  gripImagePixel_0(uint2  _S12)
 }
 
 
-#line 74
+#line 77
 static __device__ float2  gripTexCoord_0(uint _S15, float2  _S16)
 {
 
-#line 81
+#line 92
     if(_S15 >= 16U)
     {
         return make_float2 (0.0f);
     }
 
-#line 83
+#line 94
     GripTileMap_0 _S17 = slang_ldg_1(&globalParams_0->tile_0->textures_0[_S15]);
 
-#line 83
+#line 94
     float4  _S18 = _S17.u_0;
 
-#line 83
+#line 94
     float4  _S19 = _S17.v_0;
 
 
@@ -736,52 +790,69 @@ extern "C" __global__ void gripColorConvert()
 
 #line 170
     float3  _S42 = slang_ldg_0(&globalParams_0->uniforms_0->row0_0);
-    float _S43 = dot_0(_S42, rgb_1);
 
-#line 171
-    float3  _S44 = slang_ldg_0(&globalParams_0->uniforms_0->row1_0);
+    if(any_0(_S42 != make_float3 (1.0f, 0.0f, 0.0f)))
+    {
 
-#line 171
-    float _S45 = dot_0(_S44, rgb_1);
+#line 172
+        curved_0 = true;
 
-#line 171
-    float3  _S46 = slang_ldg_0(&globalParams_0->uniforms_0->row2_0);
+#line 172
+    }
+    else
+    {
 
-#line 171
-    float _S47 = dot_0(_S46, rgb_1);
+#line 172
+        float3  _S43 = slang_ldg_0(&globalParams_0->uniforms_0->row1_0);
 
-#line 171
-    int _S48 = __ldg(&globalParams_0->uniforms_0->encode_0);
+#line 172
+        curved_0 = any_0(_S43 != make_float3 (0.0f, 1.0f, 0.0f));
 
-#line 171
-    GripCurve_0 _S49 = encode_1;
+#line 172
+    }
 
-#line 171
-    float _S50 = gripEncode_0(_S48, &_S49, _S43);
+#line 172
+    bool gamut_0;
 
-#line 171
-    int _S51 = __ldg(&globalParams_0->uniforms_0->encode_0);
+#line 172
+    if(curved_0)
+    {
 
-#line 171
-    GripCurve_0 _S52 = encode_1;
+#line 172
+        gamut_0 = true;
 
-#line 171
-    float _S53 = gripEncode_0(_S51, &_S52, _S45);
+#line 172
+    }
+    else
+    {
 
-#line 171
-    int _S54 = __ldg(&globalParams_0->uniforms_0->encode_0);
+#line 172
+        float3  _S44 = slang_ldg_0(&globalParams_0->uniforms_0->row2_0);
 
-#line 171
-    GripCurve_0 _S55 = encode_1;
+#line 172
+        gamut_0 = any_0(_S44 != make_float3 (0.0f, 0.0f, 1.0f));
 
-#line 171
-    float _S56 = gripEncode_0(_S54, &_S55, _S47);
-    float3  rgb_2 = make_float3 (_S50, _S53, _S56);
-    if(unpremultiply_0)
+#line 172
+    }
+    if(gamut_0)
     {
 
 #line 173
-        rgb_0 = rgb_2 * make_float3 (color_0.w);
+        float3  _S45 = slang_ldg_0(&globalParams_0->uniforms_0->row0_0);
+
+        float _S46 = dot_0(_S45, rgb_1);
+
+#line 175
+        float3  _S47 = slang_ldg_0(&globalParams_0->uniforms_0->row1_0);
+
+#line 175
+        float _S48 = dot_0(_S47, rgb_1);
+
+#line 175
+        float3  _S49 = slang_ldg_0(&globalParams_0->uniforms_0->row2_0);
+
+#line 175
+        rgb_0 = make_float3 (_S46, _S48, dot_0(_S49, rgb_1));
 
 #line 173
     }
@@ -789,9 +860,65 @@ extern "C" __global__ void gripColorConvert()
     {
 
 #line 173
-        rgb_0 = rgb_2;
+        rgb_0 = rgb_1;
 
 #line 173
+    }
+
+#line 173
+    int _S50 = __ldg(&globalParams_0->uniforms_0->encode_0);
+
+
+
+    float _S51 = rgb_0.x;
+
+#line 177
+    GripCurve_0 _S52 = encode_1;
+
+#line 177
+    float _S53 = gripEncode_0(_S50, &_S52, _S51);
+
+#line 177
+    int _S54 = __ldg(&globalParams_0->uniforms_0->encode_0);
+
+#line 177
+    float _S55 = rgb_0.y;
+
+#line 177
+    GripCurve_0 _S56 = encode_1;
+
+#line 177
+    float _S57 = gripEncode_0(_S54, &_S56, _S55);
+
+#line 177
+    int _S58 = __ldg(&globalParams_0->uniforms_0->encode_0);
+
+#line 177
+    float _S59 = rgb_0.z;
+
+#line 177
+    GripCurve_0 _S60 = encode_1;
+
+#line 177
+    float _S61 = gripEncode_0(_S58, &_S60, _S59);
+
+#line 177
+    float3  rgb_2 = make_float3 (_S53, _S57, _S61);
+    if(unpremultiply_0)
+    {
+
+#line 178
+        rgb_0 = rgb_2 * make_float3 (color_0.w);
+
+#line 178
+    }
+    else
+    {
+
+#line 178
+        rgb_0 = rgb_2;
+
+#line 178
     }
 
 

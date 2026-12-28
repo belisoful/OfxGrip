@@ -6,7 +6,6 @@
 
 #include <chrono>
 #include <cstdlib>
-#include <fstream>
 #include <system_error>
 #include <vector>
 
@@ -42,13 +41,11 @@ std::string percentEncoded(std::string_view text)
 	return out;
 }
 
-std::int64_t dateValue(const PlistValue* value)
+/*! Reads a date. An absent one is 0. Returns false for one that is present and no date. */
+bool readDate(const PlistValue* value, std::int64_t& out)
 {
-	std::int64_t seconds = 0;
-	if (value != nullptr && value->is<PlistDate>() && parseIso8601(value->as<PlistDate>().iso8601, seconds)) {
-		return seconds;
-	}
-	return 0;
+	out = 0;
+	return value == nullptr || (value->is<PlistDate>() && parseIso8601(value->as<PlistDate>().iso8601, out));
 }
 
 bool boolValue(const PlistValue* value)
@@ -208,13 +205,14 @@ bool StoreKitEntitlementRecord::fromPlist(const PlistValue& plist, StoreKitEntit
 	const std::int64_t kind = plist.get("kind") != nullptr ? plist.get("kind")->toInteger(0) : 0;
 	record.kind = kind >= 0 && kind <= static_cast<std::int64_t>(LicenseKind::Trial) ? static_cast<LicenseKind>(kind) : LicenseKind::Perpetual;
 	record.isTrial = boolValue(plist.get("isTrial"));
-	record.purchaseDate = dateValue(plist.get("purchaseDate"));
-	record.expiresAt = dateValue(plist.get("expiresAt"));
-	record.revokedAt = dateValue(plist.get("revokedAt"));
+	// An unreadable expiry or revocation must not read as none.
+	if (!readDate(plist.get("purchaseDate"), record.purchaseDate) || !readDate(plist.get("expiresAt"), record.expiresAt) || !readDate(plist.get("revokedAt"), record.revokedAt)
+	    || !readDate(plist.get("verifiedAt"), record.verifiedAt)) {
+		return false;
+	}
 	record.willRenew = boolValue(plist.get("willRenew"));
 	record.inBillingRetry = boolValue(plist.get("inBillingRetry"));
 	record.inGracePeriod = boolValue(plist.get("inGracePeriod"));
-	record.verifiedAt = dateValue(plist.get("verifiedAt"));
 	record.jws = stringValue(plist.get("jws"));
 	out = std::move(record);
 	return true;
@@ -261,18 +259,7 @@ Error StoreKitEntitlementStore::save(const std::map<std::string, StoreKitEntitle
 	for (const auto& [key, record] : records) {
 		root.set(key, record.toPlist());
 	}
-	const std::filesystem::path temporary = file_.parent_path() / (file_.filename().string() + ".tmp");
-	{
-		std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-		if (!out) {
-			return Error::make(ErrorCode::Failed, "The entitlement records cannot be written").with("path", temporary.string());
-		}
-		out << writePlist(root);
-		if (!out) {
-			return Error::make(ErrorCode::Failed, "The entitlement records cannot be written").with("path", temporary.string());
-		}
-	}
-	return replaceFile(temporary, file_);
+	return writeSharedFile(file_, writePlist(root));
 }
 
 std::filesystem::path StoreKitEntitlementStore::groupContainerFile(std::string_view appGroup)

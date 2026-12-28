@@ -40,7 +40,22 @@ Json writeValue(const Value& v)
 	return nullptr;
 }
 
-Error readParameter(const Json& j, const std::string& path, ParameterSpec& out);
+/*! The library throws for a member of another type. */
+Error wrongType(const std::string& path, const Json::exception& problem)
+{
+	return fail(path, problem.what());
+}
+
+Error readMembers(const Json& j, const std::string& path, ParameterSpec& out);
+
+Error readParameter(const Json& j, const std::string& path, ParameterSpec& out)
+{
+	try {
+		return readMembers(j, path, out);
+	} catch (const Json::exception& problem) {
+		return wrongType(path, problem);
+	}
+}
 
 Error readParameters(const Json& j, const std::string& path, std::vector<ParameterSpec>& out)
 {
@@ -59,7 +74,7 @@ Error readParameters(const Json& j, const std::string& path, std::vector<Paramet
 	return Error::none();
 }
 
-Error readParameter(const Json& j, const std::string& path, ParameterSpec& out)
+Error readMembers(const Json& j, const std::string& path, ParameterSpec& out)
 {
 	if (!j.is_object()) {
 		return fail(path, "expected an object");
@@ -478,34 +493,16 @@ Json writeParameter(const ParameterSpec& spec)
 	return j;
 }
 
-}  // namespace
-
-Error parseParameterListJson(std::string_view json, std::vector<ParameterSpec>& out)
+/*! `section` names the part being read, for a problem the library throws. */
+Error readManifest(const Json& root, std::string& section, EffectManifest& out)
 {
-	Json root = Json::parse(json, nullptr, false, true);
-	if (root.is_discarded()) {
-		return fail("$", "not valid JSON");
-	}
-	std::vector<ParameterSpec> specs;
-	if (Error e = readParameters(root, "$", specs)) {
-		return e;
-	}
-	out = std::move(specs);
-	return Error::none();
-}
-
-Error parseManifestJson(std::string_view json, EffectManifest& out)
-{
-	Json root = Json::parse(json, nullptr, false, true);
-	if (root.is_discarded()) {
-		return fail("$", "not valid JSON");
-	}
 	if (!root.is_object()) {
 		return fail("$", "expected an object");
 	}
 	EffectManifest m;
 	m.schemaVersion = root.value("schemaVersion", 1u);
 	if (root.contains("effect")) {
+		section = "$.effect";
 		const auto& e = root["effect"];
 		if (!e.is_object()) {
 			return fail("$.effect", "expected an object");
@@ -614,6 +611,7 @@ Error parseManifestJson(std::string_view json, EffectManifest& out)
 		}
 	}
 	if (root.contains("licensing")) {
+		section = "$.licensing";
 		const Json& l = root["licensing"];
 		if (!l.is_object()) {
 			return fail("$.licensing", "expected an object");
@@ -664,6 +662,7 @@ Error parseManifestJson(std::string_view json, EffectManifest& out)
 		}
 	}
 	if (root.contains("clips")) {
+		section = "$.clips";
 		if (!root["clips"].is_array()) {
 			return fail("$.clips", "expected an array");
 		}
@@ -678,11 +677,13 @@ Error parseManifestJson(std::string_view json, EffectManifest& out)
 		}
 	}
 	if (root.contains("parameters")) {
+		section = "$.parameters";
 		if (Error e = readParameters(root["parameters"], "$.parameters", m.parameters)) {
 			return e;
 		}
 	}
 	if (root.contains("presets")) {
+		section = "$.presets";
 		if (!root["presets"].is_array()) {
 			return fail("$.presets", "expected an array");
 		}
@@ -735,6 +736,7 @@ Error parseManifestJson(std::string_view json, EffectManifest& out)
 		}
 	}
 	if (root.contains("about")) {
+		section = "$.about";
 		const auto& about = root["about"];
 		if (!about.is_object()) {
 			return fail("$.about", "expected an object");
@@ -780,6 +782,7 @@ Error parseManifestJson(std::string_view json, EffectManifest& out)
 		}
 	}
 	if (root.contains("migrations")) {
+		section = "$.migrations";
 		for (const auto& mig : root["migrations"]) {
 			Migration migration;
 			migration.fromSchemaVersion = mig.value("from", 0u);
@@ -793,6 +796,36 @@ Error parseManifestJson(std::string_view json, EffectManifest& out)
 	}
 	out = std::move(m);
 	return Error::none();
+}
+
+}  // namespace
+
+Error parseParameterListJson(std::string_view json, std::vector<ParameterSpec>& out)
+{
+	Json root = Json::parse(json, nullptr, false, true);
+	if (root.is_discarded()) {
+		return fail("$", "not valid JSON");
+	}
+	std::vector<ParameterSpec> specs;
+	if (Error e = readParameters(root, "$", specs)) {
+		return e;
+	}
+	out = std::move(specs);
+	return Error::none();
+}
+
+Error parseManifestJson(std::string_view json, EffectManifest& out)
+{
+	const Json root = Json::parse(json, nullptr, false, true);
+	if (root.is_discarded()) {
+		return fail("$", "not valid JSON");
+	}
+	std::string section = "$";
+	try {
+		return readManifest(root, section, out);
+	} catch (const Json::exception& problem) {
+		return wrongType(section, problem);
+	}
 }
 
 std::string writeManifestJson(const EffectManifest& m)

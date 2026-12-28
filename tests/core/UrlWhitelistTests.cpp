@@ -5,6 +5,9 @@
 
 #include <gtest/gtest.h>
 
+#include <string>
+#include <vector>
+
 using namespace ofxgrip;
 
 TEST(UrlWhitelist, GlobMatching)
@@ -136,4 +139,17 @@ TEST(UrlWhitelist, Codec)
 	Bytes tooMany = UrlWhitelist().encode();
 	tooMany[10] = 0xFF;
 	EXPECT_EQ(UrlWhitelist::decode(tooMany, decoded).code(), ErrorCode::Codec);
+}
+
+TEST(UrlWhitelist, AListTakesNoMoreThanItsDecoderReads)
+{
+	std::vector<std::string> patterns;
+	for (std::size_t i = 0; i < UrlWhitelist::kMaximumPatterns + 5; ++i) {
+		patterns.push_back("host" + std::to_string(i) + ".com");
+	}
+	const UrlWhitelist list(patterns);
+	EXPECT_EQ(list.patterns().size(), UrlWhitelist::kMaximumPatterns);
+	UrlWhitelist back;
+	ASSERT_TRUE(UrlWhitelist::decode(list.encode(), back).ok());
+	EXPECT_EQ(back.patterns(), list.patterns());
 }

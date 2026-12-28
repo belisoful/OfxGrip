@@ -3,6 +3,7 @@
 #include <ofxgrip/core/SimulationStore.hpp>
 
 #include <ofxgrip/core/Codec.hpp>
+#include <ofxgrip/core/Uuid.hpp>
 
 #include <bit>
 
@@ -17,6 +18,12 @@ constexpr std::uint32_t kMaximumBodies = 1'000'000;
 Error malformed()
 {
 	return Error::make(ErrorCode::Codec, "The bytes are not body transforms");
+}
+
+/*! Whether a record is this text. No record is none. */
+bool isText(const std::optional<Bytes>& record, std::string_view text) noexcept
+{
+	return record && std::string_view(reinterpret_cast<const char*>(record->data()), record->size()) == text;
 }
 
 }  // namespace
@@ -77,9 +84,12 @@ Error decodeBodyTransforms(std::span<const std::uint8_t> bytes, BodyTransforms& 
 	return Error::none();
 }
 
-std::optional<BodyTransforms> MemorySimulationStore::transformsAt(long step) const
+std::optional<BodyTransforms> MemorySimulationStore::transformsAt(long step, std::optional<std::string_view> signature) const
 {
 	std::lock_guard<std::mutex> lock(mutex_);
+	if (signature && signature_ != *signature) {
+		return std::nullopt;
+	}
 	const auto it = steps_.find(step);
 	if (it == steps_.end()) {
 		return std::nullopt;
@@ -87,13 +97,18 @@ std::optional<BodyTransforms> MemorySimulationStore::transformsAt(long step) con
 	return it->second;
 }
 
-void MemorySimulationStore::setTransforms(long step, const BodyTransforms& transforms)
+void MemorySimulationStore::setTransforms(long step, const BodyTransforms& transforms, std::optional<std::string_view> signature)
 {
 	if (transforms.empty()) {
 		return;
 	}
 	std::lock_guard<std::mutex> lock(mutex_);
-	steps_[step] = transforms;
+	if (signature && !signature_) {
+		signature_ = std::string(*signature);
+	}
+	if (!signature || *signature_ == *signature) {
+		steps_[step] = transforms;
+	}
 }
 
 void MemorySimulationStore::invalidate()
@@ -112,7 +127,7 @@ void MemorySimulationStore::invalidateIfSignatureChanged(std::string_view signat
 	signature_ = std::string(signature);
 }
 
-std::optional<BodyTransforms> FrameDataSimulationStore::transformsAt(long step) const
+std::optional<BodyTransforms> FrameDataSimulationStore::transformsAt(long step, std::optional<std::string_view> signature) const
 {
 	if (step == kSignatureRecord) {
 		return std::nullopt;
@@ -120,6 +135,9 @@ std::optional<BodyTransforms> FrameDataSimulationStore::transformsAt(long step) 
 	std::optional<Bytes> record;
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
+		if (signature && !isText(frameData_.at(kSignatureRecord), *signature)) {
+			return std::nullopt;
+		}
 		record = frameData_.at(step);
 	}
 	BodyTransforms out;
@@ -129,21 +147,42 @@ std::optional<BodyTransforms> FrameDataSimulationStore::transformsAt(long step) 
 	return out;
 }
 
-void FrameDataSimulationStore::setTransforms(long step, const BodyTransforms& transforms)
+void FrameDataSimulationStore::setTransforms(long step, const BodyTransforms& transforms, std::optional<std::string_view> signature)
 {
 	if (transforms.empty() || step == kSignatureRecord) {
 		return;
 	}
 	Bytes record = encodeBodyTransforms(transforms);
 	std::lock_guard<std::mutex> lock(mutex_);
-	frameData_.set(step, std::move(record));
+	if (signature && !frameData_.has(kSignatureRecord)) {
+		frameData_.set(kSignatureRecord, Bytes(signature->begin(), signature->end()));
+	}
+	if (!signature || isText(frameData_.at(kSignatureRecord), *signature)) {
+		frameData_.set(step, std::move(record));
+	}
+}
+
+void FrameDataSimulationStore::forget()
+{
+	FrameData empty;
+	empty.frameDuration = frameData_.frameDuration;
+	empty.instanceUuid = makeUuid();
+	empty.header = std::move(frameData_.header);
+	empty.setSpillDirectory(frameData_.spillDirectory());
+	empty.setSpillThreshold(frameData_.spillThreshold());
+	if (frameData_.size() > 0) {
+		// The steps left, which is a change to save.
+		empty.set(kSignatureRecord, {});
+		empty.remove(kSignatureRecord);
+	}
+	frameData_ = std::move(empty);
 }
 
 void FrameDataSimulationStore::invalidate()
 {
 	std::lock_guard<std::mutex> lock(mutex_);
 	std::optional<Bytes> signature = frameData_.at(kSignatureRecord);
-	frameData_.clear();
+	forget();
 	if (signature) {
 		frameData_.set(kSignatureRecord, std::move(*signature));
 	}
@@ -152,11 +191,10 @@ void FrameDataSimulationStore::invalidate()
 void FrameDataSimulationStore::invalidateIfSignatureChanged(std::string_view signature)
 {
 	std::lock_guard<std::mutex> lock(mutex_);
-	const std::optional<Bytes> stored = frameData_.at(kSignatureRecord);
-	if (stored && std::string_view(reinterpret_cast<const char*>(stored->data()), stored->size()) == signature) {
+	if (isText(frameData_.at(kSignatureRecord), signature)) {
 		return;
 	}
-	frameData_.clear();
+	forget();
 	frameData_.set(kSignatureRecord, Bytes(signature.begin(), signature.end()));
 }
 

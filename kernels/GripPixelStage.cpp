@@ -287,21 +287,18 @@ void _gripPixelStage(void* _S12, void* entryPointParams_0, void* globalParams_1)
 
 
     Vector<float, 4>  color_0 = _S19;
-
-#line 65
-    Vector<float, 4>  _S20;
     if(((&kernelContext_5)->globalParams_0->uniforms_0->operation_0) == int(1))
     {
 
 #line 66
-        Vector<float, 4>  _S21 = color_0;
+        Vector<float, 4>  _S20 = color_0;
 
-        Vector<float, 3>  _S22 = Vector<float, 3> {_S21.x, _S21.y, _S21.z} * (Vector<float, 3> )color_0.w;
+        Vector<float, 3>  _S21 = Vector<float, 3> {_S20.x, _S20.y, _S20.z} * (Vector<float, 3> )color_0.w;
 
 #line 68
-        color_0.x = _S22.x;
-        color_0.y = _S22.y;
-        color_0.z = _S22.z;
+        color_0.x = _S21.x;
+        color_0.y = _S21.y;
+        color_0.z = _S21.z;
 
 #line 66
     }
@@ -312,16 +309,16 @@ void _gripPixelStage(void* _S12, void* entryPointParams_0, void* globalParams_1)
         {
 
 #line 70
-            Vector<float, 3>  _S23;
+            Vector<float, 3>  _S22;
 
             if((color_0.w) > 0.0f)
             {
 
 #line 72
-                Vector<float, 4>  _S24 = color_0;
+                Vector<float, 4>  _S23 = color_0;
 
 #line 72
-                _S23 = Vector<float, 3> {_S24.x, _S24.y, _S24.z} / (Vector<float, 3> )color_0.w;
+                _S22 = Vector<float, 3> {_S23.x, _S23.y, _S23.z} / (Vector<float, 3> )color_0.w;
 
 #line 72
             }
@@ -329,21 +326,21 @@ void _gripPixelStage(void* _S12, void* entryPointParams_0, void* globalParams_1)
             {
 
 #line 72
-                Vector<float, 4>  _S25 = color_0;
+                Vector<float, 4>  _S24 = color_0;
 
 #line 72
-                _S23 = Vector<float, 3> {_S25.x, _S25.y, _S25.z};
+                _S22 = Vector<float, 3> {_S24.x, _S24.y, _S24.z};
 
 #line 72
             }
 
 #line 72
-            Vector<float, 3>  _S26 = _S23;
+            Vector<float, 3>  _S25 = _S22;
 
 #line 72
-            color_0.x = _S26.x;
-            color_0.y = _S26.y;
-            color_0.z = _S26.z;
+            color_0.x = _S25.x;
+            color_0.y = _S25.y;
+            color_0.z = _S25.z;
 
 #line 70
         }
@@ -354,10 +351,10 @@ void _gripPixelStage(void* _S12, void* entryPointParams_0, void* globalParams_1)
             {
 
 #line 74
-                Vector<float, 2>  _S27 = gripTexCoord_0(1U, _S17, &kernelContext_5);
+                Vector<float, 2>  _S26 = gripTexCoord_0(1U, _S17, &kernelContext_5);
 
 #line 74
-                Vector<float, 4>  _S28 = gripStageTexel_0((&kernelContext_5)->globalParams_0->original_0, _S27, (&kernelContext_5)->globalParams_0->uniforms_0->originalAlpha_0, &kernelContext_5);
+                Vector<float, 4>  _S27 = gripStageTexel_0((&kernelContext_5)->globalParams_0->original_0, _S26, (&kernelContext_5)->globalParams_0->uniforms_0->originalAlpha_0, &kernelContext_5);
 
 
                 float amount_0 = (&kernelContext_5)->globalParams_0->uniforms_0->mix_0;
@@ -368,12 +365,12 @@ void _gripPixelStage(void* _S12, void* entryPointParams_0, void* globalParams_1)
                 {
 
 #line 78
-                    Vector<float, 2>  _S29 = gripTexCoord_0(2U, _S17, &kernelContext_5);
+                    Vector<float, 2>  _S28 = gripTexCoord_0(2U, _S17, &kernelContext_5);
 
 #line 78
-                    Vector<float, 4>  _S30 = gripStageTexel_0((&kernelContext_5)->globalParams_0->mask_0, _S29, (&kernelContext_5)->globalParams_0->uniforms_0->maskAlpha_0, &kernelContext_5);
+                    Vector<float, 4>  _S29 = gripStageTexel_0((&kernelContext_5)->globalParams_0->mask_0, _S28, (&kernelContext_5)->globalParams_0->uniforms_0->maskAlpha_0, &kernelContext_5);
 
-                    float cover_0 = clamp_0(_S30.w, 0.0f, 1.0f);
+                    float cover_0 = clamp_0(_S29.w, 0.0f, 1.0f);
                     if(((&kernelContext_5)->globalParams_0->uniforms_0->invertMask_0) != int(0))
                     {
 
@@ -409,22 +406,20 @@ void _gripPixelStage(void* _S12, void* entryPointParams_0, void* globalParams_1)
                 if(((&kernelContext_5)->globalParams_0->uniforms_0->operation_0) == int(3))
                 {
 
-#line 83
-                    _S20 = _S28 + (color_0 - _S28) * ((Vector<float, 4> )amount_1 * (&kernelContext_5)->globalParams_0->uniforms_0->channels_0);
+                    Vector<float, 4>  weight_0 = (Vector<float, 4> )amount_1 * (&kernelContext_5)->globalParams_0->uniforms_0->channels_0;
+
+                    color_0 = _slang_select(weight_0 == ((Vector<float, 4> )0.0f), _S27,_slang_select(weight_0 == ((Vector<float, 4> )1.0f), color_0,_S27 + (color_0 - _S27) * weight_0));
 
 #line 83
                 }
                 else
                 {
 
-#line 83
-                    _S20 = color_0 * (Vector<float, 4> )amount_1 + _S28 * (Vector<float, 4> )(1.0f - color_0.w * amount_1);
+#line 92
+                    color_0 = color_0 * (Vector<float, 4> )amount_1 + _S27 * (Vector<float, 4> )(1.0f - color_0.w * amount_1);
 
 #line 83
                 }
-
-#line 83
-                color_0 = _S20;
 
 #line 74
             }
@@ -438,42 +433,45 @@ void _gripPixelStage(void* _S12, void* entryPointParams_0, void* globalParams_1)
 #line 66
     int32_t alphaOnly_1;
 
-#line 87
+#line 96
     if(((&kernelContext_5)->globalParams_0->uniforms_0->operation_0) == int(4))
     {
 
-#line 87
+#line 96
         alphaOnly_1 = (&kernelContext_5)->globalParams_0->uniforms_0->originalAlpha_0;
 
-#line 87
+#line 96
     }
     else
     {
 
-#line 87
+#line 96
         alphaOnly_1 = (&kernelContext_5)->globalParams_0->uniforms_0->imageAlpha_0;
 
-#line 87
+#line 96
     }
+
+#line 96
+    Vector<float, 4>  _S30;
     if(alphaOnly_1 != int(0))
     {
 
-#line 88
-        _S20 = (Vector<float, 4> )color_0.w;
+#line 97
+        _S30 = (Vector<float, 4> )color_0.w;
 
-#line 88
+#line 97
     }
     else
     {
 
-#line 88
-        _S20 = color_0;
+#line 97
+        _S30 = color_0;
 
-#line 88
+#line 97
     }
 
-#line 88
-    (&kernelContext_5)->globalParams_0->destination_0[_S15] = _S20;
+#line 97
+    (&kernelContext_5)->globalParams_0->destination_0[_S15] = _S30;
     return;
 }
 

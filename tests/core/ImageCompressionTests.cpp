@@ -591,3 +591,48 @@ TEST(ImageCompression, WindowsCodecsRunOnAThreadThatChoseASingleThreadedApartmen
 	EXPECT_NEAR(static_cast<int>((*decoded)[0]), 128, 2);
 }
 #endif
+
+TEST(ImageCompression, AnEnvelopeLengthTheBlockCannotHoldIsAnError)
+{
+	for (const Compression compression : {Compression::LZ4, Compression::Zlib}) {
+		const Bytes good = envelopeCompress(Bytes(8192, 7), compression);
+		Bytes out;
+		ASSERT_TRUE(envelopeDecompress(good, out).ok());
+		if (good.size() == out.size()) {
+			continue;  // no such codec here
+		}
+		// The length is the eight bytes after the signature, the version, and the codec.
+		for (const std::size_t place : {std::size_t{9}, std::size_t{10}, std::size_t{13}}) {
+			Bytes bad = good;
+			bad[place] = 0x40;
+			Error error;
+			EXPECT_NO_THROW(error = envelopeDecompress(bad, out));
+			EXPECT_EQ(error.code(), ErrorCode::Codec) << place;
+		}
+	}
+	EXPECT_FALSE(lz4Decompress(Bytes{0x10, 7}, std::size_t{1} << 40).has_value());
+}
+
+TEST(ImageCompression, ABlockThatExpandsFarDecodesWhole)
+{
+	const Bytes zeros((std::size_t{5} << 20) + 3, 0);
+	for (const Compression compression : {Compression::LZ4, Compression::LZFSE, Compression::Zlib, Compression::LZMA}) {
+		Bytes out;
+		ASSERT_TRUE(envelopeDecompress(envelopeCompress(zeros, compression), out).ok()) << toString(compression);
+		EXPECT_EQ(out, zeros) << toString(compression);
+	}
+}
+
+TEST(ImageGeometry, AByteCountPastTheAddressSpaceIsInvalid)
+{
+	ImageGeometry geometry;
+	geometry.width = geometry.height = 1 << 30;
+	geometry.depth = BitDepth::Float;
+	geometry.components = Components::RGBA;
+	EXPECT_FALSE(geometry.valid());
+	geometry.width = (1 << 30) + (1 << 15);
+	geometry.height = (1 << 30) - (1 << 15) + 1;
+	EXPECT_FALSE(geometry.valid());
+	geometry.height = 1;
+	EXPECT_TRUE(geometry.valid());
+}

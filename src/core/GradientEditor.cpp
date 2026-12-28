@@ -2,10 +2,11 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/GradientEditor.hpp>
 
+#include <ofxgrip/core/Number.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
 #include <string>
 #include <utility>
 
@@ -503,9 +504,7 @@ void GradientEditor::drawSliders(DrawKit& kit) const
 		const double x = track.x1 + std::clamp(value, 0.0, 1.0) * (track.x2 - track.x1);
 		kit.setColor(gray(1.0f));
 		kit.rectangle({x - 1.5, track.y1 - 3}, {x + 1.5, track.y2 + 3});
-		std::array<char, 32> text{};
-		std::snprintf(text.data(), text.size(), "%.2f", value);
-		leftCenteredText(kit, text.data(), {track.x2 + 6, middle});
+		leftCenteredText(kit, fixedNumber(value, 2), {track.x2 + 6, middle});
 	}
 }
 

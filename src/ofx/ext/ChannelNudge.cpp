@@ -7,7 +7,6 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -131,16 +130,11 @@ Error writeResolveChannelNudgeScript(const std::filesystem::path& directory, std
 	std::error_code ec;
 	std::filesystem::create_directories(directory, ec);
 	const std::filesystem::path file = directory / resolveChannelNudgeFileName(displayName);
-	std::ofstream out(file, std::ios::binary | std::ios::trunc);
-	if (!out) {
-		return Error::make(ErrorCode::Failed, "The nudge script cannot be written").with("path", file.string());
-	}
 	if (!channelDirectory.empty()) {
 		// The script's EDL export does not create folders.
 		std::filesystem::create_directories(channelDirectory / "Timeline", ec);
 	}
-	out << resolveChannelNudgeScript(pluginId, channelDirectory);
-	if (!out) {
+	if (writeSharedFile(file, resolveChannelNudgeScript(pluginId, channelDirectory))) {
 		return Error::make(ErrorCode::Failed, "The nudge script cannot be written").with("path", file.string());
 	}
 	if (written != nullptr) {

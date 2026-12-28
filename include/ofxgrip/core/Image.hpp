@@ -103,7 +103,7 @@ struct GpuImage {
 
 /*! Converts an IEEE 754 half to a float. */
 float halfToFloat(std::uint16_t h) noexcept;
-/*! Converts a float to an IEEE 754 half, rounding to nearest even. */
+/*! Converts a float to an IEEE 754 half, rounding to nearest even. A NaN stays a NaN. */
 std::uint16_t floatToHalf(float f) noexcept;
 
 /*! Reads one component as a float in [0, 1] for integer depths. */

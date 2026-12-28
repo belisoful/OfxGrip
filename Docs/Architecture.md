@@ -451,6 +451,10 @@ action that started it, hands each to `Effect::onAnalyzeFrame`, stores the recor
 index in `FrameData`, reports through the progress suite, and stops on abort. Records larger
 than the spill threshold go to files under the cache folder named by a UUID the store carries,
 so a reopened document finds them again; a missing file reads as a missing record.
+A duplicate of an effect and the saved project name the files the effect has at that moment. A pass
+therefore gives its data a new UUID first, writes files of its own, and leaves the earlier ones. A
+stored UUID that is no plain file name is dropped, and with it the records in files. The bytes are version
+1 unless a frame number needs 64 bits or there are more than 65,535 header entries. Version 2 holds those.
 
 ## The C contract and Rust (phase 2)
 
@@ -627,7 +631,8 @@ scalar parameters in, named outputs out, synchronously. The framework links no e
 `PassthroughInferenceBackend` returns its input, so an effect renders without weights.
 `InferenceRunner` runs a backend on a thread of its own while the caller waits and polls for an
 abort; an aborted call returns at once and the run still completes. `InferenceCache` keeps each
-frame's output under a signature (the backend, the render scale, the frame's parameters); a new
+frame's output under a signature (the backend, the render scale, the frame's parameters, each by its
+exact value); a new
 signature clears it, and the least recently used frames leave past the byte limit. Each frame also
 keeps the `pixelFingerprint` of its source. A host can change a frame's source and send no action,
 as Fusion does when a tool before the effect changes, so every render compares the fingerprint. A
@@ -649,7 +654,8 @@ library path at run time: an image crosses as a float pixel buffer with the top 
 pixel-buffer output becomes an image with the bottom row first.
 
 `InferenceGenerator` runs the same pass with no source. Its request carries `generatorInputs`,
-and the inputs join the cache signature. While the backend is not ready, and after a failed
+and the inputs join the cache signature. The backend can draw by the time alone, so the disk key of a
+pass without a source includes the frame. While the backend is not ready, and after a failed
 run, it draws `writePlaceholder`. `InferenceVideoEffect` runs its model once per generation,
 off the render path, and the per-frame cache is off. The result's `video` output names the
 clip as a path or a `file://` URL. A render before the clip is ready draws the source, or the
@@ -746,7 +752,10 @@ watermark the status calls for (`RenderWatermark`): the CPU composite in the cor
 and OpenCL blend kernels over the host's frame, or the CPU composite between two copies of a
 CUDA frame, placed on the whole frame so tiles line up. The
 built-in providers are `static` (a status set in code), `trial` (days from first run, recorded in
-the support folder), and `file` (an HMAC-SHA256-signed license file). The store
+the support folder), and `file` (an HMAC-SHA256-signed license file, which needs a `secret` setting:
+without one no file unlocks the product). A trial, an offline grace period, and a license with an end
+can lapse while the host runs, so a render asks a provider again once a minute unless it reports a lapse
+itself (`reportsLapses`). `licensedVersion` also applies to a status that the provider reports. The store
 providers `fxfactory` and `storekit` register beside them under their own names (D-010).
 `StoreProviders.cpp` is the one source that includes them, and the feature's source calls it when
 the plug-in loads.

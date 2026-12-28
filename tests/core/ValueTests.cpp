@@ -4,6 +4,8 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
+
 using namespace ofxgrip;
 
 TEST(Value, KindsFollowTheVariantOrder)
@@ -66,4 +68,11 @@ TEST(Value, Equality)
 	EXPECT_EQ(Value(1.5), Value(1.5));
 	EXPECT_NE(Value(1), Value(1.0));
 	EXPECT_EQ(Value("a"), Value(std::string("a")));
+}
+
+TEST(Value, AWholeNumberIsAnIntWhereItFits)
+{
+	EXPECT_EQ(Value::whole(-3), Value(-3));
+	EXPECT_EQ(Value::whole(std::numeric_limits<int>::max()), Value(std::numeric_limits<int>::max()));
+	EXPECT_EQ(Value::whole(5e9), Value(5e9));
 }

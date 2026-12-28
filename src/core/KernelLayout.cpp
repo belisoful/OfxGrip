@@ -5,7 +5,10 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -38,13 +41,15 @@ Error invalid(const std::string& why)
 	return Error::make(ErrorCode::InvalidParameter, "The kernel reflection JSON breaks the GripKernel contract", why);
 }
 
+/*! A count, an index, or a byte size of a kernel. Two of them add without overflow. */
 bool unsignedValue(const Json& j, std::size_t& out)
 {
+	constexpr double kLargest = std::numeric_limits<std::int32_t>::max();
 	if (!j.is_number()) {
 		return false;
 	}
 	const double v = j.get<double>();
-	if (!std::isfinite(v) || v < 0.0 || v != std::floor(v)) {
+	if (!(v >= 0.0 && v <= kLargest) || v != std::floor(v)) {
 		return false;
 	}
 	out = static_cast<std::size_t>(v);
@@ -181,15 +186,10 @@ private:
 		const std::string version = stringOf(root, "version");
 		const std::size_t dot = version.find('.');
 		unsigned major = 0;
-		bool ok = !version.empty() && dot != std::string::npos && dot > 0;
-		if (ok) {
-			for (std::size_t i = 0; i < dot; ++i) {
-				if (version[i] < '0' || version[i] > '9') {
-					ok = false;
-					break;
-				}
-				major = major * 10 + static_cast<unsigned>(version[i] - '0');
-			}
+		bool ok = false;
+		if (dot != std::string::npos) {
+			const auto result = std::from_chars(version.data(), version.data() + dot, major);
+			ok = result.ec == std::errc() && result.ptr == version.data() + dot;
 		}
 		if (!ok || major != kKernelLayoutVersion) {
 			return malformed("the version \"" + version + "\" is not one this release reads (" + std::to_string(kKernelLayoutVersion) + ".x)");
@@ -370,10 +370,10 @@ private:
 		out_.uniformsOffset_ = offset;
 		out_.uniformsName_ = name;
 		out_.uniformsLength_ = length;
-		return addMembers(*element, name);
+		return addMembers(*element, name, length);
 	}
 
-	Error addMembers(const Json& element, const std::string& bufferName)
+	Error addMembers(const Json& element, const std::string& bufferName, std::size_t bufferLength)
 	{
 		const Json* fields = arrayOf(element, "fields");
 		if (fields == nullptr) {
@@ -390,6 +390,9 @@ private:
 			if (!scalarOrVector(objectOf(field, "type"), member.scalarType, member.componentCount) || member.scalarType == KernelScalarType::None) {
 				member.scalarType = KernelScalarType::None;
 				member.componentCount = 0;
+			}
+			if (member.offset + std::max(member.length, kernelScalarSize(member.scalarType) * member.componentCount) > bufferLength) {
+				return invalid("the member \"" + member.name + "\" of \"" + bufferName + "\" lies past the end of its buffer");
 			}
 			out_.members_.push_back(std::move(member));
 		}

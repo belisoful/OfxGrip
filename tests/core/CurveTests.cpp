@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <string>
 #include <vector>
 
 using namespace ofxgrip;
@@ -343,4 +344,26 @@ TEST(Curve, TheKernelImageHasOneRowPerChannel)
 		EXPECT_EQ(texel(x, 2, 3), 1.0f);
 	}
 	EXPECT_EQ(curveSetImage(set, {}, 0).desc().bounds, (RectI{0, 0, 1, 1}));
+}
+
+TEST(Curve, ACircularTableOfATinyNegativePositionIsFinite)
+{
+	const std::array<CurvePoint, 3> points{CurvePoint{0.0f, 0.2f}, CurvePoint{0.5f, 0.8f}, CurvePoint{-1e-10f, 0.2f}};
+	std::array<float, 65> table{};
+	buildCurveLutPeriodic(points, table);
+	for (const float value : table) {
+		EXPECT_TRUE(std::isfinite(value));
+	}
+}
+
+TEST(CurveSet, ASetOfAnySizeComesBack)
+{
+	CurveSet set;
+	const std::vector<Point2D> points{{0, 1}, {1, 0}};
+	for (int i = 0; i < 5000; ++i) {
+		set.setCurve("c" + std::to_string(i), CurveData(points, CurveRole::Remap, CurveDomain::Linear));
+	}
+	CurveSet back;
+	ASSERT_TRUE(CurveSet::decode(set.encode(), back).ok());
+	EXPECT_EQ(back, set);
 }

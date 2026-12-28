@@ -3,12 +3,14 @@
 #include <ofxgrip/core/LicensingProviders.hpp>
 
 #include <ofxgrip/core/Digest.hpp>
+#include <ofxgrip/core/Number.hpp>
+#include <ofxgrip/core/SharedFile.hpp>
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <chrono>
-#include <fstream>
-#include <sstream>
+#include <limits>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -42,13 +44,20 @@ std::int64_t fixedClock(const LicensingSettings& settings)
 
 std::string readFile(const std::filesystem::path& path)
 {
-	std::ifstream in(path, std::ios::binary);
-	if (!in) {
-		return {};
+	std::string text;
+	return readSharedFile(path, text) ? text : std::string();
+}
+
+/*! Whether a field holds a control character. A line break in one would read as the next field of the
+    signed text. */
+bool holdsControlCharacter(const LicenseEntitlement& entitlement) noexcept
+{
+	for (const std::string* field : {&entitlement.productId, &entitlement.providerName, &entitlement.email, &entitlement.activationId, &entitlement.machineId}) {
+		if (std::any_of(field->begin(), field->end(), [](unsigned char c) { return c < 0x20 || c == 0x7F; })) {
+			return true;
+		}
 	}
-	std::ostringstream out;
-	out << in.rdbuf();
-	return out.str();
+	return false;
 }
 
 }  // namespace
@@ -172,7 +181,7 @@ void StaticLicensingProvider::setEntitlement(std::optional<LicenseEntitlement> e
 TrialLicensingProvider::TrialLicensingProvider(const LicensingSettings& settings)
 {
 	directory_ = setting(settings, "directory");
-	days_ = std::max(1, static_cast<int>(settings.count("days") != 0 ? settings.at("days").toDouble(14) : 14));
+	days_ = std::max(1, integerFrom<int>(settings.count("days") != 0 ? settings.at("days").toDouble(14) : 14));
 	fixedNow_ = fixedClock(settings);
 }
 
@@ -198,20 +207,19 @@ std::int64_t TrialLicensingProvider::firstRun(std::string_view productId)
 			Json j = Json::parse(text, nullptr, false, true);
 			if (j.is_object() && j.contains("firstRun")) {
 				if (j["firstRun"].is_number()) {
-					start = static_cast<std::int64_t>(j["firstRun"].get<double>());
+					start = integerFrom<std::int64_t>(j["firstRun"].get<double>());
 				} else if (j["firstRun"].is_string()) {
 					parseIso8601(j["firstRun"].get<std::string>(), start);
 				}
 			}
 		}
-		if (start == 0) {
+		// A first run in the future comes from a clock that was wrong, and would not end the trial.
+		if (start == 0 || start > now()) {
 			start = now();
 			std::error_code ec;
 			std::filesystem::create_directories(directory_, ec);
-			std::ofstream out(path, std::ios::binary);
-			if (out) {
-				out << "{\n  \"productId\": " << Json(key).dump() << ",\n  \"firstRun\": \"" << formatIso8601(start) << "\"\n}\n";
-			}
+			// A folder that takes no file leaves the trial to this process.
+			static_cast<void>(writeSharedFile(path, "{\n  \"productId\": " + Json(key).dump() + ",\n  \"firstRun\": \"" + formatIso8601(start) + "\"\n}\n"));
 		}
 	} else {
 		start = now();
@@ -270,31 +278,49 @@ std::filesystem::path FileLicensingProvider::licensePath(std::string_view produc
 
 std::string FileLicensingProvider::canonicalText(const LicenseEntitlement& e, unsigned licensedMajor)
 {
-	std::ostringstream out;
-	out << "productId=" << e.productId << '\n' << "providerName=" << e.providerName << '\n' << "status=" << toString(e.status) << '\n' << "kind=" << toString(e.kind) << '\n' << "email=" << e.email << '\n' << "issuedAt=" << e.issuedAt << '\n'
-	    << "expiresAt=" << e.expiresAt << '\n' << "updatesUntil=" << e.updatesUntil << '\n' << "activationId=" << e.activationId << '\n' << "machineId=" << e.machineId << '\n' << "licensedMajor=" << licensedMajor << '\n';
-	return out.str();
+	std::string out;
+	const auto add = [&out](std::string_view field, std::string_view value) { out.append(field).append("=").append(value).append("\n"); };
+	add("productId", e.productId);
+	add("providerName", e.providerName);
+	add("status", toString(e.status));
+	add("kind", toString(e.kind));
+	add("email", e.email);
+	add("issuedAt", std::to_string(e.issuedAt));
+	add("expiresAt", std::to_string(e.expiresAt));
+	add("updatesUntil", std::to_string(e.updatesUntil));
+	add("activationId", e.activationId);
+	add("machineId", e.machineId);
+	add("licensedMajor", std::to_string(licensedMajor));
+	return out;
 }
 
 Error FileLicensingProvider::writeLicenseFile(const std::filesystem::path& path, const LicenseEntitlement& entitlement, unsigned licensedMajor, std::string_view secret)
 {
+	if (secret.empty()) {
+		return Error::make(ErrorCode::Value, "A license needs a secret to sign it");
+	}
+	if (holdsControlCharacter(entitlement)) {
+		return Error::make(ErrorCode::Value, "A field of the license holds a control character");
+	}
 	Json j = Json::parse(entitlement.toJson(), nullptr, false, true);
-	if (!j.is_object()) {
+	// The provider checks the signature against what it reads, so the file must hold what is signed.
+	LicenseEntitlement written;
+	if (!j.is_object() || LicenseEntitlement::fromJson(j.dump(), written) || canonicalText(written, licensedMajor) != canonicalText(entitlement, licensedMajor)) {
 		return Error::make(ErrorCode::Codec, "The entitlement does not serialize");
 	}
 	j["licensedMajor"] = licensedMajor;
 	j["signature"] = hexDigest(hmacSha256(secret, canonicalText(entitlement, licensedMajor)));
 	std::error_code ec;
 	std::filesystem::create_directories(path.parent_path(), ec);
-	std::ofstream out(path, std::ios::binary);
-	if (!out) {
-		return Error::make(ErrorCode::Failed, "The license file cannot be written").with("path", path.string());
-	}
-	out << j.dump(2) << '\n';
-	return Error::none();
+	return writeSharedFile(path, j.dump(2) + "\n");
 }
 
-FileLicensingProvider::Record FileLicensingProvider::read(std::string_view productId)
+FileLicensingProvider::Record FileLicensingProvider::read(std::string_view productId) const
+{
+	return recordFrom(directory_.empty() ? std::string() : readFile(licensePath(productId)), productId);
+}
+
+FileLicensingProvider::Record FileLicensingProvider::recordFrom(std::string_view text, std::string_view productId) const
 {
 	Record record;
 	record.entitlement.productId = std::string(productId);
@@ -304,7 +330,6 @@ FileLicensingProvider::Record FileLicensingProvider::read(std::string_view produ
 		record.entitlement.status = LicenseStatus::Revoked;
 		return record;
 	};
-	const std::string text = directory_.empty() ? std::string() : readFile(licensePath(productId));
 	if (text.empty()) {
 		record.status = LicenseStatus::Unlicensed;
 		record.entitlement.status = LicenseStatus::Unlicensed;
@@ -312,10 +337,16 @@ FileLicensingProvider::Record FileLicensingProvider::read(std::string_view produ
 	}
 	Json j = Json::parse(text, nullptr, false, true);
 	LicenseEntitlement e;
-	if (!j.is_object() || LicenseEntitlement::fromJson(text, e)) {
+	// Anyone can sign with an empty secret.
+	if (secret_.empty() || !j.is_object() || LicenseEntitlement::fromJson(text, e) || holdsControlCharacter(e)) {
 		return revoked();
 	}
-	record.licensedMajor = j.value("licensedMajor", 0u);
+	if (const auto major = j.find("licensedMajor"); major != j.end()) {
+		if (!major->is_number_unsigned() || major->get<std::uint64_t>() > std::numeric_limits<unsigned>::max()) {
+			return revoked();
+		}
+		record.licensedMajor = major->get<unsigned>();
+	}
 	Sha256Digest signature{};
 	Sha256Digest expected{};
 	parseHexDigest(hexDigest(hmacSha256(secret_, canonicalText(e, record.licensedMajor))), expected);
@@ -371,7 +402,7 @@ void FileLicensingProvider::stopObserving(std::string_view productId)
 
 std::uint32_t FileLicensingProvider::capabilities() const
 {
-	return LicensingCapability::Entitlement | LicensingCapability::VersionGating | LicensingCapability::LicenseEntry | LicensingCapability::Activation | LicensingCapability::Deactivation;
+	return LicensingCapability::Entitlement | LicensingCapability::VersionGating | LicensingCapability::Activation | LicensingCapability::Deactivation | (reveal_ ? static_cast<std::uint32_t>(LicensingCapability::LicenseEntry) : 0u);
 }
 
 std::optional<LicenseEntitlement> FileLicensingProvider::entitlement(std::string_view productId)
@@ -383,22 +414,41 @@ std::optional<LicenseEntitlement> FileLicensingProvider::entitlement(std::string
 	return record.entitlement;
 }
 
+bool FileLicensingProvider::showLicenseEntry(std::string_view)
+{
+	if (!reveal_ || directory_.empty()) {
+		return false;
+	}
+	std::error_code ec;
+	std::filesystem::create_directories(directory_, ec);
+	return reveal_(directory_);
+}
+
+std::vector<std::string> FileLicensingProvider::hostConfigurationProblems(const std::filesystem::path&)
+{
+	if (secret_.empty()) {
+		return {"The licensing settings have no \"secret\", so every license file reads as revoked"};
+	}
+	return {};
+}
+
 void FileLicensingProvider::activateLicenseKey(std::string_view key, std::string_view productId, LicenseCompletion completion)
 {
-	// A key is the license file's text; activation writes it in place.
+	// A key is the license file's text. One that unlocks nothing leaves the license that is there.
 	if (directory_.empty()) {
 		completion(LicenseStatus::Unlicensed, Error::make(ErrorCode::Failed, "The license folder is not set"));
 		return;
 	}
-	std::error_code ec;
-	std::filesystem::create_directories(directory_, ec);
-	std::ofstream out(licensePath(productId), std::ios::binary);
-	if (!out) {
-		completion(LicenseStatus::Unlicensed, Error::make(ErrorCode::Failed, "The license file cannot be written"));
+	if (const LicenseStatus offered = recordFrom(key, productId).status; !licenseStatusUnlocks(offered)) {
+		completion(status(productId), Error::make(ErrorCode::Value, "The license key does not unlock the product").with("status", std::string(toString(offered))));
 		return;
 	}
-	out << key;
-	out.close();
+	std::error_code ec;
+	std::filesystem::create_directories(directory_, ec);
+	if (Error e = writeSharedFile(licensePath(productId), key)) {
+		completion(status(productId), e);
+		return;
+	}
 	reload(productId);
 	completion(status(productId), Error::none());
 }

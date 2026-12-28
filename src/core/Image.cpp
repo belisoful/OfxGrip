@@ -145,6 +145,9 @@ std::uint16_t floatToHalf(float f) noexcept
 	const std::uint16_t sign = static_cast<std::uint16_t>((bits >> 16) & 0x8000);
 	std::int32_t exponent = static_cast<std::int32_t>((bits >> 23) & 0xFF) - 127 + 15;
 	std::uint32_t mantissa = bits & 0x7FFFFF;
+	if (exponent == 0xFF - 127 + 15 && mantissa != 0) {
+		return static_cast<std::uint16_t>(sign | 0x7E00);
+	}
 	if (exponent >= 0x1F) {
 		return static_cast<std::uint16_t>(sign | 0x7C00);
 	}

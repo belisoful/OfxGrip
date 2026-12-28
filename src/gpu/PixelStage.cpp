@@ -82,7 +82,7 @@ Texel stagePixel(const PixelStage& stage, int x, int y) noexcept
 		for (std::size_t c = 0; c < 4; ++c) {
 			const float weight = amount * stage.channels[c];
 			// Exact at both ends, so an unmasked pixel keeps its value at every depth.
-			color[c] = weight == 1.0f ? color[c] : before[c] + (color[c] - before[c]) * weight;
+			color[c] = weight == 0.0f ? before[c] : weight == 1.0f ? color[c] : before[c] + (color[c] - before[c]) * weight;
 		}
 		break;
 	}
@@ -93,11 +93,12 @@ Texel stagePixel(const PixelStage& stage, int x, int y) noexcept
 Error runOnCpu(const PixelStage& stage, const RectI& window)
 {
 	const unsigned bands = stage.threading != nullptr ? std::max(1u, stage.threading->cpuCount() * 2) : 1;
-	return processBands(
+	Error failure;
+	const Error error = processBands(
 	    window, bands,
-	    [&stage](unsigned count, const std::function<void(unsigned)>& fn) {
+	    [&stage, &failure](unsigned count, const std::function<void(unsigned)>& fn) {
 		    if (stage.threading != nullptr) {
-			    stage.threading->parallelFor(count, [&fn](unsigned index, unsigned) { fn(index); });
+			    failure = stage.threading->parallelFor(count, [&fn](unsigned index, unsigned) { fn(index); });
 			    return;
 		    }
 		    for (unsigned index = 0; index < count; ++index) {
@@ -112,6 +113,7 @@ Error runOnCpu(const PixelStage& stage, const RectI& window)
 			    }
 		    }
 	    });
+	return error ? error : failure;
 }
 
 }  // namespace

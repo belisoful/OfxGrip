@@ -199,6 +199,17 @@ TEST(SceneKitEngine, TheContentHookReceivesTheSceneAndTheCamera)
 	EXPECT_EQ(engine->render({blind, {}, true, {}, out.view()}).code(), ErrorCode::Value);
 	EXPECT_EQ(calls, 1);
 }
+TEST(SceneKitEngine, AFrameWiderThanATextureGivesAnError)
+{
+	const std::unique_ptr<SceneEngine> engine = makeSceneKitEngine();
+	if (!hasDevice(*engine)) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	const ImageBuffer wide = makeImage(17000, 1);
+	const ImageBuffer small = makeImage(16, 9);
+	EXPECT_EQ(engine->render({defaultScene(), {}, true, {}, wide.view()}).code(), ErrorCode::Unsupported);
+	EXPECT_EQ(engine->render({defaultScene(), wide.view(), true, {}, small.view()}).code(), ErrorCode::Unsupported);
+}
 
 #else
 

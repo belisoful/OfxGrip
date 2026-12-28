@@ -5,6 +5,7 @@
 #include <ofxgrip/ofx/features/SceneCapture.hpp>
 
 #include <string>
+#include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -36,7 +37,7 @@ bool SpaceStage::runsOn(GpuApi api, LogService* log)
 	return runs;
 }
 
-Error SpaceStage::renderWithEngine(RenderFrame& frame, const SceneSnapshot& scene, const Particles& particles)
+Error SpaceStage::renderWithEngine(RenderFrame& frame, const SceneSnapshot& scene, const Particles& particles, std::optional<std::string> simulation)
 {
 	if (frame.outputIsGpu()) {
 		return Error::make(ErrorCode::Unsupported, "A scene engine draws CPU frames only");
@@ -52,14 +53,15 @@ Error SpaceStage::renderWithEngine(RenderFrame& frame, const SceneSnapshot& scen
 	}
 	request.destination = frame.output;
 	request.time = seconds(frame.snapshot);
+	request.simulation = std::move(simulation);
 	return engine_->render(request);
 }
 
-Error SpaceStage::render(RenderFrame& frame, LogService& log, const Particles& particles)
+Error SpaceStage::render(RenderFrame& frame, LogService& log, const Particles& particles, std::optional<std::string> simulation)
 {
 	const SceneSnapshot scene = sceneFrom(frame.snapshot).value_or(SceneSnapshot{});
 	if (engine_) {
-		return renderWithEngine(frame, scene, particles);
+		return renderWithEngine(frame, scene, particles, std::move(simulation));
 	}
 	KernelSceneRequest request;
 	request.scene = scene;

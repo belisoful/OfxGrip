@@ -454,6 +454,9 @@ public:
 		if (!geometry.valid() || pixels.size() != geometry.byteCount()) {
 			return std::nullopt;
 		}
+		if (geometry.components == Components::XY) {
+			return std::nullopt;  // A container holds one, three, or four channels.
+		}
 		ComScope com;
 		ComPtr<IWICImagingFactory> factory = com.usable() ? imagingFactory() : nullptr;
 		if (!factory) {

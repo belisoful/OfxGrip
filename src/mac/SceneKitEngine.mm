@@ -14,6 +14,7 @@
 #include <cmath>
 #include <mutex>
 #include <numeric>
+#include <string>
 #include <vector>
 
 #if !__has_feature(objc_arc)
@@ -23,6 +24,10 @@
 OFXGRIP_NAMESPACE_BEGIN
 
 namespace {
+
+/*! The largest width and height of a texture that every Metal device takes. Metal ends the process for a
+    larger one. */
+constexpr int kMaximumTextureSide = 16384;
 
 /*! The device, queue, and renderer pool every SceneKit render shares. Never destroyed: a static
     destructor would run while the host unloads the plug-in. */
@@ -373,7 +378,7 @@ public:
 
 private:
 	/*! Brings the bodies to the step nearest `seconds` and returns that step's time. */
-	double advance(SCNScene* scene, SCNRenderer* renderer, double seconds);
+	double advance(SCNScene* scene, SCNRenderer* renderer, double seconds, const std::optional<std::string>& simulation);
 
 	SceneKitContent content_;
 	SceneKitPhysics physics_;
@@ -381,7 +386,7 @@ private:
 	MemorySimulationStore memory_;
 };
 
-double SceneKitEngine::advance(SCNScene* scene, SCNRenderer* renderer, double seconds)
+double SceneKitEngine::advance(SCNScene* scene, SCNRenderer* renderer, double seconds, const std::optional<std::string>& simulation)
 {
 	const double step = physics_.timeStep > 0 ? physics_.timeStep : 1.0 / 60.0;
 	const double start = physics_.startTime;
@@ -391,7 +396,10 @@ double SceneKitEngine::advance(SCNScene* scene, SCNRenderer* renderer, double se
 		store = &memory_;
 	}
 	if (store != nullptr) {
-		if (std::optional<BodyTransforms> cached = store->transformsAt(target)) {
+		if (simulation) {
+			store->invalidateIfSignatureChanged(*simulation);
+		}
+		if (std::optional<BodyTransforms> cached = store->transformsAt(target, simulation)) {
 			applyTransforms(scene, *cached);
 			// A change off the main thread reaches the presentation tree at the next flush.
 			[SCNTransaction flush];
@@ -408,13 +416,13 @@ double SceneKitEngine::advance(SCNScene* scene, SCNRenderer* renderer, double se
 	double time = start;
 	[renderer updateAtTime:time];
 	if (store != nullptr) {
-		store->setTransforms(0, captureTransforms(scene));
+		store->setTransforms(0, captureTransforms(scene), simulation);
 	}
 	for (long k = 1; k <= target; ++k) {
 		time += step;
 		[renderer updateAtTime:time];
 		if (store != nullptr) {
-			store->setTransforms(k, captureTransforms(scene));
+			store->setTransforms(k, captureTransforms(scene), simulation);
 		}
 	}
 	return time;
@@ -441,6 +449,12 @@ Error SceneKitEngine::render(const SceneRenderRequest& request)
 		const RectI& extent = raster.extent;
 		const SceneCamera& camera = request.scene.camera;
 		const float aspect = static_cast<float>(extent.width()) * raster.squeeze / static_cast<float>(extent.height());
+		for (const RectI& size : {extent, raster.drawsLayer ? raster.sourceExtent : RectI{}}) {
+			if (size.width() > kMaximumTextureSide || size.height() > kMaximumTextureSide) {
+				destination.clear();
+				return Error::make(ErrorCode::Unsupported, "The frame is larger than a Metal texture").with("width", std::to_string(size.width())).with("height", std::to_string(size.height()));
+			}
+		}
 		const Float4x4 metal = camera.projection(aspect);
 		const float n = camera.nearPlane;
 		const float f = camera.farPlane;
@@ -545,7 +559,7 @@ Error SceneKitEngine::render(const SceneRenderRequest& request)
 		// The draw runs at the last simulated time, so it adds no physics step of its own.
 		double drawTime = 0;
 		if (physics_.enabled) {
-			drawTime = advance(scene, renderer, request.time);
+			drawTime = advance(scene, renderer, request.time, request.simulation);
 		}
 		id<MTLCommandBuffer> commands = [s->queue commandBuffer];
 		[renderer renderAtTime:drawTime viewport:CGRectMake(0, 0, static_cast<CGFloat>(width), static_cast<CGFloat>(height)) commandBuffer:commands passDescriptor:pass];

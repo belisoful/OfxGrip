@@ -146,12 +146,23 @@ Error StringTable::loadFile(const std::filesystem::path& file, StringTable& out)
 
 void StringTable::set(std::string key, std::string value)
 {
-	auto existing = forward_.find(key);
+	const auto existing = forward_.find(key);
 	if (existing != forward_.end()) {
-		reverse_.erase(existing->second);
+		const std::string old = std::exchange(existing->second, value);
+		const auto named = reverse_.find(old);
+		if (named != reverse_.end() && named->second == key) {
+			// Another key with the same text takes its place.
+			const auto other = std::find_if(forward_.begin(), forward_.end(), [&old](const auto& entry) { return entry.second == old; });
+			if (other != forward_.end()) {
+				named->second = other->first;
+			} else {
+				reverse_.erase(named);
+			}
+		}
+	} else {
+		forward_.emplace(key, value);
 	}
-	reverse_[value] = key;
-	forward_[std::move(key)] = std::move(value);
+	reverse_[std::move(value)] = std::move(key);
 }
 
 std::string StringTable::localize(std::string_view key) const

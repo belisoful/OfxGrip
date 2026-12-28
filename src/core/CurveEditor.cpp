@@ -2,9 +2,10 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/CurveEditor.hpp>
 
+#include <ofxgrip/core/Number.hpp>
+
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <numbers>
 #include <numeric>
 #include <utility>
@@ -76,13 +77,6 @@ float gridAlpha(int line, int divisions)
 {
 	const int denominator = divisions / std::gcd(line, divisions);
 	return denominator >= 16 ? 0.03f : denominator >= 8 ? 0.06f : 0.12f;
-}
-
-std::string formatted(const char* format, double value)
-{
-	char text[32];
-	std::snprintf(text, sizeof text, format, value);
-	return text;
 }
 
 void drawChip(DrawKit& kit, const std::string& text, const Point2D& origin, const Point2D& textSize)
@@ -378,11 +372,11 @@ std::vector<ViewMenuItem> CurveEditor::menu(const Point2D& position)
 std::string CurveEditor::component(double value, bool isX) const
 {
 	switch (style_.readoutUnits) {
-	case CurveReadoutUnits::Normalized: return formatted("%.2f", value);
-	case CurveReadoutUnits::Percent: return formatted("%.0f%%", value * 100.0);
+	case CurveReadoutUnits::Normalized: return fixedNumber(value, 2);
+	case CurveReadoutUnits::Percent: return fixedNumber(value * 100.0, 0) + "%";
 	case CurveReadoutUnits::DomainAware:
 		if (isX && domain_ == CurveDomain::Circular) {
-			return formatted("%.0f\xC2\xB0", value * 360.0);
+			return fixedNumber(value * 360.0, 0) + "\xC2\xB0";
 		}
 		break;
 	case CurveReadoutUnits::EightBit: break;
