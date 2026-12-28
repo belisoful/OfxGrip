@@ -14,7 +14,7 @@ const char* kSample = R"({
   "effect": {
     "ofxId": "com.example.glow", "uuid": "123", "name": "Glow", "grouping": "Stylize", "kind": "filter",
     "version": "2.3.1", "deprecatedMajors": [1],
-    "capabilities": { "tiles": true, "depths": ["8u", "32f"], "gpu": ["metal"], "threadSafety": "full", "noSpatialAwareness": true, "colorManagement": true }
+    "capabilities": { "tiles": true, "depths": ["8u", "32f"], "gpu": ["metal"], "threadSafety": "full", "noSpatialAwareness": true, "colorManagement": true, "frameVarying": true }
   },
   "clips": [ { "name": "Mask", "optional": true, "mask": true } ],
   "parameters": [
@@ -42,6 +42,8 @@ TEST(ManifestJson, ParsesTheSample)
 	EXPECT_TRUE(m.capabilities.noSpatialAwareness);
 	EXPECT_TRUE(m.capabilities.colorManagement);
 	EXPECT_FALSE(EffectManifest{}.capabilities.colorManagement);
+	EXPECT_TRUE(m.capabilities.frameVarying);
+	EXPECT_FALSE(EffectManifest{}.capabilities.frameVarying);
 	ASSERT_EQ(m.capabilities.depths.size(), 2u);
 	EXPECT_EQ(m.capabilities.depths[1], BitDepth::Float);
 	ASSERT_EQ(m.clips.size(), 1u);

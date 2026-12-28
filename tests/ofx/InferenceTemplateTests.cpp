@@ -370,6 +370,8 @@ TEST_F(InferenceTemplateTest, AClipGeneratorDrawsItsPlaceholderUntilTheClipIsRea
 	gPainter->clip = "/tmp/generated.mov";
 	start<ClipGenerator>(EffectKind::Generator);
 	ClipGenerator& generator = effect<ClipGenerator>();
+	ASSERT_EQ(instance_->clipPreferences(), kOfxStatOK);
+	EXPECT_TRUE(instance_->frameVarying());
 	EXPECT_EQ(renderedRed(), 0.0f);
 	generator.beginGeneration(0);
 	ASSERT_TRUE(waitFor([&]() { return generator.generationState() == InferenceVideoState::Ready; }));

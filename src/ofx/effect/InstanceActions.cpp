@@ -178,6 +178,12 @@ OfxStatus InstanceActions::dispatch(Action action, ImageEffect& effect, const Pr
 		for (const std::unique_ptr<Component>& component : effect.instance_->components) {
 			component->clipPreferences(effect, answer);
 		}
+		if (effect.instance_->frameVarying) {
+			if (!answer) {
+				answer.emplace();
+			}
+			answer->frameVarying = true;
+		}
 		if (!answer) {
 			return kOfxStatReplyDefault;
 		}

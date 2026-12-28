@@ -126,17 +126,17 @@
   BuildSnapshot
   FramesNeeded @1 default
   host OfxImageEffectActionGetClipPreferences
-  ClipPreferences default
+  ClipPreferences handled
   host OfxImageEffectActionIsIdentity
   BuildSnapshot
   IsIdentity @1 renders
   region of definition OK [0 0 16 9]
   frames needed ReplyDefault Source:1..1,
-  clip preferences OK
+  clip preferences OK frame varying
   not identity
 # render whole frame
   host OfxImageEffectActionGetClipPreferences
-  ClipPreferences default
+  ClipPreferences handled
   host OfxImageEffectActionGetRegionOfDefinition
   BuildSnapshot
   RegionOfDefinition @1 default [0 0 0 0]
@@ -163,7 +163,7 @@
   px y8 0,1000,500,1000 67,1000,500,1000 133,1000,500,1000 200,1000,500,1000 267,1000,500,1000 333,1000,500,1000 400,1000,500,1000 467,1000,500,1000 533,1000,500,1000 600,1000,500,1000 667,1000,500,1000 733,1000,500,1000 800,1000,500,1000 867,1000,500,1000 933,1000,500,1000 1000,1000,500,1000
 # render tiled
   host OfxImageEffectActionGetClipPreferences
-  ClipPreferences default
+  ClipPreferences handled
   host OfxImageEffectActionGetRegionOfDefinition
   BuildSnapshot
   RegionOfDefinition @1 default [0 0 0 0]
@@ -199,7 +199,7 @@
   px y8 33,500,500,1000 167,500,500,1000 300,500,500,1000 433,500,500,1000 567,500,500,1000 700,500,500,1000 833,500,500,1000 967,500,500,1000 33,500,500,1000 167,500,500,1000 300,500,500,1000 433,500,500,1000 567,500,500,1000 700,500,500,1000 833,500,500,1000 967,500,500,1000
 # render half scale
   host OfxImageEffectActionGetClipPreferences
-  ClipPreferences default
+  ClipPreferences handled
   host OfxImageEffectActionGetRegionOfDefinition
   BuildSnapshot
   RegionOfDefinition @1 default [0 0 0 0]
@@ -222,7 +222,7 @@
   px y4 33,950,500,1000 167,950,500,1000 300,950,500,1000 433,950,500,1000 567,950,500,1000 700,950,500,1000 833,950,500,1000 967,950,500,1000
 # render disconnected
   host OfxImageEffectActionGetClipPreferences
-  ClipPreferences default
+  ClipPreferences handled
   host OfxImageEffectActionGetRegionOfDefinition
   BuildSnapshot
   RegionOfDefinition @0 default [0 0 0 0]
@@ -262,7 +262,7 @@
   Flush
 # render opened project
   host OfxImageEffectActionGetClipPreferences
-  ClipPreferences default
+  ClipPreferences handled
   host OfxImageEffectActionGetRegionOfDefinition
   BuildSnapshot
   RegionOfDefinition @1 default [0 0 0 0]

@@ -672,6 +672,24 @@ TEST_F(NativeEffect, TheClipPreferencesReachTheHost)
 	script_.preferences = preferences;
 	start();
 	EXPECT_EQ(instance_->clipPreferences(), kOfxStatOK);
+	EXPECT_TRUE(instance_->frameVarying());
+}
+
+TEST_F(NativeEffect, AnImageThatChangesWithTheTimeIsStatedToTheHost)
+{
+	start();
+	ASSERT_EQ(instance_->clipPreferences(), kOfxStatOK);
+	EXPECT_FALSE(instance_->frameVarying());
+	// The declaration counts with and without an answer of the effect's own.
+	instance_.reset();
+	script_.describe = [](EffectDescriptor& e) { e.frameVarying = true; };
+	start();
+	ASSERT_EQ(instance_->clipPreferences(), kOfxStatOK);
+	EXPECT_TRUE(instance_->frameVarying());
+	script_.preferences.emplace().components["Source"] = Components::Alpha;
+	ASSERT_EQ(instance_->clipPreferences(), kOfxStatOK);
+	EXPECT_TRUE(instance_->frameVarying());
+	EXPECT_EQ(instance_->clipProps("Source")->getString(kOfxImageEffectPropComponents), kOfxImageComponentAlpha);
 }
 
 TEST_F(NativeEffect, ARetimerReadsTheFramesAroundItsSourceTime)

@@ -14,6 +14,8 @@ void SpaceImageEffect::describe(EffectDescriptor& effect)
 	effect.metalRender = !hasEngine();
 	effect.cudaRender = !hasEngine();
 	effect.openCLRender = !hasEngine();
+	// Particles move while every parameter stands still.
+	effect.frameVarying = true;
 	configure(effect);
 	effect.metalRender = effect.metalRender && SpaceStage::runsOn(GpuApi::Metal, effect.log);
 	effect.cudaRender = effect.cudaRender && SpaceStage::runsOn(GpuApi::Cuda, effect.log);

@@ -135,6 +135,12 @@ TEST_F(SpaceEffectTest, DeclaresTheCameraAndLightParameters)
 	}
 }
 
+TEST_F(SpaceEffectTest, TellsTheHostThatItsImageChangesWithTheTime)
+{
+	ASSERT_EQ(instance_->clipPreferences(), kOfxStatOK);
+	EXPECT_TRUE(instance_->frameVarying());
+}
+
 TEST_F(SpaceEffectTest, TheDefaultCameraShowsTheSourceBeforeTheParticlesStart)
 {
 	const RenderResult result = renderAt(0);

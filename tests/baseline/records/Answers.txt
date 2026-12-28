@@ -530,7 +530,7 @@
   IsIdentity @1 renders
   region of definition OK [0 0 16 9]
   frames needed OK Source:0..2,
-  clip preferences OK
+  clip preferences OK frame varying
   not identity
 # render whole frame
   host OfxImageEffectActionGetClipPreferences
@@ -1347,7 +1347,7 @@
   IsIdentity @1 renders
   region of definition OK [0 0 16 9]
   frames needed OK Source:0..2,
-  clip preferences OK
+  clip preferences OK frame varying
   not identity
 # render whole frame
   host OfxImageEffectActionGetClipPreferences
@@ -1880,7 +1880,7 @@
   IsIdentity @1 renders
   region of definition OK [0 0 16 9]
   frames needed OK Source:0..2,
-  clip preferences OK
+  clip preferences OK frame varying
   not identity
 # render whole frame
   host OfxImageEffectActionGetClipPreferences

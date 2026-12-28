@@ -571,7 +571,8 @@ void Session::geometry()
 		std::map<std::string, std::vector<FrameRange>> frames;
 		const OfxStatus framesStatus = instance_->framesNeeded(1, frames);
 		lines.push_back("frames needed " + statusName(framesStatus) + framesText(frames));
-		lines.push_back("clip preferences " + statusName(instance_->clipPreferences()));
+		const OfxStatus preferencesStatus = instance_->clipPreferences();
+		lines.push_back("clip preferences " + statusName(preferencesStatus) + (instance_->frameVarying() ? " frame varying" : ""));
 		std::string clip;
 		Time time = 0;
 		const bool identity = instance_->isIdentity(1, {1, 1}, {0, 0, plugin_.width, plugin_.height}, clip, time);

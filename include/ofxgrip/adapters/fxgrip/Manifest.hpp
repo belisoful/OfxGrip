@@ -204,6 +204,10 @@ struct Capabilities {
 	    management where the host offers it and adds the Color Space parameter, and the render
 	    snapshot carries the colourspace name. Introduced in OfxGrip 0.5.0. */
 	bool colorManagement{false};
+	/*! The image changes with the time while the inputs and the parameters stay the same. A host may
+	    keep one frame of any other effect. FxGrip's `variesWhenParamsAreStatic`. Introduced in OfxGrip
+	    0.5.0. */
+	bool frameVarying{false};
 	bool operator==(const Capabilities&) const = default;
 };
 

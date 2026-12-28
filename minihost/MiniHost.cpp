@@ -2087,6 +2087,7 @@ OfxStatus Instance::clipPreferences()
 {
 	PropSet out;
 	const OfxStatus status = dispatch(kOfxImageEffectActionGetClipPreferences, nullptr, &out);
+	frameVarying_ = status == kOfxStatOK && out.getInt(kOfxImageEffectFrameVarying, 0) != 0;
 	if (status == kOfxStatOK) {
 		for (const auto& clip : object_->clips()) {
 			const std::string components = out.getString("OfxImageClipPropComponents_" + clip->name(), "");

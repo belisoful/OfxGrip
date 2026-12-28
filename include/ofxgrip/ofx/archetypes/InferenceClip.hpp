@@ -18,12 +18,14 @@
 #include <ofxgrip/core/Services.hpp>
 #include <ofxgrip/core/Value.hpp>
 #include <ofxgrip/ofx/components/Component.hpp>
+#include <ofxgrip/ofx/effect/ClipPreferences.hpp>
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -96,6 +98,8 @@ public:
 	Error created(ImageEffect& effect) override;
 	Error flush(ImageEffect& effect) override;
 	Error syncPrivateData(ImageEffect& effect) override { return flush(effect); }
+	/*! Tells the host that the image changes with the time, because the file is a movie. */
+	void clipPreferences(ImageEffect& effect, std::optional<ClipPreferences>& answer) override;
 
 private:
 	InferenceClip& clip_;

@@ -364,6 +364,7 @@ void describeManifest(const EffectManifest& manifest, EffectDescriptor& effect)
 	effect.tiles = cap.supportsTiles;
 	effect.multiResolution = cap.supportsMultiResolution;
 	effect.temporalAccess = cap.temporalClipAccess;
+	effect.frameVarying = cap.frameVarying;
 	effect.fieldRenderTwiceAlways = cap.fieldRenderTwiceAlways;
 	effect.cpuRender = cap.cpuRender;
 	effect.metalRender = cap.metalRender;

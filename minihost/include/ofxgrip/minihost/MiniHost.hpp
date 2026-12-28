@@ -272,6 +272,8 @@ public:
 	bool isConnected(const std::string& clip) const;
 
 	OfxStatus clipPreferences();
+	/*! Whether the last answer to `clipPreferences` said that the image changes with the time. */
+	bool frameVarying() const { return frameVarying_; }
 	/*! The region of definition the plug-in answers, or the default (the union of connected
 	    inputs, else the project) when it replies default. */
 	OfxStatus regionOfDefinition(Time time, Point2D renderScale, RectD& out);
@@ -351,6 +353,7 @@ private:
 	std::vector<std::string> lastFramesNeededRejects_;
 	std::unique_ptr<EffectObject> object_;
 	std::unique_ptr<InteractObject> interact_;
+	bool frameVarying_{false};
 	std::atomic<bool> rendered_{false};
 	std::atomic<bool> aborted_{false};
 	std::recursive_mutex renderMutex_;

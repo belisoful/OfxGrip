@@ -511,6 +511,7 @@ private:
 		self.colourManagement = descriptor.colourManagement;
 		self.depths = descriptor.depths;
 		self.temporalAccess = descriptor.temporalAccess;
+		self.frameVarying = descriptor.frameVarying;
 		self.multiPlanar = profile_.capabilities.multiPlanar && std::any_of(descriptor.extensionProperties.begin(), descriptor.extensionProperties.end(), [](const ExtensionProperty& p) { return p.name == nuke::kPropMultiPlanar; });
 
 		ContextDescriptor context(self.context, profile_, ids_, bundlePath_);

@@ -931,6 +931,14 @@ TEST(InferenceImageGenerator, TheInputsMakeTheImage)
 	expectPixel(instance.render({}), 2, 2, {0, 0, 0, 0});
 }
 
+TEST(InferenceSequenceEffect, TellsTheHostThatItsImageChangesWithTheTime)
+{
+	EffectRig<Movie> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	ASSERT_EQ(instance.clipPreferences(), kOfxStatOK);
+	EXPECT_TRUE(instance.frameVarying());
+}
+
 TEST(InferenceSequenceEffect, TheFileIsSavedWithTheInstance)
 {
 	model = std::make_shared<Model>();
@@ -1070,6 +1078,14 @@ TEST(InferenceSequenceEffect, ShowsTheFileOnceItIsMade)
 }
 
 // ---- SpaceImageEffect --------------------------------------------------------------------------------
+
+TEST(SpaceImageEffect, TellsTheHostThatItsImageChangesWithTheTime)
+{
+	EffectRig<Dot> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	ASSERT_EQ(instance.clipPreferences(), kOfxStatOK);
+	EXPECT_TRUE(instance.frameVarying());
+}
 
 TEST(SpaceImageEffect, DrawsTheSourceAndTheParticles)
 {

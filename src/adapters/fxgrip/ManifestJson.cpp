@@ -561,6 +561,7 @@ Error readManifest(const Json& root, std::string& section, EffectManifest& out)
 			cap.noSpatialAwareness = c.value("noSpatialAwareness", cap.noSpatialAwareness);
 			cap.cpuRender = c.value("cpuFallback", cap.cpuRender);
 			cap.colorManagement = c.value("colorManagement", cap.colorManagement);
+			cap.frameVarying = c.value("frameVarying", cap.frameVarying);
 			if (c.contains("depths")) {
 				cap.depths.clear();
 				for (const auto& d : c["depths"]) {
@@ -873,6 +874,9 @@ std::string writeManifestJson(const EffectManifest& m)
 	cap["cpuFallback"] = m.capabilities.cpuRender;
 	if (m.capabilities.colorManagement) {
 		cap["colorManagement"] = true;
+	}
+	if (m.capabilities.frameVarying) {
+		cap["frameVarying"] = true;
 	}
 	Json depths = Json::array();
 	for (BitDepth d : m.capabilities.depths) {

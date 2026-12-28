@@ -1166,7 +1166,7 @@
   IsIdentity @1 renders
   region of definition OK [0 0 32 18]
   frames needed ReplyDefault Source:1..1,
-  clip preferences OK
+  clip preferences OK frame varying
   not identity
 # render whole frame
   host OfxImageEffectActionGetClipPreferences

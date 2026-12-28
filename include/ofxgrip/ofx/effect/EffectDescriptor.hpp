@@ -64,6 +64,10 @@ struct EffectDescriptor {
 	bool multipleClipPixelAspects{false};
 	/*! The effect reads frames at other times. Also declared when a clip has temporal access. */
 	bool temporalAccess{false};
+	/*! The image changes with the time while the inputs and the parameters stay the same, as particles
+	    and a time code do. A host may keep one frame of any other effect and show it at every time.
+	    `ClipPreferences::frameVarying` states it for one instance. Introduced in OfxGrip 0.5.0. */
+	bool frameVarying{false};
 	bool fieldRenderTwiceAlways{false};
 	bool cpuRender{true};
 	bool metalRender{false};

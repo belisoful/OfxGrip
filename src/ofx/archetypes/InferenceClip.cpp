@@ -234,4 +234,12 @@ Error SavedInferenceClip::flush(ImageEffect& effect)
 	return clip_.save(effect.host().state());
 }
 
+void SavedInferenceClip::clipPreferences(ImageEffect&, std::optional<ClipPreferences>& answer)
+{
+	if (!answer) {
+		answer.emplace();
+	}
+	answer->frameVarying = true;
+}
+
 OFXGRIP_NAMESPACE_END

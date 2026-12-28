@@ -25,6 +25,7 @@ struct ImageEffect::Instance {
 	std::string bundlePath;
 	bool colourManagement{false};
 	bool temporalAccess{false};
+	bool frameVarying{false};
 	bool multiPlanar{false};
 	std::vector<BitDepth> depths;
 

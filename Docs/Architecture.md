@@ -246,6 +246,9 @@ differently, as the majors of a manifest do.
   default.
 - No parameter write is legal in a render, a geometry question, or clip preferences, even while
   another thread has an edit open. This holds for a manifest-based effect too.
+- An effect whose image changes with the time while its inputs and parameters stay the same sets
+  `EffectDescriptor::frameVarying`. A host may keep one frame of any other effect, as Resolve does on
+  the Fusion page. The 3D effects and the effects over a generated clip state it by themselves.
 - An effect that changes members in `render` declares `InstanceSafe` or `Unsafe`. The framework holds a
   lock (`EffectLock`) for the whole render: one per instance, and for `Unsafe` also one the plug-in's
   instances share. A host that keeps the declared thread safety never waits for it. A `FullySafe`

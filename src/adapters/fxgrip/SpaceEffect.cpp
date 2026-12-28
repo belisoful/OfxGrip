@@ -39,6 +39,8 @@ SpaceEffectFactory::SpaceEffectFactory(EffectManifest base, ParameterId firstSce
 	manifest_.capabilities.cudaRender = hasSceneKernelBuild(GpuApi::Cuda);
 	manifest_.capabilities.openCLRender = hasSceneKernelBuild(GpuApi::OpenCL);
 	manifest_.capabilities.openGLRender = false;
+	// Particles move while every parameter stands still.
+	manifest_.capabilities.frameVarying = true;
 	if (Error e = manifest_.validate()) {
 		error_ = e;
 	}
