@@ -141,7 +141,11 @@ void FileLogger::log(LogLevel level, std::string_view message)
 	}
 	std::lock_guard<std::mutex> lock(mutex_);
 	if (file_ == nullptr) {
-		file_ = std::fopen(path_.string().c_str(), "a");
+#if defined(_WIN32)
+		file_ = _wfopen(path_.c_str(), L"a");
+#else
+		file_ = std::fopen(path_.c_str(), "a");
+#endif
 	}
 	const char* levelName = "INFO";
 	switch (level) {

@@ -22,6 +22,7 @@ add_library(ofxgrip_tools STATIC
   core/ParameterType.cpp
   core/JsonValue.cpp
   core/Rules.cpp
+  core/PathText.cpp
   core/SharedFile.cpp
   core/StringTable.cpp
   core/Image.cpp

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/FxFactoryLicensing.hpp>
+#include <ofxgrip/core/PathText.hpp>
 
 #include <algorithm>
 #include <fstream>
@@ -275,7 +276,7 @@ std::vector<std::string> FxFactoryLicensingProvider::hostConfigurationProblems(c
 	const std::filesystem::path plist = bundle / "Contents" / "Info.plist";
 	std::ifstream in(plist, std::ios::binary);
 	if (!in) {
-		return {"The bundle has no readable Info.plist at " + plist.string()};
+		return {"The bundle has no readable Info.plist at " + pathText(plist)};
 	}
 	std::ostringstream text;
 	text << in.rdbuf();

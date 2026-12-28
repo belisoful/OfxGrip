@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/archetypes/InferenceClip.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
 
 #include <cctype>
@@ -43,12 +44,6 @@ std::string percentDecoded(std::string_view text)
 	return out;
 }
 
-/*! A path of UTF-8 text. A path of a `std::string` reads the ANSI code page on Windows. */
-std::filesystem::path pathFromUtf8(std::string_view text)
-{
-	return std::filesystem::path(std::u8string(text.begin(), text.end()));
-}
-
 }  // namespace
 
 std::filesystem::path clipPathFromOutput(const Value& output)
@@ -64,12 +59,12 @@ std::filesystem::path clipPathFromOutput(const Value& output)
 		if (path.size() >= 3 && path[0] == '/' && std::isalpha(static_cast<unsigned char>(path[1])) && path[2] == ':') {
 			path.erase(0, 1);
 		}
-		return pathFromUtf8(path);
+		return pathFromText(path);
 	}
 	if (text.find("://") != std::string::npos) {
 		return {};
 	}
-	return pathFromUtf8(text);
+	return pathFromText(text);
 }
 
 InferenceClip::~InferenceClip()
@@ -198,7 +193,7 @@ Error InferenceClip::save(PersistenceService& state)
 	while (!e && clip_ != saved_) {
 		const std::filesystem::path clip = clip_;
 		lock.unlock();
-		const std::u8string text = clip.u8string();
+		const std::string text = pathText(clip);
 		e = text.empty() ? state.remove(kPersistenceKey) : state.store(kPersistenceKey, Bytes(text.begin(), text.end()));
 		lock.lock();
 		if (!e) {
@@ -215,7 +210,7 @@ void InferenceClip::restore(PersistenceService& state)
 	if (!state.load(kPersistenceKey, stored).ok() || stored.empty()) {
 		return;
 	}
-	const std::filesystem::path clip(std::u8string(stored.begin(), stored.end()));
+	const std::filesystem::path clip = pathFromText(std::string_view(reinterpret_cast<const char*>(stored.data()), stored.size()));
 	std::lock_guard<std::mutex> lock(mutex_);
 	state_ = InferenceClipState::Ready;
 	progress_ = 1;

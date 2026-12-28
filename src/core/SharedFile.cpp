@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/SharedFile.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/Uuid.hpp>
 
 #include <cstring>
@@ -105,7 +106,7 @@ Error replaceFile(const std::filesystem::path& source, const std::filesystem::pa
 		}
 		Sleep(1);
 	}
-	return Error::make(ErrorCode::Failed, "The file cannot be replaced").with("path", target.string()).with("reason", std::system_category().message(static_cast<int>(error)));
+	return Error::make(ErrorCode::Failed, "The file cannot be replaced").with("path", pathText(target)).with("reason", std::system_category().message(static_cast<int>(error)));
 }
 
 #else
@@ -127,7 +128,7 @@ Error replaceFile(const std::filesystem::path& source, const std::filesystem::pa
 	std::error_code ec;
 	std::filesystem::rename(source, target, ec);
 	if (ec) {
-		return Error::make(ErrorCode::Failed, "The file cannot be replaced").with("path", target.string()).with("reason", ec.message());
+		return Error::make(ErrorCode::Failed, "The file cannot be replaced").with("path", pathText(target)).with("reason", ec.message());
 	}
 	return Error::none();
 }
@@ -136,8 +137,8 @@ Error replaceFile(const std::filesystem::path& source, const std::filesystem::pa
 
 Error writeSharedFile(const std::filesystem::path& target, std::span<const std::uint8_t> bytes)
 {
-	std::filesystem::path temporary = target;
-	temporary += "." + makeUuid() + ".tmp";
+	// A short name of its own, so that a long `target` stays within the system's limits.
+	const std::filesystem::path temporary = target.parent_path() / ("." + makeUuid().substr(0, 13) + ".tmp");
 	std::error_code ignored;
 	{
 		std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
@@ -146,7 +147,7 @@ Error writeSharedFile(const std::filesystem::path& target, std::span<const std::
 		out.close();
 		if (!out) {
 			std::filesystem::remove(temporary, ignored);
-			return Error::make(ErrorCode::Failed, "The file cannot be written").with("path", target.string());
+			return Error::make(ErrorCode::Failed, "The file cannot be written").with("path", pathText(target));
 		}
 	}
 	if (Error e = replaceFile(temporary, target)) {

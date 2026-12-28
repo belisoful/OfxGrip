@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/adapters/fxgrip/Preset.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/SharedFile.hpp>
 
 #include <ofxgrip/core/Uuid.hpp>
@@ -278,18 +279,18 @@ Error Preset::load(const std::filesystem::path& file, Preset& out)
 {
 	std::ifstream in(file, std::ios::binary);
 	if (!in) {
-		return Error::make(ErrorCode::NotFound, "The preset file cannot be read").with("path", file.string());
+		return Error::make(ErrorCode::NotFound, "The preset file cannot be read").with("path", pathText(file));
 	}
 	std::stringstream buffer;
 	buffer << in.rdbuf();
 	Preset p;
 	if (Error e = parse(buffer.str(), p)) {
-		return e.with("path", file.string());
+		return e.with("path", pathText(file));
 	}
 	p.source = PresetSource::File;
 	p.path = file;
 	if (p.name.empty()) {
-		p.name = file.stem().string();
+		p.name = pathText(file.stem());
 	}
 	out = std::move(p);
 	return Error::none();
@@ -300,7 +301,7 @@ Error Preset::save(const std::filesystem::path& file) const
 	std::error_code ec;
 	std::filesystem::create_directories(file.parent_path(), ec);
 	if (writeSharedFile(file, serialize())) {
-		return Error::make(ErrorCode::Failed, "The preset file cannot be written").with("path", file.string());
+		return Error::make(ErrorCode::Failed, "The preset file cannot be written").with("path", pathText(file));
 	}
 	return Error::none();
 }

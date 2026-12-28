@@ -30,6 +30,7 @@ add_executable(ofxgrip_core_tests
   core/ParameterExtensionTests.cpp
   core/HostProfileTests.cpp
   core/RenderSnapshotTests.cpp
+  core/PathTextTests.cpp
   core/SharedFileTests.cpp
   core/ImageTests.cpp
   core/ImageCompressionTests.cpp

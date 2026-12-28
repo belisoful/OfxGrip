@@ -62,6 +62,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/ParticleInteraction
   core/ParticleSystem
   core/Path
+  core/PathText
   core/Plist
   core/Rules
   core/Scene

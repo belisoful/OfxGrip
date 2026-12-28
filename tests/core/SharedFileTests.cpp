@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/SharedFile.hpp>
 
 #include "../TestEnvironment.hpp"
@@ -84,6 +85,36 @@ TEST(SharedFile, AReaderNeverBlocksAReplaceOrSeesAPartialFile)
 	reader.join();
 	EXPECT_EQ(failedWrites, 0);
 	EXPECT_EQ(badReads.load(), 0);
+}
+
+TEST(SharedFile, AFailedWriteNamesAPathOutsideTheCodePage)
+{
+	const std::string name = "\xD0\x96\xE6\x97\xA5";
+	const std::filesystem::path folder = freshFolder() / pathFromText(name);
+	const Error e = writeSharedFile(folder / "text", "one");
+	ASSERT_FALSE(e.ok());
+	EXPECT_NE(e.describe().find(name), std::string::npos) << e.describe();
+	ASSERT_FALSE(replaceFile(folder / "absent", folder / "text").ok());
+	std::filesystem::create_directories(folder);
+	EXPECT_TRUE(writeSharedFile(folder / "text", "one").ok());
+	std::filesystem::remove_all(folder.parent_path());
+}
+
+TEST(SharedFile, WritesAFileWithALongName)
+{
+	const std::filesystem::path folder = freshFolder();
+#if defined(_WIN32)
+	// The whole path has room for 259 characters.
+	const std::size_t length = 245 - folder.native().size() - 1;
+#else
+	const std::size_t length = 250;
+#endif
+	const std::filesystem::path file = folder / std::string(length, 'n');
+	ASSERT_TRUE(writeSharedFile(file, "one").ok());
+	std::string text;
+	ASSERT_TRUE(readSharedFile(file, text));
+	EXPECT_EQ(text, "one");
+	std::filesystem::remove_all(folder);
 }
 
 TEST(SharedFile, AWriteTakesThePlaceOfTheOldContent)

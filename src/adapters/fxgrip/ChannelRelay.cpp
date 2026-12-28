@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/adapters/fxgrip/ChannelRelay.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/NativeWindow.hpp>
 
 #include <algorithm>
@@ -132,7 +133,7 @@ bool ChannelRelayExtension::load(EffectHost& host, int index)
 			std::error_code ec;
 			std::filesystem::create_directories(mailbox_->timelineDirectory(), ec);
 		} else {
-			services.log().warning("The instance channel folder cannot be written: " + mailbox_->root().string());
+			services.log().warning("The instance channel folder cannot be written: " + pathText(mailbox_->root()));
 		}
 	}
 	refreshStatus();

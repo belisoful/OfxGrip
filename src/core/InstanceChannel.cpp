@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/InstanceChannel.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/SharedFile.hpp>
 #include <ofxgrip/core/Uuid.hpp>
 
@@ -283,10 +284,10 @@ Error ChannelMailbox::write(const std::filesystem::path& file, const PlistValue&
 	std::error_code ec;
 	std::filesystem::create_directories(file.parent_path(), ec);
 	if (ec) {
-		return Error::make(ErrorCode::Failed, "The channel folder cannot be created").with("path", file.parent_path().string());
+		return Error::make(ErrorCode::Failed, "The channel folder cannot be created").with("path", pathText(file.parent_path()));
 	}
 	if (Error e = writeSharedFile(file, writePlist(plist))) {
-		return Error::make(ErrorCode::Failed, "The channel file cannot be written").with("path", file.string()).with("reason", reasonOf(e));
+		return Error::make(ErrorCode::Failed, "The channel file cannot be written").with("path", pathText(file)).with("reason", reasonOf(e));
 	}
 	return Error::none();
 }
@@ -549,7 +550,7 @@ std::vector<TimelineFile> timelineFiles(const std::filesystem::path& directory)
 		std::error_code fileError;
 		TimelineFile file;
 		file.path = it->path();
-		if (!it->is_regular_file(fileError) || !ChannelTimelineSize::fromStem(file.path.stem().string(), file.size)) {
+		if (!it->is_regular_file(fileError) || !ChannelTimelineSize::fromStem(pathText(file.path.stem()), file.size)) {
 			continue;
 		}
 		file.written = it->last_write_time(fileError);
@@ -585,7 +586,7 @@ Error ChannelMailbox::writeTimelineSize(const ChannelTimelineSize& size) const
 	const std::filesystem::path file = timelineDirectory() / (size.stem() + ".size");
 	std::ofstream out(file, std::ios::binary | std::ios::trunc);
 	if (!out) {
-		return Error::make(ErrorCode::Failed, "The timeline size cannot be written").with("path", file.string());
+		return Error::make(ErrorCode::Failed, "The timeline size cannot be written").with("path", pathText(file));
 	}
 	out.close();
 	// Touch the file, so a statement equal to the last one still becomes the newest.

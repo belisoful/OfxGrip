@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
 #include <ofxgrip/adapters/fxgrip/InferenceVideoEffect.hpp>
+#include <ofxgrip/core/PathText.hpp>
 
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
 
@@ -41,7 +42,7 @@ void InferenceVideoEffect::beginGeneration(Time time)
 
 Error InferenceVideoEffect::renderFromClip(RenderContext&, const std::filesystem::path& clip, const RectI&)
 {
-	return Error::make(ErrorCode::Unsupported, "The effect reads no frame from its generated clip").with("clip", clip.string());
+	return Error::make(ErrorCode::Unsupported, "The effect reads no frame from its generated clip").with("clip", pathText(clip));
 }
 
 Error InferenceVideoEffect::renderWithoutClip(RenderContext& context, const RectI& window)

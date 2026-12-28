@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/StringTable.hpp>
+#include <ofxgrip/core/PathText.hpp>
 
 #include <algorithm>
 #include <array>
@@ -134,12 +135,12 @@ Error StringTable::loadFile(const std::filesystem::path& file, StringTable& out)
 {
 	std::ifstream in(file, std::ios::binary);
 	if (!in) {
-		return Error::make(ErrorCode::NotFound, "The strings file cannot be read").with("path", file.string());
+		return Error::make(ErrorCode::NotFound, "The strings file cannot be read").with("path", pathText(file));
 	}
 	std::stringstream buffer;
 	buffer << in.rdbuf();
 	if (Error e = parseStrings(buffer.str(), out)) {
-		return e.with("path", file.string());
+		return e.with("path", pathText(file));
 	}
 	return Error::none();
 }

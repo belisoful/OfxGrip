@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/adapters/fxgrip/Presets.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/adapters/fxgrip/MetaExtension.hpp>
 
 #include <algorithm>
@@ -824,7 +825,7 @@ void PresetsExtension::select(ParameterId control, int index)
 		std::error_code ec;
 		std::filesystem::create_directories(dir, ec);
 		if (!services.paths().reveal(dir)) {
-			services.feedback().message(MessageKind::Message, "ofxgrip.presets.reveal", "User presets live in " + dir.string());
+			services.feedback().message(MessageKind::Message, "ofxgrip.presets.reveal", "User presets live in " + pathText(dir));
 		}
 		restore();
 		return;

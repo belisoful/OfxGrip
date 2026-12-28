@@ -639,6 +639,59 @@ TEST(KernelEngine, MetalUploadsAGradientRamp)
 
 #endif
 
+TEST(KernelColor, AnInfiniteChannelLeavesTheOthersWithoutAMatrixOnCuda)
+{
+	const cuda::CudaDriver* driver = cuda::CudaDriver::system();
+	if (driver == nullptr) {
+		GTEST_SKIP() << "No CUDA driver is installed";
+	}
+	ofxgrip::testing::CudaDeviceContext context;
+	if (!context.current()) {
+		GTEST_SKIP() << context.unavailableReason();
+	}
+	CudaKernelBackend::registerWithEngine();
+	if (!KernelEngine::shared().convertsColorOn(GpuApi::Cuda)) {
+		GTEST_SKIP() << "The driver is older than the toolkit that built the conversion kernel's PTX";
+	}
+	const ImageBuffer source = withInfiniteGreen();
+	const std::size_t bytes = source.bytes().size();
+	const auto over = [&](cuda::CudaDevicePointer pointer) {
+		KernelImage k;
+		k.connected = true;
+		k.gpu.api = GpuApi::Cuda;
+		k.gpu.handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(pointer));
+		k.gpu.desc = source.desc();
+		k.gpu.rowBytes = static_cast<std::ptrdiff_t>(source.rowBytes());
+		return k;
+	};
+	cuda::CudaDevicePointer from = 0;
+	cuda::CudaDevicePointer to = 0;
+	ASSERT_EQ(driver->memAlloc(&from, bytes), cuda::kCudaSuccess);
+	ASSERT_EQ(driver->memAlloc(&to, bytes), cuda::kCudaSuccess);
+	ASSERT_EQ(driver->memcpyHtoD(from, source.bytes().data(), bytes), cuda::kCudaSuccess);
+	KernelDispatch d = convertDispatch(GpuApi::Cuda, toSrgb(), false);
+	d.destination = over(to);
+	d.sources = {over(from)};
+	const Error e = KernelEngine::shared().run(d);
+	EXPECT_TRUE(e.ok()) << e.describe();
+	std::array<float, 4> pixel{};
+	cuda::CudaMemcpy2D copy;
+	copy.sourceType = cuda::kCudaMemoryDevice;
+	copy.sourceDevice = to;
+	copy.sourcePitch = source.rowBytes();
+	copy.destinationType = cuda::kCudaMemoryHost;
+	copy.destinationHost = pixel.data();
+	copy.destinationPitch = sizeof pixel;
+	copy.widthBytes = sizeof pixel;
+	copy.height = 1;
+	EXPECT_EQ(driver->memcpy2D(&copy), cuda::kCudaSuccess);
+	driver->memFree(from);
+	driver->memFree(to);
+	EXPECT_NEAR(pixel[0], fromLinear(ColorTransfer::Srgb, 0.25), 2e-4);
+	EXPECT_NEAR(pixel[2], fromLinear(ColorTransfer::Srgb, 0.5), 2e-4);
+	KernelEngine::shared().releaseDeviceState();
+}
+
 // Runs on a real device. It skips on a machine without an NVIDIA driver, and until an NVIDIA
 // toolchain has compiled the conversion kernel's PTX.
 TEST(KernelEngine, AColorPassOnCudaMatchesTheCpuOnADevice)

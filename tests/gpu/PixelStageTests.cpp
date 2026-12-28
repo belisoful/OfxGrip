@@ -324,3 +324,59 @@ TEST(PixelStage, CudaMatchesTheCpuOnADevice)
 	});
 	KernelEngine::shared().releaseDeviceState();
 }
+
+TEST(PixelStage, ABlendIsExactAtBothEndsForInfinitePixelsOnCuda)
+{
+	const cuda::CudaDriver* driver = cuda::CudaDriver::system();
+	if (driver == nullptr) {
+		GTEST_SKIP() << "No CUDA driver is installed";
+	}
+	ofxgrip::testing::CudaDeviceContext context;
+	if (!context.current()) {
+		GTEST_SKIP() << context.unavailableReason();
+	}
+	CudaKernelBackend::registerWithEngine();
+	if (!pixelStageRunsOn(GpuApi::Cuda)) {
+		GTEST_SKIP() << "The pixel stage has no PTX build this driver loads";
+	}
+	constexpr float kInfinity = std::numeric_limits<float>::infinity();
+	const ImageBuffer original = flat(kBounds, Components::RGBA, {0.25f, kInfinity, 0.5f, 1});
+	ImageBuffer frame = flat(kBounds, Components::RGBA, {kInfinity, 0.5f, 0.75f, 1});
+	std::vector<cuda::CudaDevicePointer> held;
+	const auto upload = [&](const ImageBuffer& buffer) {
+		cuda::CudaDevicePointer pointer = 0;
+		EXPECT_EQ(driver->memAlloc(&pointer, buffer.bytes().size()), cuda::kCudaSuccess);
+		EXPECT_EQ(driver->memcpyHtoD(pointer, buffer.bytes().data(), buffer.bytes().size()), cuda::kCudaSuccess);
+		held.push_back(pointer);
+		KernelImage image;
+		image.connected = true;
+		image.gpu.api = GpuApi::Cuda;
+		image.gpu.handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(pointer));
+		image.gpu.desc = buffer.desc();
+		image.gpu.rowBytes = static_cast<std::ptrdiff_t>(buffer.rowBytes());
+		return image;
+	};
+	PixelStage stage;
+	stage.operation = PixelOperation::Blend;
+	stage.channels = {0, 1, 1, 1};
+	stage.image = upload(frame);
+	stage.destination = stage.image;
+	stage.original = upload(original);
+	const Error e = runPixelStage(stage);
+	EXPECT_TRUE(e.ok()) << e.describe();
+	cuda::CudaMemcpy2D copy;
+	copy.sourceType = cuda::kCudaMemoryDevice;
+	copy.sourceDevice = held.front();
+	copy.sourcePitch = frame.rowBytes();
+	copy.destinationType = cuda::kCudaMemoryHost;
+	copy.destinationHost = frame.bytes().data();
+	copy.destinationPitch = frame.rowBytes();
+	copy.widthBytes = frame.rowBytes();
+	copy.height = static_cast<std::size_t>(frame.desc().bounds.height());
+	EXPECT_EQ(driver->memcpy2D(&copy), cuda::kCudaSuccess);
+	for (const cuda::CudaDevicePointer pointer : held) {
+		driver->memFree(pointer);
+	}
+	EXPECT_EQ(at(frame, 1, 1), (std::vector<float>{0.25f, 0.5f, 0.75f, 1}));
+	KernelEngine::shared().releaseDeviceState();
+}

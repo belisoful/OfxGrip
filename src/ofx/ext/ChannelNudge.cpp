@@ -3,6 +3,7 @@
 #include <ofxgrip/ofx/ext/ChannelNudge.hpp>
 
 #include <ofxgrip/core/InstanceChannel.hpp>
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/SharedFile.hpp>
 
 #include <cstdio>
@@ -135,7 +136,7 @@ Error writeResolveChannelNudgeScript(const std::filesystem::path& directory, std
 		std::filesystem::create_directories(channelDirectory / "Timeline", ec);
 	}
 	if (writeSharedFile(file, resolveChannelNudgeScript(pluginId, channelDirectory))) {
-		return Error::make(ErrorCode::Failed, "The nudge script cannot be written").with("path", file.string());
+		return Error::make(ErrorCode::Failed, "The nudge script cannot be written").with("path", pathText(file));
 	}
 	if (written != nullptr) {
 		*written = file;

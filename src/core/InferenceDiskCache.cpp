@@ -4,6 +4,7 @@
 
 #include <ofxgrip/core/Codec.hpp>
 #include <ofxgrip/core/Digest.hpp>
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/SharedFile.hpp>
 
 #include <algorithm>
@@ -40,13 +41,13 @@ bool isKey(std::string_view text) noexcept
 
 bool isStoredFile(const std::filesystem::path& path)
 {
-	return path.extension().string() == kExtension && isKey(path.stem().string());
+	return pathText(path.extension()) == kExtension && isKey(pathText(path.stem()));
 }
 
 bool isTemporaryFile(const std::filesystem::path& path)
 {
-	const std::string name = path.filename().string();
-	return path.extension().string() == kTemporaryExtension && name.size() > 64 && isKey(std::string_view(name).substr(0, 64));
+	const std::string name = pathText(path.filename());
+	return pathText(path.extension()) == kTemporaryExtension && name.size() > 64 && isKey(std::string_view(name).substr(0, 64));
 }
 
 /*! The image's rows without padding: a view of the pixels when they are packed, a copy
@@ -302,12 +303,12 @@ Error InferenceDiskCache::store(const std::string& key, const ImageView& image)
 		out.close();
 		if (!out) {
 			std::filesystem::remove(temporary, ec);
-			return Error::make(ErrorCode::Failed, "The inference cache could not write a file").with("path", temporary.string());
+			return Error::make(ErrorCode::Failed, "The inference cache could not write a file").with("path", pathText(temporary));
 		}
 	}
 	if (Error e = replaceFile(temporary, target)) {
 		std::filesystem::remove(temporary, ec);
-		return Error::make(ErrorCode::Failed, "The inference cache could not place a file", e.describe()).with("path", target.string());
+		return Error::make(ErrorCode::Failed, "The inference cache could not place a file", e.describe()).with("path", pathText(target));
 	}
 	impl_->trim();
 	return Error::none();
