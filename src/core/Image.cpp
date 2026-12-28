@@ -199,12 +199,12 @@ void writeComponent(std::uint8_t* pixel, BitDepth depth, std::size_t component, 
 {
 	switch (depth) {
 	case BitDepth::UInt8: {
-		const float clamped = std::clamp(value, 0.0f, 1.0f);
+		const float clamped = clampedToUnit(value);
 		pixel[component] = static_cast<std::uint8_t>(std::lround(clamped * 255.0f));
 		break;
 	}
 	case BitDepth::UInt16: {
-		const float clamped = std::clamp(value, 0.0f, 1.0f);
+		const float clamped = clampedToUnit(value);
 		const std::uint16_t v = static_cast<std::uint16_t>(std::lround(clamped * 65535.0f));
 		std::memcpy(pixel + component * 2, &v, 2);
 		break;

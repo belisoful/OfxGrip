@@ -63,7 +63,7 @@ EngineFrame engineFrame(const ImageView& frame, int factor)
 					for (std::size_t c = 0; c < 3; ++c) {
 						// An alpha-only frame tracks its alpha as gray.
 						const std::size_t source = channels == 1 ? 0 : c;
-						sum[c] += std::clamp(readComponent(pixel, frame.desc.depth, source), 0.0f, 1.0f);
+						sum[c] += clampedToUnit(readComponent(pixel, frame.desc.depth, source));
 					}
 					++count;
 				}

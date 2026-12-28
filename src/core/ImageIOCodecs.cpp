@@ -64,7 +64,7 @@ int containerDepthFor(Compression compression, BitDepth source) noexcept
 
 void writePlaneComponent(std::uint8_t* at, int depth, float value) noexcept
 {
-	const float unit = std::clamp(value, 0.0f, 1.0f);
+	const float unit = clampedToUnit(value);
 	if (depth == 8) {
 		*at = static_cast<std::uint8_t>(std::lround(unit * 255.0f));
 		return;

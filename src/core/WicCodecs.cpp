@@ -338,7 +338,7 @@ ComPtr<IWICImagingFactory> imagingFactory()
 
 std::uint8_t toByte(float value) noexcept
 {
-	return static_cast<std::uint8_t>(std::lround(std::clamp(value, 0.0f, 1.0f) * 255.0f));
+	return static_cast<std::uint8_t>(std::lround(clampedToUnit(value) * 255.0f));
 }
 
 /*! One container from a tightly packed 8-bit plane of 1 or 3 channels, in RGB order. */

@@ -5,6 +5,8 @@
 #include <Foundation/Foundation.hpp>
 #include <Metal/Metal.hpp>
 
+#include <CoreFoundation/CoreFoundation.h>
+
 #include <algorithm>
 #include <cstring>
 #include <map>
@@ -33,7 +35,8 @@ public:
 	~OwnedString()
 	{
 		if (string_ != nullptr) {
-			string_->release();
+			// A short string can be a tagged pointer, which is no address of a C++ object.
+			CFRelease(static_cast<const void*>(string_));
 		}
 	}
 	OwnedString(const OwnedString&) = delete;
@@ -205,6 +208,19 @@ std::size_t metalPixelBytes(MetalPixelFormat format) noexcept
 	}
 	return 0;
 }
+
+namespace {
+
+/*! Refuses a row length Metal would read as the next lower whole number of pixels, with no error. */
+Error rowLengthProblem(std::size_t bytesPerRow, std::size_t pixelBytes)
+{
+	if (pixelBytes != 0 && bytesPerRow % pixelBytes == 0) {
+		return Error::none();
+	}
+	return Error::make(ErrorCode::Format, "The row length is no whole number of pixels").with("bytesPerRow", std::to_string(bytesPerRow)).with("pixelBytes", std::to_string(pixelBytes));
+}
+
+}  // namespace
 
 namespace {
 
@@ -828,6 +844,9 @@ Error MetalCommandBuffer::copyBufferToTexture(void* sourceBuffer, std::size_t so
 	}
 	auto* source = static_cast<MTL::Buffer*>(sourceBuffer);
 	const std::size_t pixelBytes = metalPixelBytes(destination.format());
+	if (Error e = rowLengthProblem(bytesPerRow, pixelBytes)) {
+		return e;
+	}
 	if (bytesPerRow < destination.width() * pixelBytes || sourceOffset + bytesPerRow * (destination.height() - 1) + destination.width() * pixelBytes > source->length()) {
 		return Error::make(ErrorCode::BadIndex, "The copy exceeds the buffer's length");
 	}
@@ -854,6 +873,9 @@ Error MetalCommandBuffer::copyTextureToBuffer(const MetalTexture& source, void* 
 	}
 	auto* destination = static_cast<MTL::Buffer*>(destinationBuffer);
 	const std::size_t pixelBytes = metalPixelBytes(source.format());
+	if (Error e = rowLengthProblem(bytesPerRow, pixelBytes)) {
+		return e;
+	}
 	if (bytesPerRow < source.width() * pixelBytes || destinationOffset + bytesPerRow * (source.height() - 1) + source.width() * pixelBytes > destination->length()) {
 		return Error::make(ErrorCode::BadIndex, "The copy exceeds the buffer's length");
 	}

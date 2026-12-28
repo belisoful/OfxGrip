@@ -150,7 +150,8 @@ TEST(MiniHostProps, WithheldAndReadOnlyProperties)
 	EXPECT_EQ(suite->propGetInt(p.handle(), "zzz", 0, &v), kOfxStatErrUnknown);
 	EXPECT_EQ(suite->propGetInt(p.handle(), "b", 3, &v), kOfxStatErrUnknown);
 	p.setDoubles("d", {1, 2});
-	EXPECT_EQ(suite->propGetDouble(p.handle(), "d", 5, nullptr) == kOfxStatErrBadIndex, true);
+	double unread = 0.0;
+	EXPECT_EQ(suite->propGetDouble(p.handle(), "d", 5, &unread), kOfxStatErrBadIndex);
 	// The suite is typed, as Natron's is: an int read of a double property and a double read of
 	// an int property both fail. The C++ accessors convert for a test's convenience.
 	double asDouble = -1.0;

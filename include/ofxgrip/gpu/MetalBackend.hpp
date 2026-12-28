@@ -180,7 +180,8 @@ public:
 	/*! Fills a byte range of a buffer with a value. */
 	Error fill(void* buffer, std::size_t offset, std::size_t length, std::uint8_t value);
 	/*! Copies a buffer's rows into a texture, or a texture into a buffer's rows, through a blit.
-	    `bytesPerRow` is the buffer's row stride; the texture's size is the copied region.
+	    `bytesPerRow` is the buffer's row stride, a whole number of pixels; the texture's size is
+	    the copied region.
 	    Introduced in OfxGrip 0.4.0. */
 	Error copyBufferToTexture(void* sourceBuffer, std::size_t sourceOffset, std::size_t bytesPerRow, const MetalTexture& destination);
 	Error copyTextureToBuffer(const MetalTexture& source, void* destinationBuffer, std::size_t destinationOffset, std::size_t bytesPerRow);

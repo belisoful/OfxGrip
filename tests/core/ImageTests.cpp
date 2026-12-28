@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <set>
 #include <thread>
 #include <vector>
@@ -82,6 +83,20 @@ TEST(Image, ComponentConversionsRoundTrip)
 		EXPECT_NEAR(readComponent(px, BitDepth::Half, 0), v, std::abs(v) * 0.001f + 1e-6f) << v;
 	}
 	EXPECT_EQ(readComponent(px, BitDepth::None, 0), 0.0f);
+}
+
+TEST(Image, ANaNIsZeroInAnIntegerDepth)
+{
+	const float nan = std::numeric_limits<float>::quiet_NaN();
+	std::uint8_t px[4] = {9, 9, 9, 9};
+	writeComponent(px, BitDepth::UInt8, 0, nan);
+	EXPECT_EQ(px[0], 0);
+	writeComponent(px, BitDepth::UInt16, 1, nan);
+	EXPECT_EQ(readComponent(px, BitDepth::UInt16, 1), 0.0f);
+	EXPECT_EQ(clampedToUnit(nan), 0.0f);
+	EXPECT_EQ(clampedToUnit(-std::numeric_limits<float>::infinity()), 0.0f);
+	EXPECT_EQ(clampedToUnit(0.25f), 0.25f);
+	EXPECT_EQ(clampedToUnit(std::numeric_limits<float>::infinity()), 1.0f);
 }
 
 TEST(Image, BandsCoverTheWindowOnce)

@@ -166,7 +166,8 @@ frames, which `tests/gpu/` compares with the CPU backend.
 ## Sanitizers and coverage
 
 The `asan-ubsan` and `tsan` presets build everything with the sanitizers on and run the same
-tests; the tiled multi-threaded renders are the concurrency stress for ThreadSanitizer. The
+tests; the tiled multi-threaded renders are the concurrency stress for ThreadSanitizer. Undefined
+behavior stops the program, so its test fails. The
 `coverage` preset instruments with clang's source-based coverage; `scripts/coverage.sh` merges
 the profiles and fails below `OFXGRIP_COVERAGE_MIN`.
 

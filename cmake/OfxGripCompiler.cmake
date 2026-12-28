@@ -23,6 +23,10 @@ if(OFXGRIP_SANITIZER)
     string(REPLACE ";" "," _ofxgrip_sanitizers "${OFXGRIP_SANITIZER}")
     target_compile_options(ofxgrip_options INTERFACE -fsanitize=${_ofxgrip_sanitizers} -fno-omit-frame-pointer -g)
     target_link_options(ofxgrip_options INTERFACE -fsanitize=${_ofxgrip_sanitizers})
+    # Undefined behavior is otherwise only printed, and the test passes.
+    if("undefined" IN_LIST OFXGRIP_SANITIZER)
+      target_compile_options(ofxgrip_options INTERFACE -fno-sanitize-recover=undefined)
+    endif()
   endif()
 endif()
 

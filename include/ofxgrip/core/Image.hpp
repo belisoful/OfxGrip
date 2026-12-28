@@ -111,6 +111,13 @@ float readComponent(const std::uint8_t* pixel, BitDepth depth, std::size_t compo
 /*! Writes one component from a float, clamping and rounding for integer depths. */
 void writeComponent(std::uint8_t* pixel, BitDepth depth, std::size_t component, float value) noexcept;
 
+/*! `value` inside 0 through 1, for an integer depth. A NaN gives 0, as it does on a GPU.
+    Introduced in OfxGrip 0.5.0. */
+constexpr float clampedToUnit(float value) noexcept
+{
+	return value > 0.0f ? (value < 1.0f ? value : 1.0f) : 0.0f;
+}
+
 /*! A number that differs for images that differ in their pixels or their description, up to the
     chance of 64 bits. Zero for an image without pixels. Introduced in OfxGrip 0.5.0.
     @discussion It reads several bytes per cycle, so a render can afford it for each frame. It is no

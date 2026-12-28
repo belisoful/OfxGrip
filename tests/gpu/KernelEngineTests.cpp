@@ -807,6 +807,22 @@ TEST(KernelEngine, MetalBackendRendersAWindowAndRefusesBadFrames)
 	EXPECT_EQ(written[0], 32);   // 0.125 × 255 rounded
 	EXPECT_EQ(written[7], 32);
 	EXPECT_EQ(written[4], 0);    // the row's padding is untouched
+	// Metal reads a row length that is no whole number of pixels as the next lower one, with no error.
+	ImageDesc split = odd;
+	split.components = Components::RGBA;
+	std::vector<std::uint8_t> splitBytes(7 * 3, 0);
+	metal::MetalBuffer splitBuffer = context->newBuffer(splitBytes.size(), splitBytes.data());
+	KernelImage splitImage = oddImage;
+	splitImage.gpu.handle = splitBuffer.handle();
+	splitImage.gpu.desc = split;
+	KernelDispatch splitDestination = gpu.dispatch(inspectValues(8));
+	splitDestination.destination = splitImage;
+	splitDestination.sources = {oddImage, oddImage};
+	EXPECT_EQ(KernelEngine::shared().run(splitDestination).code(), ErrorCode::Format);
+	KernelDispatch splitSource = gpu.dispatch(inspectValues(8));
+	splitSource.destination = oddImage;
+	splitSource.sources = {splitImage, splitImage};
+	EXPECT_EQ(KernelEngine::shared().run(splitSource).code(), ErrorCode::Format);
 	// An RGB frame has no Metal format; a CPU destination is refused; a CPU layout is refused.
 	KernelImage rgb = destination;
 	rgb.gpu.desc.components = Components::RGB;
