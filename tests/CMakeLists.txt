@@ -317,6 +317,12 @@ target_compile_definitions(ofxgrip_inference_tests PRIVATE OFXGRIP_FAKE_INFERKIT
 add_dependencies(ofxgrip_inference_tests ofxgrip_fake_inferkit)
 gtest_discover_tests(ofxgrip_inference_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 
+# Configures and builds a small project of its own, with this build's generator.
+add_test(NAME KernelFiles.ABuildEmbedsAFileAddedAfterTheConfigure
+  COMMAND ${CMAKE_COMMAND} "-DOFXGRIP_ROOT=${PROJECT_SOURCE_DIR}" "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/kernelfiles"
+          "-DGENERATOR=${CMAKE_GENERATOR}" "-DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/integration/KernelFilesTest.cmake")
+
 # The layers (Docs/Layering.md). The include check runs in the build; this runs it on a fixture
 # that breaks each rule once, and expects every report.
 add_test(NAME Layers.TheIncludeCheckReportsEachBrokenRule

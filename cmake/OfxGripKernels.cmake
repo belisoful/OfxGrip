@@ -7,10 +7,11 @@
 # builds are embedded when their files exist: <kernel>.spv with <kernel>.spirv.json for the Vulkan
 # backend, and <kernel>.ptx with <kernel>.cuda.json for the CUDA backend. The files are checked
 # in, so a build without slangc uses them. slangc emits no OpenCL C: an author who wants OpenCL
-# frames writes <kernel>.cl beside the Slang source (ofxgrip/gpu/OpenCLKernelBackend.hpp). When OFXGRIP_SLANGC names a slangc executable, a custom
-# command regenerates the Metal, C++, SPIR-V, and CUDA outputs whenever the Slang source or the
-# GripKernel module is newer. When OFXGRIP_NVCC also names NVIDIA's nvcc, the same command
-# compiles the emitted <kernel>.cu to <kernel>.ptx; no other tool produces the PTX.
+# frames writes <kernel>.cl beside the Slang source (ofxgrip/gpu/OpenCLKernelBackend.hpp). A build
+# reconfigures when an optional file appears or goes away. When OFXGRIP_SLANGC names a slangc
+# executable, a custom command regenerates the Metal, C++, SPIR-V, and CUDA outputs whenever the
+# Slang source or the GripKernel module is newer. When OFXGRIP_NVCC also names NVIDIA's nvcc, the
+# same command compiles the emitted <kernel>.cu to <kernel>.ptx; no other tool produces the PTX.
 #
 # The function generates one adapter translation unit per kernel (cmake/KernelAdapter.cpp.in) that
 # compiles the emitted C++ against the vendored Slang prelude, defines the CPU entry, and embeds
@@ -86,6 +87,8 @@ function(ofxgrip_add_kernels)
 
     # The adapter embeds the files at configure time; a regenerated file reconfigures.
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_kernel_abs}" "${_metal}" "${_metal_json}" "${_cpp_json}" "${_spirv}" "${_spirv_json}" "${_ptx}" "${_cuda_json}" "${_opencl}")
+    # CMake drops a dependency on a file that does not exist. The glob reconfigures when one appears.
+    file(GLOB _optional_files CONFIGURE_DEPENDS "${_spirv}" "${_spirv_json}" "${_ptx}" "${_cuda_json}" "${_opencl}")
     set(OFXGRIP_KERNEL_NAME "${_name}")
     set(OFXGRIP_KERNEL_ENTRY "${OGK_ENTRY}")
     set(OFXGRIP_KERNEL_CPP "${_cpp}")
