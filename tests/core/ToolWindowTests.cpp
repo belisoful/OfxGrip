@@ -3,6 +3,8 @@
 // The Windows tool window, over a host window that lies outside every screen.
 #include "WinTestHost.hpp"
 
+#include "../WindowThreadPump.hpp"
+
 #include <WindowThread.hpp>
 
 #include <ofxgrip/core/NativeWindow.hpp>
@@ -11,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <chrono>
 #include <future>
 #include <optional>
 #include <string>
@@ -18,6 +21,7 @@
 #include <vector>
 
 using namespace ofxgrip;
+using ofxgrip::testing::pumpWindowThreadUntil;
 
 namespace {
 
@@ -297,29 +301,57 @@ TEST_F(ToolWindowTest, AnotherThreadMayPostBeforeAnyWindowIsMade)
 	});
 	posted.get_future().wait();
 	EXPECT_TRUE(order.empty());
-	WinTestHost::runMessages();
+	EXPECT_TRUE(pumpWindowThreadUntil([&] { return order.size() == 3; }));
 	EXPECT_TRUE(hasServiceWindow());
 	handled.set_value();
 	poster.join();
 	EXPECT_EQ(order, (std::vector<int>{0, 1, 2}));
 }
 
-TEST_F(ToolWindowTest, WorkOfAThreadThatEndedRunsWithTheNextPost)
+// The system removes a hook when the thread that installed it ends.
+TEST_F(ToolWindowTest, WorkOfAThreadThatEndedRuns)
 {
 	std::vector<int> order;
-	std::thread([&] { EXPECT_TRUE(postToWindowThread([&] { order.push_back(0); })); }).join();
-	std::promise<void> posted;
-	std::promise<void> handled;
-	std::thread poster([&] {
-		EXPECT_TRUE(postToWindowThread([&] { order.push_back(1); }));
-		posted.set_value();
-		handled.get_future().wait();
-	});
-	posted.get_future().wait();
-	WinTestHost::runMessages();
-	handled.set_value();
-	poster.join();
+	for (int i = 0; i < 2; ++i) {
+		std::thread([&order, i] { EXPECT_TRUE(postToWindowThread([&order, i] { order.push_back(isWindowThread() ? i : -1); })); }).join();
+	}
+	EXPECT_TRUE(order.empty());
+	EXPECT_TRUE(pumpWindowThreadUntil([&] { return order.size() == 2; }, std::chrono::seconds(2)));
 	EXPECT_EQ(order, (std::vector<int>{0, 1}));
+}
+
+// A new thread starts only when no other thread loads a library.
+TEST_F(ToolWindowTest, APostDoesNotWaitWhileALibraryLoads)
+{
+	using Lock = LONG(NTAPI*)(ULONG, ULONG*, ULONG_PTR*);
+	using Unlock = LONG(NTAPI*)(ULONG, ULONG_PTR);
+	const HMODULE system = GetModuleHandleW(L"ntdll.dll");
+	const auto lock = reinterpret_cast<Lock>(reinterpret_cast<void*>(GetProcAddress(system, "LdrLockLoaderLock")));
+	const auto unlock = reinterpret_cast<Unlock>(reinterpret_cast<void*>(GetProcAddress(system, "LdrUnlockLoaderLock")));
+	ASSERT_TRUE(lock != nullptr && unlock != nullptr);
+	int ran = 0;
+	std::promise<void> started;
+	std::promise<void> locked;
+	std::promise<bool> posted;
+	std::future<bool> answer = posted.get_future();
+	std::thread poster([&] {
+		started.set_value();
+		locked.get_future().wait();
+		posted.set_value(postToWindowThread([&] { ++ran; }));
+	});
+	started.get_future().wait();
+	ULONG_PTR cookie = 0;
+	const LONG status = lock(0, nullptr, &cookie);
+	locked.set_value();
+	const bool answered = answer.wait_for(std::chrono::seconds(1)) == std::future_status::ready;
+	if (status >= 0) {
+		unlock(0, cookie);
+	}
+	poster.join();
+	ASSERT_GE(status, 0);
+	EXPECT_TRUE(answered);
+	EXPECT_TRUE(answer.get());
+	EXPECT_TRUE(pumpWindowThreadUntil([&] { return ran == 1; }));
 }
 
 TEST_F(ToolWindowTest, SeveralThreadsMayPostTheFirstWorkAtOnce)
@@ -344,7 +376,7 @@ TEST_F(ToolWindowTest, SeveralThreadsMayPostTheFirstWorkAtOnce)
 	for (std::thread& thread : threads) {
 		thread.join();
 	}
-	WinTestHost::runMessages();
+	pumpWindowThreadUntil([&] { return ran == accepted; });
 	EXPECT_EQ(accepted, kThreads * kPosts);
 	EXPECT_EQ(ran, kThreads * kPosts);
 }

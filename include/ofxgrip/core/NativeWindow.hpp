@@ -98,8 +98,8 @@ bool isWindowThread() noexcept;
 
 /*! Runs work on the thread windows belong to, later and in order, from any thread. False where the
     platform has no window, and the work does not run. On Windows, another thread's first post needs
-    the host's main window, and its work waits for the next post when the thread ends before the
-    window thread takes a message. Introduced in OfxGrip 0.5.0. */
+    the host's main window. When the system then refuses the hook that reaches the window thread, the
+    work waits for the next post. Introduced in OfxGrip 0.5.0. */
 bool postToWindowThread(std::function<void()> work);
 
 /*! Removes what the windows leave in the host's process, before the host unloads the binary. The

@@ -10,6 +10,7 @@
 #include <deque>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <utility>
 #include <vector>
@@ -20,6 +21,32 @@ namespace {
 
 constexpr UINT kRunNext = WM_APP + 1;
 
+/*! The hook that makes the service window. A thread of its own holds it, because the system removes a hook
+    when the thread that installed it ends, and the thread that posts can end at once. */
+struct ServiceRequest {
+	DWORD hostThread{0};
+	HANDLE ended{CreateEventW(nullptr, TRUE, FALSE, nullptr)};
+	/*! Null until the thread has installed it. Guarded by the service's mutex. */
+	HHOOK hook{nullptr};
+
+	explicit ServiceRequest(DWORD thread) noexcept : hostThread(thread) {}
+	ServiceRequest(const ServiceRequest&) = delete;
+	ServiceRequest& operator=(const ServiceRequest&) = delete;
+	~ServiceRequest()
+	{
+		if (ended != nullptr) {
+			CloseHandle(ended);
+		}
+	}
+};
+
+/*! What the thread of a request owns. */
+struct HeldRequest {
+	std::shared_ptr<ServiceRequest> request;
+	/*! A reference to this binary, taken before the thread exists: the host may unload the binary before the thread runs. */
+	HMODULE module{nullptr};
+};
+
 struct Service {
 	/*! Guards every member, so a post and the release never overlap. */
 	std::mutex mutex;
@@ -27,9 +54,7 @@ struct Service {
 	/*! A message-only window. */
 	HWND window{nullptr};
 	/*! Makes the window on the host's thread, for work another thread posted before there was one. */
-	HHOOK request{nullptr};
-	/*! The thread that made the request. The system removes a hook when its thread ends. */
-	HANDLE requester{nullptr};
+	std::shared_ptr<ServiceRequest> request;
 	/*! Set by the release, cleared when the window is made again. */
 	bool released{false};
 	std::map<std::wstring, ATOM> classes;
@@ -142,24 +167,17 @@ LRESULT CALLBACK serviceProcedure(HWND window, UINT message, WPARAM wParam, LPAR
 	return DefWindowProcW(window, message, wParam, lParam);
 }
 
-/*! Whether the hook is still in place. The lock is held. */
-bool requestLives(const Service& shared) noexcept
-{
-	return shared.request != nullptr && WaitForSingleObject(shared.requester, 0) == WAIT_TIMEOUT;
-}
-
 /*! Ends the request for the window. The lock is held. False when none was open. */
 bool endRequest(Service& shared) noexcept
 {
 	if (shared.request == nullptr) {
 		return false;
 	}
-	if (requestLives(shared)) {
-		UnhookWindowsHookEx(shared.request);
+	if (shared.request->hook != nullptr) {
+		UnhookWindowsHookEx(shared.request->hook);
 	}
-	CloseHandle(shared.requester);
-	shared.request = nullptr;
-	shared.requester = nullptr;
+	SetEvent(shared.request->ended);
+	shared.request.reset();
 	return true;
 }
 
@@ -208,6 +226,63 @@ LRESULT CALLBACK requestProcedure(int code, WPARAM wParam, LPARAM lParam)
 	return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
+/*! The thread that installs a request's hook and holds it until the request ends. */
+DWORD WINAPI holdRequest(LPVOID parameter)
+{
+	// What the system sets up for a thread's first window call can load libraries, so it comes before the lock.
+	IsGUIThread(TRUE);
+	HMODULE module = nullptr;
+	{
+		const std::unique_ptr<HeldRequest> held(static_cast<HeldRequest*>(parameter));
+		module = held->module;
+		ServiceRequest& request = *held->request;
+		bool holds = false;
+		{
+			// Under the lock, so the end of the request either finds the hook or keeps it from being made.
+			Service& shared = service();
+			const std::lock_guard<std::mutex> lock(shared.mutex);
+			if (shared.request == held->request) {
+				request.hook = SetWindowsHookExW(WH_GETMESSAGE, &requestProcedure, nullptr, request.hostThread);
+				holds = request.hook != nullptr;
+				if (!holds) {
+					// The work stays, and the next post asks again.
+					shared.request.reset();
+				}
+			}
+		}
+		if (holds) {
+			PostThreadMessageW(request.hostThread, WM_NULL, 0, 0);
+			WaitForSingleObject(request.ended, INFINITE);
+		}
+	}
+	FreeLibraryAndExitThread(module, 0);
+}
+
+/*! Starts the thread of a request. The lock is held, so nothing here waits for the thread: it starts only
+    when no other thread loads a library, and a wait would hold up every post, also the host's. */
+bool openRequest(Service& shared, DWORD hostThread) noexcept
+{
+	try {
+		auto held = std::make_unique<HeldRequest>();
+		held->request = std::make_shared<ServiceRequest>(hostThread);
+		if (held->request->ended == nullptr || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&serviceProcedure), &held->module)) {
+			return false;
+		}
+		const HANDLE thread = CreateThread(nullptr, 0, &holdRequest, held.get(), 0, nullptr);
+		if (thread == nullptr) {
+			FreeLibrary(held->module);
+			return false;
+		}
+		CloseHandle(thread);
+		// The thread takes the lock before it reads the request.
+		shared.request = held->request;
+		static_cast<void>(held.release());
+		return true;
+	} catch (...) {
+		return false;
+	}
+}
+
 /*! Asks the host's thread to make the window. The lock is held. */
 bool requestServiceWindow(Service& shared) noexcept
 {
@@ -215,24 +290,11 @@ bool requestServiceWindow(Service& shared) noexcept
 	if (thread == 0) {
 		return false;
 	}
-	if (!requestLives(shared)) {
-		endRequest(shared);
-		HANDLE self = nullptr;
-		if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &self, SYNCHRONIZE, FALSE, 0)) {
-			return false;
-		}
-		shared.request = SetWindowsHookExW(WH_GETMESSAGE, &requestProcedure, nullptr, thread);
-		if (shared.request == nullptr) {
-			CloseHandle(self);
-			return false;
-		}
-		shared.requester = self;
+	// The hook runs at the next message the thread takes.
+	if (!PostThreadMessageW(thread, WM_NULL, 0, 0)) {
+		return false;
 	}
-	if (PostThreadMessageW(thread, WM_NULL, 0, 0)) {
-		return true;
-	}
-	endRequest(shared);
-	return false;
+	return shared.request != nullptr || openRequest(shared, thread);
 }
 
 /*! Keeps the binary in memory until the process ends. */
