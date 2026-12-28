@@ -213,7 +213,7 @@ TEST(AegripAdapter, ValuesArriveInTheEffectsOwnTerms)
 	EXPECT_EQ(seen->mode, "soft");
 	EXPECT_EQ(seen->tint, (RGB{0.1, 0.2, 0.3}));
 	EXPECT_TRUE(seen->invert);
-	EXPECT_EQ(seen->angle, -30);
+	EXPECT_EQ(seen->angle, 30) << "an OpenFX host counts counterclockwise, and an effect clockwise";
 	EXPECT_EQ(seen->center, (Point2D{48, 8}));
 	EXPECT_EQ(seen->target, (Point3D{16, 32, 16}));
 	EXPECT_EQ(seen->gradient, Gradient{});
@@ -501,6 +501,37 @@ TEST(AegripAdapter, AnArbitraryValueInterpolatesBetweenKeyframes)
 	request.time = 5;
 	ASSERT_TRUE(rig.instance->render(request).ok());
 	EXPECT_EQ(*seen, (Gradient{5, 10.5}));
+}
+
+TEST(AegripAdapter, AControlWritesAnAngleInTheHostsDirection)
+{
+	/*! Turns the angle a quarter clockwise, in the effect's own degrees. */
+	class Quarter final : public OverlayPart {
+	public:
+		Quarter(UiParameters& params, AngleParam angle) : OverlayPart(1), params_(params), angle_(angle) {}
+		bool hitTest(const Point2D&, const OverlayGeometry&) override { return true; }
+		bool drag(const Point2D&, const Point2D&, OverlayModifiers, const OverlayGeometry&) override { return params_.set(angle_, 90.0).ok(); }
+		void draw(DrawKit&, bool, const OverlayGeometry&) override {}
+
+	private:
+		UiParameters& params_;
+		AngleParam angle_;
+	};
+	Rig rig([](Probe& probe) {
+		probe.describe = [](EffectDescriptor& descriptor) { descriptor.drawsOverlay = true; };
+		probe.control = [](const Everything& effect, ParameterId id, UiParameters& params) -> std::unique_ptr<EffectControl> {
+			auto control = std::make_unique<EffectControl>(params);
+			if (id == kParameterIdNone) {
+				control->addPart(std::make_unique<Quarter>(params, effect.angle));
+			}
+			return control;
+		};
+	});
+	EXPECT_EQ(ofxgrip::minihost::numericValue(*rig.instance, "p6"), std::vector<double>{-45}) << "the default is 45 clockwise";
+	rig.instance->overlayPenDown({5, 5});
+	rig.instance->overlayPenMotion({9, 9});
+	rig.instance->overlayPenUp({9, 9});
+	EXPECT_EQ(ofxgrip::minihost::numericValue(*rig.instance, "p6"), std::vector<double>{-90});
 }
 
 TEST(AegripAdapter, ThePointsHaveHandlesAndTheOverlayUsesTheHostsCoordinates)

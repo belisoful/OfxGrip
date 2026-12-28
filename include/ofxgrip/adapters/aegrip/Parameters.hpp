@@ -67,7 +67,7 @@ struct ParamHandle {
 using FloatSliderParam = ParamHandle<double, ParamType::FloatSlider>;
 /*! A slider that shows and gives whole numbers. */
 using IntegerSliderParam = ParamHandle<int, ParamType::FloatSlider>;
-using AngleParam = ParamHandle<double, ParamType::Angle>;        /*!< Degrees. */
+using AngleParam = ParamHandle<double, ParamType::Angle>;        /*!< Degrees, clockwise. */
 using CheckboxParam = ParamHandle<bool, ParamType::Checkbox>;
 using PopupParam = ParamHandle<int, ParamType::Popup>;           /*!< The entry's place, from 1. */
 using ColorParam = ParamHandle<RGB, ParamType::Color>;           /*!< The control has no alpha. */

@@ -34,6 +34,13 @@ int placeOf(const ParamSpec& spec, int choiceIndex) noexcept
 	return 0;
 }
 
+/*! An angle in the other direction. An effect's degrees turn clockwise, and an OpenFX host's turn
+    counterclockwise. */
+double turned(double degrees) noexcept
+{
+	return degrees == 0 ? 0.0 : -degrees;
+}
+
 }  // namespace
 
 ParameterId ParameterMap::nativeId(ParameterId id) const noexcept
@@ -74,6 +81,8 @@ Value ParameterMap::toHost(const ParamSpec& spec, const ParamValue& value, const
 	switch (spec.type) {
 	case ParamType::Popup:
 		return Value(choiceIndexOf(spec, value.value.as<int>()));
+	case ParamType::Angle:
+		return Value(turned(value.value.toDouble()));
 	case ParamType::Point:
 		return Value(grid.toCanonical(value.value.as<Point2D>()));
 	case ParamType::Point3D: {
@@ -95,6 +104,10 @@ ParamValue ParameterMap::fromHost(const ParamSpec& spec, const Value& value, con
 	case ParamType::Popup: {
 		const int place = placeOf(spec, value.is<int>() ? value.as<int>() : 0);
 		return {place != 0 ? Value(place) : spec.defaultValue, nullptr};
+	}
+	case ParamType::Angle: {
+		const double* degrees = value.tryAs<double>();
+		return {degrees != nullptr ? Value(turned(*degrees)) : value, nullptr};
 	}
 	case ParamType::Point: {
 		const Point2D* point = value.tryAs<Point2D>();
@@ -166,7 +179,7 @@ void ParameterMap::declare(ContextDescriptor& context, const ParamSpec& spec, co
 		}
 		break;
 	case ParamType::Angle:
-		keep(params.addDouble(name).doubleType(DoubleType::Angle).defaultValue(spec.defaultValue.toDouble()));
+		keep(params.addDouble(name).doubleType(DoubleType::Angle).defaultValue(turned(spec.defaultValue.toDouble())));
 		break;
 	case ParamType::Checkbox:
 		keep(params.addBoolean(name).hint(spec.label).defaultValue(spec.defaultValue.as<bool>()));

@@ -292,6 +292,7 @@ Effect` for the process and OpenFX one object per instance, so every `EffectAdap
 | A parameter with the ID 7 | The parameter `p7`, with 7 as its native identifier |
 | A layer parameter | An optional clip. `LayerDefault::Self` reads `Source` while the clip has no image |
 | A popup | A choice without the separators |
+| An angle | A double of the type angle, with the sign turned: an effect counts clockwise, and an OpenFX host counterclockwise |
 | A point | A `Double2D`. The effect gets it in the pixels of the render, with y down |
 | A 3D point | A `Double3D` in percentages of the layer |
 | An arbitrary value | A hidden custom parameter with the base64 of its flat form. Its type interpolates it |
