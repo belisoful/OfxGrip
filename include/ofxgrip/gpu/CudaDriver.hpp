@@ -119,6 +119,7 @@ struct CudaDriver {
 	CudaResult (*init)(unsigned flags){nullptr};
 	CudaResult (*ctxGetCurrent)(void** context){nullptr};
 	CudaResult (*ctxGetDevice)(int* device){nullptr};
+	CudaResult (*ctxSynchronize)(){nullptr};
 	CudaResult (*deviceGetAttribute)(int* value, int attribute, int device){nullptr};
 	CudaResult (*getErrorName)(CudaResult error, const char** name){nullptr};
 	CudaResult (*moduleLoadData)(void** module, const void* image){nullptr};

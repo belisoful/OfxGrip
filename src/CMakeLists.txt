@@ -294,7 +294,7 @@ endif()
 # driver library at run time. The library builds on every platform so the backend's tests run
 # against a fake driver; a plug-in links it only where a CUDA host exists.
 
-add_library(ofxgrip_gpu_cuda STATIC gpu/CudaDriver.cpp gpu/CudaKernelBackend.cpp gpu/CudaWatermark.cpp gpu/CudaLiveImage.cpp)
+add_library(ofxgrip_gpu_cuda STATIC gpu/CudaDriver.cpp gpu/CudaKernelBackend.cpp gpu/CudaWatermark.cpp gpu/CudaLiveImage.cpp gpu/CudaHostWork.cpp)
 add_library(OfxGrip::gpu_cuda ALIAS ofxgrip_gpu_cuda)
 target_link_libraries(ofxgrip_gpu_cuda PUBLIC OfxGrip::tools OfxGrip::kernels PRIVATE ${CMAKE_DL_LIBS})
 target_compile_definitions(ofxgrip_gpu_cuda PUBLIC OFXGRIP_HAS_CUDA=1)

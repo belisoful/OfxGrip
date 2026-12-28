@@ -89,6 +89,7 @@ Date: 2026-10-15. Phase 3.
    CudaKernelBackend  the engine's CUDA path: PTX modules, texture and surface objects over
                  the host's device memory, launches on the host's stream
    MetalWatermark · OpenCLWatermark · CudaWatermark  the marks behind RenderWatermark
+   CudaHostWork  the wait for a host's own work on the frames it hands over without a stream
  ──────────────────────────────────────────────────────────────────�
  ofxgrip_inference (include/ofxgrip/inference)
    InferKitBackend  an InferenceBackend over InferKit's C interface, opened at run time
@@ -587,7 +588,15 @@ block the CUDA reflection layout describes, and launches one block per threadgro
 
 The emitted kernel writes raw float RGBA, so the backend renders 32-bit float RGBA frames. The
 globals live in the module's constant memory, which every launch of the module shares, so the
-backend waits for the stream under the module's lock. The PTX comes from NVIDIA's `nvcc`
+backend waits for the stream under the module's lock. That wait covers the copy into the host's
+frame, so a dispatch leaves nothing unfinished.
+
+A host that supplies no stream can still have a copy into the source on a stream of its own
+(Q-RESOLVE-058). Before such a render the framework waits for the whole context
+(`CudaHostWork`), once after it fetches the images and again after an image fetched during the
+render. With a stream there is no such wait: the host has ordered its work on it.
+
+The PTX comes from NVIDIA's `nvcc`
 (`scripts/ofxgrip-slang.sh --targets cuda --nvcc <path>`, or `OFXGRIP_NVCC` at configure time).
 A kernel with no PTX has no CUDA implementation, and its effect does not declare CUDA.
 

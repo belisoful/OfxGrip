@@ -2,9 +2,12 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/minihost/CudaDevice.hpp>
 
+#include <chrono>
 #include <cstdint>
 #include <string>
+#include <thread>
 #include <utility>
+#include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
 namespace minihost {
@@ -43,6 +46,7 @@ CudaHostFunctions CudaHostFunctions::system() noexcept
 	resolve("cuCtxSetCurrent", functions.contextSetCurrent);
 	resolve("cuStreamCreate", functions.streamCreate);
 	resolve("cuStreamDestroy_v2", functions.streamDestroy);
+	resolve("cuLaunchHostFunc", functions.launchHostFunction);
 	return functions;
 }
 
@@ -116,7 +120,7 @@ CudaDevice::Current::~Current()
 	}
 }
 
-CudaDevice::Buffer::Buffer(Buffer&& other) noexcept : device_(other.device_), pointer_(std::exchange(other.pointer_, 0))
+CudaDevice::Buffer::Buffer(Buffer&& other) noexcept : device_(other.device_), pointer_(std::exchange(other.pointer_, 0)), late_(std::exchange(other.late_, 0)), stream_(std::exchange(other.stream_, nullptr))
 {
 }
 
@@ -124,13 +128,21 @@ CudaDevice::Buffer& CudaDevice::Buffer::operator=(Buffer&& other) noexcept
 {
 	std::swap(device_, other.device_);
 	std::swap(pointer_, other.pointer_);
+	std::swap(late_, other.late_);
+	std::swap(stream_, other.stream_);
 	return *this;
 }
 
 CudaDevice::Buffer::~Buffer()
 {
-	if (pointer_ != 0) {
-		device_->functions_.driver->memFree(pointer_);
+	if (stream_ != nullptr) {
+		device_->functions_.driver->streamSynchronize(stream_);
+		device_->functions_.streamDestroy(stream_);
+	}
+	for (const cuda::CudaDevicePointer pointer : {pointer_, late_}) {
+		if (pointer != 0) {
+			device_->functions_.driver->memFree(pointer);
+		}
 	}
 }
 
@@ -149,6 +161,46 @@ Error CudaDevice::upload(const void* data, std::size_t bytes, Buffer& out) const
 	}
 	if (const CudaResult r = functions_.driver->memcpyHtoD(buffer.pointer_, data, bytes); r != kCudaSuccess) {
 		return failed("cuMemcpyHtoD", r);
+	}
+	out = std::move(buffer);
+	return Error::none();
+}
+
+Error CudaDevice::uploadLate(const void* data, std::size_t bytes, Buffer& out) const
+{
+	constexpr unsigned kNonBlocking = 1;  // CU_STREAM_NON_BLOCKING
+	if (functions_.launchHostFunction == nullptr) {
+		return Error::make(ErrorCode::MissingHostFeature, "The CUDA driver runs no host function on a stream");
+	}
+	Buffer from;
+	Buffer buffer;
+	const std::vector<std::uint8_t> zero(bytes);
+	if (Error e = upload(data, bytes, from)) {
+		return e;
+	}
+	if (Error e = upload(zero.data(), bytes, buffer)) {
+		return e;
+	}
+	if (Error e = finish(nullptr)) {
+		return e;
+	}
+	buffer.late_ = std::exchange(from.pointer_, 0);
+	if (const CudaResult r = functions_.streamCreate(&buffer.stream_, kNonBlocking); r != kCudaSuccess) {
+		buffer.stream_ = nullptr;
+		return failed("cuStreamCreate", r);
+	}
+	const auto wait = [](void*) { std::this_thread::sleep_for(std::chrono::milliseconds(100)); };
+	if (const CudaResult r = functions_.launchHostFunction(buffer.stream_, wait, nullptr); r != kCudaSuccess) {
+		return failed("cuLaunchHostFunc", r);
+	}
+	cuda::CudaMemcpy2D copy;
+	copy.sourceType = copy.destinationType = cuda::kCudaMemoryDevice;
+	copy.sourceDevice = buffer.late_;
+	copy.destinationDevice = buffer.pointer_;
+	copy.sourcePitch = copy.destinationPitch = copy.widthBytes = bytes;
+	copy.height = 1;
+	if (const CudaResult r = functions_.driver->memcpy2DAsync(&copy, buffer.stream_); r != kCudaSuccess) {
+		return failed("cuMemcpy2DAsync", r);
 	}
 	out = std::move(buffer);
 	return Error::none();

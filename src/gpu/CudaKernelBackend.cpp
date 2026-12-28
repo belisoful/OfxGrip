@@ -530,20 +530,6 @@ Error CudaKernelBackend::dispatch(const KernelDispatch& d)
 	const std::array<unsigned, 3>& group = layout.threadGroupSize();
 	const unsigned gridX = (static_cast<unsigned>(width) + group[0] - 1) / group[0];
 	const unsigned gridY = (static_cast<unsigned>(height) + group[1] - 1) / group[1];
-	{
-		// The module's constant memory is shared by every launch, so the globals stay in place
-		// until this launch has finished.
-		std::lock_guard<std::mutex> lock(module->launch);
-		if (CudaResult r = driver.memcpyHtoD(module->globals, globals.data(), layout.globalsLength()); r != kCudaSuccess) {
-			return failed(driver, "CUDA copied no globals into the module", r);
-		}
-		if (CudaResult r = driver.launchKernel(module->function, gridX, gridY, 1, group[0], group[1], group[2], 0, stream, nullptr, nullptr); r != kCudaSuccess) {
-			return failed(driver, "CUDA launched no kernel", r).with("kernel", d.cacheKey);
-		}
-		if (CudaResult r = driver.streamSynchronize(stream); r != kCudaSuccess) {
-			return failed(driver, "The CUDA kernel did not finish", r).with("kernel", d.cacheKey);
-		}
-	}
 	cuda::CudaMemcpy2D store;
 	store.sourceType = cuda::kCudaMemoryArray;
 	store.sourceArray = staging;
@@ -554,8 +540,27 @@ Error CudaKernelBackend::dispatch(const KernelDispatch& d)
 	store.destinationPitch = static_cast<std::size_t>(out.rowBytes);
 	store.widthBytes = width * out.desc.pixelBytes();
 	store.height = height;
-	if (CudaResult r = driver.memcpy2D(&store); r != kCudaSuccess) {
-		return failed(driver, "CUDA copied no result into the host's frame", r);
+	{
+		// The module's constant memory is shared by every launch, so the globals stay in place
+		// until this launch has finished.
+		std::lock_guard<std::mutex> lock(module->launch);
+		if (CudaResult r = driver.memcpyHtoD(module->globals, globals.data(), layout.globalsLength()); r != kCudaSuccess) {
+			return failed(driver, "CUDA copied no globals into the module", r);
+		}
+		if (CudaResult r = driver.launchKernel(module->function, gridX, gridY, 1, group[0], group[1], group[2], 0, stream, nullptr, nullptr); r != kCudaSuccess) {
+			return failed(driver, "CUDA launched no kernel", r).with("kernel", d.cacheKey);
+		}
+		// The one wait covers the store too. OpenFX asks a render without a stream to finish its own
+		// work, and a store on the default stream outlives the call. A refused store waits as well,
+		// because the kernel still writes the array that this dispatch frees.
+		const CudaResult stored = driver.memcpy2DAsync(&store, stream);
+		const CudaResult finished = driver.streamSynchronize(stream);
+		if (stored != kCudaSuccess) {
+			return failed(driver, "CUDA copied no result into the host's frame", stored);
+		}
+		if (finished != kCudaSuccess) {
+			return failed(driver, "The CUDA kernel did not finish", finished).with("kernel", d.cacheKey);
+		}
 	}
 	return Error::none();
 }

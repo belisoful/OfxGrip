@@ -69,6 +69,9 @@ struct HostOptions {
 	bool openCLRenderSupported{false};         /*!< The host description's OpenCL flag. */
 	bool cudaRenderSupported{false};           /*!< The host description's CUDA render and stream flags. */
 	std::shared_ptr<CudaDevice> cudaDevice;    /*!< The device of CUDA frames. Null takes the machine's. */
+	/*! Whether the inputs of a CUDA render without a stream are still on their way when it starts
+	    (Q-RESOLVE-058). */
+	bool cudaLateInputs{false};
 	std::set<std::string> withheldSuites;      /*!< Suite names (with `:version` for V2) the host does not vend. */
 	std::set<std::string> withheldHostProps;   /*!< Host description properties the host lacks. */
 	bool clipsAlwaysConnected{false};          /*!< Q-RESOLVE-002 */

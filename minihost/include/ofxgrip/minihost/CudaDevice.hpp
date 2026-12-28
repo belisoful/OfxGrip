@@ -27,6 +27,8 @@ struct CudaHostFunctions {
 	cuda::CudaResult (*contextSetCurrent)(void* context){nullptr};
 	cuda::CudaResult (*streamCreate)(void** stream, unsigned flags){nullptr};
 	cuda::CudaResult (*streamDestroy)(void* stream){nullptr};
+	/*! `cuLaunchHostFunc`, which only `uploadLate` calls. `complete()` does not require it. */
+	cuda::CudaResult (*launchHostFunction)(void* stream, void (*function)(void*), void* data){nullptr};
 
 	bool complete() const noexcept;
 	/*! The machine's driver. Incomplete when no NVIDIA driver is installed. */
@@ -63,7 +65,7 @@ public:
 		bool ok_{true};
 	};
 
-	/*! Device memory. Freed on destruction, with the context current. */
+	/*! Device memory. Freed on destruction, with the context current, once its late copy is done. */
 	class Buffer {
 	public:
 		Buffer() = default;
@@ -77,10 +79,16 @@ public:
 		friend class CudaDevice;
 		const CudaDevice* device_{nullptr};
 		cuda::CudaDevicePointer pointer_{0};
+		cuda::CudaDevicePointer late_{0};  // what a late copy reads
+		void* stream_{nullptr};            // the stream it runs on
 	};
 
 	/*! Copies bytes into new device memory. The context must be current, as for the calls below. */
 	Error upload(const void* data, std::size_t bytes, Buffer& out) const;
+	/*! As `upload`, but the memory is zero until a copy fills it, about a tenth of a second later.
+	    The copy is on a stream of its own that the default stream does not wait for, as in
+	    Resolve (Q-RESOLVE-058). */
+	Error uploadLate(const void* data, std::size_t bytes, Buffer& out) const;
 	/*! Waits for the work on a stream. Null is the default stream. */
 	Error finish(void* stream) const;
 	Error read(const Buffer& from, void* data, std::size_t bytes) const;

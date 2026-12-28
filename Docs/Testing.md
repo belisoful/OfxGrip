@@ -86,7 +86,9 @@ does the same with `cl_mem` buffers and a `cl_command_queue` on the system defau
 `GpuApi::Cuda` uses `CudaDevice`: the primary context of CUDA device 0, current on every render
 thread, frames in device memory, and a stream for a plug-in that declares one. It hands out 32-bit
 float RGBA only, which is what the kernel backend writes. A test can set
-`HostOptions::cudaDevice` to a device over a driver table of its own. GPU
+`HostOptions::cudaDevice` to a device over a driver table of its own. With
+`HostOptions::cudaLateInputs` the inputs of a render without a stream arrive a tenth of a second
+after it starts, on a stream that the default stream does not wait for (Q-RESOLVE-058). GPU
 frames cover the whole window and the render window selects the tile. The request falls back to
 CPU frames when the host options or the plug-in descriptor lack the API, or no device exists;
 `RenderResult::gpu` says which happened.
@@ -211,8 +213,9 @@ of a clean unload.
   The Spot bundle renders through the accelerator when `OFXGRIP_KERNEL_ACCELERATOR=vulkan`.
 - **CUDA.** `CudaBackendTests` drives the backend through a fake driver table that keeps device
   memory, arrays, and texture and surface objects on the host and runs a hook in place of the
-  kernel. The tests prove what the backend binds, launches, stores, and releases, on every
-  failure too. They do not prove the pixels a real kernel writes. Three more tests in
+  kernel. A copy into the fake's device memory lands when its stream is waited for, so a test
+  sees what a render leaves unfinished. The tests prove what the backend binds, launches, stores,
+  and releases, on every failure too. They do not prove the pixels a real kernel writes. Three more tests in
   `KernelEngineTests` do, on a real device: they make the primary context of CUDA device 0
   current (`tests/gpu/CudaDeviceContext`), upload frames, and compare the CUDA backend and
   the CUDA watermark with the CPU. They skip without an NVIDIA driver and on a driver older

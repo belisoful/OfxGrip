@@ -2320,7 +2320,8 @@ RenderResult Instance::render(const RenderRequest& request)
 			for (const std::shared_ptr<const ImageBuffer>& image : clip->images()) {
 				CudaDevice::Buffer buffer;
 				if (!e) {
-					e = cudaDevice->upload(image->bytes().data(), image->bytes().size(), buffer);
+					const auto upload = host_.options().cudaLateInputs && gpuQueue == nullptr ? &CudaDevice::uploadLate : &CudaDevice::upload;
+					e = ((*cudaDevice).*upload)(image->bytes().data(), image->bytes().size(), buffer);
 				}
 				gpuInputHandles[image.get()] = buffer.handle();
 				cudaBuffers.push_back(std::move(buffer));

@@ -22,7 +22,7 @@ static_assert(sizeof(CudaMemcpy2D) == 128, "CudaMemcpy2D must match CUDA_MEMCPY2
 
 bool CudaDriver::complete() const noexcept
 {
-	return init != nullptr && ctxGetCurrent != nullptr && ctxGetDevice != nullptr && deviceGetAttribute != nullptr && getErrorName != nullptr && moduleLoadData != nullptr && moduleUnload != nullptr
+	return init != nullptr && ctxGetCurrent != nullptr && ctxGetDevice != nullptr && ctxSynchronize != nullptr && deviceGetAttribute != nullptr && getErrorName != nullptr && moduleLoadData != nullptr && moduleUnload != nullptr
 	       && moduleGetFunction != nullptr && moduleGetGlobal != nullptr && memAlloc != nullptr && memFree != nullptr && memcpyHtoD != nullptr && memcpy2D != nullptr && memcpy2DAsync != nullptr
 	       && arrayCreate != nullptr && arrayDestroy != nullptr && texObjectCreate != nullptr && texObjectDestroy != nullptr && surfObjectCreate != nullptr && surfObjectDestroy != nullptr
 	       && launchKernel != nullptr && streamSynchronize != nullptr;
@@ -80,6 +80,7 @@ bool loadSystemDriver(CudaDriver& driver) noexcept
 	resolve(library, "cuInit", driver.init);
 	resolve(library, "cuCtxGetCurrent", driver.ctxGetCurrent);
 	resolve(library, "cuCtxGetDevice", driver.ctxGetDevice);
+	resolve(library, "cuCtxSynchronize", driver.ctxSynchronize);
 	resolve(library, "cuDeviceGetAttribute", driver.deviceGetAttribute);
 	resolve(library, "cuGetErrorName", driver.getErrorName);
 	resolve(library, "cuModuleLoadData", driver.moduleLoadData);

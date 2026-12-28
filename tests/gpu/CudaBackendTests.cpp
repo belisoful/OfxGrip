@@ -5,6 +5,7 @@
 // bound, launched, and stored. A launch runs a hook in place of the kernel. No test here needs
 // an NVIDIA GPU, and none proves the pixels a real kernel writes.
 #include <ofxgrip/gpu/CudaDriver.hpp>
+#include <ofxgrip/gpu/CudaHostWork.hpp>
 #include <ofxgrip/gpu/CudaKernelBackend.hpp>
 #include <ofxgrip/gpu/CudaLiveImage.hpp>
 #include <ofxgrip/gpu/CudaWatermark.hpp>
@@ -48,6 +49,13 @@ struct FakeObject {
 	CudaTextureDescriptor texture;
 };
 
+/*! A copy into device memory whose bytes the driver has read and not yet written. */
+struct PendingCopy {
+	void* stream{nullptr};
+	CudaMemcpy2D copy;
+	std::vector<std::uint8_t> rows;
+};
+
 /*! The fake driver's state. One at a time; the driver functions are plain function pointers. */
 struct Fake {
 	void* current{reinterpret_cast<void*>(std::uintptr_t{0x1000})};
@@ -61,6 +69,8 @@ struct Fake {
 	int unloads{0};
 	int launches{0};
 	int synchronizations{0};
+	int contextWaits{0};
+	std::vector<PendingCopy> pending;
 	unsigned grid[3]{0, 0, 0};
 	unsigned block[3]{0, 0, 0};
 	void* stream{nullptr};
@@ -108,15 +118,36 @@ const std::uint8_t* rowOf(int type, const void* host, CudaDevicePointer device, 
 	return a->bytes.data() + y * a->rowBytes() + xBytes;
 }
 
-CudaResult fakeMemcpy2D(const CudaMemcpy2D* c)
+/*! Writes the copies that wait on a stream, or on every stream. */
+void land(void* stream, bool every = false)
 {
-	if (gFake->fails("memcpy2D")) {
-		return kFailure;
+	std::vector<PendingCopy> left;
+	for (PendingCopy& p : gFake->pending) {
+		if (!every && p.stream != stream) {
+			left.push_back(std::move(p));
+			continue;
+		}
+		const CudaMemcpy2D& c = p.copy;
+		for (std::size_t row = 0; row < c.height; ++row) {
+			auto* to = const_cast<std::uint8_t*>(rowOf(c.destinationType, c.destinationHost, c.destinationDevice, c.destinationArray, c.destinationPitch, c.destinationXBytes, c.destinationY + row));
+			std::memcpy(to, p.rows.data() + row * c.widthBytes, c.widthBytes);
+		}
 	}
+	gFake->pending = std::move(left);
+}
+
+/*! A copy into device memory waits for its stream, as on a card. It is late even where the driver
+    promises an order, so a test sees what a render left unfinished. */
+CudaResult copy2D(const CudaMemcpy2D* c, void* stream)
+{
+	land(stream);
+	PendingCopy p{stream, *c, std::vector<std::uint8_t>(c->widthBytes * c->height)};
 	for (std::size_t row = 0; row < c->height; ++row) {
-		const std::uint8_t* from = rowOf(c->sourceType, c->sourceHost, c->sourceDevice, c->sourceArray, c->sourcePitch, c->sourceXBytes, c->sourceY + row);
-		auto* to = const_cast<std::uint8_t*>(rowOf(c->destinationType, c->destinationHost, c->destinationDevice, c->destinationArray, c->destinationPitch, c->destinationXBytes, c->destinationY + row));
-		std::memcpy(to, from, c->widthBytes);
+		std::memcpy(p.rows.data() + row * c->widthBytes, rowOf(c->sourceType, c->sourceHost, c->sourceDevice, c->sourceArray, c->sourcePitch, c->sourceXBytes, c->sourceY + row), c->widthBytes);
+	}
+	gFake->pending.push_back(std::move(p));
+	if (c->destinationType != kCudaMemoryDevice) {
+		land(stream);
 	}
 	return kCudaSuccess;
 }
@@ -131,6 +162,14 @@ CudaDriver fakeDriver()
 	};
 	d.ctxGetDevice = [](int* device) -> CudaResult {
 		*device = 0;
+		return kCudaSuccess;
+	};
+	d.ctxSynchronize = []() -> CudaResult {
+		if (gFake->fails("ctxSynchronize")) {
+			return kFailure;
+		}
+		++gFake->contextWaits;
+		land(nullptr, true);
 		return kCudaSuccess;
 	};
 	d.deviceGetAttribute = [](int* value, int attribute, int) -> CudaResult {
@@ -190,14 +229,8 @@ CudaDriver fakeDriver()
 		std::memcpy(hostOf(destination), source, bytes);
 		return kCudaSuccess;
 	};
-	d.memcpy2D = fakeMemcpy2D;
-	d.memcpy2DAsync = [](const CudaMemcpy2D* copy, void*) -> CudaResult {
-		if (gFake->fails("memcpy2DAsync")) {
-			return kFailure;
-		}
-		--gFake->calls["memcpy2D"];  // the shared body below counts itself
-		return fakeMemcpy2D(copy);
-	};
+	d.memcpy2D = [](const CudaMemcpy2D* copy) -> CudaResult { return gFake->fails("memcpy2D") ? kFailure : copy2D(copy, nullptr); };
+	d.memcpy2DAsync = [](const CudaMemcpy2D* copy, void* stream) -> CudaResult { return gFake->fails("memcpy2DAsync") ? kFailure : copy2D(copy, stream); };
 	d.arrayCreate = [](void** array, const CudaArrayDescriptor* descriptor) -> CudaResult {
 		if (gFake->fails("arrayCreate")) {
 			return kFailure;
@@ -244,6 +277,7 @@ CudaDriver fakeDriver()
 		if (gFake->fails("launchKernel")) {
 			return kFailure;
 		}
+		land(stream);
 		++gFake->launches;
 		gFake->grid[0] = gx;
 		gFake->grid[1] = gy;
@@ -257,11 +291,12 @@ CudaDriver fakeDriver()
 		}
 		return kCudaSuccess;
 	};
-	d.streamSynchronize = [](void*) -> CudaResult {
+	d.streamSynchronize = [](void* stream) -> CudaResult {
 		if (gFake->fails("streamSynchronize")) {
 			return kFailure;
 		}
 		++gFake->synchronizations;
+		land(stream);
 		return kCudaSuccess;
 	};
 	return d;
@@ -731,6 +766,7 @@ TEST_F(CudaBackend, AnUploadCopiesBottomUpAndTopDownPixelsOnTheFramesStream)
 		KernelImage uploaded;
 		ASSERT_TRUE(backend.uploadImage(like.image(stream), view, uploaded).ok());
 		EXPECT_EQ(uploaded.gpu.queue, stream);
+		ASSERT_EQ(driver_.streamSynchronize(stream), kCudaSuccess);
 		EXPECT_EQ(uploaded.bounds(), bounds);
 		EXPECT_EQ(uploaded.desc().premultiplication, Premultiplication::Unpremultiplied);
 		const std::uint8_t* device = hostOf(static_cast<CudaDevicePointer>(reinterpret_cast<std::uintptr_t>(uploaded.gpu.handle)));
@@ -846,9 +882,9 @@ TEST_F(CudaBackend, ReleasesEverythingWhenTheDriverFails)
 	    {"arrayCreate", 0, ErrorCode::Render},       // the copied source's array
 	    {"arrayCreate", 1, ErrorCode::Render},       // an unbound texture's texel
 	    {"arrayCreate", 3, ErrorCode::Render},       // the destination's staging array
-	    {"memcpy2DAsync", 0, ErrorCode::Render},
+	    {"memcpy2DAsync", 0, ErrorCode::Render},     // the copied source
+	    {"memcpy2DAsync", 1, ErrorCode::Render},     // the store into the host's frame
 	    {"memcpy2D", 0, ErrorCode::Render},          // the clear of an unbound texture
-	    {"memcpy2D", 2, ErrorCode::Render},          // the store into the host's frame
 	    {"surfObjectCreate", 0, ErrorCode::Render},
 	    {"memcpyHtoD", 0, ErrorCode::Render},        // the uniforms
 	    {"memcpyHtoD", 1, ErrorCode::Render},        // the tile
@@ -869,6 +905,9 @@ TEST_F(CudaBackend, ReleasesEverythingWhenTheDriverFails)
 		const Error e = backend.dispatch(d);
 		EXPECT_EQ(e.code(), c.code) << c.function << " call " << c.call << ": " << e.describe();
 		EXPECT_EQ(fresh.liveResources(), 0u) << c.function << " call " << c.call;
+		if (fresh.launches > 0 && fresh.failOn != "streamSynchronize") {
+			EXPECT_EQ(fresh.synchronizations, 1) << "the kernel ends before its array is freed";
+		}
 		if (c.code == ErrorCode::Render) {
 			EXPECT_NE(e.describe().find("CUDA_ERROR_OUT_OF_MEMORY"), std::string::npos) << e.describe();
 		}
@@ -901,7 +940,8 @@ TEST_F(CudaBackend, WatermarkCompositesBetweenTwoCopies)
 			ASSERT_EQ(std::memcmp(a.pixel(0, y), b.pixel(0, y), device.desc.minimumRowBytes()), 0) << toString(depth) << " row " << y;
 		}
 	}
-	EXPECT_EQ(fake_.synchronizations, 4);
+	EXPECT_EQ(fake_.synchronizations, 8) << "before the frame is read, and after it is written";
+	EXPECT_TRUE(fake_.pending.empty());
 	EXPECT_EQ(fake_.liveResources(), 0u);
 
 	DeviceFrame device(bounds, BitDepth::Float, Components::RGBA);
@@ -926,11 +966,62 @@ TEST_F(CudaBackend, WatermarkCompositesBetweenTwoCopies)
 	EXPECT_EQ(cudaWatermark(frame, window, {70, 70}, {}, mark, &driver_).code(), ErrorCode::Render);
 	fake_.calls.clear();
 	fake_.failOn = "memcpy2D";
-	fake_.failAfter = 0;
+	EXPECT_EQ(cudaWatermark(frame, window, {70, 70}, {}, mark, &driver_).code(), ErrorCode::Render);
+	fake_.failOn = "memcpy2DAsync";
 	EXPECT_EQ(cudaWatermark(frame, window, {70, 70}, {}, mark, &driver_).code(), ErrorCode::Render);
 	fake_.calls.clear();
+	fake_.failOn = "streamSynchronize";
 	fake_.failAfter = 1;
 	EXPECT_EQ(cudaWatermark(frame, window, {70, 70}, {}, mark, &driver_).code(), ErrorCode::Render);
+}
+
+TEST_F(CudaBackend, ADispatchLeavesNoCopyUnfinished)
+{
+	DeviceFrame out({0, 0, 8, 8}, BitDepth::Float, Components::RGBA);
+	DeviceFrame copied({0, 0, 8, 8}, BitDepth::Float, Components::RGBA, 4);
+	CudaKernelBackend backend(&driver_);
+	for (void* stream : {static_cast<void*>(nullptr), reinterpret_cast<void*>(std::uintptr_t{0x5000})}) {
+		KernelDispatch d = inspect_.dispatch(out, stream);
+		d.sources = {copied.image(stream)};
+		const Error e = backend.dispatch(d);
+		ASSERT_TRUE(e.ok()) << e.describe();
+		EXPECT_TRUE(fake_.pending.empty()) << (stream != nullptr ? "the host's stream" : "no stream");
+	}
+}
+
+// Q-RESOLVE-058: the host's copy into the source is on a stream the render never sees.
+TEST_F(CudaBackend, AHostWithoutAStreamIsWaitedFor)
+{
+	DeviceFrame host({0, 0, 4, 4}, BitDepth::Float, Components::RGBA);
+	DeviceFrame source({0, 0, 4, 4}, BitDepth::Float, Components::RGBA);
+	host.fill();
+	void* own = reinterpret_cast<void*>(std::uintptr_t{0x6000});
+	CudaMemcpy2D copy;
+	copy.sourceType = copy.destinationType = kCudaMemoryDevice;
+	copy.sourceDevice = static_cast<CudaDevicePointer>(reinterpret_cast<std::uintptr_t>(host.data));
+	copy.destinationDevice = static_cast<CudaDevicePointer>(reinterpret_cast<std::uintptr_t>(source.data));
+	copy.sourcePitch = copy.destinationPitch = copy.widthBytes = host.pitch;
+	copy.height = 4;
+	const std::size_t bytes = host.pitch * 4;
+	ASSERT_EQ(driver_.memcpy2DAsync(&copy, own), kCudaSuccess);
+	ASSERT_EQ(driver_.streamSynchronize(nullptr), kCudaSuccess);
+	EXPECT_NE(std::memcmp(source.data, host.data, bytes), 0) << "the default stream does not wait for the host's";
+
+	// A host that hands out its stream has ordered its work on it.
+	EXPECT_TRUE(cudaFinishHostWork(own, &driver_).ok());
+	EXPECT_EQ(fake_.contextWaits, 0);
+	EXPECT_TRUE(cudaFinishHostWork(nullptr, &driver_).ok());
+	EXPECT_EQ(fake_.contextWaits, 1);
+	EXPECT_EQ(std::memcmp(source.data, host.data, bytes), 0);
+
+	fake_.failOn = "ctxSynchronize";
+	EXPECT_EQ(cudaFinishHostWork(nullptr, &driver_).code(), ErrorCode::Render);
+	// Nothing to wait for: no current context, an incomplete driver.
+	fake_.current = nullptr;
+	EXPECT_TRUE(cudaFinishHostWork(nullptr, &driver_).ok());
+	const CudaDriver partial;
+	EXPECT_TRUE(cudaFinishHostWork(nullptr, &partial).ok());
+	EXPECT_EQ(fake_.contextWaits, 1);
 }
 
 TEST_F(CudaBackend, ALiveImageIsTheOneTheCpuPublishes)

@@ -32,12 +32,14 @@ namespace {
 constexpr CudaResult kFailure = 2;
 int contextTag = 0;
 int streamTag = 0;
+int lateStreamTag = 0;
 thread_local void* currentContext = nullptr;
 
 struct FakeCard {
 	std::mutex mutex;
 	std::set<void*> memory;
 	std::vector<void*> waits;  // the stream of each wait
+	std::vector<CudaMemcpy2D> late;  // the copies on the late streams
 	int contexts{0};
 	int streams{0};
 	std::string failOn;
@@ -73,6 +75,7 @@ const CudaDriver& fakeDriver()
 			return kCudaSuccess;
 		};
 		d.ctxGetDevice = unused;
+		d.ctxSynchronize = unused;
 		d.deviceGetAttribute = unused;
 		d.getErrorName = unused;
 		d.moduleLoadData = unused;
@@ -115,7 +118,15 @@ const CudaDriver& fakeDriver()
 			}
 			return kCudaSuccess;
 		};
-		d.memcpy2DAsync = unused;
+		d.memcpy2DAsync = [](const CudaMemcpy2D* copy, void* stream) -> CudaResult {
+			const CudaResult r = card->enter("memcpy2DAsync");
+			EXPECT_EQ(stream, &lateStreamTag);
+			std::lock_guard<std::mutex> lock(card->mutex);
+			if (r == kCudaSuccess) {
+				card->late.push_back(*copy);
+			}
+			return r;
+		};
 		d.arrayCreate = unused;
 		d.arrayDestroy = unused;
 		d.texObjectCreate = unused;
@@ -126,8 +137,18 @@ const CudaDriver& fakeDriver()
 		d.streamSynchronize = [](void* stream) -> CudaResult {
 			const CudaResult r = card->enter("streamSynchronize");
 			std::lock_guard<std::mutex> lock(card->mutex);
-			card->waits.push_back(stream);
-			return r;
+			if (stream != &lateStreamTag) {
+				card->waits.push_back(stream);
+				return r;
+			}
+			for (const CudaMemcpy2D& copy : card->late) {
+				void* to = reinterpret_cast<void*>(static_cast<std::uintptr_t>(copy.destinationDevice));
+				void* from = reinterpret_cast<void*>(static_cast<std::uintptr_t>(copy.sourceDevice));
+				EXPECT_EQ(card->memory.count(to) + card->memory.count(from), 2u) << "both ends outlive the copy";
+				std::memcpy(to, from, copy.widthBytes);
+			}
+			card->late.clear();
+			return kCudaSuccess;
 		};
 		return d;
 	}();
@@ -163,18 +184,23 @@ CudaHostFunctions fakeFunctions()
 		currentContext = context;
 		return kCudaSuccess;
 	};
-	f.streamCreate = [](void** stream, unsigned) -> CudaResult {
+	f.streamCreate = [](void** stream, unsigned flags) -> CudaResult {
 		if (const CudaResult r = card->enter("streamCreate")) {
 			return r;
 		}
 		++card->streams;
-		*stream = &streamTag;
+		*stream = flags == 0 ? &streamTag : &lateStreamTag;
 		return kCudaSuccess;
 	};
 	f.streamDestroy = [](void* stream) -> CudaResult {
-		EXPECT_EQ(stream, &streamTag);
+		EXPECT_TRUE(stream == &streamTag || stream == &lateStreamTag);
 		--card->streams;
 		return card->enter("streamDestroy");
+	};
+	f.launchHostFunction = [](void* stream, void (*function)(void*), void*) -> CudaResult {
+		EXPECT_EQ(stream, &lateStreamTag);
+		EXPECT_NE(function, nullptr);
+		return card->enter("launchHostFunction");
 	};
 	return f;
 }
@@ -376,6 +402,36 @@ TEST_F(CudaHost, AFailedCallFailsTheRenderAndFreesTheFrames)
 	expectHalved(instance.render(request_));
 }
 
+// The fake card is no driver OfxGrip knows, so nothing waits for it, and the effect reads the
+// frame as the host left it. `CudaDevice.ARenderWaitsForALateSource` is the wait on a real one.
+TEST_F(CudaHost, LateInputsAreEmptyUntilTheHostsCopyIsDone)
+{
+	HostOptions options = gpuHost();
+	options.cudaLateInputs = true;
+	Instance& instance = start(options);
+	expectHalved(instance.render(request_));
+	EXPECT_TRUE(card_.late.empty()) << "a host that gives a stream orders its copies on it";
+	Halve::takesStream = false;
+	Instance& streamless = start(options);
+	const RenderResult result = streamless.render(request_);
+	ASSERT_TRUE(result.ok());
+	expectPixel(result, 3, 5, {0, 0, 0, 0});
+	EXPECT_TRUE(card_.late.empty());
+	EXPECT_EQ(card_.memory.size(), 0u);
+	EXPECT_EQ(card_.streams, 1) << "the device's own";
+	// The frames are the output's, the bytes on the way, and the input's.
+	const std::pair<const char*, int> calls[] = {{"memAlloc", 1}, {"memAlloc", 2}, {"memcpyHtoD", 2}, {"streamCreate", 0}, {"launchHostFunction", 0}, {"memcpy2DAsync", 0}};
+	for (const auto& [name, after] : calls) {
+		SCOPED_TRACE(std::string(name) + " " + std::to_string(after));
+		card_.failOn = name;
+		card_.failAfter = after;
+		EXPECT_EQ(streamless.render(request_).status, kOfxStatFailed);
+		EXPECT_EQ(card_.memory.size(), 0u);
+		EXPECT_EQ(card_.streams, 1);
+	}
+	card_.failOn.clear();
+}
+
 TEST_F(CudaHost, ADeviceThatDoesNotOpenSaysWhy)
 {
 	for (const char* name : {"deviceGet", "primaryContextRetain", "contextSetCurrent", "streamCreate"}) {
@@ -421,4 +477,86 @@ TEST(CudaDevice, TheMachinesDeviceKeepsWhatItIsGiven)
 	ASSERT_TRUE(device->finish(device->stream()).ok());
 	ASSERT_TRUE(device->read(buffer, back.data(), bytes).ok());
 	EXPECT_EQ(back, values);
+}
+
+namespace {
+
+/*! Reads its source, and the frame before it, as the driver finds them, and writes nothing. */
+class ReadsBack final : public ImageEffect {
+public:
+	static inline std::vector<float> now;
+	static inline std::vector<float> before;
+
+	void describe(EffectDescriptor& effect) override
+	{
+		effect.label = "Reads Back";
+		effect.contexts = {EffectKind::Filter};
+		effect.cudaRender = true;
+		effect.temporalAccess = true;
+	}
+	void describeInContext(ContextDescriptor&) override {}
+	Error render(RenderFrame& frame) override
+	{
+		now = pixels(frame.source());
+		before = pixels(frame.inputAt(kOfxImageEffectSimpleSourceClipName, frame.args.time - 1));
+		return Error::none();
+	}
+
+private:
+	static std::vector<float> pixels(const InputImage* image)
+	{
+		if (image == nullptr || image->gpu.api != GpuApi::Cuda) {
+			return {};
+		}
+		const auto row = static_cast<std::size_t>(image->gpu.rowBytes);
+		const auto height = static_cast<std::size_t>(image->gpu.desc.bounds.height());
+		std::vector<float> out(row * height / sizeof(float));
+		CudaMemcpy2D copy;
+		copy.sourceType = kCudaMemoryDevice;
+		copy.sourceDevice = reinterpret_cast<std::uintptr_t>(image->gpu.handle);
+		copy.destinationType = kCudaMemoryHost;
+		copy.destinationHost = out.data();
+		copy.sourcePitch = copy.destinationPitch = copy.widthBytes = row;
+		copy.height = height;
+		EXPECT_EQ(CudaDriver::system()->memcpy2D(&copy), kCudaSuccess);
+		return out;
+	}
+};
+
+std::vector<float> floats(const ImageBuffer& image)
+{
+	std::vector<float> out(image.bytes().size() / sizeof(float));
+	std::memcpy(out.data(), image.bytes().data(), out.size() * sizeof(float));
+	return out;
+}
+
+}  // namespace
+
+// Q-RESOLVE-058 on the machine's own card: the host's copy into the source is still pending, on a
+// stream that the default stream does not wait for.
+TEST(CudaDevice, ARenderWaitsForALateSource)
+{
+	if (!CudaDevice::systemDefault()) {
+		GTEST_SKIP() << "No CUDA device";
+	}
+	HostOptions options = gpuHost();
+	options.cudaLateInputs = true;
+	EffectRig<ReadsBack> rig(options);
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	const auto source = paint(ramp);
+	const auto earlier = paint([](int x, int y) { return ramp(y, x); });
+	instance.setInput(kOfxImageEffectSimpleSourceClipName, source);
+	RenderRequest request;
+	request.gpu = GpuApi::Cuda;
+	request.time = 5;
+	// The upload of a second frame waits for the first, so the source is late only on its own.
+	RenderResult result = instance.render(request);
+	ASSERT_TRUE(result.ok());
+	ASSERT_EQ(result.gpu, GpuApi::Cuda);
+	EXPECT_EQ(ReadsBack::now, floats(*source));
+	instance.setInputAt(kOfxImageEffectSimpleSourceClipName, 4, earlier);
+	result = instance.render(request);
+	ASSERT_TRUE(result.ok());
+	ASSERT_EQ(result.gpu, GpuApi::Cuda);
+	EXPECT_EQ(ReadsBack::before, floats(*earlier));
 }

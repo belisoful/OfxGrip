@@ -348,6 +348,9 @@ OfxStatus InstanceActions::renderPlane(ImageEffect& effect, const RenderSnapshot
 			inputs.push_back({clip.name, clip.temporalAccess || effect.instance_->temporalAccess});
 		}
 		images.fetchInputs(frame, inputs);
+		if (Error e = images.finishHostWork()) {
+			return finish("Render", e);
+		}
 	}
 	for (const std::unique_ptr<Component>& component : effect.instance_->components) {
 		if (Error e = component->rendering(effect, frame)) {

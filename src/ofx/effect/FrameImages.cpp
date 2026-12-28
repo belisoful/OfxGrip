@@ -5,6 +5,10 @@
 #include <ofxgrip/ofx/api/NukeExtensions.hpp>
 #include <ofxgrip/ofx/api/ResolveExtensions.hpp>
 
+#if defined(OFXGRIP_HAS_CUDA)
+#include <ofxgrip/gpu/CudaHostWork.hpp>
+#endif
+
 #include "ofxImageEffect.h"
 
 #include <algorithm>
@@ -86,6 +90,28 @@ bool FrameImages::fetch(const std::string& clip, const std::string& plane, Time 
 	return fetched != nullptr && readHostImage(PropertySet(suites.property, fetched), args_, copyFirst_, image.view, image.gpu);
 }
 
+Error FrameImages::finishHostWork() const
+{
+#if defined(OFXGRIP_HAS_CUDA)
+	if (args_.gpu == GpuApi::Cuda) {
+		return cuda::cudaFinishHostWork(args_.gpuQueue);
+	}
+#endif
+	return Error::none();
+}
+
+bool FrameImages::fetchLater(const std::string& clip, const std::string& plane, Time time, int view, InputImage& image)
+{
+	if (!fetch(clip, plane, time, view, image)) {
+		return false;
+	}
+	if (const Error e = finishHostWork()) {
+		host_.log().error(e.describe());
+		return false;
+	}
+	return true;
+}
+
 void FrameImages::fetchInputs(RenderFrame& frame, const std::vector<FrameInput>& inputs)
 {
 	const std::optional<Time> sourceTime = frame.snapshot.info().sourceTime;
@@ -99,11 +125,11 @@ void FrameImages::fetchInputs(RenderFrame& frame, const std::vector<FrameInput>&
 	}
 	frame.setFetcher([this, inputs](std::string_view clip, Time time, InputImage& image) {
 		const auto input = std::find_if(inputs.begin(), inputs.end(), [&](const FrameInput& i) { return i.clip == clip; });
-		return input != inputs.end() && input->temporalAccess && fetch(input->clip, plane_, time, args_.nukeView, image);
+		return input != inputs.end() && input->temporalAccess && fetchLater(input->clip, plane_, time, args_.nukeView, image);
 	});
 	frame.setPlaneFetcher([this, inputs](std::string_view clip, const PlaneRequest& request, InputImage& image) {
 		const auto input = std::find_if(inputs.begin(), inputs.end(), [&](const FrameInput& i) { return i.clip == clip; });
-		return input != inputs.end() && fetch(input->clip, request.plane, request.time.value_or(args_.time), request.view.value_or(args_.nukeView), image);
+		return input != inputs.end() && fetchLater(input->clip, request.plane, request.time.value_or(args_.time), request.view.value_or(args_.nukeView), image);
 	});
 }
 

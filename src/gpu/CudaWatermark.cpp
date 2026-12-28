@@ -71,8 +71,11 @@ Error cudaWatermark(const GpuImage& image, const RectI& window, Point2D frameSiz
 	back.destinationPitch = static_cast<std::size_t>(image.rowBytes);
 	back.widthBytes = rowBytes;
 	back.height = copy.height;
-	if (CudaResult r = driver->memcpy2D(&back); r != kCudaSuccess) {
+	if (CudaResult r = driver->memcpy2DAsync(&back, image.queue); r != kCudaSuccess) {
 		return failed("CUDA copied no watermarked frame back", r);
+	}
+	if (CudaResult r = driver->streamSynchronize(image.queue); r != kCudaSuccess) {
+		return failed("CUDA did not finish the watermarked frame", r);
 	}
 	return Error::none();
 }

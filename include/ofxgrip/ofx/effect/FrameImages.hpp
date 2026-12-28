@@ -38,9 +38,13 @@ public:
 	    reads at other times. A connected clip without an image counts as unconnected
 	    (Q-RESOLVE-002). */
 	void fetchInputs(RenderFrame& frame, const std::vector<FrameInput>& inputs);
+	/*! Waits for the host's own GPU work on the fetched images, where the host gives no order for
+	    it (Q-RESOLVE-058). Call it after the fetches above. An image fetched later waits by itself. */
+	Error finishHostWork() const;
 
 private:
 	bool fetch(const std::string& clip, const std::string& plane, Time time, int view, InputImage& image);
+	bool fetchLater(const std::string& clip, const std::string& plane, Time time, int view, InputImage& image);
 	OfxPropertySetHandle hostImage(OfxImageClipHandle clip, const std::string& plane, Time time, int view);
 	HostInstance& host_;
 	const RenderArgs& args_;
