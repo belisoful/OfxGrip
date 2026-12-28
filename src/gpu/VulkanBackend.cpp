@@ -3,6 +3,7 @@
 #include <ofxgrip/gpu/VulkanBackend.hpp>
 
 #include <ofxgrip/core/Image.hpp>
+#include <ofxgrip/core/PathText.hpp>
 
 // The loader is opened at run time, so the header declares types only.
 #define VK_NO_PROTOTYPES
@@ -153,7 +154,7 @@ constexpr std::uint64_t kJobTimeoutNanoseconds = 120ull * 1000ull * 1000ull * 10
 void* openLibrary(const std::string& path) noexcept
 {
 #if defined(_WIN32)
-	return static_cast<void*>(::LoadLibraryA(path.c_str()));
+	return static_cast<void*>(::LoadLibraryW(pathFromText(path).c_str()));
 #else
 	return ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
 #endif
@@ -171,8 +172,8 @@ void* librarySymbol(void* library, const char* name) noexcept
 std::vector<std::string> defaultLibraryNames()
 {
 	std::vector<std::string> names;
-	if (const char* named = std::getenv("OFXGRIP_VULKAN_LIBRARY"); named != nullptr && named[0] != '\0') {
-		names.emplace_back(named);
+	if (const std::filesystem::path named = environmentPath("OFXGRIP_VULKAN_LIBRARY"); !named.empty()) {
+		names.push_back(pathText(named));
 	}
 #if defined(_WIN32)
 	names.emplace_back("vulkan-1.dll");

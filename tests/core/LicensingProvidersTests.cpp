@@ -3,6 +3,7 @@
 // The providers without a store, the entitlement's two forms, and the dates in them.
 #include <ofxgrip/core/Codec.hpp>
 #include <ofxgrip/core/LicensingProviders.hpp>
+#include <ofxgrip/core/PathText.hpp>
 
 #include "../TestEnvironment.hpp"
 
@@ -29,7 +30,7 @@ class FileLicense : public ::testing::Test {
 protected:
 	void SetUp() override
 	{
-		folder = fs::temp_directory_path() / ("ofxgrip-license-" + ofxgrip::testing::currentTestTag());
+		folder = fs::temp_directory_path() / pathFromText("ofxgrip-license-\xD0\x96\xE6\x97\xA5-" + ofxgrip::testing::currentTestTag());
 		fs::remove_all(folder);
 		fs::create_directories(folder);
 	}
@@ -46,7 +47,7 @@ protected:
 	}
 	LicensingSettings settings(const std::string& secret = "secret") const
 	{
-		return {{"directory", Value(folder.string())}, {"secret", Value(secret)}, {"now", Value("2026-12-27T12:00:00Z")}};
+		return {{"directory", Value(pathText(folder))}, {"secret", Value(secret)}, {"now", Value("2026-12-27T12:00:00Z")}};
 	}
 	std::string signedText(const LicenseEntitlement& e, const std::string& secret = "secret") const
 	{

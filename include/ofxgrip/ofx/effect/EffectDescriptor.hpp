@@ -38,8 +38,8 @@ enum class SequentialRender : std::uint8_t {
 /*! The effect descriptor. The defaults describe a CPU filter that is safe to render on any
     thread. */
 struct EffectDescriptor {
-	/*! Where the host found the bundle. The framework fills it in before `describe`, and it is empty
-	    when the host does not tell. */
+	/*! Where the host found the bundle, in UTF-8: `pathFromText` makes a path of it. The framework
+	    fills it in before `describe`, and it is empty when the host does not tell. */
 	std::string bundlePath;
 	/*! Where to say what the description leaves out on this machine. Null in a descriptor the framework
 	    did not make. */
@@ -151,7 +151,7 @@ public:
 	DescribePurpose purpose() const noexcept { return purpose_; }
 	/*! The host the effect is described to. Ask `has(Quirk)` and `capabilities`. */
 	const HostProfile& host() const noexcept { return host_; }
-	/*! Where the host found the bundle, or empty when it does not tell. */
+	/*! Where the host found the bundle, in UTF-8, or empty when it does not tell. */
 	const std::string& bundlePath() const noexcept { return bundlePath_; }
 	/*! A parameter as the host was told about it, or null in the host's own description and for a host
 	    that kept an older one. A component whose declaration depends on the machine repeats it: an

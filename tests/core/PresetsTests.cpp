@@ -3,6 +3,7 @@
 // The preset service and the presets control over the fake services: capture, apply inside the
 // tag boundary, listing from the manifest, the bundle, and the user folder, and the menu rows.
 #include <ofxgrip/core/MetaExtension.hpp>
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/Presets.hpp>
 
 #include "FakeServices.hpp"
@@ -477,6 +478,24 @@ TEST(Presets, ListsManifestBundleAndUserPresetsAndSavesUserFiles)
 	const std::vector<PresetMenuEntry> entries = presets.menuEntries("look");
 	EXPECT_EQ(entries.size(), 12u);  // default, sep, 2 user, sep, 4 plugin, sep, reveal, save
 	(void)entries;
+}
+
+TEST(Presets, ANameOutsideTheCodePageKeepsItsFile)
+{
+	const std::string name = "\xD0\x96\xE6\x97\xA5";
+	const std::filesystem::path support = freshDirectory("wide-support");
+	FakeEffectHost host(manifest());
+	host.fakes().pathService.support = support;
+	PresetManager presets(host, nullptr);
+	EXPECT_EQ(presets.userPresetDirectory(name), support / "Presets" / pathFromText(name));
+	Preset mine = presets.capture(name, "look");
+	mine.tag = name;
+	Error e = presets.saveUserPreset(mine);
+	ASSERT_TRUE(e.ok()) << e.describe();
+	EXPECT_EQ(mine.path, support / "Presets" / pathFromText(name) / pathFromText(Preset::fileNameFor(name)));
+	ASSERT_EQ(presets.userPresets(name).size(), 1u);
+	EXPECT_EQ(presets.userPresets(name).front().name, name);
+	EXPECT_EQ(presetMenuEntriesForTag(manifest(), {}, support, name).size(), presets.menuEntries(name).size());
 }
 
 TEST(PresetsExtension, AFileAddedToTheUserFolderJoinsTheMenuAtTheNextChange)

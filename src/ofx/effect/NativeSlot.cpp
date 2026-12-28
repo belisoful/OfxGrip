@@ -9,6 +9,7 @@
 
 #include <ofxgrip/core/Codec.hpp>
 #include <ofxgrip/core/CustomInterpolation.hpp>
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/Plist.hpp>
 #include <ofxgrip/ofx/host/HostProbe.hpp>
 #include <ofxgrip/ofx/api/SuiteApi.hpp>
@@ -406,7 +407,7 @@ private:
 			// Some hosts describe without a preceding load.
 			return kOfxStatErrMissingHostFeature;
 		}
-		bundlePath_ = effectProperties(handle).getString(kOfxPluginPropFilePath, std::string(), 0);
+		bundlePath_ = pathText(pathFromHostText(effectProperties(handle).getString(kOfxPluginPropFilePath, std::string(), 0)));
 		EffectDescriptor descriptor = *describeEffect();
 		bool temporal = false;
 		for (EffectKind kind : descriptor.contexts) {

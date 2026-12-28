@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 // The licensing seam: statuses and entitlements, the provider registry, and the built-in providers.
 #include <ofxgrip/core/LicensingProviders.hpp>
+#include <ofxgrip/core/PathText.hpp>
 
 #include "../TestEnvironment.hpp"
 
@@ -172,7 +173,7 @@ TEST(Licensing, TrialProviderCountsDaysFromTheFirstRun)
 {
 	const std::filesystem::path dir = freshDirectory("trial");
 	LicensingSettings settings;
-	settings["directory"] = Value(dir.string());
+	settings["directory"] = Value(pathText(dir));
 	settings["days"] = Value(10);
 	settings["now"] = Value("2026-10-15T00:00:00Z");
 	TrialLicensingProvider provider(settings);
@@ -210,7 +211,7 @@ TEST(Licensing, FileProviderVerifiesSignedLicenseFiles)
 {
 	const std::filesystem::path dir = freshDirectory("file");
 	LicensingSettings settings;
-	settings["directory"] = Value(dir.string());
+	settings["directory"] = Value(pathText(dir));
 	settings["secret"] = Value("s3cret");
 	settings["machineId"] = Value("MAC-1");
 	settings["now"] = Value("2026-10-15T00:00:00Z");

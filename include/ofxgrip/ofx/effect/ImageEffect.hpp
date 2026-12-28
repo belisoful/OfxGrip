@@ -127,7 +127,7 @@ public:
 	ClipInstance clip(const ClipHandle& handle) const { return clip(handle.name); }
 	/*! The input clips of the context, in the order they were declared. */
 	const std::deque<ClipDeclaration>& clips() const;
-	/*! The bundle's path, for its resources. */
+	/*! The bundle's path in UTF-8, for its resources. `pathFromText` makes a path of it. */
 	const std::string& bundlePath() const;
 	/*! Waits for a render that changes members to end, and keeps the next one waiting while the
 	    result lives.

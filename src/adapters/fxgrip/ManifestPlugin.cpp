@@ -3,6 +3,7 @@
 #include "ManifestPlugin.hpp"
 
 #include <ofxgrip/core/FontCatalog.hpp>
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/adapters/fxgrip/I18n.hpp>
 #include <ofxgrip/adapters/fxgrip/Plugin.hpp>
 #include <ofxgrip/ofx/effect/FileLogger.hpp>
@@ -80,7 +81,7 @@ Identity ManifestPlugin::newIdentity(const std::string& bundlePath)
 	identity.pluginUuid = manifest_.identity.uuid;
 	identity.pluginVersion = manifest_.version;
 	identity.instanceId = identity.pluginId + "#" + std::to_string(++instances_);
-	identity.bundlePath = bundlePath;
+	identity.bundlePath = pathFromText(bundlePath);
 	return identity;
 }
 
@@ -125,7 +126,7 @@ void ManifestPlugin::describe(EffectDescriptor& effect)
 	systemFonts_.reset();
 	localized_.reset();
 	if (manifest_.property("internationalize", false)) {
-		if (const std::optional<StringTable> table = findStringTable(effect.bundlePath, preferredLanguages())) {
+		if (const std::optional<StringTable> table = findStringTable(pathFromText(effect.bundlePath), preferredLanguages())) {
 			localizeManifest(localized_.emplace(manifest_), *table);
 		}
 	}
@@ -161,7 +162,7 @@ void ManifestPlugin::describeInContext(ContextDescriptor& context)
 	for (ParameterSpec& own : frameworkParameters(manifest, factory_->allowsDebugFeatures())) {
 		sources.parameters.push_back(std::move(own));
 	}
-	sources.bundlePath = context.bundlePath();
+	sources.bundlePath = pathFromText(context.bundlePath());
 	sources.userSupportDirectory = defaultUserSupportDirectory(manifest_.identity.ofxId);
 	sources.systemFonts = [this]() -> const std::vector<std::string>& { return systemFonts(); };
 	sources.bus = toHost ? &factory_->describeBus() : nullptr;

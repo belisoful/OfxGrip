@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <string>
 
 #if !defined(_WIN32)
@@ -25,6 +26,16 @@ inline void setTestEnv(const char* name, const char* value)
 	_putenv_s(name, value);
 #else
 	setenv(name, value, 1);
+#endif
+}
+
+/*! Sets a variable to a path with any characters. */
+inline void setTestEnvPath(const char* name, const std::filesystem::path& value)
+{
+#if defined(_WIN32)
+	_wputenv_s(std::filesystem::path(name).c_str(), value.c_str());
+#else
+	setenv(name, value.c_str(), 1);
 #endif
 }
 

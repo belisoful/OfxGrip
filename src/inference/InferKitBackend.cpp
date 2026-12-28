@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/inference/InferKitBackend.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
 #include <nlohmann/json.hpp>
 
 #if defined(_WIN32)
@@ -73,7 +74,7 @@ struct Functions {
 void* openLibrary(const std::string& path) noexcept
 {
 #if defined(_WIN32)
-	return static_cast<void*>(::LoadLibraryA(path.c_str()));
+	return static_cast<void*>(::LoadLibraryW(pathFromText(path).c_str()));
 #else
 	return ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
 #endif

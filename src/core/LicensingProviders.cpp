@@ -4,6 +4,7 @@
 
 #include <ofxgrip/core/Digest.hpp>
 #include <ofxgrip/core/Number.hpp>
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/SharedFile.hpp>
 
 #include <nlohmann/json.hpp>
@@ -180,7 +181,7 @@ void StaticLicensingProvider::setEntitlement(std::optional<LicenseEntitlement> e
 
 TrialLicensingProvider::TrialLicensingProvider(const LicensingSettings& settings)
 {
-	directory_ = setting(settings, "directory");
+	directory_ = pathFromText(setting(settings, "directory"));
 	days_ = std::max(1, integerFrom<int>(settings.count("days") != 0 ? settings.at("days").toDouble(14) : 14));
 	fixedNow_ = fixedClock(settings);
 }
@@ -201,7 +202,7 @@ std::int64_t TrialLicensingProvider::firstRun(std::string_view productId)
 	}
 	std::int64_t start = 0;
 	if (!directory_.empty()) {
-		const std::filesystem::path path = directory_ / ("trial-" + key + ".json");
+		const std::filesystem::path path = directory_ / pathFromText("trial-" + key + ".json");
 		const std::string text = readFile(path);
 		if (!text.empty()) {
 			Json j = Json::parse(text, nullptr, false, true);
@@ -260,7 +261,7 @@ std::optional<LicenseEntitlement> TrialLicensingProvider::entitlement(std::strin
 
 FileLicensingProvider::FileLicensingProvider(const LicensingSettings& settings)
 {
-	directory_ = setting(settings, "directory");
+	directory_ = pathFromText(setting(settings, "directory"));
 	secret_ = setting(settings, "secret");
 	machineId_ = setting(settings, "machineId");
 	fixedNow_ = fixedClock(settings);
@@ -273,7 +274,7 @@ std::int64_t FileLicensingProvider::now() const
 
 std::filesystem::path FileLicensingProvider::licensePath(std::string_view productId) const
 {
-	return directory_ / (std::string(productId) + ".license");
+	return directory_ / pathFromText(std::string(productId) + ".license");
 }
 
 std::string FileLicensingProvider::canonicalText(const LicenseEntitlement& e, unsigned licensedMajor)

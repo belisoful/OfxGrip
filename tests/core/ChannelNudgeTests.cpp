@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/ChannelNudge.hpp>
 #include <ofxgrip/core/InstanceChannel.hpp>
+#include <ofxgrip/core/PathText.hpp>
 
 #include "../TestEnvironment.hpp"
 
@@ -59,6 +60,21 @@ TEST(ChannelNudge, NamesResolvesFoldersAndWritesTheScript)
 	EXPECT_EQ(writeResolveChannelNudgeScript(dir, "", "y").code(), ErrorCode::Value);
 	std::ofstream(dir / "blocked") << "file";
 	EXPECT_EQ(writeResolveChannelNudgeScript(dir / "blocked", "x", "y").code(), ErrorCode::Failed);
+}
+
+TEST(ChannelNudge, AFolderOutsideTheCodePageIsWrittenAsUtf8)
+{
+	const std::string name = "\xD0\x96\xE6\x97\xA5";
+	const std::filesystem::path dir = std::filesystem::temp_directory_path() / pathFromText("ofxgrip-nudge-" + name + ofxgrip::testing::currentTestTag());
+	const std::filesystem::path channel = dir / "Channel";
+	const std::string script = resolveChannelNudgeScript("com.test.spot", channel);
+	EXPECT_NE(script.find(name), std::string::npos);
+	EXPECT_NE(script.find("/Channel\"\n"), std::string::npos);
+	std::filesystem::path written;
+	ASSERT_TRUE(writeResolveChannelNudgeScript(dir, "com.test.spot", name, &written, channel).ok());
+	EXPECT_EQ(written, dir / pathFromText(resolveChannelNudgeFileName(name)));
+	EXPECT_TRUE(std::filesystem::is_regular_file(written));
+	EXPECT_TRUE(std::filesystem::is_directory(channel / "Timeline"));
 }
 
 TEST(ChannelNudge, ScriptStatesTheTimelineSizeGivenTheChannelFolder)

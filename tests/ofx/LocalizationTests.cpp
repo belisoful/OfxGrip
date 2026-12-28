@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 // The localization of a native effect and of a manifest-based one, through the mini host.
 #include <ofxgrip/core/I18n.hpp>
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/ofx/features/Localization.hpp>
 #include <ofxgrip/ofx/features/Visibility.hpp>
 
@@ -194,7 +195,7 @@ TEST(LocalizationFeature, ReadsTheTableOfTheBundle)
 	const std::filesystem::path bundle = bundleWithTable();
 	setTestEnv("OFXGRIP_LANGUAGE", "de");
 	EffectDescriptor effect;
-	effect.bundlePath = bundle.string();
+	effect.bundlePath = pathText(bundle);
 	effect.label = "Gain";
 	effect.grouping = "About";
 	effect.description = "unknown";
@@ -205,7 +206,7 @@ TEST(LocalizationFeature, ReadsTheTableOfTheBundle)
 	EXPECT_TRUE(effect.shortLabel.empty());
 	const HostProfile profile;
 	ParameterIds ids;
-	ContextDescriptor context(EffectKind::Filter, profile, ids, bundle.string());
+	ContextDescriptor context(EffectKind::Filter, profile, ids, pathText(bundle));
 	context.params().addDouble("Gain");
 	const Localization& found = context.add<Localization>();
 	EXPECT_EQ(found.table().size(), 7u);

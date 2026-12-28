@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/features/Localization.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
 
 #include <ofxgrip/ofx/effect/EffectDescriptor.hpp>
 #include <ofxgrip/ofx/effect/FrameworkParams.hpp>
@@ -14,7 +15,7 @@ namespace {
 
 StringTable tableOf(const std::string& bundlePath)
 {
-	return findStringTable(bundlePath, preferredLanguages()).value_or(StringTable{});
+	return findStringTable(pathFromText(bundlePath), preferredLanguages()).value_or(StringTable{});
 }
 
 void localizeText(std::string& text, const StringTable& table)

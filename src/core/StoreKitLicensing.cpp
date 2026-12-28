@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/StoreKitLicensing.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/SharedFile.hpp>
 
 #include <chrono>
@@ -293,7 +294,7 @@ StoreKitLauncher storeKitApplicationLauncher(std::string application)
 StoreKitLicensingProvider::StoreKitLicensingProvider(const LicensingSettings& settings)
 : appGroup_(settingText(settings, "appGroup")), application_(settingText(settings, "application")), fixedNow_(settingTime(settings, "now"))
 {
-	std::filesystem::path file = settingText(settings, "path");
+	std::filesystem::path file = pathFromText(settingText(settings, "path"));
 	if (file.empty()) {
 		file = StoreKitEntitlementStore::groupContainerFile(appGroup_);
 	}

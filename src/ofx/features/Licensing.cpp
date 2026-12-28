@@ -5,6 +5,7 @@
 #include "Menu.hpp"
 
 #include <ofxgrip/core/LicensingProviders.hpp>
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/core/StoreProviders.hpp>
 #include <ofxgrip/ofx/effect/FrameworkParams.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
@@ -653,7 +654,7 @@ std::vector<std::string> Licensing::hostConfigurationProblems() const
 	if (!provider_ || effect_ == nullptr) {
 		return {};
 	}
-	return provider_->hostConfigurationProblems(effect_->bundlePath());
+	return provider_->hostConfigurationProblems(pathFromText(effect_->bundlePath()));
 }
 
 void Licensing::activate(std::string_view rowKey)

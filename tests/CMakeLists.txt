@@ -134,6 +134,7 @@ target_compile_definitions(ofxgrip_core_tests PRIVATE OFXGRIP_KERNEL_FIXTURES="$
 gtest_discover_tests(ofxgrip_core_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 
 add_executable(ofxgrip_ofx_tests
+  ofx/FileLoggerTests.cpp
   ofx/ActionsTests.cpp
   ofx/ContextTests.cpp
   ofx/PropertySetTests.cpp

@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/gpu/OpenCLBackend.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
+
 #define CL_SILENCE_DEPRECATION 1
 #define CL_TARGET_OPENCL_VERSION 120
 #define CL_USE_DEPRECATED_OPENCL_1_2_APIS 1
@@ -68,7 +70,7 @@ struct Functions {
 void* openLibrary(const std::string& path) noexcept
 {
 #if defined(_WIN32)
-	return static_cast<void*>(::LoadLibraryA(path.c_str()));
+	return static_cast<void*>(::LoadLibraryW(pathFromText(path).c_str()));
 #else
 	return ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
 #endif
@@ -95,8 +97,8 @@ void* librarySymbol(void* library, const char* name) noexcept
 std::vector<std::string> defaultLibraryNames()
 {
 	std::vector<std::string> names;
-	if (const char* named = std::getenv("OFXGRIP_OPENCL_LIBRARY"); named != nullptr && named[0] != '\0') {
-		names.emplace_back(named);
+	if (const std::filesystem::path named = environmentPath("OFXGRIP_OPENCL_LIBRARY"); !named.empty()) {
+		names.push_back(pathText(named));
 		return names;
 	}
 #if defined(_WIN32)
