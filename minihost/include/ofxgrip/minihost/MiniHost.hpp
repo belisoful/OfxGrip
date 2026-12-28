@@ -353,7 +353,7 @@ private:
 	std::vector<std::string> lastFramesNeededRejects_;
 	std::unique_ptr<EffectObject> object_;
 	std::unique_ptr<InteractObject> interact_;
-	bool frameVarying_{false};
+	std::atomic<bool> frameVarying_{false};
 	std::atomic<bool> rendered_{false};
 	std::atomic<bool> aborted_{false};
 	std::recursive_mutex renderMutex_;
