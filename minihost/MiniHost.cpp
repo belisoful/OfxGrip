@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
+#include <ofxgrip/minihost/CudaDevice.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 
 #include <ofxgrip/ofx/api/NatronExtensions.hpp>
@@ -223,8 +224,8 @@ struct RenderTask {
 	Point2D renderScale{1, 1};
 	Field field{Field::None};
 	GpuApi gpu{GpuApi::None};
-	void* gpuOutput{nullptr};                             /*!< The output frame's `MTLBuffer` or `cl_mem`. */
-	const std::map<const ImageBuffer*, void*>* gpuInputs{nullptr}; /*!< Input image → its `MTLBuffer` or `cl_mem`. */
+	void* gpuOutput{nullptr};                             /*!< The output frame's `MTLBuffer`, `cl_mem`, or CUDA memory. */
+	const std::map<const ImageBuffer*, void*>* gpuInputs{nullptr}; /*!< Input image → its `MTLBuffer`, `cl_mem`, or CUDA memory. */
 	std::map<std::string, ImageBuffer>* planes{nullptr};    /*!< The output planes other than the color. */
 	int view{0};
 };
@@ -1204,7 +1205,10 @@ void MiniHost::fillHostProps()
 	p.setPointer(kOfxPropHostOSHandle, nullptr);
 	p.setInt(kOfxImageEffectPropRenderQualityDraft, 1);
 	p.setString(kOfxImageEffectPropMetalRenderSupported, options_.metalRenderSupported ? "true" : "false");
-	p.setString(kOfxImageEffectPropCudaRenderSupported, "false");
+	p.setString(kOfxImageEffectPropCudaRenderSupported, options_.cudaRenderSupported ? "true" : "false");
+	if (options_.cudaRenderSupported) {
+		p.setString(kOfxImageEffectPropCudaStreamSupported, "true");
+	}
 	p.setString(kOfxImageEffectPropOpenCLRenderSupported, options_.openCLRenderSupported ? "true" : "false");
 	p.setString(kOfxImageEffectPropOpenGLRenderSupported, "false");
 	if (!options_.colourManagementStyle.empty()) {
@@ -2292,6 +2296,41 @@ RenderResult Instance::render(const RenderRequest& request)
 		result.gpu = GpuApi::OpenCL;
 	}
 #endif
+	std::shared_ptr<CudaDevice> cudaDevice;
+	if (request.gpu == GpuApi::Cuda && host_.options().cudaRenderSupported && desc.depth == BitDepth::Float && desc.components == Components::RGBA) {
+		PropSet* descriptor = host_.descriptorProps();
+		if (descriptor != nullptr && descriptor->getString(kOfxImageEffectPropCudaRenderSupported, "false") == "true") {
+			cudaDevice = host_.options().cudaDevice ? host_.options().cudaDevice : CudaDevice::systemDefault();
+			if (cudaDevice && descriptor->getString(kOfxImageEffectPropCudaStreamSupported, "false") == "true") {
+				gpuQueue = cudaDevice->stream();
+			}
+		}
+	}
+	const CudaDevice::Current cudaCurrent(cudaDevice.get());
+	std::vector<CudaDevice::Buffer> cudaBuffers;
+	CudaDevice::Buffer cudaOutput;
+	if (cudaDevice) {
+		result.gpu = GpuApi::Cuda;
+		Error e = cudaCurrent.ok() ? cudaDevice->upload(result.image.bytes().data(), result.image.bytes().size(), cudaOutput) : Error::make(ErrorCode::HostCall, "The CUDA context did not become current");
+		for (const auto& clip : object_->clips()) {
+			if (clip->isOutput()) {
+				continue;
+			}
+			for (const std::shared_ptr<const ImageBuffer>& image : clip->images()) {
+				CudaDevice::Buffer buffer;
+				if (!e) {
+					e = cudaDevice->upload(image->bytes().data(), image->bytes().size(), buffer);
+				}
+				gpuInputHandles[image.get()] = buffer.handle();
+				cudaBuffers.push_back(std::move(buffer));
+			}
+		}
+		if (e) {
+			result.status = kOfxStatFailed;
+			return result;
+		}
+		gpuOutputHandle = cudaOutput.handle();
+	}
 
 	PropSet seq;
 	seq.setDoubles(kOfxImageEffectPropFrameRange, {request.time, request.time});
@@ -2308,6 +2347,10 @@ RenderResult Instance::render(const RenderRequest& request)
 	seq.setInt(kOfxImageEffectPropOpenCLEnabled, result.gpu == GpuApi::OpenCL ? 1 : 0);
 	if (result.gpu == GpuApi::OpenCL) {
 		seq.setPointer(kOfxImageEffectPropOpenCLCommandQueue, gpuQueue);
+	}
+	seq.setInt(kOfxImageEffectPropCudaEnabled, result.gpu == GpuApi::Cuda ? 1 : 0);
+	if (result.gpu == GpuApi::Cuda && gpuQueue != nullptr) {
+		seq.setPointer(kOfxImageEffectPropCudaStream, gpuQueue);
 	}
 	OfxStatus status = dispatch(kOfxImageEffectActionBeginSequenceRender, &seq, nullptr);
 	if (status != kOfxStatOK && status != kOfxStatReplyDefault) {
@@ -2341,6 +2384,8 @@ RenderResult Instance::render(const RenderRequest& request)
 
 	std::atomic<std::size_t> next{0};
 	auto worker = [&]() {
+		// A host makes its CUDA context current on each thread that renders.
+		const CudaDevice::Current current(cudaDevice.get());
 		for (std::size_t i = next.fetch_add(1); i < tiles.size(); i = next.fetch_add(1)) {
 			RenderTask task;
 			task.instance = this;
@@ -2367,7 +2412,10 @@ RenderResult Instance::render(const RenderRequest& request)
 			if (result.gpu == GpuApi::Metal) {
 				in.setPointer(kOfxImageEffectPropMetalCommandQueue, gpuQueue);
 			}
-			in.setInt(kOfxImageEffectPropCudaEnabled, 0);
+			in.setInt(kOfxImageEffectPropCudaEnabled, result.gpu == GpuApi::Cuda ? 1 : 0);
+			if (result.gpu == GpuApi::Cuda && gpuQueue != nullptr) {
+				in.setPointer(kOfxImageEffectPropCudaStream, gpuQueue);
+			}
 			in.setInt(kOfxImageEffectPropOpenCLEnabled, result.gpu == GpuApi::OpenCL ? 1 : 0);
 			if (result.gpu == GpuApi::OpenCL) {
 				in.setPointer(kOfxImageEffectPropOpenCLCommandQueue, gpuQueue);
@@ -2417,6 +2465,12 @@ RenderResult Instance::render(const RenderRequest& request)
 		}
 	}
 #endif
+	if (cudaDevice) {
+		// Without a stream the plug-in waited itself, and its copies are on the default stream.
+		if (cudaDevice->finish(gpuQueue) || cudaDevice->read(cudaOutput, result.image.bytes().data(), result.image.bytes().size())) {
+			result.status = kOfxStatFailed;
+		}
+	}
 	return result;
 }
 

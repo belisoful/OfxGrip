@@ -41,14 +41,18 @@ namespace {
 
 #if !defined(__APPLE__)
 
-void* openDriverLibrary() noexcept
+/*! The driver library. It stays open. */
+void* driverLibrary() noexcept
 {
+	static void* const library = []() -> void* {
 #if defined(_WIN32)
-	return static_cast<void*>(::LoadLibraryA("nvcuda.dll"));
+		return static_cast<void*>(::LoadLibraryA("nvcuda.dll"));
 #else
-	void* library = ::dlopen("libcuda.so.1", RTLD_NOW | RTLD_LOCAL);
-	return library != nullptr ? library : ::dlopen("libcuda.so", RTLD_NOW | RTLD_LOCAL);
+		void* found = ::dlopen("libcuda.so.1", RTLD_NOW | RTLD_LOCAL);
+		return found != nullptr ? found : ::dlopen("libcuda.so", RTLD_NOW | RTLD_LOCAL);
 #endif
+	}();
+	return library;
 }
 
 void* driverSymbol(void* library, const char* name) noexcept
@@ -68,7 +72,7 @@ void resolve(void* library, const char* name, F& out) noexcept
 
 bool loadSystemDriver(CudaDriver& driver) noexcept
 {
-	void* library = openDriverLibrary();
+	void* library = driverLibrary();
 	if (library == nullptr) {
 		return false;
 	}
@@ -114,6 +118,17 @@ const CudaDriver* CudaDriver::system()
 	static std::once_flag once;
 	std::call_once(once, []() { loaded = loadSystemDriver(driver); });
 	return loaded ? &driver : nullptr;
+#endif
+}
+
+void* CudaDriver::systemFunction(const char* name) noexcept
+{
+#if defined(__APPLE__)
+	static_cast<void>(name);
+	return nullptr;
+#else
+	void* library = driverLibrary();
+	return library != nullptr ? driverSymbol(library, name) : nullptr;
 #endif
 }
 

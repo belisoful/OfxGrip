@@ -150,6 +150,7 @@ add_executable(ofxgrip_ofx_tests
   ofx/ObjectTrackerEffectTests.cpp
   ofx/SpaceEffectTests.cpp
   ofx/KernelCurvesTests.cpp
+  ofx/CudaHostTests.cpp
   ofx/RenderCompositeTests.cpp
   ofx/RenderLiveImageTests.cpp)
 target_link_libraries(ofxgrip_ofx_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost ofxgrip_test_main)

@@ -149,6 +149,9 @@ struct CudaDriver {
 	/*! The machine's driver, initialized, or null when no NVIDIA driver is installed. The
 	    outcome of the first call is kept. */
 	static const CudaDriver* system();
+	/*! A function of the machine's driver library by its exported name, or null. A host uses it
+	    for the calls that make contexts and streams, which a plug-in never makes. */
+	static void* systemFunction(const char* name) noexcept;
 };
 
 }  // namespace cuda

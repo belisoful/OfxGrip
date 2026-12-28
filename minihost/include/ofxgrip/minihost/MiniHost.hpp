@@ -34,6 +34,8 @@
 OFXGRIP_NAMESPACE_BEGIN
 namespace minihost {
 
+class CudaDevice;
+
 /*! What the host claims and how it misbehaves. */
 struct HostOptions {
 	std::string name{"com.belisoful.ofxgrip.minihost"};
@@ -65,6 +67,8 @@ struct HostOptions {
 	std::string nativeOrigin{"kOfxImageEffectHostPropNativeOriginBottomLeft"};  /*!< Empty withholds the property. */
 	bool metalRenderSupported{false};          /*!< The host description's Metal flag. */
 	bool openCLRenderSupported{false};         /*!< The host description's OpenCL flag. */
+	bool cudaRenderSupported{false};           /*!< The host description's CUDA render and stream flags. */
+	std::shared_ptr<CudaDevice> cudaDevice;    /*!< The device of CUDA frames. Null takes the machine's. */
 	std::set<std::string> withheldSuites;      /*!< Suite names (with `:version` for V2) the host does not vend. */
 	std::set<std::string> withheldHostProps;   /*!< Host description properties the host lacks. */
 	bool clipsAlwaysConnected{false};          /*!< Q-RESOLVE-002 */
@@ -140,8 +144,10 @@ struct RenderRequest {
 	bool interactive{false};
 	/*! The GPU API to hand frames in. `Metal` uploads the inputs to `MTLBuffer`s, passes the
 	    host's own command queue, and reads the output buffer back; `OpenCL` does the same with
-	    `cl_mem` buffers and a `cl_command_queue`. Either falls back to CPU frames when the host
-	    options or the plug-in descriptor lack the API, or no device exists. */
+	    `cl_mem` buffers and a `cl_command_queue`, and `Cuda` with device memory and, for a plug-in
+	    that takes one, a stream. `Cuda` hands out 32-bit float RGBA only, the format the kernel
+	    backend writes. Each falls back to CPU frames when the host options or the plug-in
+	    descriptor lack the API, or no device exists. */
 	GpuApi gpu{GpuApi::None};
 	/*! The planes to render, for a host with the plane suite. Empty states none. The color goes to
 	    `RenderResult::image`, and every other plane to `RenderResult::planes`. */

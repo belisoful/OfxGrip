@@ -288,6 +288,42 @@ TEST_F(SpotBundle, ANamedColourspaceConvertsAroundTheKernel)
 	EXPECT_NEAR(at(eight.image, 8, 8, 0), at(*source, 8, 8, 0), 1.5f / 255.0f);
 }
 
+// The kernel's PTX in the host's device memory, whole and in tiles, with a conversion around it.
+TEST_F(SpotBundle, CudaRenderWithAColourspaceMatchesTheCpuRender)
+{
+	HostOptions options = HostOptions::spec();
+	options.cudaRenderSupported = true;
+	options.colourManagementStyle = "OfxImageEffectColourManagementFull";
+	options.colourspace = "rec1886_rec2020_display";
+	start(options);
+	instance_->setInput("Source", makeRampImage(32, 16, BitDepth::Float));
+	instance_->setParam("center", {10.0, 6.0});
+	instance_->setParam("radius", {5.0});
+	instance_->setParam("softness", {6.0});
+	instance_->setParam("outsideGain", {0.3});
+	instance_->setParam("tint", {1.0, 0.5, 0.25});
+	for (int tileSize : {0, 7}) {
+		RenderRequest request;
+		request.tileSize = tileSize;
+		const RenderResult cpu = instance_->render(request);
+		request.gpu = GpuApi::Cuda;
+		const RenderResult cuda = instance_->render(request);
+		ASSERT_TRUE(cpu.ok() && cuda.ok());
+		if (host_->descriptorProps()->getString(kOfxImageEffectPropCudaRenderSupported) != "true") {
+			EXPECT_EQ(cuda.gpu, GpuApi::None);
+			GTEST_SKIP() << "Spot declares no CUDA render on this machine";
+		}
+		ASSERT_EQ(cuda.gpu, GpuApi::Cuda);
+		for (int y = 0; y < 16; ++y) {
+			for (int x = 0; x < 32; ++x) {
+				for (std::size_t c = 0; c < 4; ++c) {
+					ASSERT_NEAR(at(cpu.image, x, y, c), at(cuda.image, x, y, c), 0.02f) << "at " << x << "," << y << " channel " << c;
+				}
+			}
+		}
+	}
+}
+
 // A host that names no colourspace renders as before until the user picks one (Q-RESOLVE-028).
 TEST_F(SpotBundle, WithoutAColourspaceTheKernelReadsTheFrameAsItIs)
 {

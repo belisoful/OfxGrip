@@ -106,8 +106,8 @@ Date: 2026-10-15. Phase 3.
    file) · Watermark · Digest (SHA-256, HMAC) · InstanceChannel · the Space math and simulation
    Inference (request, result, backend, passthrough, frame cache, runner) · InferenceDiskCache
  ────────────────────────────────────────────────────────────────────────────────────────────────
- Hosts: DaVinci Resolve (live, macOS), the mini host (CI on macOS and Linux; CPU, Metal, and
-        OpenCL frames; the interact and draw suites), Nuke and Natron (profiles only so far)
+ Hosts: DaVinci Resolve (live, macOS), the mini host (CI on macOS and Linux; CPU, Metal,
+        OpenCL, and CUDA frames; the interact and draw suites), Nuke and Natron (profiles only so far)
 ```
 
 `ofxgrip_tools`, with the GPU and inference libraries, is the GripTruck candidate: it is what

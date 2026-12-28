@@ -11,7 +11,7 @@ The layers of the tests, as `Research/Comparison.md` §3.16 and D-004 lay them o
 | Rust tests | `rust/` (`cargo test -p ofxgrip`, run by ctest as `rust.cargo_test` when `OFXGRIP_BUILD_RUST` is on) | The safe crate: manifest building and serialization, registration, enum conversions |
 | GPU backend tests | `tests/gpu/` | The Metal backend on the system default device: compile, cache, dispatch, blit copy and fill, the scratch pool, error paths (macOS). The kernel engine (`ofxgrip_kernel_tests`): the CPU backend over the embedded fixture kernels, every binding mode of `GripInspect`, and the Metal backend compared against the CPU backend per depth and mode (the conformance suite). The Vulkan backend and the CUDA backend in the same binary: the Vulkan device, jobs, and conformance against the CPU backend; the CUDA backend against a fake driver; the OpenCL kernel backend and its color conversion against the CPU backend, per depth, layout, and window. The OpenCL backend (`ofxgrip_opencl_tests`): the run-time library probe, programs, buffers, fills, dispatch. Each is skipped without a device. A machine without OpenCL (`ofxgrip_opencl_absent_tests`): the program names a missing library through `OFXGRIP_OPENCL_LIBRARY`, the backend reports itself unavailable, and the Gain bundle declares no OpenCL render to an OpenCL host and renders CPU frames |
 | Inference tests | `tests/core/InferenceTests.cpp`, `tests/core/InferenceDiskCacheTests.cpp`, `tests/ofx/InferenceEffectTests.cpp`, `tests/inference/` | The seam (passthrough, cache, runner, conversion), the disk tier (keys, the file codec, damaged files, the byte limit, an unwritable folder), the effect template through the mini host with and without the disk tier, and the InferKit adapter against a stand-in library |
-| Native layer and adapter tests | `tests/ofx/` | Action decoding, property sets, descriptor lowering, and the whole adapter driven in process: the blocks, the archetypes, and the Nuke and Natron modules on CPU, Metal, and OpenCL frames; a test effect registered with the `PluginRegistry` and run through the mini host (lifecycle events, parameter service and phases, persistence, snapshots, tiled and threaded render, identity, the Resolve profile's quirk paths, the overlay interact through the draw suite and the OpenGL fallback, the OpenGL kit's calls against a recording `GlFunctions` table, licensing through the framework parameters and the watermark on CPU, Metal, and OpenCL frames) |
+| Native layer and adapter tests | `tests/ofx/` | Action decoding, property sets, descriptor lowering, and the whole adapter driven in process: the blocks, the archetypes, and the Nuke and Natron modules on CPU, Metal, OpenCL, and CUDA frames; the mini host's CUDA frames over a fake driver; a test effect registered with the `PluginRegistry` and run through the mini host (lifecycle events, parameter service and phases, persistence, snapshots, tiled and threaded render, identity, the Resolve profile's quirk paths, the overlay interact through the draw suite and the OpenGL fallback, the OpenGL kit's calls against a recording `GlFunctions` table, licensing through the framework parameters and the watermark on CPU, Metal, and OpenCL frames) |
 | AEGrip adapter tests | `tests/aegrip/` (`ofxgrip_aegrip_tests`) | Declarations and their problems, exact times, rectangles and the layer grid, instance data, and pre-render over a host that answers from a table; then whole effects through the mini host: parameters and clips, values, regions, frames, saved data, changes, overlays, failures, and frames on the CPU and each GPU |
 | Baseline | `tests/baseline/` (`ofxgrip_baseline_tests`) | What thirteen test plug-ins declare, do, save, and render under every host profile, compared with checked-in records |
 | Artifact and bundle tests | `tests/integration/`, `scripts/validate-bundle.py` | The built `OfxGripGain`, `OfxGripChecker`, `OfxGripHostDump`, `OfxGripSoften`, and `OfxGripSpot` bundles and the `OfxGripNativeProbe`, `OfxGripCurvesProbe`, and `OfxGripViewsProbe` test bundles loaded with `dlopen`, described, and rendered across depths, tiles, threads, and profiles, on CPU frames and on Metal and OpenCL frames (compared per pixel); the Rust `OfxGripGainRs` bundle when `OFXGRIP_BUILD_RUST` is on; bundle layout, `Info.plist`, exports, architectures, and on Linux no GPU runtime among the load-time dependencies |
@@ -81,7 +81,11 @@ render that states OpenGL. The host makes no OpenGL context, so such a render te
 With `RenderRequest::gpu = GpuApi::Metal` on macOS, the mini host uploads the inputs to
 `MTLBuffer`s, allocates the output buffer, passes its own command queue in the render arguments,
 and reads the output back after the queue drains, as `ofxGPURender.h` describes. `GpuApi::OpenCL`
-does the same with `cl_mem` buffers and a `cl_command_queue` on the system default device. GPU
+does the same with `cl_mem` buffers and a `cl_command_queue` on the system default device.
+`GpuApi::Cuda` uses `CudaDevice`: the primary context of CUDA device 0, current on every render
+thread, frames in device memory, and a stream for a plug-in that declares one. It hands out 32-bit
+float RGBA only, which is what the kernel backend writes. A test can set
+`HostOptions::cudaDevice` to a device over a driver table of its own. GPU
 frames cover the whole window and the render window selects the tile. The request falls back to
 CPU frames when the host options or the plug-in descriptor lack the API, or no device exists;
 `RenderResult::gpu` says which happened.
@@ -218,8 +222,11 @@ of a clean unload.
   comes from the CUDA 12.8 toolkit (`.version 8.7`, `-arch=compute_75`), the release Resolve
   21 names as its floor. Rebuild it with that toolkit's `nvcc`, never a newer one.
   `CudaKernelBackend::accepts` compares the two releases, and a kernel effect declares a GPU
-  path only where its backend runs and loads every kernel's build. A mini host hands out no
-  CUDA frames, so Spot's CUDA render through a host is untested.
+  path only where its backend runs and loads every kernel's build.
+- **CUDA through a host.** `CudaHostTests` runs the mini host's CUDA render over a fake driver whose
+  device memory is on the host: the handles, the context on each thread, the stream, the fallbacks,
+  and what a failed call frees. On a machine with an NVIDIA driver, Spot, Soften, and every test on
+  the pixel rig (`tests/ofx/PixelRig.hpp`) render their real kernels through the host as well.
 - **InferKit.** `InferKitBackendTests` loads a stand-in library that exports InferKit's C
   interface (`tests/fixtures/inferkit`), so the request, every image form of a result, and
   each failure are tested without the engine.

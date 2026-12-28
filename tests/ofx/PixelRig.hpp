@@ -55,6 +55,7 @@ inline minihost::HostOptions gpuHost(minihost::HostOptions options = minihost::H
 {
 	options.metalRenderSupported = true;
 	options.openCLRenderSupported = true;
+	options.cudaRenderSupported = true;
 	return options;
 }
 
@@ -62,7 +63,7 @@ inline minihost::HostOptions gpuHost(minihost::HostOptions options = minihost::H
     rendered in tiles. */
 inline void onEveryApi(minihost::Instance& instance, const std::function<void(const minihost::RenderResult&)>& check, minihost::RenderRequest request = {})
 {
-	for (const GpuApi api : {GpuApi::None, GpuApi::Metal, GpuApi::OpenCL}) {
+	for (const GpuApi api : {GpuApi::None, GpuApi::Metal, GpuApi::OpenCL, GpuApi::Cuda}) {
 		request.gpu = api;
 		request.tileSize = api == GpuApi::None ? 0 : 5;
 		const minihost::RenderResult result = instance.render(request);

@@ -21,7 +21,6 @@ public:
 	const std::string& unavailableReason() const noexcept { return reason_; }
 
 private:
-	void* library_{nullptr};
 	void* context_{nullptr};
 	int device_{0};
 	std::string reason_;
