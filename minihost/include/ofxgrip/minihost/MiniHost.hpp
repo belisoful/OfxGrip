@@ -135,6 +135,8 @@ struct Project {
 struct RenderRequest {
 	Time time{0};
 	Point2D renderScale{1, 1};
+	/*! The part to render, in pixels. Empty renders the project's frame. The output states the effect's whole
+	    region of definition beside it, or the project's frame on a host without multiple resolutions. */
 	RectI window;
 	Field field{Field::None};
 	BitDepth depth{BitDepth::Float};

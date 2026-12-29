@@ -410,7 +410,7 @@ struct HostSuites {
 				return kOfxStatOK;
 			}
 			ImageView tile = full.subView(task->tile);
-			tile.desc.regionOfDefinition = full.desc.bounds;
+			tile.desc.regionOfDefinition = full.desc.regionOfDefinition;
 			Image* image = makeImage(tile, nullptr, scale, scaleOne, field);
 			const std::string& context = task->instance->context();
 			if (task->instance->host().options().generatorOutputWithoutComponents && context == kOfxImageEffectContextGenerator && task->instance->host().contextClips(context).size() == 1) {
@@ -460,7 +460,7 @@ struct HostSuites {
 			}
 			const ImageView full = task->planes->at(name).view();
 			ImageView tile = full.subView(task->tile);
-			tile.desc.regionOfDefinition = full.desc.bounds;
+			tile.desc.regionOfDefinition = full.desc.regionOfDefinition;
 			*imageHandle = makeImage(tile, nullptr, scale, false, field)->props.handle();
 			return kOfxStatOK;
 		}
@@ -2239,13 +2239,11 @@ RenderResult Instance::render(const RenderRequest& request)
 	RenderResult result;
 	const double sx = request.renderScale.x > 0 ? request.renderScale.x : 1.0;
 	const double sy = request.renderScale.y > 0 ? request.renderScale.y : 1.0;
-	RectI window = request.window;
-	if (window.empty()) {
-		window = RectI{0, 0, static_cast<int>(std::lround(project_.width * sx / project_.pixelAspect)), static_cast<int>(std::lround(project_.height * sy))};
-	}
+	const RectI projectFrame{0, 0, static_cast<int>(std::lround(project_.width * sx / project_.pixelAspect)), static_cast<int>(std::lround(project_.height * sy))};
+	const RectI window = request.window.empty() ? projectFrame : request.window;
 	ImageDesc desc;
 	desc.bounds = window;
-	desc.regionOfDefinition = window;
+	desc.regionOfDefinition = projectFrame.unite(window);
 	desc.depth = request.depth;
 	desc.components = request.components;
 	desc.premultiplication = request.premultiplication;
@@ -2264,6 +2262,17 @@ RenderResult Instance::render(const RenderRequest& request)
 	result.status = regionOfDefinition(request.time, {sx, sy}, rod);
 	if (result.status != kOfxStatOK) {
 		return result;
+	}
+	if (host_.options().supportsMultiResolution) {
+		// The image states the effect's own region, however small the window is. An endless side ends with the
+		// project, and a window beyond the region extends it.
+		const RectD project{0, 0, static_cast<double>(project_.width), static_cast<double>(project_.height)};
+		rod.x1 = rod.x1 <= kOfxFlagInfiniteMin ? project.x1 : rod.x1;
+		rod.y1 = rod.y1 <= kOfxFlagInfiniteMin ? project.y1 : rod.y1;
+		rod.x2 = rod.x2 >= kOfxFlagInfiniteMax ? project.x2 : rod.x2;
+		rod.y2 = rod.y2 >= kOfxFlagInfiniteMax ? project.y2 : rod.y2;
+		desc.regionOfDefinition = toPixels(rod, {sx, sy}, project_.pixelAspect).unite(window);
+		result.image = ImageBuffer(desc);
 	}
 	std::string identityClip;
 	Time identityTime = request.time;

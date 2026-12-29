@@ -667,6 +667,49 @@ TEST_F(NativeEffect, TheAnswersReachTheHost)
 	EXPECT_EQ(instance_->regionOfDefinition(1, {1, 1}, rod), kOfxStatErrMemory);
 }
 
+TEST_F(NativeEffect, APartOfTheFrameKnowsTheWholeRegion)
+{
+	std::mutex mutex;
+	std::vector<ImageDesc> seen;
+	script_.render = [&](Probe&, RenderFrame& frame) {
+		std::lock_guard<std::mutex> lock(mutex);
+		seen.push_back(frame.output.desc);
+		return Error::none();
+	};
+	script_.definition = [](const RegionArgs&, const RenderSnapshot&) { return RectD{-1, -2, 17, 9}; };
+	start();
+	RenderRequest request;
+	request.window = {2, 1, 6, 5};
+	for (const int tileSize : {0, 3}) {
+		request.tileSize = tileSize;
+		seen.clear();
+		ASSERT_TRUE(instance_->render(request).ok());
+		ASSERT_FALSE(seen.empty());
+		for (const ImageDesc& desc : seen) {
+			EXPECT_EQ(desc.regionOfDefinition, (RectI{-1, -2, 17, 9})) << "tiles of " << tileSize;
+			EXPECT_EQ(desc.bounds.intersect(request.window), desc.bounds);
+		}
+	}
+	// The region is in pixels, as the bounds are.
+	request.tileSize = 0;
+	request.renderScale = {0.5, 0.5};
+	request.window = {1, 1, 3, 3};
+	seen.clear();
+	ASSERT_TRUE(instance_->render(request).ok());
+	ASSERT_EQ(seen.size(), 1u);
+	EXPECT_EQ(seen[0].regionOfDefinition, (RectI{-1, -1, 9, 5}));
+	// An endless region ends with the project.
+	script_.definition = [](const RegionArgs&, const RenderSnapshot&) {
+		return RectD{kOfxFlagInfiniteMin, kOfxFlagInfiniteMin, kOfxFlagInfiniteMax, kOfxFlagInfiniteMax};
+	};
+	request.renderScale = {1, 1};
+	seen.clear();
+	ASSERT_TRUE(instance_->render(request).ok());
+	ASSERT_EQ(seen.size(), 1u);
+	const Point2D size = script_.snapshot.info().projectSize;
+	EXPECT_EQ(seen[0].regionOfDefinition, (RectI{0, 0, static_cast<int>(size.x), static_cast<int>(size.y)}));
+}
+
 TEST_F(NativeEffect, TheClipPreferencesReachTheHost)
 {
 	ClipPreferences preferences;
