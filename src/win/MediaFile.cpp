@@ -4,6 +4,7 @@
 // Foundation, for MediaFile.hpp. Media Foundation is opened at run time: an N edition of Windows lacks it,
 // and a linked library would keep the plug-in from loading there.
 #include <ofxgrip/core/MediaFile.hpp>
+#include <ofxgrip/core/Value.hpp>
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN

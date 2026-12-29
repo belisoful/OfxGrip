@@ -78,7 +78,8 @@ char32_t folded(char32_t c) noexcept
 	}
 	if (c >= 0x100 && c < 0x180) {
 		const char base = kLatinExtendedA[c - 0x100];
-		return base != '.' ? static_cast<char32_t>(base) : c | 1;
+		// A dot marks a letter without a base. Its small form is the odd code point.
+		return static_cast<char32_t>(base != '.' ? static_cast<unsigned char>(base) : c | 1U);
 	}
 	if ((c >= 0x0391 && c <= 0x03A9) || (c >= 0x0410 && c <= 0x042F)) {
 		c += 0x20;
