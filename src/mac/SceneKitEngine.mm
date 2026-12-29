@@ -10,10 +10,11 @@
 
 #include <algorithm>
 #include <atomic>
-#include <optional>
 #include <cmath>
 #include <mutex>
 #include <numeric>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -338,6 +339,33 @@ BodyTransforms captureTransforms(SCNScene* scene)
 	return out;
 }
 
+/*! The names of the scene's dynamic bodies, or none when a step's poses cannot bring the scene back:
+    a particle system has no stored state, and a stored pose finds its body by a name of its own. */
+std::optional<std::vector<std::string>> storableBodies(SCNScene* scene)
+{
+	__block bool storable = true;
+	__block std::set<std::string> names;
+	__block std::vector<std::string> dynamic;
+	[scene.rootNode enumerateHierarchyUsingBlock:^(SCNNode* node, BOOL* stop) {
+		if (node.particleSystems.count > 0) {
+			storable = false;
+		} else if (node.physicsBody != nil) {
+			const bool moves = node.physicsBody.type == SCNPhysicsBodyTypeDynamic;
+			if (node.name.length == 0) {
+				storable = !moves;
+			} else {
+				const std::string name = node.name.UTF8String;
+				storable = names.insert(name).second;
+				if (moves) {
+					dynamic.push_back(name);
+				}
+			}
+		}
+		*stop = !storable;
+	}];
+	return storable ? std::optional(dynamic) : std::nullopt;
+}
+
 /*! Places the named bodies at stored poses. The world would put each body back at its first
     update, and a replayed frame needs no simulation, so the bodies leave the scene's physics. */
 void applyTransforms(SCNScene* scene, const BodyTransforms& transforms)
@@ -395,11 +423,16 @@ double SceneKitEngine::advance(SCNScene* scene, SCNRenderer* renderer, double se
 	if (store == nullptr && physics_.sessionCache) {
 		store = &memory_;
 	}
+	const std::optional<std::vector<std::string>> bodies = store != nullptr ? storableBodies(scene) : std::nullopt;
+	if (!bodies) {
+		store = nullptr;
+	}
 	if (store != nullptr) {
 		if (simulation) {
 			store->invalidateIfSignatureChanged(*simulation);
 		}
-		if (std::optional<BodyTransforms> cached = store->transformsAt(target, simulation)) {
+		const std::optional<BodyTransforms> cached = store->transformsAt(target, simulation);
+		if (cached && std::all_of(bodies->begin(), bodies->end(), [&](const std::string& name) { return cached->count(name) != 0; })) {
 			applyTransforms(scene, *cached);
 			// A change off the main thread reaches the presentation tree at the next flush.
 			[SCNTransaction flush];
@@ -407,7 +440,7 @@ double SceneKitEngine::advance(SCNScene* scene, SCNRenderer* renderer, double se
 		}
 	}
 	scene.physicsWorld.timeStep = step;
-	[scene.rootNode enumerateChildNodesUsingBlock:^(SCNNode* node, BOOL*) {
+	[scene.rootNode enumerateHierarchyUsingBlock:^(SCNNode* node, BOOL*) {
 		for (SCNParticleSystem* system in node.particleSystems) {
 			[system reset];
 		}

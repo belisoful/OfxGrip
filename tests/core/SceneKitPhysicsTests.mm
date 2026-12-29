@@ -9,6 +9,8 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <utility>
+#include <vector>
 
 using namespace ofxgrip;
 
@@ -63,9 +65,57 @@ int lowestWhiteRow(const ImageBuffer& image)
 	return -1;
 }
 
+/*! The number of rows that hold a white pixel. */
+int whiteRows(const ImageBuffer& image)
+{
+	const RectI b = image.desc().bounds;
+	int rows = 0;
+	for (int y = b.y1; y < b.y2; ++y) {
+		bool white = false;
+		for (int x = b.x1; x < b.x2; ++x) {
+			white = white || readComponent(image.view().pixel(x, y), BitDepth::Float, 3) > 0.5f;
+		}
+		rows += white ? 1 : 0;
+	}
+	return rows;
+}
+
 bool samePixels(const ImageBuffer& a, const ImageBuffer& b)
 {
 	return a.bytes() == b.bytes();
+}
+
+/*! A falling white box at `x`; an empty name leaves the node without one. */
+void addFallingBox(void* sceneHandle, double x, const char* name)
+{
+	SCNScene* scene = (__bridge SCNScene*)sceneHandle;
+	SCNBox* geometry = [SCNBox boxWithWidth:0.2 height:0.2 length:0.2 chamferRadius:0];
+	geometry.firstMaterial.lightingModelName = SCNLightingModelConstant;
+	geometry.firstMaterial.diffuse.contents = NSColor.whiteColor;
+	SCNNode* box = [SCNNode nodeWithGeometry:geometry];
+	box.name = *name == 0 ? nil : @(name);
+	box.position = SCNVector3Make(x, 0.35, 0);
+	box.physicsBody = [SCNPhysicsBody dynamicBody];
+	[scene.rootNode addChildNode:box];
+}
+
+/*! Renders 0.2 s twice with a session cache. Empty without a Metal device. */
+std::vector<ImageBuffer> renderedTwice(SceneKitContent content)
+{
+	SceneKitPhysics physics;
+	physics.enabled = true;
+	physics.sessionCache = true;
+	const std::unique_ptr<SceneEngine> engine = makeSceneKitEngine(std::move(content), physics);
+	std::vector<ImageBuffer> out;
+	for (int i = 0; i < 2; ++i) {
+		out.push_back(makeImage(64, 64));
+		const Error e = engine->render({defaultScene(), {}, true, {}, out.back().view(), 0.2});
+		if (e.code() == ErrorCode::MissingHostFeature) {
+			return {};
+		}
+		EXPECT_TRUE(e.ok()) << e.describe();
+	}
+	return out;
 }
 
 }  // namespace
@@ -153,4 +203,59 @@ TEST(SceneKitPhysics, AnotherSimulationDropsTheKeptSteps)
 	gravity = 0;
 	EXPECT_EQ(rowAt("gravity 10"), heavy) << "kept steps replay";
 	EXPECT_GT(rowAt("no gravity"), heavy + 2);
+}
+
+TEST(SceneKitPhysics, BodiesWithoutANameOfTheirOwnRepeat)
+{
+	for (const char* name : {"", "box"}) {
+		SCOPED_TRACE(name);
+		const std::vector<ImageBuffer> frames = renderedTwice([name](void* scene, void*, const SceneRenderRequest&) {
+			addFallingBox(scene, -0.25, "box");
+			addFallingBox(scene, 0.25, name);
+		});
+		if (frames.empty()) {
+			GTEST_SKIP() << "No Metal device";
+		}
+		ASSERT_GE(lowestWhiteRow(frames[0]), 0);
+		EXPECT_TRUE(samePixels(frames[0], frames[1]));
+	}
+}
+
+TEST(SceneKitPhysics, ABodyThatEmitsParticlesLeavesTheSameTrail)
+{
+	const std::vector<ImageBuffer> frames = renderedTwice([](void* sceneHandle, void* camera, const SceneRenderRequest& request) {
+		addBox(sceneHandle, camera, request);
+		SCNParticleSystem* system = [SCNParticleSystem particleSystem];
+		system.birthRate = 1000;
+		system.particleLifeSpan = 100;
+		system.particleVelocity = 0;
+		system.particleSize = 0.2;
+		system.affectedByGravity = NO;
+		SCNNode* box = [((__bridge SCNScene*)sceneHandle).rootNode childNodeWithName:@"box" recursively:NO];
+		box.geometry = nil;
+		box.physicsBody.physicsShape = [SCNPhysicsShape shapeWithGeometry:[SCNBox boxWithWidth:0.2 height:0.2 length:0.2 chamferRadius:0] options:nil];
+		[box addParticleSystem:system];
+	});
+	if (frames.empty()) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	const int length = whiteRows(frames[0]);
+	ASSERT_GT(length, 14) << "the trail spans the fall";
+	EXPECT_NEAR(whiteRows(frames[1]), length, 1);
+}
+
+TEST(SceneKitPhysics, StepsThatLackABodyAreSimulatedAgain)
+{
+	bool second = false;
+	const std::vector<ImageBuffer> alone = renderedTwice([](void* scene, void*, const SceneRenderRequest&) {
+		addFallingBox(scene, 0.25, "late");
+	});
+	const std::vector<ImageBuffer> frames = renderedTwice([&second](void* scene, void*, const SceneRenderRequest&) {
+		addFallingBox(scene, 0.25, second ? "late" : "early");
+		second = true;
+	});
+	if (frames.empty()) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	EXPECT_TRUE(samePixels(frames[1], alone[0]));
 }

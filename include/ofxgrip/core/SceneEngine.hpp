@@ -145,7 +145,9 @@ using SceneKitContent = std::function<void(void* scene, void* cameraNode, const 
     in fixed steps, so a frame reproduces the same poses in any order. With a simulation store
     (`SceneEngine::installSimulationStore`, or `sessionCache`), each simulated step's poses of
     the named physics bodies are stored, and a stored step replays without simulating. The content
-    hook builds the bodies, so the caller names the simulation in `SceneRenderRequest::simulation`. */
+    hook builds the bodies, so the caller names the simulation in `SceneRenderRequest::simulation`.
+    A scene with an `SCNParticleSystem`, with a dynamic body that has no name, or with two bodies of
+    one name simulates every time and stores nothing. */
 struct SceneKitPhysics {
 	bool enabled{false};
 	double startTime{0};
