@@ -27,6 +27,7 @@ void runOnGpus(EffectDescriptor& effect, const char* label)
 	effect.label = label;
 	effect.metalRender = true;
 	effect.openCLRender = true;
+	effect.cudaRender = true;
 }
 
 struct IdentityAnswer {

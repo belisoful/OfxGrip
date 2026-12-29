@@ -68,6 +68,7 @@ private:
 			effect.contexts = {EffectKind::Filter, EffectKind::Generator};
 			effect.metalRender = true;
 			effect.openCLRender = true;
+			effect.cudaRender = true;
 			if (script().describe) {
 				script().describe(effect);
 			}

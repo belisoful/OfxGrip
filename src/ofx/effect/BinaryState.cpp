@@ -20,7 +20,9 @@ std::atomic<int> loadedPlugins{0};
 
 void pluginLoaded() noexcept
 {
-	loadedPlugins.fetch_add(1);
+	if (loadedPlugins.fetch_add(1) == 0) {
+		resumeWindowPlatform();
+	}
 }
 
 void pluginAbandoned() noexcept

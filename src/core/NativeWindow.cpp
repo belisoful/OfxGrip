@@ -24,6 +24,7 @@ std::unique_ptr<NativeWindow> makeToolWindow(const WindowRequest& request, std::
 bool isToolWindowThread() noexcept;
 bool postToToolWindowThread(std::function<void()> work);
 void releaseToolWindows() noexcept;
+void resumeToolWindows() noexcept;
 #endif
 
 namespace {
@@ -88,6 +89,13 @@ void releaseWindowPlatform() noexcept
 {
 #if defined(_WIN32)
 	releaseToolWindows();
+#endif
+}
+
+void resumeWindowPlatform() noexcept
+{
+#if defined(_WIN32)
+	resumeToolWindows();
 #endif
 }
 

@@ -55,7 +55,7 @@ struct Service {
 	HWND window{nullptr};
 	/*! Makes the window on the host's thread, for work another thread posted before there was one. */
 	std::shared_ptr<ServiceRequest> request;
-	/*! Set by the release, cleared when the window is made again. */
+	/*! Set by the release, cleared when the window is made again and at the next load. */
 	bool released{false};
 	std::map<std::wstring, ATOM> classes;
 	std::vector<void (*)()> releases;
@@ -496,6 +496,12 @@ void releaseToolWindows() noexcept
 	if (!unregisterClasses() || (requested && !onThread)) {
 		pinModule();
 	}
+}
+
+void resumeToolWindows() noexcept
+{
+	const std::lock_guard<std::mutex> lock(service().mutex);
+	service().released = false;
 }
 
 OFXGRIP_NAMESPACE_END

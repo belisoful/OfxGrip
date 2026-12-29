@@ -104,7 +104,13 @@ bool postToWindowThread(std::function<void()> work);
 
 /*! Removes what the windows leave in the host's process, before the host unloads the binary. The
     adapter calls it on the last unload action. On Windows, `postToWindowThread` then answers false
-    until a window or a view is made again. Nothing happens elsewhere. Introduced in OfxGrip 0.5.0. */
+    until a window or a view is made again, or `resumeWindowPlatform` is called. Nothing happens
+    elsewhere. Introduced in OfxGrip 0.5.0. */
 void releaseWindowPlatform() noexcept;
+
+/*! Lets `postToWindowThread` take work again after `releaseWindowPlatform`. The adapter calls it on the
+    first load action, because a host can load a plug-in again that is still in memory. Nothing
+    happens elsewhere. Introduced in OfxGrip 0.5.0. */
+void resumeWindowPlatform() noexcept;
 
 OFXGRIP_NAMESPACE_END

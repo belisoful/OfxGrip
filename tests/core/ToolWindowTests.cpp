@@ -428,6 +428,17 @@ TEST_F(ToolWindowTest, TheReleaseRunsThePostedWorkAndEndsPosting)
 	EXPECT_EQ(ran, 2);
 }
 
+TEST_F(ToolWindowTest, ALoadAfterTheReleaseTakesWorkAgain)
+{
+	int ran = 0;
+	releaseWindowPlatform();
+	EXPECT_FALSE(postToWindowThread([&] { ++ran; }));
+	resumeWindowPlatform();
+	EXPECT_TRUE(postToWindowThread([&] { ++ran; }));
+	WinTestHost::runMessages();
+	EXPECT_EQ(ran, 1);
+}
+
 TEST_F(ToolWindowTest, AReleaseOnAnotherThreadDropsThePostedWork)
 {
 	const NativeView view = makeContentView(std::make_shared<PlainContent>(), {10, 10});

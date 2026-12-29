@@ -68,5 +68,6 @@ std::wstring wide(const std::string& utf8);
 bool isToolWindowThread() noexcept;
 bool postToToolWindowThread(std::function<void()> work);
 void releaseToolWindows() noexcept;
+void resumeToolWindows() noexcept;
 
 OFXGRIP_NAMESPACE_END
