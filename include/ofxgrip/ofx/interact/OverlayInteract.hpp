@@ -49,6 +49,10 @@ InteractArgs readInteractArgs(const PropertySet& in);
 class DrawSuiteKit final : public DrawKit {
 public:
 	DrawSuiteKit(const OfxDrawSuiteV1* suite, void* context) : suite_(suite), context_(context) {}
+	/*! Fills rectangles and polygons with horizontal lines, for a host that draws their outlines alone
+	    (Q-RESOLVE-060). `lineStep` is the height of a screen pixel in the host's units; 0 leaves the
+	    filling to the host, as a new kit does. Introduced in OfxGrip 0.5.0. */
+	void fillWithLines(double lineStep) noexcept { lineStep_ = lineStep; }
 	OverlayColor standardColor(OverlayColorRole role) override;
 	void setColor(const OverlayColor& color) override;
 	void setLineWidth(float width) override;
@@ -63,8 +67,12 @@ public:
 
 private:
 	void draw(int primitive, const std::vector<Point2D>& points);
+	void fillLines(const std::vector<Point2D>& outline);
 	const OfxDrawSuiteV1* suite_;
 	void* context_;
+	double lineStep_{0};
+	float lineWidth_{0};
+	OverlayStipple stipple_{OverlayStipple::Solid};
 };
 
 /*! The kit over OpenGL 2.1 immediate mode, for hosts without the draw suite. It draws through

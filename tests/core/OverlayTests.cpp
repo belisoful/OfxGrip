@@ -527,6 +527,16 @@ TEST(Overlay, HudDrawsTextAtAnAnchorOrAParameter)
 	control.draw(anchored, g);
 	EXPECT_EQ(anchored.records.back().text, "t=0");
 	EXPECT_EQ(anchored.records.back().points[0], (Point2D{40, 30}));
+	// A function finds the point before the parameter does, and it can name none.
+	raw->anchorProvider = [&store](const OverlayGeometry&) { return std::optional<Point2D>({store.points[kA].x + 100, 7}); };
+	RecordingDrawKit provided;
+	control.draw(provided, g);
+	EXPECT_EQ(provided.records.back().points[0], (Point2D{140, -3}));
+	raw->anchorProvider = [](const OverlayGeometry&) { return std::optional<Point2D>(); };
+	RecordingDrawKit nowhere;
+	control.draw(nowhere, g);
+	EXPECT_EQ(nowhere.count("text"), 0u);
+	raw->anchorProvider = nullptr;
 	raw->textProvider = nullptr;
 	raw->setText("");
 	EXPECT_TRUE(raw->text().empty());

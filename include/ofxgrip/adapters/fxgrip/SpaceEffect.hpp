@@ -54,6 +54,18 @@ public:
 	bool rendersSourceLayerPlane() const noexcept { return stage_.drawsLayer(); }
 	void setRendersSourceLayerPlane(bool draws) noexcept { stage_.setDrawsLayer(draws); }
 
+	/*! Whether the engine's simulation starts at the first frame of the effect's input, less
+	    `simulationPreroll` seconds. The default takes the engine's own start, an absolute time. Set both
+	    where the effect is made. Introduced in OfxGrip 0.5.0. */
+	bool simulationStartsAtInput() const noexcept { return stage_.simulationPreroll().has_value(); }
+	void setSimulationStartsAtInput(bool starts) noexcept { stage_.setSimulationPreroll(starts ? std::optional<double>(preroll_) : std::nullopt); }
+	double simulationPreroll() const noexcept { return preroll_; }
+	void setSimulationPreroll(double seconds) noexcept
+	{
+		preroll_ = seconds;
+		setSimulationStartsAtInput(simulationStartsAtInput());
+	}
+
 	/*! The instance's emitter at `index`, made on first use. Safe on render threads. */
 	ParticleEmitter& emitter(std::size_t index = 0) { return stage_.emitter(index); }
 
@@ -71,6 +83,7 @@ public:
 
 private:
 	SpaceStage stage_;
+	double preroll_{0};
 };
 
 /*! The factory. Introduced in OfxGrip 0.5.0. */

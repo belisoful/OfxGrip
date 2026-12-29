@@ -20,11 +20,13 @@ struct Seen {
 	std::string instanceId;
 	std::vector<SceneSnapshot> scenes;
 	std::vector<std::vector<long>> steps;
+	std::vector<std::optional<double>> starts;
 };
 
 /*! Keeps a step for each frame and shows how many there are. */
 class Counting final : public SceneEngine {
 public:
+	explicit Counting(std::shared_ptr<Seen> seen) : seen_(std::move(seen)) {}
 	std::string name() const override { return "Counting"; }
 	bool installSimulationStore(SimulationStore& store) override
 	{
@@ -33,6 +35,7 @@ public:
 	}
 	Error render(const ofxgrip::SceneRenderRequest& request) override
 	{
+		seen_->starts.push_back(request.simulationStart);
 		if (store_ != nullptr) {
 			store_->invalidateIfSignatureChanged(request.simulation.value_or("none"));
 			store_->setTransforms(std::lround(request.time * 100), {{"box", ofxgrip::Float4x4::identity()}});
@@ -41,6 +44,7 @@ public:
 	}
 
 private:
+	std::shared_ptr<Seen> seen_;
 	SimulationStore* store_{nullptr};
 };
 
@@ -49,6 +53,7 @@ struct Stage : Effect {
 	std::shared_ptr<Seen> seen;
 	bool gpu{false};
 	bool simulates{false};
+	std::optional<double> preroll;
 	SpaceStage::Particles particles;
 	Space* space{nullptr};
 	FloatSliderParam gravity;
@@ -62,7 +67,8 @@ struct Stage : Effect {
 		if (simulates) {
 			seen->bakes = &descriptor.add<PhysicsBake>();
 			options.bakes = seen->bakes;
-			options.engine = [] { return std::make_unique<Counting>(); };
+			options.simulationPreroll = preroll;
+			options.engine = [seen = seen] { return std::make_unique<Counting>(seen); };
 			options.simulation = [this](const RenderSnapshot& snapshot) { return std::to_string(snapshot.value(gravity)); };
 		}
 		space = &descriptor.add<Space>(std::move(options));
@@ -225,6 +231,20 @@ TEST(SpaceFeature, TheProjectKeepsTheStepsOfTheEnginesSimulation)
 	ASSERT_TRUE(rig.instance->render(later).ok());
 	EXPECT_EQ(steps().size(), 1u) << "another simulation drops the kept steps";
 	EXPECT_TRUE(seen->bakes->bake("nobody")->steps().empty());
+}
+
+TEST(SpaceFeature, TheSimulationStartsAtTheSourcesFirstFrameWhenAsked)
+{
+	for (const std::optional<double> preroll : {std::optional<double>(), std::optional<double>(1.5)}) {
+		const auto seen = std::make_shared<Seen>();
+		EffectRig rig(staged(seen, [&](Stage& stage) {
+			stage.simulates = true;
+			stage.preroll = preroll;
+		}));
+		ASSERT_TRUE(rig.instance->render({}).ok());
+		ASSERT_EQ(seen->starts.size(), 1u);
+		EXPECT_EQ(seen->starts[0], preroll ? std::optional<double>(-1.5) : std::nullopt);
+	}
 }
 
 TEST(SpaceFeature, ADuplicateKeepsTheStepsOfItsOwn)

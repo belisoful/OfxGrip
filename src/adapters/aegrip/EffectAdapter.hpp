@@ -104,6 +104,7 @@ private:
 	Bytes saved_;
 	mutable std::mutex publishedMutex_;
 	InstanceView published_;
+	std::string lookProblem_;  /*!< Why the last update of the parameters' look failed. */
 };
 
 OFXGRIP_AEGRIP_NAMESPACE_END

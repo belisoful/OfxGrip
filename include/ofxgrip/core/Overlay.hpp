@@ -35,6 +35,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -634,11 +635,15 @@ private:
 	ParameterId angle_;
 };
 
-/*! A display-only text readout at a fixed screen position, or anchored to a point parameter. */
+/*! A display-only text readout at a fixed screen position, or anchored to a point. */
 class HudPart : public OverlayPart {
 public:
 	HudPart(int partId, std::string text) : OverlayPart(partId), text_(std::move(text)) {}
 	std::function<std::string(const OverlayGeometry&)> textProvider;  /*!< Overrides the text at draw time. */
+	/*! The point to follow at draw time, before `anchor` and `canvasAnchor`. Without one, nothing is
+	    drawn. A readout beside a shape takes the shape's edge here, so it follows the shape's size too.
+	    FxGrip's `objectAnchorBlock`. Introduced in OfxGrip 0.5.0. */
+	std::function<std::optional<Point2D>(const OverlayGeometry&)> anchorProvider;
 	ParameterId anchor{kParameterIdNone};
 	Point2D canvasAnchor{20, 20};
 	Point2D canvasOffset{0, 0};

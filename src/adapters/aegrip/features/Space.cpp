@@ -93,6 +93,7 @@ public:
 		// The engine uses the bake until it ends.
 		stage_ = std::shared_ptr<SpaceStage>(new SpaceStage(), [bake = bake_](SpaceStage* stage) { delete stage; });
 		stage_->setDrawsLayer(feature_.options_.drawsLayer);
+		stage_->setSimulationPreroll(feature_.options_.simulationPreroll);
 		stage_->setEngine(std::move(engine));
 		feature_.applied_->add(ids, stage_);
 		return Error::none();

@@ -73,6 +73,9 @@ struct SceneRenderRequest {
 	    gravity, and the initial conditions. An engine that keeps steps drops them when the signature
 	    changes. Without one, the engine keeps the steps until the store's owner drops them. */
 	std::optional<std::string> simulation{};
+	/*! The time in seconds the simulation starts from, in place of the engine's own start
+	    (`SceneKitPhysics::startTime`). An engine that keeps steps keeps them for this start only. */
+	std::optional<double> simulationStart{};
 };
 
 /*! A sprite placed in destination pixels. Introduced in OfxGrip 0.5.0. */
@@ -150,6 +153,8 @@ using SceneKitContent = std::function<void(void* scene, void* cameraNode, const 
     one name simulates every time and stores nothing. */
 struct SceneKitPhysics {
 	bool enabled{false};
+	/*! In seconds. A clip's times can begin hours after zero, and a simulation that starts at zero then has
+	    as many steps to take. `SceneRenderRequest::simulationStart` states another start for a frame. */
 	double startTime{0};
 	double timeStep{1.0 / 60.0};
 	/*! Caches the steps in memory when no store is installed. */

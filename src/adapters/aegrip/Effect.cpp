@@ -123,8 +123,14 @@ Error EffectDeclaration::controlWrites(ParameterId id, ParamWriter& params) cons
 
 Error EffectDeclaration::updateParamsUI(ParamAppearance& params, const Instance& instance) const
 {
-	const Error failed = effect_->updateParamsUI(params, instance);
-	return failed ? failed : eachFeature([&](const EffectFeature& feature) { return feature.updateParamsUI(params, instance); });
+	// A look the host cannot show must not keep the features from setting theirs, so none stops the others.
+	Error first = effect_->updateParamsUI(params, instance);
+	static_cast<void>(eachFeature([&](const EffectFeature& feature) {
+		const Error failed = feature.updateParamsUI(params, instance);
+		first = first ? first : failed;
+		return Error::none();
+	}));
+	return first;
 }
 
 Error EffectDeclaration::preRender(PreRender& pre) const

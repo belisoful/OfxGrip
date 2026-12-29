@@ -70,6 +70,7 @@ enum class Quirk : std::uint16_t {
 	FirstKeyAddsKeyNow,
 	RepeatedMessageNotShown,
 	FusionPageShowsNoMessage,
+	OutlinesInsteadOfFills,  /*!< Q-RESOLVE-060. Introduced in OfxGrip 0.5.0. */
 
 	// Generic OpenFX host variance (Q-OFX-ANY-001 to 017)
 	LegacyCacheXmlEscaping,

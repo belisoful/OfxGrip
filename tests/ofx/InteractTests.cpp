@@ -11,13 +11,16 @@
 #include <ofxgrip/ofx/PointerButtons.hpp>
 #include <ofxgrip/ofx/Plugin.hpp>
 
+#include "ofxDrawSuite.h"
 #include "ofxImageEffect.h"
 #include "ofxInteract.h"
 #include "ofxKeySyms.h"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -498,6 +501,89 @@ TEST_F(Interact, HostsWithoutOverlaysOrEffectsWithoutControlsGetNone)
 	EXPECT_FALSE(instance_->hasOverlay());
 	EXPECT_EQ(host_->descriptorProps()->getPointer(kOfxImageEffectPluginPropOverlayInteractV2), nullptr);
 	EXPECT_EQ(seen().creates, 0);
+}
+
+TEST_F(Interact, FillsWithLinesWhereTheHostDrawsOutlines)
+{
+	// Q-RESOLVE-060: Resolve draws a rectangle and a polygon as their outlines.
+	start(HostOptions::resolve21());
+	ASSERT_EQ(instance_->overlayDraw(0, {2.0, 2.0}), kOfxStatOK);
+	const std::vector<DrawCall>& calls = instance_->drawCalls();
+	EXPECT_EQ(count(calls, "polygon"), 0u);
+	EXPECT_EQ(count(calls, "rect"), 0u);
+	const auto fill = std::find_if(calls.begin(), calls.end(), [](const DrawCall& call) { return call.op == "lines" && call.points.size() > 8; });
+	ASSERT_NE(fill, calls.end());
+	EXPECT_EQ(fill->points.size() % 2, 0u);
+	for (std::size_t i = 0; i + 1 < fill->points.size(); i += 2) {
+		EXPECT_EQ(fill->points[i].y, fill->points[i + 1].y);
+		EXPECT_LE(fill->points[i].x, fill->points[i + 1].x);
+		if (i > 0) {
+			EXPECT_NEAR(fill->points[i].y - fill->points[i - 1].y, 2.0, 1e-9) << "one line for each screen pixel";
+		}
+	}
+}
+
+namespace {
+
+/*! A draw suite that records what a kit asks for. */
+struct RecordingSuite {
+	std::vector<OfxPointD> lines;
+	std::vector<float> widths;
+	int others{0};
+	static RecordingSuite& of(OfxDrawContextHandle context) { return *reinterpret_cast<RecordingSuite*>(context); }
+	static OfxStatus setLineWidth(OfxDrawContextHandle context, float width)
+	{
+		of(context).widths.push_back(width);
+		return kOfxStatOK;
+	}
+	static OfxStatus draw(OfxDrawContextHandle context, OfxDrawPrimitive primitive, const OfxPointD* points, int count)
+	{
+		if (primitive == kOfxDrawPrimitiveLines) {
+			of(context).lines.assign(points, points + count);
+		} else {
+			++of(context).others;
+		}
+		return kOfxStatOK;
+	}
+};
+
+}  // namespace
+
+TEST(InteractFill, LiesOnOneGridAndKeepsTheLineWidth)
+{
+	OfxDrawSuiteV1 suite{};
+	suite.setLineWidth = &RecordingSuite::setLineWidth;
+	suite.draw = &RecordingSuite::draw;
+	RecordingSuite seen;
+	DrawSuiteKit kit(&suite, &seen);
+	const auto rows = [&] {
+		std::vector<double> out;
+		for (std::size_t i = 0; i < seen.lines.size(); i += 2) {
+			out.push_back(seen.lines[i].y);
+		}
+		return out;
+	};
+	kit.rectangle({0, 0}, {10, 3});
+	EXPECT_EQ(seen.others, 1) << "a new kit leaves the filling to the host";
+	kit.fillWithLines(1);
+	kit.setLineWidth(4);
+	kit.rectangle({10, 2.6}, {0, 0});
+	EXPECT_EQ(rows(), (std::vector<double>{0.5, 1.5, 2.5}));
+	EXPECT_EQ(seen.lines[0].x, 0);
+	EXPECT_EQ(seen.lines[1].x, 10);
+	EXPECT_EQ(seen.widths, (std::vector<float>{4, 1, 4}));
+	kit.rectangle({0, 2.6}, {10, 5});
+	EXPECT_EQ(rows(), (std::vector<double>{3.5, 4.5})) << "the next shape goes on where the first one ended";
+	kit.rectangle({0, 1.6}, {10, 1.8});
+	EXPECT_EQ(rows().size(), 1u) << "a shape between two rows still shows";
+	// A polygon with a notch has two segments in a row.
+	kit.polygon({{0, 0}, {10, 0}, {10, 4}, {5, 1}, {0, 4}});
+	EXPECT_EQ(rows(), (std::vector<double>{0.5, 1.5, 1.5, 2.5, 2.5, 3.5, 3.5}));
+	seen.lines.clear();
+	kit.polygon({{0, 0}, {1, 1}});
+	kit.rectangle({0, 0}, {1, std::numeric_limits<double>::infinity()});
+	EXPECT_TRUE(seen.lines.empty());
+	EXPECT_EQ(seen.others, 1);
 }
 
 TEST(InteractArgs, ReadsAndClampsTheProperties)

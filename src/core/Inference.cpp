@@ -199,6 +199,7 @@ InferenceRunner::~InferenceRunner()
 		std::lock_guard<std::mutex> lock(impl_->mutex);
 		impl_->stopping = true;
 		dropped.assign(impl_->queue.begin(), impl_->queue.end());
+		impl_->pending -= dropped.size();
 		impl_->queue.clear();
 	}
 	impl_->wake.notify_all();

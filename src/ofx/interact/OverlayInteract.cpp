@@ -138,6 +138,7 @@ void DrawSuiteKit::setColor(const OverlayColor& color)
 
 void DrawSuiteKit::setLineWidth(float width)
 {
+	lineWidth_ = width;
 	if (suite_ != nullptr && suite_->setLineWidth != nullptr && context_ != nullptr) {
 		suite_->setLineWidth(static_cast<OfxDrawContextHandle>(context_), width);
 	}
@@ -145,6 +146,7 @@ void DrawSuiteKit::setLineWidth(float width)
 
 void DrawSuiteKit::setStipple(OverlayStipple pattern)
 {
+	stipple_ = pattern;
 	if (suite_ != nullptr && suite_->setLineStipple != nullptr && context_ != nullptr) {
 		suite_->setLineStipple(static_cast<OfxDrawContextHandle>(context_), static_cast<OfxDrawLineStipplePattern>(pattern));
 	}
@@ -180,12 +182,68 @@ void DrawSuiteKit::lineLoop(const std::vector<Point2D>& points)
 
 void DrawSuiteKit::rectangle(const Point2D& a, const Point2D& b)
 {
+	if (lineStep_ > 0) {
+		fillLines({a, {b.x, a.y}, b, {a.x, b.y}});
+		return;
+	}
 	draw(kOfxDrawPrimitiveRectangle, {a, b});
 }
 
 void DrawSuiteKit::polygon(const std::vector<Point2D>& points)
 {
+	if (lineStep_ > 0) {
+		fillLines(points);
+		return;
+	}
 	draw(kOfxDrawPrimitivePolygon, points);
+}
+
+void DrawSuiteKit::fillLines(const std::vector<Point2D>& outline)
+{
+	if (outline.size() < 3) {
+		return;
+	}
+	const auto [lowest, highest] = std::minmax_element(outline.begin(), outline.end(), [](const Point2D& a, const Point2D& b) { return a.y < b.y; });
+	const double bottom = lowest->y;
+	const double top = highest->y;
+	if (!std::isfinite(bottom) || !std::isfinite(top)) {
+		return;
+	}
+	// The lines of all shapes lie on one grid, so shapes side by side leave no gap and no overlap. No
+	// screen has more rows than the limit, so a taller shape reaches far past the viewer.
+	constexpr double kMostLines = 16384;
+	const double step = std::max(lineStep_, (top - bottom) / kMostLines);
+	std::vector<Point2D> segments;
+	const auto addRow = [&](double y) {
+		std::vector<double> crossings;
+		for (std::size_t i = 0; i < outline.size(); ++i) {
+			const Point2D& a = outline[i];
+			const Point2D& b = outline[(i + 1) % outline.size()];
+			if ((a.y > y) != (b.y > y)) {
+				crossings.push_back(a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x));
+			}
+		}
+		std::sort(crossings.begin(), crossings.end());
+		for (std::size_t i = 0; i + 1 < crossings.size(); i += 2) {
+			segments.push_back({crossings[i], y});
+			segments.push_back({crossings[i + 1], y});
+		}
+	};
+	const double first = std::ceil(bottom / step - 0.5);
+	for (double row = first; (row + 0.5) * step < top; ++row) {
+		addRow((row + 0.5) * step);
+	}
+	// A shape between two rows still shows.
+	if (segments.empty()) {
+		addRow((bottom + top) / 2);
+	}
+	const float width = lineWidth_;
+	const OverlayStipple stipple = stipple_;
+	setLineWidth(1);
+	setStipple(OverlayStipple::Solid);
+	draw(kOfxDrawPrimitiveLines, segments);
+	setLineWidth(width);
+	setStipple(stipple);
 }
 
 void DrawSuiteKit::ellipse(const Point2D& a, const Point2D& b)
@@ -420,6 +478,9 @@ OfxStatus OverlayInteract::draw(const InteractArgs& args)
 	const Suites& suites = host_.suites();
 	if (args.drawContext != nullptr && suites.draw != nullptr) {
 		DrawSuiteKit kit(suites.draw, args.drawContext);
+		if (host_.profile().has(Quirk::OutlinesInsteadOfFills)) {
+			kit.fillWithLines(geometry.pixelScale.y / canonicalScale_);
+		}
 		ScaledDrawKit scaled(kit, 1.0 / canonicalScale_);
 		control_->draw(scaled, geometry);
 		return kOfxStatOK;

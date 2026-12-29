@@ -57,6 +57,9 @@ struct SpaceOptions {
 	/*! Names the simulation of a frame: what its steps follow from beyond the time, such as a gravity slider.
 	    Another name drops the kept steps. Without the function every frame belongs to one simulation. */
 	std::function<std::string(const RenderSnapshot& snapshot)> simulation{};
+	/*! Starts the engine's simulation at the source's first frame, this many seconds earlier. Without it the
+	    engine's own start holds. */
+	std::optional<double> simulationPreroll{};
 };
 
 /*! The feature. */

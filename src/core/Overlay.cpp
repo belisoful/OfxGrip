@@ -1153,7 +1153,13 @@ void CurvePart::draw(DrawKit& kit, bool, const OverlayGeometry& geometry)
 void HudPart::draw(DrawKit& kit, bool, const OverlayGeometry& geometry)
 {
 	Point2D position = canvasAnchor;
-	if (anchor != kParameterIdNone && !control()->parameters().getPoint(anchor, geometry.time, position)) {
+	if (anchorProvider) {
+		const std::optional<Point2D> point = anchorProvider(geometry);
+		if (!point) {
+			return;
+		}
+		position = *point;
+	} else if (anchor != kParameterIdNone && !control()->parameters().getPoint(anchor, geometry.time, position)) {
 		return;
 	}
 	position = add(position, Point2D{canvasOffset.x * geometry.unitsPerPixel(), canvasOffset.y * geometry.unitsPerPixel()});

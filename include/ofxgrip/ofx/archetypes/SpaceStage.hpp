@@ -52,14 +52,26 @@ public:
 	SceneEngine* engine() const noexcept { return engine_.get(); }
 	void setEngine(std::unique_ptr<SceneEngine> engine) noexcept { engine_ = std::move(engine); }
 
+	/*! Starts the engine's simulation at the first frame of the effect's source (`sourceStart`), `preroll`
+	    seconds earlier, so that snow already falls in that frame. Without it the engine's own start holds.
+	    FxGrip's `simulationStartsAtInput` and `simulationPreroll`. */
+	void startSimulationAtSource(double preroll = 0) noexcept { preroll_ = preroll; }
+	/*! The seconds before the source's first frame, or nothing for the engine's own start. */
+	std::optional<double> simulationPreroll() const noexcept { return preroll_; }
+	void setSimulationPreroll(std::optional<double> preroll) noexcept { preroll_ = preroll; }
+
 	/*! The frame over the frame rate. */
 	static double seconds(const RenderSnapshot& snapshot) noexcept;
+	/*! The first frame of the source in the seconds of `seconds`. An effect without a source takes the first
+	    frame of its output. Nothing when the host states no start. */
+	static std::optional<double> sourceStart(const RenderSnapshot& snapshot) noexcept;
 	/*! Whether this machine runs the scene kernel on a GPU. The log gets the reason for a no. */
 	static bool runsOn(GpuApi api, LogService* log);
 
 private:
 	Error renderWithEngine(RenderFrame& frame, const SceneSnapshot& scene, const Particles& particles, std::optional<std::string> simulation);
 	bool drawsLayer_{true};
+	std::optional<double> preroll_;
 	std::unique_ptr<SceneEngine> engine_;
 	GpuApi cpuAccelerator_{GpuApi::None};
 	std::mutex emittersMutex_;

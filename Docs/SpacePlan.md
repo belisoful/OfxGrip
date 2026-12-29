@@ -147,7 +147,8 @@ Consequences:
 5. Add the SceneKit engine in the Mac module. Done: `makeSceneKitEngine` builds a scene per
    render with the camera, the lights, the layer plane, the particles as camera-facing quads, and
    the content a `SceneKitContent` hook adds, and renders it on the system's Metal device.
-   `SceneKitPhysics` simulates the scene's physics world from a start time in fixed steps, so a
+   `SceneKitPhysics` simulates the scene's physics world from a start time, or from the source's first
+   frame (`SpaceStage::startSimulationAtSource`), in fixed steps, so a
    frame shows the same poses in any order, and stores each step's body poses in the simulation
    store for replay. `installSceneKitInteractionField` and `setSceneKitParticleInteraction` put
    the inter-particle force on SceneKit's own particle systems, over core's `InteractionField`

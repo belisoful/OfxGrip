@@ -30,6 +30,9 @@ public:
 	explicit ParameterMap(const EffectDeclaration& declaration) : declaration_(declaration) {}
 
 	static std::string nameOf(ParameterId id) { return "p" + std::to_string(id); }
+	/*! The labels of the two kinds of `panelSwitch`, for a parameter shown as `name`. */
+	static std::string controlSwitchLabel(const std::string& name) { return "Show " + name + " Control"; }
+	static std::string pathSwitchLabel(const std::string& name) { return "Edit " + name; }
 
 	/*! Declares everything in a context, and learns the native identifiers. */
 	void declare(ContextDescriptor& context);

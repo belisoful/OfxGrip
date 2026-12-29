@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <mutex>
 #include <numeric>
 #include <optional>
@@ -406,7 +408,7 @@ public:
 
 private:
 	/*! Brings the bodies to the step nearest `seconds` and returns that step's time. */
-	double advance(SCNScene* scene, SCNRenderer* renderer, double seconds, const std::optional<std::string>& simulation);
+	double advance(SCNScene* scene, SCNRenderer* renderer, const SceneRenderRequest& request);
 
 	SceneKitContent content_;
 	SceneKitPhysics physics_;
@@ -414,11 +416,16 @@ private:
 	MemorySimulationStore memory_;
 };
 
-double SceneKitEngine::advance(SCNScene* scene, SCNRenderer* renderer, double seconds, const std::optional<std::string>& simulation)
+double SceneKitEngine::advance(SCNScene* scene, SCNRenderer* renderer, const SceneRenderRequest& request)
 {
 	const double step = physics_.timeStep > 0 ? physics_.timeStep : 1.0 / 60.0;
-	const double start = physics_.startTime;
-	const long target = std::max(0L, std::lround((std::max(seconds, start) - start) / step));
+	const double start = request.simulationStart.value_or(physics_.startTime);
+	const long target = std::max(0L, std::lround((std::max(request.time, start) - start) / step));
+	std::optional<std::string> simulation = request.simulation;
+	if (request.simulationStart) {
+		// The steps count from the start, so another start is another simulation.
+		simulation = simulation.value_or(std::string()) + "@" + std::to_string(std::bit_cast<std::uint64_t>(start));
+	}
 	SimulationStore* store = store_.load();
 	if (store == nullptr && physics_.sessionCache) {
 		store = &memory_;
@@ -439,15 +446,24 @@ double SceneKitEngine::advance(SCNScene* scene, SCNRenderer* renderer, double se
 			return start + static_cast<double>(target) * step;
 		}
 	}
-	scene.physicsWorld.timeStep = step;
 	[scene.rootNode enumerateHierarchyUsingBlock:^(SCNNode* node, BOOL*) {
 		for (SCNParticleSystem* system in node.particleSystems) {
 			[system reset];
 		}
 	}];
-	// The first update sets the baseline; each later one advances the world by one step.
+	// The first update sets the baseline, and each later one advances the world by one step. SceneKit moves the
+	// world in the first update already: by one step at any speed, and at a speed also by the time since the
+	// renderer's last scene. So the baseline has a step too small to see and no speed. A baseline of zero counts
+	// as none, and the next step would be lost.
+	const CGFloat speed = scene.physicsWorld.speed;
+	scene.physicsWorld.timeStep = 1e-9;
+	scene.physicsWorld.speed = 0;
+	[SCNTransaction flush];
+	[renderer updateAtTime:start == 0 ? -1e-9 : start];
+	scene.physicsWorld.timeStep = step;
+	scene.physicsWorld.speed = speed;
+	[SCNTransaction flush];
 	double time = start;
-	[renderer updateAtTime:time];
 	if (store != nullptr) {
 		store->setTransforms(0, captureTransforms(scene), simulation);
 	}
@@ -592,7 +608,7 @@ Error SceneKitEngine::render(const SceneRenderRequest& request)
 		// The draw runs at the last simulated time, so it adds no physics step of its own.
 		double drawTime = 0;
 		if (physics_.enabled) {
-			drawTime = advance(scene, renderer, request.time, request.simulation);
+			drawTime = advance(scene, renderer, request);
 		}
 		id<MTLCommandBuffer> commands = [s->queue commandBuffer];
 		[renderer renderAtTime:drawTime viewport:CGRectMake(0, 0, static_cast<CGFloat>(width), static_cast<CGFloat>(height)) commandBuffer:commands passDescriptor:pass];

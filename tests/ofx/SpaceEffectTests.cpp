@@ -36,6 +36,12 @@ ParticleSetup fountain()
 
 class FountainEffect final : public SpaceEffect {
 public:
+	static inline bool startsAtInput{false};
+	FountainEffect()
+	{
+		setSimulationPreroll(3);
+		setSimulationStartsAtInput(startsAtInput);
+	}
 	Error buildParticles(const RenderContext& context, const SceneSnapshot&, std::vector<ParticleSprite>& out) override
 	{
 		emitter().appendSpritesAt(fountain(), renderSeconds(context), Float4x4::translation({0, -0.3f, 0.3f}), out);
@@ -133,6 +139,30 @@ TEST_F(SpaceEffectTest, DeclaresTheCameraAndLightParameters)
 	for (const char* key : {"cameraPosition", "cameraTarget", "cameraFocalLength", "light1Kind", "light1Color"}) {
 		EXPECT_NE(params->find(key), nullptr) << key;
 	}
+}
+
+TEST_F(SpaceEffectTest, AnEnginesSimulationStartsAtTheInputWhenAsked)
+{
+	struct Asked final : SceneEngine {
+		explicit Asked(std::optional<double>& start) : start_(start) {}
+		std::string name() const override { return "Asked"; }
+		Error render(const SceneRenderRequest& request) override
+		{
+			start_ = request.simulationStart;
+			return request.destination.copyFrom(request.source);
+		}
+		std::optional<double>& start_;
+	};
+	std::optional<double> start{7};
+	const auto maker = [&start] { return std::make_unique<Asked>(start); };
+	this->start(HostOptions::spec(), maker);
+	ASSERT_TRUE(renderAt(24).ok());
+	EXPECT_EQ(start, std::nullopt) << "the engine's own start";
+	FountainEffect::startsAtInput = true;
+	this->start(HostOptions::spec(), maker);
+	FountainEffect::startsAtInput = false;
+	ASSERT_TRUE(renderAt(24).ok());
+	EXPECT_EQ(start, std::optional<double>(-3));
 }
 
 TEST_F(SpaceEffectTest, TellsTheHostThatItsImageChangesWithTheTime)

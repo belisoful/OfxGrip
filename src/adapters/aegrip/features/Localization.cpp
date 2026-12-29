@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/adapters/aegrip/features/Localization.hpp>
 
+#include "../ParameterMap.hpp"
+
 #include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/ofx/features/Localization.hpp>
 
@@ -78,6 +80,15 @@ StringTable Localization::completed(StringTable table) const
 	const StringTable given = table;
 	complete(table, given, names_, cutToName);
 	complete(table, given, entries_, popupLabel);
+	// The switch of a control names the parameter inside a label of its own.
+	const StringTable names = table;
+	for (const std::string& name : names_) {
+		for (const auto& label : {&ParameterMap::controlSwitchLabel, &ParameterMap::pathSwitchLabel}) {
+			if (names.has(name) && !names.has(label(name))) {
+				table.set(label(name), label(names.localize(name)));
+			}
+		}
+	}
 	return table;
 }
 

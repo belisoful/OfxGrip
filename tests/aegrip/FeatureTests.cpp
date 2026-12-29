@@ -149,6 +149,39 @@ TEST(VisibilityFeature, AppliesItsRulesToTheCurrentValues)
 	EXPECT_TRUE(rig.flag("p3", kOfxParamPropEnabled, 1));
 }
 
+TEST(VisibilityFeature, AppliesItsRulesWhereTheHostKeepsAMenusEntries)
+{
+	// Resolve keeps the rows of a menu (Q-RESOLVE-021), so the effect's own update of the look fails there.
+	struct Renamer final : Effect {
+		void setup(EffectDescriptor& descriptor) override
+		{
+			descriptor.name = "Renamer";
+			descriptor.matchName = "TEST Renamer";
+			descriptor.category = "Test";
+			descriptor.updatesParameterUI = true;
+			descriptor.add<Visibility>(std::vector<VisibilityRule>{{2, "mode == 'hard'", ""}});
+		}
+		void declareParams(ParamDeclarations& params) override
+		{
+			mode = params.popup(1, "Mode", {{"soft", "Soft"}, {"hard", "Hard"}}).key("mode");
+			params.floatSlider(2, "Amount").range(0, 10);
+		}
+		Error updateParamsUI(ParamAppearance& appearance, const Instance&) const override
+		{
+			const Error error = appearance.setEntries(mode, {{"soft", "Mild"}, {"hard", "Strong"}});
+			EXPECT_TRUE(error);
+			return error;
+		}
+		Error render(const RenderFrame& frame) const override { return frame.copy(kInput); }
+		PopupParam mode;
+	};
+	EffectRig rig([] { return std::make_unique<Renamer>(); }, mini::HostOptions::resolve21());
+	EXPECT_TRUE(rig.flag("p2", kOfxParamPropSecret, 0));
+	rig.instance->setParam("p1", {1});
+	ASSERT_EQ(rig.instance->instanceChanged("p1"), kOfxStatOK);
+	EXPECT_FALSE(rig.flag("p2", kOfxParamPropSecret, 0));
+}
+
 TEST(VisibilityFeature, IgnoresARuleThatDoesNotParse)
 {
 	std::vector<Error> problems;
@@ -223,6 +256,25 @@ TEST(LocalizationFeature, TheHostGetsTheTranslationsAndTheDeclarationKeepsTheKey
 	EXPECT_EQ(label("p3"), "Preserve Luminosity of the Shad") << "two texts start like this";
 	EXPECT_EQ(label("p4"), "Plain");
 	EXPECT_EQ(rig.instance->param("p1")->props().getStrings(kOfxParamPropChoiceOption), (std::vector<std::string>{"Weich | Zart", "Hart", "Off"}));
+}
+
+TEST(LocalizationFeature, ASwitchOfAControlHasTheTranslatedName)
+{
+	StringTable table;
+	table.set("Outline", "Umriss");
+	table.set("Mask", "Maske");
+	table.set("Edit Mask", "Maske bearbeiten");
+	EffectRig rig(plainMaker([&](EffectDescriptor& descriptor) { descriptor.add<Localization>(table); },
+		[](ParamDeclarations& params) {
+			params.path(1, "Outline");
+			params.path(2, "Mask");
+			params.path(3, "Plain");
+		}));
+	const auto label = [&](const char* name) { return rig.instance->param(name)->props().getString(kOfxPropLabel); };
+	EXPECT_EQ(label("p1control"), "Edit Umriss");
+	EXPECT_EQ(label("p2control"), "Maske bearbeiten") << "the whole label has a translation";
+	EXPECT_EQ(label("p3control"), "Edit Plain");
+	EXPECT_EQ(Localization().completed(table).localize("Show Outline Control"), "Show Outline Control") << "only declared names count";
 }
 
 // ---- instances --------------------------------------------------------------------------------------

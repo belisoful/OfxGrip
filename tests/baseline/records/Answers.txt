@@ -1136,7 +1136,28 @@
   px y7 400,1275,900,1000 467,1275,900,1000 533,1275,900,1000 600,1275,900,1000 667,1275,900,1000 733,1275,900,1000 800,1275,900,1000 867,1275,900,1000 933,1275,900,1000 1000,1275,900,1000 1067,1275,900,1000 1133,1275,900,1000 1200,1275,900,1000 1267,1275,900,1000 1333,1275,900,1000 1400,1275,900,1000
   px y8 400,1400,900,1000 467,1400,900,1000 533,1400,900,1000 600,1400,900,1000 667,1400,900,1000 733,1400,900,1000 800,1400,900,1000 867,1400,900,1000 933,1400,900,1000 1000,1400,900,1000 1067,1400,900,1000 1133,1400,900,1000 1200,1400,900,1000 1267,1400,900,1000 1333,1400,900,1000 1400,1400,900,1000
 # edit identity (2) = spec
-# overlay draw = spec
+# overlay draw
+  host interact:OfxInteractActionDraw
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  ApiGetValue center (8.25 4.25)
+  ApiGetValue radius 3.25
+  draw 0
+  draw call width of 0
+  draw call stipple of 0
+  draw call colour of 0
+  draw call width of 0
+  draw call stipple of 0
+  draw call lines (6.53368 1.5) (9.96632 1.5) (5.518 2.5) (10.982 2.5) of 12
+  draw call width of 0
+  draw call stipple of 0
+  draw call colour of 0
+  draw call loop (11.5 4.25) (11.4376 4.88404) (11.2526 5.49372) (10.9523 6.0556) of 32
+  draw call width of 0
+  draw call stipple of 0
+  draw call colour of 0
+  draw call colour of 0
+  draw call loop (7.5 0.25) (15.5 0.25) (15.5 8.25) (7.5 8.25) of 4
 # overlay drag
   host interact:OfxInteractActionGainFocus
   host interact:OfxInteractActionPenDown
@@ -1168,7 +1189,11 @@
   draw call width of 0
   draw call stipple of 0
   draw call colour of 0
-  draw call polygon (10.4861 4.25) (10.4431 4.68624) (10.3159 5.10571) (10.1092 5.49229) of 32
+  draw call width of 0
+  draw call stipple of 0
+  draw call lines (6.87462 2.5) (9.62538 2.5) (6.15208 3.5) (10.3479 3.5) of 8
+  draw call width of 0
+  draw call stipple of 0
   draw call colour of 0
   draw call loop (10.4861 4.25) (10.4431 4.68624) (10.3159 5.10571) (10.1092 5.49229) of 32
   draw call width of 0

@@ -468,12 +468,17 @@ protected:
 };
 
 class Painted final : public SpaceImageEffect {
+public:
+	Painted() { stage().startSimulationAtSource(2); }
+	static inline std::optional<double> simulationStart{};
+
 protected:
 	class Engine final : public SceneEngine {
 	public:
 		std::string name() const override { return "Painted"; }
 		Error render(const SceneRenderRequest& request) override
 		{
+			simulationStart = request.simulationStart;
 			return request.destination.copyFrom(flat({0, 0, 1, 1})->view()).ok() ? Error::none() : Error::make(ErrorCode::Render, "No copy");
 		}
 	};
@@ -1153,4 +1158,37 @@ TEST(SpaceImageEffect, AnEngineOfItsOwnDrawsCpuFrames)
 	Instance& instance = rig.open(kOfxImageEffectContextFilter);
 	instance.setInput("Source", flat({1, 0, 0, 1}));
 	expectPixel(instance.render({}), 6, 3, {0, 0, 1, 1});
+}
+
+TEST(SpaceStage, ASimulationStartsAtTheSourcesFirstFrame)
+{
+	EffectRig<Painted> rig;
+	rig.project.firstFrame = 240;
+	rig.project.lastFrame = 480;
+	rig.project.frameRate = 24;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	instance.setInput("Source", flat({1, 0, 0, 1}));
+	minihost::RenderRequest request;
+	request.time = 300;
+	ASSERT_TRUE(instance.render(request).ok());
+	EXPECT_EQ(Painted::simulationStart, std::optional<double>(8)) << "ten seconds, less a preroll of two";
+
+	RenderInfo info;
+	info.frameRate = 25;
+	const auto startOf = [&](std::vector<ClipTiming> clips) {
+		info.clips = std::move(clips);
+		return SpaceStage::sourceStart(RenderSnapshotBuilder().setInfo(info).build());
+	};
+	const auto timed = [](const char* name, bool connected, Time first) {
+		ClipTiming timing;
+		timing.name = name;
+		timing.connected = connected;
+		timing.first = first;
+		timing.last = first + 10;
+		return timing;
+	};
+	EXPECT_EQ(startOf({timed("Source", true, 50), timed("Output", true, 25)}), std::optional<double>(2));
+	EXPECT_EQ(startOf({timed("Source", false, 50), timed("Output", true, 25)}), std::optional<double>(1));
+	EXPECT_EQ(startOf({timed("Source", true, std::numeric_limits<int>::min())}), std::nullopt) << "a clip without an end";
+	EXPECT_EQ(startOf({}), std::nullopt);
 }

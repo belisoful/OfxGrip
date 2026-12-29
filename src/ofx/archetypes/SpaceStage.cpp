@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/archetypes/SpaceStage.hpp>
+#include <ofxgrip/ofx/api/Names.hpp>
 
 #include <ofxgrip/ofx/features/SceneCapture.hpp>
 
+#include <limits>
 #include <string>
 #include <utility>
 
@@ -23,6 +25,19 @@ double SpaceStage::seconds(const RenderSnapshot& snapshot) noexcept
 {
 	const RenderInfo& info = snapshot.info();
 	return info.frameRate > 0 ? info.time / info.frameRate : info.time;
+}
+
+std::optional<double> SpaceStage::sourceStart(const RenderSnapshot& snapshot) noexcept
+{
+	const RenderInfo& info = snapshot.info();
+	for (const char* name : {kClipSource, kClipOutput}) {
+		const ClipTiming* timing = info.clip(name);
+		// A clip without an end has the smallest integer as its first frame.
+		if (timing != nullptr && timing->connected && timing->first > static_cast<Time>(std::numeric_limits<int>::min())) {
+			return info.frameRate > 0 ? timing->first / info.frameRate : timing->first;
+		}
+	}
+	return std::nullopt;
 }
 
 bool SpaceStage::runsOn(GpuApi api, LogService* log)
@@ -54,6 +69,11 @@ Error SpaceStage::renderWithEngine(RenderFrame& frame, const SceneSnapshot& scen
 	request.destination = frame.output;
 	request.time = seconds(frame.snapshot);
 	request.simulation = std::move(simulation);
+	if (preroll_) {
+		if (const std::optional<double> start = sourceStart(frame.snapshot)) {
+			request.simulationStart = *start - *preroll_;
+		}
+	}
 	return engine_->render(request);
 }
 

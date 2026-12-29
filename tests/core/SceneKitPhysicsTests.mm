@@ -205,6 +205,70 @@ TEST(SceneKitPhysics, AnotherSimulationDropsTheKeptSteps)
 	EXPECT_GT(rowAt("no gravity"), heavy + 2);
 }
 
+TEST(SceneKitPhysics, AFrameStatesWhereItsSimulationStarts)
+{
+	SceneKitPhysics physics;
+	physics.enabled = true;
+	physics.sessionCache = true;
+	const std::unique_ptr<SceneEngine> engine = makeSceneKitEngine(addBox, physics);
+	const auto rowAt = [&](double time, std::optional<double> start) {
+		ImageBuffer out = makeImage(256, 256);
+		SceneRenderRequest request{defaultScene(), {}, true, {}, out.view(), time};
+		request.simulationStart = start;
+		const Error error = engine->render(request);
+		return error ? -2 : lowestWhiteRow(out);
+	};
+	const int fallen = rowAt(0.2, std::nullopt);
+	if (fallen == -2) {
+		GTEST_SKIP() << "No Metal device";
+	}
+	EXPECT_EQ(rowAt(36000.2, 36000.0), fallen) << "a clip ten hours in takes as many steps as one at zero";
+	EXPECT_GT(rowAt(36000.2, 36000.2), fallen + 2) << "the steps of the other start do not show";
+	// SceneKit loses a step after a baseline of zero, and takes one too many at any other.
+	for (const int steps : {0, 1, 3, 12}) {
+		const double after = steps / 60.0;
+		const int row = rowAt(after, 0.0);
+		for (const double start : {-4.0, 0.7, 1000.3, 35999.8}) {
+			EXPECT_EQ(rowAt(start + after, start), row) << steps << " steps from " << start;
+		}
+	}
+}
+
+TEST(SceneKitPhysics, ABodyFallsExactlyTheStepsSinceTheStart)
+{
+	SceneKitPhysics physics;
+	physics.enabled = true;
+	const auto fallFreely = [](void* sceneHandle, void* context, const SceneRenderRequest& request) {
+		addBox(sceneHandle, context, request);
+		SCNScene* scene = (__bridge SCNScene*)sceneHandle;
+		SCNPhysicsBody* body = [scene.rootNode childNodeWithName:@"box" recursively:YES].physicsBody;
+		body.damping = 0;
+		body.allowsResting = NO;
+	};
+	const std::unique_ptr<SceneEngine> engine = makeSceneKitEngine(fallFreely, physics);
+	MemorySimulationStore store;
+	ASSERT_TRUE(engine->installSimulationStore(store));
+	// The same renderer simulates every start, as it does for a host that jumps through a project.
+	for (const double start : {0.0, 0.7, -4.0, 1000.3, 36000.0}) {
+		store.invalidate();
+		ImageBuffer out = makeImage(32, 32);
+		SceneRenderRequest request{defaultScene(), {}, true, {}, out.view(), start + 10 / 60.0};
+		request.simulation = "fall";
+		request.simulationStart = start;
+		const Error e = engine->render(request);
+		if (e.code() == ErrorCode::MissingHostFeature) {
+			GTEST_SKIP() << "No Metal device";
+		}
+		ASSERT_TRUE(e.ok()) << e.describe();
+		for (const long n : {0L, 1L, 2L, 10L}) {
+			const std::optional<BodyTransforms> bodies = store.transformsAt(n);
+			ASSERT_TRUE(bodies.has_value()) << "step " << n << " from " << start;
+			const double fallen = 9.8 / 3600.0 * static_cast<double>(n * (n + 1)) / 2;
+			EXPECT_NEAR(bodies->at("box").columns[3].y, 0.35 - fallen, 2e-5) << "step " << n << " from " << start;
+		}
+	}
+}
+
 TEST(SceneKitPhysics, BodiesWithoutANameOfTheirOwnRepeat)
 {
 	for (const char* name : {"", "box"}) {

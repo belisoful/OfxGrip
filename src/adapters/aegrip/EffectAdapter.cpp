@@ -608,9 +608,13 @@ void EffectAdapter::updateAppearance()
 		return;
 	}
 	ParamAppearance appearance(declaration_->params(), *live_);
-	if (Error error = declaration_->updateParamsUI(appearance, *data_)) {
-		host().log().warning("The parameters' look was not updated: " + error.describe());
+	// The look is updated after each change, so a problem that stays is logged once.
+	const Error error = declaration_->updateParamsUI(appearance, *data_);
+	std::string problem = error ? error.describe() : std::string();
+	if (!problem.empty() && problem != lookProblem_) {
+		host().log().warning("Part of the parameters' look was not updated: " + problem);
 	}
+	lookProblem_ = std::move(problem);
 }
 
 void EffectAdapter::publish()

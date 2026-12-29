@@ -10,7 +10,9 @@
 	so does the effect's own name.
 
 	A name has at most 31 bytes in a declaration, and a popup's label holds no `|`. A text that was brought
-	into that form finds the translation of the whole one, unless two keys share the form.
+	into that form finds the translation of the whole one, unless two keys share the form. The switch that
+	shows a parameter's control has the translated name in its label, or the translation of the whole
+	label, such as `Show Levels Control`.
 */
 #pragma once
 
@@ -39,7 +41,8 @@ public:
 
 	/*! The table the constructor got. Empty for the one of the bundle, which each applied effect finds. */
 	const StringTable& table() const noexcept;
-	/*! The table with a key added for each declared text that is a shorter form of one. */
+	/*! The table with a key added for each declared text that is a shorter form of one, and for the label
+	    of each translated parameter's switch. */
 	StringTable completed(StringTable table) const;
 
 private:

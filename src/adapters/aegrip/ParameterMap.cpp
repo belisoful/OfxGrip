@@ -252,7 +252,7 @@ void ParameterMap::declare(ContextDescriptor& context, const ParamSpec& spec, co
 	case ParamType::Path:
 		keep(params.addPath(name));
 		if (HostProfile(context.host()).supports(Capability::CustomUI)) {
-			switches_[spec.id] = params.addBoolean(name + "control").label("Edit " + spec.shownName()).hint("Draws the path over the image. A press adds a corner, and a press on the first corner closes the path.").parent(parent).animates(false).evaluateOnChange(false).defaultValue(false).secret(spec.hidden);
+			switches_[spec.id] = params.addBoolean(name + "control").label(pathSwitchLabel(spec.shownName())).hint("Draws the path over the image. A press adds a corner, and a press on the first corner closes the path.").parent(parent).animates(false).evaluateOnChange(false).defaultValue(false).secret(spec.hidden);
 		}
 		return;
 	case ParamType::TopicStart:
@@ -260,7 +260,7 @@ void ParameterMap::declare(ContextDescriptor& context, const ParamSpec& spec, co
 		break;
 	}
 	if (spec.hasControl() && !spec.isText() && HostProfile(context.host()).supports(Capability::CustomUI)) {
-		switches_[spec.id] = params.addBoolean(name + "control").label("Show " + spec.shownName() + " Control").hint("Shows the control over the image").parent(parent).animates(false).evaluateOnChange(false).defaultValue(false).secret(spec.hidden);
+		switches_[spec.id] = params.addBoolean(name + "control").label(controlSwitchLabel(spec.shownName())).hint("Shows the control over the image").parent(parent).animates(false).evaluateOnChange(false).defaultValue(false).secret(spec.hidden);
 	}
 }
 

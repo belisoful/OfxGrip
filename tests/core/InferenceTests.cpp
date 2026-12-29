@@ -225,8 +225,11 @@ TEST(InferenceRunner, AnAbortReturnsAtOnceAndTheRunStillCompletes)
 	while (runner->pendingCount() < 2) {
 		std::this_thread::sleep_for(std::chrono::milliseconds(1));
 	}
-	std::thread releaser([&]() {
-		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+	std::thread releaser([&, stopping = runner.get()]() {
+		// The held run ends once the runner has dropped the queued one. Until then the runner stays.
+		while (stopping->pendingCount() == 2) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
 		backend->hold = false;
 	});
 	runner.reset();
