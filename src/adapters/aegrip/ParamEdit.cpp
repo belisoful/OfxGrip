@@ -3,6 +3,7 @@
 #include <ofxgrip/adapters/aegrip/ParamEdit.hpp>
 
 #include <ofxgrip/adapters/aegrip/EffectDescriptor.hpp>
+#include <ofxgrip/core/ColorPicker.hpp>
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
@@ -14,6 +15,31 @@ Error ParamHost::readInput(HostTime, const InputUse&)
 std::unique_ptr<ProgressDialog> ParamHost::startProgress(const std::string&)
 {
 	return std::make_unique<ProgressDialog>();
+}
+
+Error ParamHost::setEntries(const ParamSpec&, const std::vector<PopupEntry>&)
+{
+	return Error::make(ErrorCode::Unsupported, "This application does not change the entries of a menu.");
+}
+
+Error ParamHost::editKeys(const ParamSpec&, const ParamKeyEdit&)
+{
+	return Error::make(ErrorCode::Unsupported, "This application does not let an effect change keyframes.");
+}
+
+Error ParamHost::movePlayhead(HostTime)
+{
+	return Error::make(ErrorCode::Unsupported, "This application does not let an effect move the time marker.");
+}
+
+Result<std::vector<HostTime>> ParamHost::effectStarts()
+{
+	return Error::make(ErrorCode::Unsupported, "This application does not tell an effect where others are.");
+}
+
+Result<std::optional<RGB>> ParamHost::pickColor(const std::string& title, const RGB& start)
+{
+	return ofxgrip::pickColor(title, start);
 }
 
 namespace {
@@ -107,6 +133,28 @@ Error ParamWriter::write(ParameterId id, ParamValue value)
 	return host_.write(wanted, value);
 }
 
+Error ParamWriter::editKeys(ParameterId id, ParamKeyEdit edit)
+{
+	const ParamSpec& wanted = spec(id);
+	if (!wanted.animates || !wanted.hasValue() || wanted.type == ParamType::Arbitrary) {
+		return Error::make(ErrorCode::Unsupported, "The parameter takes no keyframes from an effect.").with("parameter", wanted.name);
+	}
+	if (!host_.profile().supports(Capability::ParameterWrites)) {
+		return lacks(wanted, "the host does not keep a value that an effect writes");
+	}
+	if (!wanted.isOfferedBy(host_.profile())) {
+		return lacks(wanted, "the host does not offer this parameter type");
+	}
+	for (ParamKey& key : edit.written) {
+		Result<Value> accepted = wanted.accept(key.value.value);
+		if (!accepted.ok()) {
+			return accepted.error();
+		}
+		key.value.value = accepted.value();
+	}
+	return host_.editKeys(wanted, edit);
+}
+
 Error ParamWriter::setEntry(PopupParam popup, std::string_view key)
 {
 	const int index = spec(popup.id).entryIndex(key);
@@ -129,6 +177,30 @@ Error ParamAppearance::enable(ParameterId id, bool enabled)
 		return lacks(wanted, "the host shows no disabled state");
 	}
 	return host_.setEnabled(wanted, enabled);
+}
+
+Error ParamAppearance::setEntries(PopupParam popup, const std::vector<PopupEntry>& entries)
+{
+	const ParamSpec& wanted = spec(popup.id);
+	const auto invalid = [&](const char* why) { return Error::make(ErrorCode::InvalidParameter, "The menu cannot show these entries.", why).with("parameter", wanted.name); };
+	if (entries.empty() || entries.size() > wanted.entries.size()) {
+		return invalid("a popup shows one entry or more, and no more than its declaration has");
+	}
+	if (static_cast<std::size_t>(value(popup)) > entries.size()) {
+		return invalid("the chosen row would have no entry");
+	}
+	for (std::size_t i = 0; i < entries.size(); ++i) {
+		if (entries[i].isSeparator() != wanted.entries[i].isSeparator()) {
+			return invalid("a separator is only where the declaration has one");
+		}
+		if (!entries[i].isSeparator() && (entries[i].label.empty() || popupLabel(entries[i].label) != entries[i].label)) {
+			return invalid("a label is empty or holds a mark that a menu cannot show");
+		}
+	}
+	if (!wanted.isOfferedBy(host_.profile())) {
+		return Error::none();
+	}
+	return host_.setEntries(wanted, entries);
 }
 
 Error ParamAppearance::rename(ParameterId id, const std::string& name)

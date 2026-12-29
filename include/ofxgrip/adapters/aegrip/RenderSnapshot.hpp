@@ -99,7 +99,8 @@ public:
 	const ParamValue& valueOf(ParameterId id) const;
 	const ParamTable& table() const noexcept { return *params_; }
 
-	/*! The mask a path parameter names. OpenFX has no masks, so it is empty. */
+	/*! The path the user drew in the viewer for a path parameter, at the frame's time and in this render's
+	    pixels, y down. A tangent is relative to its vertex. OpenFX has no masks a user could choose instead. */
 	const PathData& path(PathParam path) const;
 
 	/*! The author's sequence data as it was at pre-render. */

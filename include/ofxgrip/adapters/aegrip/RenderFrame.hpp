@@ -16,11 +16,13 @@
 #include <ofxgrip/adapters/aegrip/PixelRect.hpp>
 #include <ofxgrip/adapters/aegrip/RenderSnapshot.hpp>
 #include <ofxgrip/core/Services.hpp>
+#include <ofxgrip/core/Watermark.hpp>
 #include <ofxgrip/gpu/KernelEngine.hpp>
 #include <ofxgrip/ofx/effect/RenderFrame.hpp>
 
 #include <cstddef>
 #include <functional>
+#include <initializer_list>
 #include <span>
 #include <vector>
 
@@ -75,7 +77,7 @@ public:
 	}
 	/*! The key of the chosen popup entry. */
 	const std::string& entry(PopupParam popup) const { return snapshot_.entry(popup); }
-	/*! The mask a path parameter names, as `RenderSnapshot::path` gives it. */
+	/*! The path of a path parameter, as `RenderSnapshot::path` gives it. */
 	const PathData& path(PathParam path) const { return snapshot_.path(path); }
 	/*! The author's sequence data as it was at pre-render. */
 	template <FlatValue T>
@@ -130,6 +132,14 @@ public:
 	Error forEachRow(const std::function<void(int left, int y, std::span<PixelF> row)>& work) const;
 	/*! Copies a layer to the output. */
 	Error copy(LayerRequest source) const;
+	/*! Draws a mark over the output, on the CPU or the GPU. It is placed on the whole frame. */
+	Error draw(const Watermark& mark) const;
+
+	/*! Fills in what a kernel dispatch takes from the frame: the destination, the window, the image bounds,
+	    the scale, the threads, and the positional sources in order. All are in OpenFX's pixels. */
+	void bind(KernelDispatch& dispatch, std::initializer_list<LayerRequest> sources = {LayerRequest{1}}) const;
+	/*! A layer as an image that `KernelDispatch::keyedImages` or `frames` takes. */
+	const KernelImage& kernelImage(LayerRequest request) const { return layer(request).forKernel(); }
 
 	/*! How the layer's pixels lie in OpenFX's. */
 	const LayerGrid& grid() const noexcept { return grid_; }

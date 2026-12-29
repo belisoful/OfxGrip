@@ -155,15 +155,7 @@ ChannelInstanceRecord ChannelRelayExtension::record() const
 
 std::string ChannelRelayExtension::statusText() const
 {
-	switch (status()) {
-	case ChannelLinkStatus::Unavailable:
-		return "Companion link: unavailable (the channel folder cannot be written)";
-	case ChannelLinkStatus::Idle:
-		return "Companion link: ready; no companion present";
-	case ChannelLinkStatus::Connected:
-		return "Companion link: connected";
-	}
-	return "Companion link: unknown";
+	return std::string(channelStatusText(status()));
 }
 
 void ChannelRelayExtension::refreshTimeline()

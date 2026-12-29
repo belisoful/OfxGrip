@@ -71,7 +71,7 @@ TEST(AegripAdapter, TheParametersBecomeOpenFxParametersAndClips)
 	EXPECT_EQ(instance.param("p3")->props().getStrings(kOfxParamPropChoiceOption), (std::vector<std::string>{"Soft", "Hard"}));
 	EXPECT_EQ(instance.param("p3")->props().getString(kOfxParamPropParent), "p20");
 	EXPECT_EQ(instance.param("p1")->props().getString(kOfxPropLabel), "Radius");
-	EXPECT_EQ(instance.param("p10"), nullptr) << "OpenFX has no masks";
+	EXPECT_EQ(instance.param("p10")->type(), kOfxParamTypeCustom) << "a path is the text of the one the user draws";
 	EXPECT_EQ(instance.param("p21"), nullptr);
 	const std::vector<std::string> clips = rig.host.contextClips(kOfxImageEffectContextFilter);
 	EXPECT_NE(std::find(clips.begin(), clips.end(), "p9"), clips.end());
@@ -353,7 +353,7 @@ TEST(AegripAdapter, AChangeReachesTheEffectAndItsWritesTheHost)
 			EXPECT_TRUE(params.setEnabled(effect.radius, !soft).ok());
 			return params.setName(effect.count, soft ? "Soft Count" : "Count");
 		};
-		probe.dialog = [](Instance& instance) {
+		probe.dialog = [](Instance& instance, std::string&) {
 			instance.edit<Note>().text = "options";
 			return Error::none();
 		};

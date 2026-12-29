@@ -19,9 +19,6 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::LogService;
-using ofxgrip::PathService;
-
 /*! The log of the effect that the host loaded last. It drops every line while none is loaded. Any
     thread. */
 LogService& systemLog() noexcept;
@@ -56,5 +53,13 @@ public:
 private:
 	std::string pluginId_;
 };
+
+/*! The plug-in that holds an address of code or data: the `.ofx.bundle` folder, or the file itself where it
+    lies in none. Empty when the system does not tell. */
+std::filesystem::path pluginFileOf(const void* address);
+
+/*! The folder that holds `Contents/Resources` for a plug-in's file. An OpenFX plug-in is a bundle on every
+    system, so it is the bundle that `pluginFileOf` gives. */
+std::filesystem::path resourceBundleOf(const std::filesystem::path& pluginFile);
 
 OFXGRIP_AEGRIP_NAMESPACE_END

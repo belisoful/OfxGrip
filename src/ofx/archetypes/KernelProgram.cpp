@@ -403,12 +403,8 @@ void collectRules(const std::vector<KernelParameter>& records, std::vector<Visib
 
 }  // namespace
 
-bool setKernelImage(KernelImageMap& images, const KernelMetadata& metadata, std::string_view key, const ImageBuffer& image)
+std::shared_ptr<ImageBuffer> kernelPicture(const ImageBuffer& image)
 {
-	const KernelBinding* binding = metadata.bindingForKey(key);
-	if (binding == nullptr || !binding->computed || binding->type != ParameterType::ImageRef) {
-		return false;
-	}
 	ImageDesc desc = image.desc();
 	desc.components = Components::RGBA;
 	desc.depth = BitDepth::Float;
@@ -426,7 +422,16 @@ bool setKernelImage(KernelImageMap& images, const KernelMetadata& metadata, std:
 			}
 		}
 	}
-	images[binding->id] = std::move(pixels);
+	return pixels;
+}
+
+bool setKernelImage(KernelImageMap& images, const KernelMetadata& metadata, std::string_view key, const ImageBuffer& image)
+{
+	const KernelBinding* binding = metadata.bindingForKey(key);
+	if (binding == nullptr || !binding->computed || binding->type != ParameterType::ImageRef) {
+		return false;
+	}
+	images[binding->id] = kernelPicture(image);
 	return true;
 }
 

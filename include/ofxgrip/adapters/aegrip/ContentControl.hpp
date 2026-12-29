@@ -26,12 +26,6 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::DrawKit;
-using ofxgrip::ViewContent;
-using ofxgrip::ViewMenuItem;
-using ofxgrip::ViewMouse;
-using ofxgrip::WindowSize;
-
 /*! The control. */
 class ContentControl : public EffectControl {
 public:

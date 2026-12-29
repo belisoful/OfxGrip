@@ -17,7 +17,18 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-/*! What a host offers. AEGrip's capabilities that name a part of Adobe's API have no counterpart. */
+/*! The applications AEGrip tells apart. An OpenFX host is none of them. */
+enum class HostApp : std::uint8_t {
+	Unknown = 0,  /*!< Every OpenFX host. `HostProfile::native` names it. */
+	AfterEffects,
+	PremierePro,
+};
+
+/*! The name of a host application. `Unknown` gives "OpenFX". */
+std::string_view toString(HostApp app) noexcept;
+
+/*! What a host offers. AEGrip's capabilities that name a part of Adobe's API are left out: how the host
+    calls the effect, and how it stores its frames. */
 enum class Capability : std::uint8_t {
 	MultiFrameRendering = 0,
 	ParameterWrites,           /*!< The host keeps a value an effect writes. */
@@ -28,6 +39,10 @@ enum class Capability : std::uint8_t {
 	CustomUI,                  /*!< An effect draws an overlay. */
 	ParameterEnabledState,     /*!< The host shows a parameter as disabled. */
 	UserInterface,             /*!< False in a render engine. */
+	CustomUIOnStandardParameters, /*!< An effect draws the control of any parameter, in a panel over the image. */
+	CompositionScene,          /*!< An effect reads the camera and the lights. No OpenFX host has them. */
+	SharedEffectData,          /*!< The instance and its renders share memory while the host runs. */
+	ClipInfo,                  /*!< An effect reads the clip it is on. No OpenFX host describes it. */
 };
 
 /*! The name of a capability. */
@@ -38,6 +53,8 @@ class HostProfile {
 public:
 	explicit HostProfile(const ofxgrip::HostProfile& native) noexcept : native_(&native) {}
 
+	/*! `HostApp::Unknown`. An effect asks what the host offers, and shows `native().hostLabel` to a user. */
+	HostApp app() const noexcept { return HostApp::Unknown; }
 	bool supports(Capability capability) const noexcept;
 	/*! OfxGrip's profile. Ask it `has(Quirk)`. */
 	const ofxgrip::HostProfile& native() const noexcept { return *native_; }

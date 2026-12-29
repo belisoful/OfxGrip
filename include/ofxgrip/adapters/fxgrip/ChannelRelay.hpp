@@ -58,12 +58,7 @@ OFXGRIP_FXGRIP_NAMESPACE_BEGIN
     `out` alone. A sender puts a preset in with `Preset::toPlist`. Introduced in OfxGrip 0.5.0. */
 Error channelPreset(const ChannelMessage& message, Preset& out);
 
-/*! How far the link to a companion reaches. */
-enum class ChannelLinkStatus : std::uint8_t {
-	Unavailable = 0,  /*!< No mailbox, or its folder cannot be written. */
-	Idle,             /*!< The mailbox works; no companion refreshed its presence recently. */
-	Connected,        /*!< A companion refreshed its presence within the presence window. */
-};
+using ofxgrip::ChannelLinkStatus;
 
 /*! The relay's settings. */
 struct ChannelSettings {

@@ -77,6 +77,7 @@ add_executable(ofxgrip_core_tests
   core/StoreKitLicensingTests.cpp
   core/StoreKitTransactionTests.cpp
   core/ColorGamutTests.cpp
+  core/ColorPickerTests.cpp
   core/CurveTests.cpp
   core/CurveEditorTests.cpp
   core/CurveSetEditorTests.cpp
@@ -115,6 +116,7 @@ add_executable(ofxgrip_core_tests
   core/MacClassNamesTests.cpp
   core/NativeWindowTests.cpp
   core/PathTests.cpp
+  core/PixelFTests.cpp
   core/TimecodeTests.cpp
   core/Transform2DTests.cpp
   core/UrlWhitelistTests.cpp
@@ -161,6 +163,8 @@ add_executable(ofxgrip_ofx_tests
   ofx/InstanceTrackerTests.cpp
   ofx/LocalizationTests.cpp
   ofx/AnalysisTests.cpp
+  ofx/AuthorHelperTests.cpp
+  ofx/CompanionFeatureTests.cpp
   ofx/OutsideWritesTests.cpp
   ofx/SceneCaptureTests.cpp
   core/PhysicsBakeExtensionTests.cpp
@@ -175,7 +179,7 @@ add_executable(ofxgrip_ofx_tests
   ofx/RenderCompositeTests.cpp
   ofx/RenderLiveImageTests.cpp)
 target_link_libraries(ofxgrip_ofx_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost ofxgrip_test_main)
-ofxgrip_add_kernels(TARGET ofxgrip_ofx_tests KERNELS fixtures/kernels/GripInspect.slang)
+ofxgrip_add_kernels(TARGET ofxgrip_ofx_tests KERNELS fixtures/kernels/GripCurves.slang fixtures/kernels/GripInspect.slang)
 # These tests share the support, cache, and log folders (user presets, the trial record, a
 # plug-in's log), so `ctest -j` runs them one at a time.
 gtest_discover_tests(ofxgrip_ofx_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120 PROPERTIES RESOURCE_LOCK ofxgrip_test_folders)
@@ -185,6 +189,8 @@ add_executable(ofxgrip_aegrip_tests
   aegrip/AdapterTests.cpp
   aegrip/AnalysisTests.cpp
   aegrip/DeclarationTests.cpp
+  aegrip/DrawingTests.cpp
+  aegrip/EditTests.cpp
   aegrip/EncodedValueTests.cpp
   aegrip/FeatureHookTests.cpp
   aegrip/FeatureTests.cpp
@@ -197,9 +203,10 @@ add_executable(ofxgrip_aegrip_tests
   aegrip/PixelRectTests.cpp
   aegrip/PreRenderTests.cpp
   aegrip/RowControlTests.cpp
-  aegrip/SpaceTests.cpp)
+  aegrip/SpaceTests.cpp
+  aegrip/TextTests.cpp)
 target_link_libraries(ofxgrip_aegrip_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost ofxgrip_test_main)
-ofxgrip_add_kernels(TARGET ofxgrip_aegrip_tests KERNELS "${PROJECT_SOURCE_DIR}/plugins/Soften/Soften.slang")
+ofxgrip_add_kernels(TARGET ofxgrip_aegrip_tests KERNELS fixtures/kernels/GripCurves.slang fixtures/kernels/GripTrail.slang "${PROJECT_SOURCE_DIR}/plugins/Soften/Soften.slang")
 if(TARGET ofxgrip_gpu_opencl)
   target_link_libraries(ofxgrip_aegrip_tests PRIVATE OfxGrip::gpu_opencl)
 endif()

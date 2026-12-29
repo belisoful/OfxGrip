@@ -27,8 +27,6 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::Version;
-
 /*! The versions an effect was applied with. */
 struct StoredVersion {
 	unsigned schema{0};  /*!< The version of the parameter set, which the author raises. */

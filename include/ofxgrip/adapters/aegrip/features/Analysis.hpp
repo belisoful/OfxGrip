@@ -40,9 +40,6 @@ OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
 using ofxgrip::AnalysisPass;
 using ofxgrip::AnalysisResult;
-using ofxgrip::Bytes;
-using ofxgrip::ImageView;
-using ofxgrip::Time;
 
 /*! What to analyze. Times are the host's frames. */
 struct AnalysisRequest {

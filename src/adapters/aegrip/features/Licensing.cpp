@@ -68,6 +68,15 @@ Licensing::Licensing(LicensingSpec spec, LicensedProduct product, std::shared_pt
 {
 }
 
+Licensing::Licensing(LicensingSpec spec, LicensedProduct product, const std::shared_ptr<PathService>& paths, std::shared_ptr<LicensingProvider> provider, const std::filesystem::path&)
+: Licensing(std::move(spec), std::move(product), std::move(provider))
+{
+	if (paths != nullptr) {
+		// The applied effects share the provider of the model.
+		ofxgrip::supplyLicensingDirectory(model_.provider(), paths->userSupportDirectory());
+	}
+}
+
 Licensing::~Licensing() = default;
 
 void Licensing::setup(EffectDescriptor& descriptor)

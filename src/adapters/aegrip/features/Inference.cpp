@@ -35,6 +35,17 @@ LayerExtent Inference::request(PreRender& pre, LayerRequest name)
 	return whole;
 }
 
+LayerExtent Inference::request(PreRender& pre, LayerRequest name, const InferenceBackend& backend)
+{
+	dependsOn(pre, backend);
+	return request(pre, name);
+}
+
+void Inference::dependsOn(PreRender& pre, const InferenceBackend& backend)
+{
+	pre.dependsOn([&backend](ByteWriter& writer) { writer.u8(backend.isReady() ? 1 : 0); });
+}
+
 std::shared_ptr<InferencePass> Inference::pass(const std::string& instanceId) const
 {
 	return passes_.of(instanceId, [this] {

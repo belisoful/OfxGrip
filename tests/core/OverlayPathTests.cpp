@@ -144,6 +144,41 @@ TEST(OverlayPath, AHitPrefersAVertexThenATangentThenTheStroke)
 	EXPECT_EQ(kit.count("strip"), 0u);
 }
 
+TEST(OverlayPath, DrawingStartsFromAnEmptyPathAndClosesOnTheFirstCorner)
+{
+	Store store;
+	store.paths[kPath] = PathData();
+	OverlayControl plain(store);
+	plain.addPart(std::make_unique<PathPart>(1, kPath, kPathPartAll));
+	const OverlayGeometry g = geometry();
+	EXPECT_EQ(plain.hitTest({10, 10}, g), 0);
+
+	OverlayControl control(store);
+	control.addPart(std::make_unique<PathPart>(1, kPath, static_cast<std::uint8_t>(kPathPartAll | static_cast<std::uint8_t>(PathPartOption::Drawing))));
+	const auto press = [&](Point2D at) {
+		EXPECT_EQ(control.hitTest(at, g), 1);
+		control.penDown(at, {}, g);
+		control.penUp(at, {}, g);
+	};
+	press({10, 10});
+	press({90, 10});
+	// Two corners have no area, so a press on the first one closes nothing.
+	press({10, 10});
+	EXPECT_FALSE(store.paths[kPath].closed());
+	EXPECT_EQ(store.paths[kPath].vertices().size(), 2u);
+	// The press that adds a corner also drags it.
+	control.penDown({90, 70}, {}, g);
+	control.penMotion({90, 80}, {}, g);
+	control.penUp({90, 80}, {}, g);
+	ASSERT_EQ(store.paths[kPath].vertices().size(), 3u);
+	EXPECT_EQ(vertexOf(store, 2).location, (Point2D{90, 80}));
+	press({10, 10});
+	EXPECT_TRUE(store.paths[kPath].closed());
+	EXPECT_EQ(store.paths[kPath].vertices().size(), 3u);
+	// A closed path takes no more corners.
+	EXPECT_EQ(control.hitTest({30, 90}, g), 0);
+}
+
 TEST(OverlayPath, AVertexDragMovesTheVertexAndItsTangents)
 {
 	Store store;

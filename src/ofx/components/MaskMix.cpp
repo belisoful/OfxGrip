@@ -53,7 +53,7 @@ void MaskMix::describe(ContextDescriptor& context)
 		invert_ = params.addBoolean("maskInvert").label("Invert Mask").hint("Applies the effect outside the mask").defaultValue(false).parent(options_.parent);
 	}
 	if (options_.mix) {
-		mix_ = params.addDouble("mix").label("Mix").hint("Blends the source, at 0, with the effect, at 1").defaultValue(1).range(0, 1).displayRange(0, 1).increment(0.01).parent(options_.parent);
+		mix_ = params.addDouble("mix").label(options_.mixLabel).hint("Blends the source, at 0, with the effect, at 1").defaultValue(std::clamp(options_.mixDefault, 0.0, 1.0)).range(0, 1).displayRange(0, 1).increment(0.01).parent(options_.parent);
 	}
 }
 

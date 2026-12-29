@@ -10,6 +10,7 @@ OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 namespace {
 
 constexpr double kPadding = 6;
+constexpr OverlayColor kBox{0.12f, 0.12f, 0.12f, 1};
 constexpr OverlayColor kBand{0.25f, 0.25f, 0.25f, 1};
 constexpr OverlayColor kEdge{0.4f, 0.4f, 0.4f, 1};
 
@@ -34,6 +35,27 @@ std::string fittingText(DrawKit& kit, const std::string& utf8, double width)
 		} while (!text.empty());
 	}
 	return shown();
+}
+
+void TextRow::setText(std::string text)
+{
+	if (text != text_) {
+		text_ = std::move(text);
+		redraw();
+	}
+}
+
+void TextRow::draw(DrawKit& kit)
+{
+	const Point2D corner{static_cast<double>(size().width), static_cast<double>(size().height)};
+	kit.setColor(kBox);
+	kit.rectangle({0, 0}, corner);
+	kit.setColor(kEdge);
+	kit.setLineWidth(1);
+	kit.lineLoop({{0.5, 0.5}, {corner.x - 0.5, 0.5}, {corner.x - 0.5, corner.y - 0.5}, {0.5, corner.y - 0.5}});
+	kit.setColor(kit.standardColor(OverlayColorRole::Text));
+	const std::string shown = fittingText(kit, text_, corner.x - 2 * kPadding);
+	kit.text(shown, {kPadding, (corner.y - kit.textSize(shown).y) / 2}, OverlayTextAlign::LeftBottom);
 }
 
 void CaptionRow::setText(std::string text)

@@ -68,6 +68,9 @@ struct EffectDescriptor {
 	    and a time code do. A host may keep one frame of any other effect and show it at every time.
 	    `ClipPreferences::frameVarying` states it for one instance. Introduced in OfxGrip 0.5.0. */
 	bool frameVarying{false};
+	/*! The names of the parameters that `ImageEffect::clipPreferences` reads. The host asks again after a
+	    change of one. Introduced in OfxGrip 0.5.0. */
+	std::vector<std::string> clipPreferencesParams;
 	bool fieldRenderTwiceAlways{false};
 	bool cpuRender{true};
 	bool metalRender{false};

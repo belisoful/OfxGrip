@@ -9,6 +9,7 @@ set(OFXGRIP_LAYER_ORDER tools stores ofx/api ofx/host ofx/effect ofx/ext ofx/fea
 set(OFXGRIP_LAYER_TOOLS
   core/Codec
   core/ColorGamut
+  core/ColorPicker
   core/CompressedImage
   core/Curve
   core/CurveEditor
@@ -35,6 +36,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/Image
   core/ImageCompression
   core/ImageIOCodecs
+  core/PixelF
   core/Inference
   core/InferenceDiskCache
   core/InstanceChannel

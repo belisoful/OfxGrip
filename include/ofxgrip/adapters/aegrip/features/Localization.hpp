@@ -24,8 +24,6 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::StringTable;
-
 /*! The feature. */
 class Localization final : public EffectFeature {
 public:
@@ -39,6 +37,8 @@ public:
 	void setup(EffectDescriptor& descriptor) override;
 	void paramsDeclared(ParamDeclarations& params) override;
 
+	/*! The table the constructor got. Empty for the one of the bundle, which each applied effect finds. */
+	const StringTable& table() const noexcept;
 	/*! The table with a key added for each declared text that is a shorter form of one. */
 	StringTable completed(StringTable table) const;
 

@@ -5,8 +5,8 @@
 	@brief What an effect is and what it needs from the host, stated once.
 
 	Introduced in OfxGrip 0.5.0. The author states intent, and the adapter turns it into OpenFX's
-	descriptor. These declarations of AEGrip have no counterpart in OpenFX and are left out: data mixed
-	into the host's cache key, external dependencies, and flags that change with the parameters.
+	descriptor. A few statements of AEGrip have no counterpart in OpenFX. Their comments say so, and the
+	log names the ones an effect makes.
 */
 #pragma once
 
@@ -30,11 +30,21 @@ OFXGRIP_AEGRIP_NAMESPACE_BEGIN
     both hosts. */
 inline constexpr std::size_t kMaxNameBytes = 31;
 
-/*! An effect's version. */
+/*! How finished a release is. OpenFX's version numbers do not state it. */
+enum class ReleaseStage : std::uint8_t {
+	Develop = 0,
+	Alpha,
+	Beta,
+	Release,
+};
+
+/*! An effect's version. The limits are those of an Adobe host. */
 struct EffectVersion {
 	unsigned major{1};   /*!< Up to 127. */
 	unsigned minor{0};   /*!< Up to 15. */
 	unsigned bugfix{0};  /*!< Up to 15. */
+	ReleaseStage stage{ReleaseStage::Release};
+	unsigned build{1};   /*!< Up to 511. */
 	bool operator==(const EffectVersion&) const = default;
 };
 
@@ -72,12 +82,18 @@ struct EffectDescriptor {
 	/*! The effect shows color that lies under zero alpha. A host that hands over premultiplied color has
 	    none there. */
 	bool readsTransparentPixels{false};
+	/*! `PreRender::dependsOn` is used. No OpenFX host puts an effect's data into the key of a frame it
+	    caches, so it does nothing. */
+	bool mixesDependencies{false};
 	/*! `Effect::updateParamsUI` is used. */
 	bool updatesParameterUI{false};
 	/*! `Effect::options` shows a dialog. The host shows an Options button. */
 	bool optionsDialog{false};
+	/*! The button's text. Empty shows "Options...". Up to 31 bytes. */
+	std::string optionsName;
 	/*! `Effect::render` handles a frame on the GPU, which a kernel does. It needs `DeepestDepth::Float`.
-	    The host is offered each GPU for which every `FrameKernel` of the effect has a build. */
+	    The host is offered each GPU for which every `FrameKernel` of the effect has a build. Without a
+	    kernel, it is offered each GPU that `FrameStage.hpp` and `RenderFrame::copy` run on. */
 	bool rendersOnGpu{false};
 	/*! What else draws on a GPU, such as a feature. Each says whether it runs there, and the log gets the
 	    reason for a no. */
@@ -90,6 +106,11 @@ struct EffectDescriptor {
 	bool readsCamera{false};
 	bool readsLights{false};
 	bool readsClip{false};
+	/*! `Effect::externalDependencies` names files or fonts the project needs. No OpenFX host asks. */
+	bool externalDependencies{false};
+	/*! `Effect::dynamicFlags` narrows what the descriptor states by the current parameters. OpenFX has a
+	    counterpart for `variesOverTime` alone. */
+	bool dynamicFlags{false};
 
 	/*! Declares the type of the data each applied effect keeps. */
 	template <FlatValue T>

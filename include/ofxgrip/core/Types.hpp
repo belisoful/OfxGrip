@@ -173,6 +173,9 @@ struct RectD {
 RectI toPixels(const RectD& canonical, Point2D renderScale, double pixelAspect) noexcept;
 /*! Converts a pixel rectangle to canonical coordinates. */
 RectD toCanonical(const RectI& pixels, Point2D renderScale, double pixelAspect) noexcept;
+/*! A canonical rectangle with `pixels` more pixels of a render on each side. A filter that reads around a
+    pixel grows its region of interest by its reach. Introduced in OfxGrip 0.5.0. */
+RectD grownByPixels(const RectD& canonical, Point2D pixels, Point2D renderScale, double pixelAspect = 1.0) noexcept;
 
 /*! A pixel component's storage type. */
 enum class BitDepth : std::uint8_t {

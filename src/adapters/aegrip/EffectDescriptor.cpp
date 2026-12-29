@@ -48,6 +48,10 @@ std::vector<Error> checkDescriptor(const EffectDescriptor& descriptor)
 	check(checkName("the name", descriptor.name));
 	check(checkName("the match name", descriptor.matchName));
 	check(checkName("the category", descriptor.category));
+	if (!descriptor.optionsName.empty()) {
+		check(checkName("the name of the options button", descriptor.optionsName));
+		check(descriptor.optionsDialog ? Error::none() : problem("optionsName needs optionsDialog"));
+	}
 	if (std::any_of(descriptor.matchName.begin(), descriptor.matchName.end(), [](char c) { return static_cast<unsigned char>(c) > 0x7E; })) {
 		problems.push_back(problem("the match name holds a character outside ASCII"));
 	}
@@ -55,8 +59,8 @@ std::vector<Error> checkDescriptor(const EffectDescriptor& descriptor)
 		problems.push_back(problem("the support URL is longer than 255 bytes"));
 	}
 	const EffectVersion& version = descriptor.version;
-	if (version.major > 127 || version.minor > 15 || version.bugfix > 15) {
-		problems.push_back(problem("a version field is above the limit of 127.15.15"));
+	if (version.major > 127 || version.minor > 15 || version.bugfix > 15 || version.build > 511) {
+		problems.push_back(problem("a version field is above the limit of 127.15.15 build 511"));
 	}
 	if (descriptor.rendersOnGpu && descriptor.depth != DeepestDepth::Float) {
 		problems.push_back(problem("the effect renders on the GPU and does not render 32-bit float"));

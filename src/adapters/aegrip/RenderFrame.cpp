@@ -5,6 +5,7 @@
 #include <ofxgrip/adapters/aegrip/Effect.hpp>
 #include <ofxgrip/core/Image.hpp>
 #include <ofxgrip/ofx/effect/RenderStage.hpp>
+#include <ofxgrip/ofx/effect/RenderWatermark.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -269,6 +270,25 @@ Error RenderFrame::copy(LayerRequest source) const
 	}
 	// Every format goes through floats and back without a change.
 	return forEachRow([&image](int left, int y, std::span<PixelF> row) { image.readRow(left, y, row); });
+}
+
+Error RenderFrame::draw(const Watermark& mark) const
+{
+	return applyRenderWatermark(native_, mark.configuration());
+}
+
+void RenderFrame::bind(KernelDispatch& dispatch, std::initializer_list<LayerRequest> sources) const
+{
+	dispatch.destination = output_.forKernel();
+	dispatch.window = grid_.toPixels(area_);
+	dispatch.imageBounds = grid_.toPixels(snapshot_.largestResult());
+	dispatch.pixelScale = info().downsample;
+	dispatch.threading = &threading();
+	dispatch.abort = [this] { return aborted(); };
+	dispatch.sources.clear();
+	for (const LayerRequest source : sources) {
+		dispatch.sources.push_back(kernelImage(source));
+	}
 }
 
 Error RenderFrame::run(const EffectDeclaration& declaration, const RenderSnapshot& snapshot, const HostProfile& profile, const LayerGrid& grid, ofxgrip::RenderFrame& native, LogService& log, const Images& images)

@@ -35,12 +35,15 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
+using ofxgrip::kPriorityChannelSelect;
 using ofxgrip::kPriorityDefault;
 using ofxgrip::kPriorityFirst;
+using ofxgrip::kPriorityFrameworkCapture;
+using ofxgrip::kPriorityFrameworkFlush;
+using ofxgrip::kPriorityFrameworkReconstruct;
 using ofxgrip::kPriorityLast;
-using ofxgrip::WatermarkConfiguration;
-using ofxgrip::WatermarkCorner;
-using ofxgrip::WatermarkStyle;
+using ofxgrip::kPriorityMaskMix;
+using ofxgrip::kPriorityUnpremultiply;
 
 /*! A part that works beside an effect. OfxGrip's own `Component` is one object per applied effect, and a
     feature adds one with `EffectDescriptor::component`. */

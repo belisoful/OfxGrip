@@ -11,6 +11,8 @@
 	- `bool operator<(const T&) const`. Without it two unequal values have no order.
 	- `std::string toText() const` with `static bool fromText(std::string_view, T&)`, for copy and
 	  paste as text.
+	- `static constexpr bool kPlainText = true` beside those two, for a type whose text is all of it. The
+	  parameter is then the host's own text field, as `TextValue` is.
 
 	Every operation runs on any thread and must not change shared state.
 */
@@ -41,6 +43,8 @@ public:
 	virtual std::optional<std::string> toText(const void* value) const = 0;
 	/*! Null when the type has no text form or does not accept the text. */
 	virtual std::shared_ptr<void> fromText(std::string_view text) const = 0;
+	/*! Whether the text form is the whole value, and the user types it. */
+	virtual bool isPlainText() const noexcept { return false; }
 };
 
 /*! The `ArbitraryType` of an author's type. */
@@ -101,6 +105,15 @@ public:
 		} else {
 			(void)text;
 			return nullptr;
+		}
+	}
+
+	bool isPlainText() const noexcept override
+	{
+		if constexpr (kText && requires { T::kPlainText; }) {
+			return T::kPlainText;
+		} else {
+			return false;
 		}
 	}
 

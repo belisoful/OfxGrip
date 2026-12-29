@@ -11,9 +11,35 @@
 #include <ofxgrip/gpu/OpenCLResampleStage.hpp>
 #endif
 
+#include <algorithm>
+#include <cmath>
+#include <optional>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
+
+namespace {
+
+/*! The pixels of the image a resampling stage reads. The whole image where they are not known. */
+RectI readBy(const ResampleStage& stage)
+{
+	const RectI whole = stage.image.bounds();
+	const RectI window = stage.window.empty() ? stage.destination.bounds() : stage.window;
+	const std::optional<RectD> read = stage.sourceFromDestination.bounds({static_cast<double>(window.x1), static_cast<double>(window.y1), static_cast<double>(window.x2), static_cast<double>(window.y2)});
+	if (!read) {
+		return whole;
+	}
+	const double reach = resampleReach(stage.filter);
+	const RectD wanted = grownByPixels(*read, {reach, reach}, {1, 1});
+	RectI part;
+	part.x1 = static_cast<int>(std::floor(std::clamp(wanted.x1, static_cast<double>(whole.x1), static_cast<double>(whole.x2))));
+	part.y1 = static_cast<int>(std::floor(std::clamp(wanted.y1, static_cast<double>(whole.y1), static_cast<double>(whole.y2))));
+	part.x2 = static_cast<int>(std::ceil(std::clamp(wanted.x2, static_cast<double>(whole.x1), static_cast<double>(whole.x2))));
+	part.y2 = static_cast<int>(std::ceil(std::clamp(wanted.y2, static_cast<double>(whole.y1), static_cast<double>(whole.y2))));
+	return part.empty() ? whole : part;
+}
+
+}  // namespace
 
 KernelImage stageImage(const InputImage* input)
 {
@@ -67,6 +93,22 @@ Error runRenderStage(RenderFrame& frame, ResampleStage stage)
 		stage.destination = stageOutput(frame);
 		stage.window = frame.args.renderWindow;
 	}
+	// A mean of straight colors counts the color of transparent pixels. The result is straight again, also
+	// where the host calls its output premultiplied: `Unpremultiply` multiplies that output after the effect.
+	if (stage.image.connected && stage.filter != ResampleFilter::Nearest && stage.image.desc().premultiplication == Premultiplication::Unpremultiplied && stage.image.desc().components == Components::RGBA && stage.destination.desc().components == Components::RGBA) {
+		if (Error e = premultiplyStageImage(frame, stage.image, readBy(stage))) {
+			return e;
+		}
+		PixelStage divide;
+		divide.operation = PixelOperation::Unpremultiply;
+		divide.image = stage.destination;
+		divide.destination = stage.destination;
+		divide.window = stage.window;
+		if (Error e = runRenderStage(frame, std::move(stage))) {
+			return e;
+		}
+		return runRenderStage(frame, std::move(divide));
+	}
 	stage.threading = &frame.threading();
 	stage.abort = [&frame] { return frame.abortRequested(); };
 #if defined(OFXGRIP_HAS_OPENCL)
@@ -98,9 +140,16 @@ bool renderStageRunsOn(GpuApi api) noexcept
 
 Error makeStageImage(const KernelImage& like, KernelImage& out)
 {
+	return makeStageImage(like, like.bounds(), out);
+}
+
+Error makeStageImage(const KernelImage& like, const RectI& bounds, KernelImage& out)
+{
 	out = KernelImage{};
 	if (!like.isGpu()) {
-		auto buffer = std::make_shared<ImageBuffer>(like.cpu.desc);
+		ImageDesc desc = like.cpu.desc;
+		desc.bounds = bounds;
+		auto buffer = std::make_shared<ImageBuffer>(desc);
 		out.connected = true;
 		out.cpu = buffer->view();
 		out.owner = std::move(buffer);
@@ -112,13 +161,16 @@ Error makeStageImage(const KernelImage& like, KernelImage& out)
 		if (!context) {
 			return Error::make(ErrorCode::MissingHostFeature, "The host passed no OpenCL command queue");
 		}
-		const std::size_t rowBytes = like.gpu.desc.minimumRowBytes();
-		auto buffer = std::make_shared<opencl::OpenCLBuffer>(context->scratch(rowBytes * static_cast<std::size_t>(like.gpu.desc.bounds.height())));
+		ImageDesc desc = like.gpu.desc;
+		desc.bounds = bounds;
+		const std::size_t rowBytes = desc.minimumRowBytes();
+		auto buffer = std::make_shared<opencl::OpenCLBuffer>(context->scratch(rowBytes * static_cast<std::size_t>(bounds.height())));
 		if (!buffer->valid()) {
 			return Error::make(ErrorCode::Memory, "No OpenCL buffer is available for a stage's image");
 		}
 		out.connected = true;
 		out.gpu = like.gpu;
+		out.gpu.desc = desc;
 		out.gpu.handle = buffer->handle();
 		out.gpu.rowBytes = static_cast<std::ptrdiff_t>(rowBytes);
 		out.gpu.needsIntermediateCopy = false;
@@ -131,7 +183,7 @@ Error makeStageImage(const KernelImage& like, KernelImage& out)
 	if (backend == nullptr) {
 		return Error::make(ErrorCode::Unsupported, "No stage's image is made on this API").with("api", std::string(toString(like.gpu.api)));
 	}
-	if (Error e = backend->makeScratch(like, like.bounds(), out)) {
+	if (Error e = backend->makeScratch(like, bounds, out)) {
 		return e;
 	}
 #if defined(OFXGRIP_HAS_METAL)
@@ -150,6 +202,27 @@ Error makeStageImage(const KernelImage& like, KernelImage& out)
 		});
 	}
 #endif
+	return Error::none();
+}
+
+Error premultiplyStageImage(RenderFrame& frame, KernelImage& image, const RectI& part)
+{
+	if (!image.connected || image.desc().premultiplication != Premultiplication::Unpremultiplied || image.desc().components != Components::RGBA) {
+		return Error::none();
+	}
+	PixelStage stage;
+	stage.operation = PixelOperation::Premultiply;
+	stage.image = image;
+	if (Error e = makeStageImage(image, part.empty() ? image.bounds() : part, stage.destination)) {
+		return e;
+	}
+	stage.destination.cpu.desc.premultiplication = Premultiplication::Premultiplied;
+	stage.destination.gpu.desc.premultiplication = Premultiplication::Premultiplied;
+	const KernelImage copy = stage.destination;
+	if (Error e = runRenderStage(frame, std::move(stage))) {
+		return e;
+	}
+	image = copy;
 	return Error::none();
 }
 

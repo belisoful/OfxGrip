@@ -54,6 +54,12 @@ void Localization::setup(EffectDescriptor& descriptor)
 	});
 }
 
+const StringTable& Localization::table() const noexcept
+{
+	static const StringTable none;
+	return table_ ? *table_ : none;
+}
+
 void Localization::paramsDeclared(ParamDeclarations& params)
 {
 	for (const ParamSpec& spec : params.specs()) {

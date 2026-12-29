@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include "ParameterMap.hpp"
 
+#include <ofxgrip/adapters/aegrip/ValueControls.hpp>
 #include <ofxgrip/core/Plist.hpp>
 
 #include <cmath>
@@ -63,11 +64,14 @@ const BooleanParam* ParameterMap::panelSwitch(ParameterId id) const noexcept
 
 std::string ParameterMap::textOf(const ParamSpec& spec, const void* value)
 {
-	return base64Encode(spec.arbitrary->flatten(value));
+	return spec.isText() ? spec.arbitrary->toText(value).value_or(std::string()) : base64Encode(spec.arbitrary->flatten(value));
 }
 
 std::shared_ptr<const void> ParameterMap::arbitraryOf(const ParamSpec& spec, std::string_view text)
 {
+	if (spec.isText()) {
+		return spec.arbitrary->fromText(text);
+	}
 	Bytes bytes;
 	if (!base64Decode(text, bytes)) {
 		return nullptr;
@@ -125,6 +129,27 @@ ParamValue ParameterMap::fromHost(const ParamSpec& spec, const Value& value, con
 	}
 }
 
+PathData ParameterMap::pathFromHost(const Value& value, const LayerGrid& grid)
+{
+	const std::string* text = value.tryAs<std::string>();
+	PathData path;
+	if (text == nullptr || PathData::fromText(*text, path)) {
+		return {};
+	}
+	std::vector<PathVertex> vertices = path.vertices();
+	for (PathVertex& vertex : vertices) {
+		const Point2D at = grid.fromCanonical(vertex.location);
+		const auto turnedOver = [&](const Point2D& tangent) {
+			const Point2D end = grid.fromCanonical(Point2D{vertex.location.x + tangent.x, vertex.location.y + tangent.y});
+			return Point2D{end.x - at.x, end.y - at.y};
+		};
+		vertex.inTangent = turnedOver(vertex.inTangent);
+		vertex.outTangent = turnedOver(vertex.outTangent);
+		vertex.location = at;
+	}
+	return PathData(std::move(vertices), path.closed());
+}
+
 void ParameterMap::declare(ContextDescriptor& context)
 {
 	const HostProfile profile(context.host());
@@ -147,7 +172,7 @@ void ParameterMap::declare(ContextDescriptor& context)
 		declare(context, spec, topics.back());
 	}
 	if (declaration_.descriptor().optionsDialog) {
-		options_ = context.params().addPushButton("options").label("Options...");
+		options_ = context.params().addPushButton("options").label(declaration_.descriptor().optionsName.empty() ? "Options..." : declaration_.descriptor().optionsName);
 	}
 }
 
@@ -157,7 +182,7 @@ void ParameterMap::declare(ContextDescriptor& context, const ParamSpec& spec, co
 	const std::string name = nameOf(spec.id);
 	const auto keep = [&](auto builder) {
 		// The Fusion page gives a custom parameter a row without a control.
-		builder.label(spec.name).parent(parent).secret(spec.hidden || spec.type == ParamType::Arbitrary);
+		builder.label(spec.shownName()).parent(parent).secret(spec.hidden || spec.type == ParamType::Path || (spec.type == ParamType::Arbitrary && !spec.isText()));
 		if (spec.hasValue()) {
 			builder.animates(spec.animates);
 		}
@@ -181,7 +206,7 @@ void ParameterMap::declare(ContextDescriptor& context, const ParamSpec& spec, co
 		keep(params.addDouble(name).doubleType(DoubleType::Angle).defaultValue(turned(spec.defaultValue.toDouble())));
 		break;
 	case ParamType::Checkbox:
-		keep(params.addBoolean(name).hint(spec.label).defaultValue(spec.defaultValue.as<bool>()));
+		keep(params.addBoolean(name).hint(spec.name.empty() ? std::string() : spec.label).defaultValue(spec.defaultValue.as<bool>()));
 		break;
 	case ParamType::Popup: {
 		ChoiceBuilder choice = params.addChoice(name);
@@ -213,18 +238,29 @@ void ParameterMap::declare(ContextDescriptor& context, const ParamSpec& spec, co
 		byName_[name] = &spec;
 		break;
 	case ParamType::Arbitrary:
+		if (spec.isText()) {
+			const std::string text = textOf(spec, spec.arbitrary->make().get());
+			const bool lines = spec.multiline || spec.controlHeight >= 2 * kTextRow.height || text.find('\n') != std::string::npos;
+			keep(params.addString(name).mode(lines ? StringMode::MultiLine : StringMode::SingleLine).defaultValue(text));
+			break;
+		}
 		keep(params.addCustom(name).defaultValue(textOf(spec, spec.arbitrary->make().get())));
 		break;
 	case ParamType::Button:
-		keep(params.addPushButton(name).hint(spec.label));
+		keep(params.addPushButton(name).hint(spec.name.empty() ? std::string() : spec.label));
 		break;
 	case ParamType::Path:
+		keep(params.addPath(name));
+		if (HostProfile(context.host()).supports(Capability::CustomUI)) {
+			switches_[spec.id] = params.addBoolean(name + "control").label("Edit " + spec.shownName()).hint("Draws the path over the image. A press adds a corner, and a press on the first corner closes the path.").parent(parent).animates(false).evaluateOnChange(false).defaultValue(false).secret(spec.hidden);
+		}
+		return;
 	case ParamType::TopicStart:
 	case ParamType::TopicEnd:
 		break;
 	}
-	if (spec.hasControl() && HostProfile(context.host()).supports(Capability::CustomUI)) {
-		switches_[spec.id] = params.addBoolean(name + "control").label("Show " + spec.name + " Control").hint("Shows the control over the image").parent(parent).animates(false).evaluateOnChange(false).defaultValue(false).secret(spec.hidden);
+	if (spec.hasControl() && !spec.isText() && HostProfile(context.host()).supports(Capability::CustomUI)) {
+		switches_[spec.id] = params.addBoolean(name + "control").label("Show " + spec.shownName() + " Control").hint("Shows the control over the image").parent(parent).animates(false).evaluateOnChange(false).defaultValue(false).secret(spec.hidden);
 	}
 }
 

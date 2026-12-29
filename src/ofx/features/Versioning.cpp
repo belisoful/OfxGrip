@@ -100,6 +100,15 @@ Error Versioning::migrate(ImageEffect& effect, const StoredVersion& from)
 				return e.with("migration", oldName + " → " + newName);
 			}
 		}
+		for (const auto& [name, value] : step.values) {
+			if (!params.has(name)) {
+				effect.host().log().warning("The value of " + name + " for older projects is skipped: it is not declared on this host");
+				continue;
+			}
+			if (Error e = params.write(name, value)) {
+				return e.with("migration", name);
+			}
+		}
 	}
 	return hook_ ? hook_(from.schemaVersion, current_.schemaVersion, from.pluginVersion) : Error::none();
 }

@@ -622,4 +622,17 @@ std::size_t ChannelMailbox::removeStaleTimelineSizes(double seconds) const
 	return removed;
 }
 
+std::string_view channelStatusText(ChannelLinkStatus status) noexcept
+{
+	switch (status) {
+	case ChannelLinkStatus::Connected:
+		return "Companion link: connected";
+	case ChannelLinkStatus::Idle:
+		return "Companion link: ready; no companion present";
+	case ChannelLinkStatus::Unavailable:
+		break;
+	}
+	return "Companion link: unavailable (the channel folder cannot be written)";
+}
+
 OFXGRIP_NAMESPACE_END

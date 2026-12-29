@@ -39,7 +39,6 @@ using ofxgrip::kSceneCameraPosition;
 using ofxgrip::kSceneFocalLength;
 using ofxgrip::kSceneSensorHeight;
 using ofxgrip::sceneParameterKey;
-using ofxgrip::SceneSnapshot;
 using ofxgrip::SceneSource;
 
 /*! The kinds of a light, as keys and labels, in the menu's order. */

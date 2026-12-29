@@ -253,6 +253,7 @@ TEST_F(NativeEffect, DescribesTheEffectAndItsContexts)
 		e.metalRender = true;
 		e.overlay = true;
 		e.tiles = false;
+		e.clipPreferencesParams = {"gain", "mode"};
 		resolve::declareNoSpatialAwareness(e);
 	};
 	describe();
@@ -265,6 +266,8 @@ TEST_F(NativeEffect, DescribesTheEffectAndItsContexts)
 	EXPECT_EQ(p->getString(kOfxImageEffectPropMetalRenderSupported), "true");
 	EXPECT_EQ(p->getString(resolve::kPropNoSpatialAwareness), "true");
 	EXPECT_NE(p->getPointer(kOfxImageEffectPluginPropOverlayInteractV2), nullptr);
+	EXPECT_EQ(p->getString(kOfxImageEffectPropClipPreferencesSlaveParam, {}, 0), "gain");
+	EXPECT_EQ(p->getString(kOfxImageEffectPropClipPreferencesSlaveParam, {}, 1), "mode");
 	// The retimer reads its source at other times, so the effect declares temporal access.
 	EXPECT_EQ(p->getInt(kOfxImageEffectPropTemporalClipAccess), 1);
 	EXPECT_EQ(host_->describedContexts().size(), 6u);

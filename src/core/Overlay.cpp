@@ -774,6 +774,81 @@ void CirclePart::draw(DrawKit& kit, bool selected, const OverlayGeometry& geomet
 	kit.lineLoop(rim);
 }
 
+// ---- ellipse -------------------------------------------------------------------------------------
+
+bool EllipsePart::read(const OverlayGeometry& geometry, Point2D& center, Point2D& radii) const
+{
+	OverlayParameters& parameters = control()->parameters();
+	return parameters.getPoint(center_, geometry.time, center) && parameters.getNumber(radiusX_, geometry.time, radii.x) && parameters.getNumber(radiusY_, geometry.time, radii.y);
+}
+
+bool EllipsePart::hitTest(const Point2D& canvasPoint, const OverlayGeometry& geometry)
+{
+	Point2D c;
+	Point2D radii;
+	if (!read(geometry, c, radii) || radii.x == 0.0 || radii.y == 0.0) {
+		return false;
+	}
+	return std::hypot((canvasPoint.x - c.x) / radii.x, (canvasPoint.y - c.y) / radii.y) < 1.0;
+}
+
+bool EllipsePart::drag(const Point2D&, const Point2D& canvasDelta, OverlayModifiers, const OverlayGeometry& geometry)
+{
+	Point2D c;
+	return control()->parameters().getPoint(center_, geometry.time, c) && control()->parameters().setPoint(center_, geometry.time, add(c, canvasDelta));
+}
+
+void EllipsePart::draw(DrawKit& kit, bool selected, const OverlayGeometry& geometry)
+{
+	Point2D c;
+	Point2D radii;
+	if (!read(geometry, c, radii)) {
+		return;
+	}
+	const unsigned count = std::max(segments, 3u);
+	std::vector<Point2D> rim;
+	rim.reserve(count);
+	for (unsigned i = 0; i < count; ++i) {
+		const double a = static_cast<double>(i) * 2.0 * kPi / static_cast<double>(count);
+		rim.push_back({c.x + std::cos(a) * radii.x, c.y + std::sin(a) * radii.y});
+	}
+	kit.setColor(fillColor(selected));
+	kit.polygon(rim);
+	kit.setColor(outlineColor());
+	kit.lineLoop(rim);
+}
+
+bool EllipseRadiusHandlePart::handle(const OverlayGeometry& geometry, Point2D& out) const
+{
+	double radius = 0.0;
+	if (!control()->parameters().getPoint(center_, geometry.time, out) || !control()->parameters().getNumber(radius_, geometry.time, radius)) {
+		return false;
+	}
+	(vertical_ ? out.y : out.x) += radius;
+	return true;
+}
+
+bool EllipseRadiusHandlePart::hitTest(const Point2D& canvasPoint, const OverlayGeometry& geometry)
+{
+	Point2D at;
+	const double r = hitRadius * geometry.unitsPerPixel();
+	return handle(geometry, at) && distanceSquared(canvasPoint, at) <= r * r;
+}
+
+bool EllipseRadiusHandlePart::drag(const Point2D& canvasPoint, const Point2D&, OverlayModifiers, const OverlayGeometry& geometry)
+{
+	Point2D c;
+	return control()->parameters().getPoint(center_, geometry.time, c) && control()->parameters().setNumber(radius_, geometry.time, std::abs(vertical_ ? canvasPoint.y - c.y : canvasPoint.x - c.x));
+}
+
+void EllipseRadiusHandlePart::draw(DrawKit& kit, bool selected, const OverlayGeometry& geometry)
+{
+	Point2D at;
+	if (handle(geometry, at)) {
+		drawHandle(kit, at, handleRadius, selected, geometry);
+	}
+}
+
 // ---- circle radius handle -----------------------------------------------------------------------
 
 bool CircleRadiusHandlePart::hitTest(const Point2D& canvasPoint, const OverlayGeometry& geometry)

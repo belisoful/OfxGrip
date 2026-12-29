@@ -27,7 +27,7 @@ KernelImage stageOutput(const RenderFrame& frame);
     image and a destination works on the frame's output in place, over the render window. */
 Error runRenderStage(RenderFrame& frame, PixelStage stage);
 /*! The same for a resampling stage. A stage without a destination writes the frame's output, over the
-    render window. */
+    render window. Straight color is multiplied by its alpha for the resampling and divided after it. */
 Error runRenderStage(RenderFrame& frame, ResampleStage stage);
 /*! Makes the output transparent over the render window. */
 Error clearOutput(RenderFrame& frame);
@@ -39,6 +39,14 @@ bool renderStageRunsOn(GpuApi api) noexcept;
     @discussion A CPU and an OpenCL image have `like`'s format. A Metal and a CUDA image are 32-bit
     float RGBA. `out.owner` keeps the pixels until the last holder lets go and the GPU is done. */
 Error makeStageImage(const KernelImage& like, KernelImage& out);
+/*! The same with the pixels of `bounds` alone, for a stage that needs a part of the image. Introduced in
+    OfxGrip 0.5.0. */
+Error makeStageImage(const KernelImage& like, const RectI& bounds, KernelImage& out);
+
+/*! Replaces a straight RGBA image with a copy that is premultiplied and says so, for a stage that adds
+    pixels up. Any other image stays. `part`, unless empty, is all of the image the copy holds. Introduced
+    in OfxGrip 0.5.0. */
+Error premultiplyStageImage(RenderFrame& frame, KernelImage& image, const RectI& part = {});
 
 /*! Points an input at an image a stage wrote. */
 void replacePixels(InputImage& input, const KernelImage& image);

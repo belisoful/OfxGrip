@@ -154,6 +154,7 @@ struct ParamSpec {
 
 	bool notifies{false};                      /*!< A change calls `Effect::paramChanged`. */
 	bool animates{true};
+	bool multiline{false};                     /*!< The host's text field takes several lines. */
 	bool collapsed{false};                     /*!< A topic starts closed. */
 	bool hidden{false};                        /*!< Starts hidden. */
 	std::optional<Capability> needs;           /*!< A host without it does not get the parameter. */
@@ -162,6 +163,10 @@ struct ParamSpec {
 
 	/*! Whether the effect draws the parameter's control. */
 	bool hasControl() const noexcept { return controlWidth != 0 || controlHeight != 0; }
+	/*! Whether the parameter is a text, which the host's own field edits. */
+	bool isText() const noexcept { return type == ParamType::Arbitrary && arbitrary != nullptr && arbitrary->isPlainText(); }
+	/*! What the host shows: the name, or the label of a checkbox or a button without a name. */
+	const std::string& shownName() const noexcept { return name.empty() ? label : name; }
 	/*! Whether the parameter holds a value a render reads. */
 	bool hasValue() const noexcept;
 	/*! Whether the host shows this parameter. One it does not show reads as its default. */
@@ -204,13 +209,20 @@ public:
 	ParamBuilder& hidden() { return with([](ParamSpec& s) { s.hidden = true; }); }
 	/*! The effect draws the parameter's control in the Effect Controls panel. `Effect::createControl` makes
 	    it. The size is in the panel's pixels. A host without such controls shows its own one, and none for
-	    an arbitrary parameter. */
+	    an arbitrary parameter. A text always has the host's own field, and the effect's control is not
+	    made. */
 	ParamBuilder& control(int width, int height) requires(!std::is_void_v<typename Handle::ValueType>)
 	{
 		return with([=](ParamSpec& s) {
 			s.controlWidth = width;
 			s.controlHeight = height;
 		});
+	}
+	/*! The host's field for a text takes several lines. AEGrip has no such statement, so a control of two
+	    rows' height or more and a default of several lines state it too. */
+	ParamBuilder& multiline() requires(Handle::kType == ParamType::Arbitrary)
+	{
+		return with([](ParamSpec& s) { s.multiline = true; });
 	}
 	/*! A host without the capability does not get the parameter. */
 	ParamBuilder& needs(Capability capability) { return with([capability](ParamSpec& s) { s.needs = capability; }); }
@@ -241,13 +253,13 @@ public:
 		return with([display](ParamSpec& s) { s.display = display; });
 	}
 	/*! The value a new effect starts with. A point takes percentages of the layer's size. */
-	template <typename V>
+	template <typename V = typename Handle::ValueType>
 	ParamBuilder& defaultValue(V value) requires(kPlain && std::same_as<V, typename Handle::ValueType>)
 	{
 		return with([&value](ParamSpec& s) { s.defaultValue = Value(std::move(value)); });
 	}
 	/*! The value a new effect starts with, in place of the type's own default. */
-	template <typename V>
+	template <typename V = typename Handle::ValueType>
 	ParamBuilder& defaultValue(V value) requires(Handle::kType == ParamType::Arbitrary && std::same_as<V, typename Handle::ValueType>)
 	{
 		return with([&value](ParamSpec& s) { s.arbitrary = std::make_shared<ArbitraryTypeOf<V>>(std::move(value)); });
@@ -264,12 +276,12 @@ public:
 	}
 	/*! The value in a project from before the parameter existed, where the default would change the
 	    picture. */
-	template <typename V>
+	template <typename V = typename Handle::ValueType>
 	ParamBuilder& valueInOldProjects(V value) requires(kPlain && std::same_as<V, typename Handle::ValueType>)
 	{
 		return with([&value](ParamSpec& s) { s.oldProjectValue = ParamValue{Value(std::move(value)), nullptr}; });
 	}
-	template <typename V>
+	template <typename V = typename Handle::ValueType>
 	ParamBuilder& valueInOldProjects(V value) requires(Handle::kType == ParamType::Arbitrary && std::same_as<V, typename Handle::ValueType>)
 	{
 		return with([&value](ParamSpec& s) { s.oldProjectValue = ParamValue{{}, std::make_shared<const V>(std::move(value))}; });
@@ -317,6 +329,8 @@ public:
 	/*! The host stores the point as percentages of the layer, and its control shows them. */
 	ParamBuilder<Point3DParam> point3D(ParameterId id, std::string name);
 	ParamBuilder<LayerParam> layer(ParameterId id, std::string name);
+	/*! A mask in After Effects. OpenFX has none, so the user draws a path in the viewer while the checkbox
+	    beside the parameter is on. The project keeps it, and it animates. */
 	ParamBuilder<PathParam> path(ParameterId id, std::string name);
 	ParamBuilder<ButtonParam> button(ParameterId id, std::string name);
 	template <FlatValue T>

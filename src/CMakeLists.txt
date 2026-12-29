@@ -67,6 +67,7 @@ add_library(ofxgrip_tools STATIC
   core/OverlayPath.cpp
   core/OverlayPoint.cpp
   core/ColorGamut.cpp
+  core/ColorPicker.cpp
   core/Curve.cpp
   core/CurveEditor.cpp
   core/CurveSetEditor.cpp
@@ -84,6 +85,7 @@ add_library(ofxgrip_tools STATIC
   core/InstanceWindow.cpp
   core/NativeWindow.cpp
   core/Path.cpp
+  core/PixelF.cpp
   core/Timecode.cpp
   core/Transform2D.cpp
   core/UrlWhitelist.cpp
@@ -114,7 +116,7 @@ if(APPLE)
   set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASSES OGContentView OGMediaView)
   # The Mac seams of the tools call into it. It reads the tools' headers and needs none of their
   # symbols.
-  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm mac/PanelWindow.mm mac/MovieFile.mm)
+  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm mac/PanelWindow.mm mac/ColorPanel.mm mac/MovieFile.mm)
   add_library(OfxGrip::mac ALIAS ofxgrip_mac)
   target_include_directories(ofxgrip_mac PRIVATE "${PROJECT_SOURCE_DIR}/include")
   target_link_libraries(ofxgrip_mac PRIVATE OfxGrip::options)
@@ -123,8 +125,8 @@ if(APPLE)
   target_link_libraries(ofxgrip_mac PUBLIC "-framework Vision" "-framework Foundation" "-framework CoreGraphics" "-framework SceneKit" "-framework Metal" "-framework AppKit")
   target_link_libraries(ofxgrip_tools PUBLIC ofxgrip_mac)
 elseif(WIN32)
-  target_sources(ofxgrip_tools PRIVATE win/WindowThread.cpp win/ToolWindow.cpp win/ViewDrawKit.cpp win/ContentView.cpp win/MediaFile.cpp)
-  target_link_libraries(ofxgrip_tools PUBLIC gdi32 user32 ole32 oleaut32 windowscodecs d2d1 dwrite dwmapi comctl32 mfuuid)
+  target_sources(ofxgrip_tools PRIVATE win/WindowThread.cpp win/ToolWindow.cpp win/ViewDrawKit.cpp win/ContentView.cpp win/ColorDialog.cpp win/MediaFile.cpp)
+  target_link_libraries(ofxgrip_tools PUBLIC gdi32 user32 comdlg32 ole32 oleaut32 windowscodecs d2d1 dwrite dwmapi comctl32 mfuuid)
 else()
   # fontconfig is opened at run time (FontCatalog), never linked.
   target_link_libraries(ofxgrip_tools PRIVATE ${CMAKE_DL_LIBS})
@@ -310,6 +312,7 @@ target_include_directories(ofxgrip_openfx_headers INTERFACE "${PROJECT_SOURCE_DI
 
 add_library(ofxgrip STATIC
   ofx/host/HostProbe.cpp
+  adapters/aegrip/Command.cpp
   adapters/aegrip/ContentControl.cpp
   adapters/aegrip/Effect.cpp
   adapters/aegrip/EffectAdapter.cpp
@@ -317,6 +320,7 @@ add_library(ofxgrip STATIC
   adapters/aegrip/EffectDescriptor.cpp
   adapters/aegrip/EntryPoint.cpp
   adapters/aegrip/FrameKernel.cpp
+  adapters/aegrip/FrameStage.cpp
   adapters/aegrip/HostProfile.cpp
   adapters/aegrip/HostTime.cpp
   adapters/aegrip/InputFrames.cpp
@@ -338,6 +342,7 @@ add_library(ofxgrip STATIC
   adapters/aegrip/features/Channel.cpp
   adapters/aegrip/features/Debug.cpp
   adapters/aegrip/features/EffectWindow.cpp
+  adapters/aegrip/features/FontMenu.cpp
   adapters/aegrip/features/Inference.cpp
   adapters/aegrip/features/InstanceTracker.cpp
   adapters/aegrip/features/Licensing.cpp
@@ -404,7 +409,9 @@ add_library(ofxgrip STATIC
   ofx/ext/Nuke.cpp
   ofx/ext/Resolve.cpp
   ofx/features/About.cpp
+  ofx/features/ActionMenu.cpp
   ofx/features/Analysis.cpp
+  ofx/features/Channel.cpp
   ofx/features/Debug.cpp
   ofx/features/EffectWindow.cpp
   ofx/features/InstanceTracker.cpp
@@ -414,6 +421,7 @@ add_library(ofxgrip STATIC
   ofx/features/PhysicsBake.cpp
   ofx/features/SceneCapture.cpp
   ofx/features/StoredFrames.cpp
+  ofx/features/TrackerPass.cpp
   ofx/features/Versioning.cpp
   ofx/features/Visibility.cpp
   ofx/api/Suites.cpp

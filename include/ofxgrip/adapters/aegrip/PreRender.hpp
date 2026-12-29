@@ -40,6 +40,13 @@ public:
 	virtual Error read(const ParamSpec& spec, HostTime time, ParamValue& out) = 0;
 	/*! Requests a layer. */
 	virtual Result<LayerExtent> checkOut(const LayerCheckout& request) = 0;
+	/*! The path of a path parameter at a time, in the render's pixels. The default has none. */
+	virtual Result<PathData> readPath(const ParamSpec& spec, HostTime time)
+	{
+		(void)spec;
+		(void)time;
+		return PathData{};
+	}
 	/*! What OfxGrip's effect and its components read for this question, or null in a test without a host. */
 	virtual const ofxgrip::RenderSnapshot* native() const noexcept { return nullptr; }
 };
@@ -75,7 +82,7 @@ public:
 	ParamValue valueAt(ParameterId id, HostTime time) { return read(id, time); }
 	/*! Gives the render another value than the host's. */
 	Error replaceValue(ParameterId id, ParamValue value);
-	/*! The mask a path parameter names, as `RenderSnapshot::path` gives it. */
+	/*! The path of a path parameter, as `RenderSnapshot::path` gives it. */
 	const PathData& path(PathParam path) const { return snapshot_->path(path); }
 	/*! The snapshot so far. */
 	const RenderSnapshot& snapshot() const noexcept { return *snapshot_; }
@@ -91,11 +98,13 @@ public:
 		return snapshot_->template instanceData<T>();
 	}
 
-	/*! The composition's camera and lights, and the clip the effect is on. OpenFX has no composition and
-	    does not describe a clip, so each gives nothing. The descriptor states `readsCamera`, `readsLights`,
-	    or `readsClip`, and a call without the statement throws, as it does in AEGrip. */
+	/*! The composition's camera, lights, and background, and the clip the effect is on. OpenFX has no
+	    composition and does not describe a clip, so each gives nothing. The descriptor states `readsCamera`,
+	    `readsLights`, `mixesDependencies`, or `readsClip`, and a call without the statement throws, as it
+	    does in AEGrip. */
 	std::optional<CompositionCamera> camera(HostTime time) const;
 	std::vector<CompositionLight> lights(HostTime time) const;
+	std::optional<RGB> background() const;
 	std::optional<ClipInfo> clip() const;
 
 	/*! Requests the layer the effect is on, at the frame's time or another one. */
@@ -120,6 +129,18 @@ public:
 		snapshot_->kept_[typeKey<T>()] = std::make_shared<const T>(std::move(value));
 	}
 
+	/*! Names what the picture depends on beside the parameters. The descriptor states `mixesDependencies`.
+	    OpenFX has no such function: a host that cached a frame shows it until a parameter or an input
+	    changes. `write` runs, so a mistake in it shows here too. */
+	template <typename Write>
+	void dependsOn(Write write)
+	{
+		requireDependencies();
+		Bytes bytes;
+		ByteWriter writer(bytes);
+		write(writer);
+	}
+
 	/*! Reads the parameters, calls the effect's `preRender`, and checks its answers. The framework calls
 	    this once per question of the host, on any thread. */
 	static Result<std::shared_ptr<const RenderSnapshot>> run(const EffectDeclaration& declaration, const InstanceView& instance, const RenderInfo& info, PreRenderHost& host);
@@ -132,6 +153,7 @@ private:
 	ParamValue read(ParameterId id, HostTime time);
 	LayerExtent checkOut(LayerRequest name, ParameterId layer, const PixelRect& area, HostTime time);
 	void requireOtherTimes(HostTime time) const;
+	void requireDependencies() const;
 
 	const EffectDeclaration& declaration_;
 	PreRenderHost& host_;

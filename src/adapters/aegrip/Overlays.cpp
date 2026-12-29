@@ -2,6 +2,8 @@
 // Copyright © 2026 Belisoful
 #include "Overlays.hpp"
 
+#include <ofxgrip/core/OverlayPath.hpp>
+
 #include <algorithm>
 #include <utility>
 #include <vector>
@@ -65,6 +67,63 @@ public:
 
 private:
 	ParameterId id_;
+	ControlHost& host_;
+};
+
+/*! The path of a path parameter, while its checkbox is on. The adapter draws it, so the host reports no
+    change for an edit. */
+class LayerPathPart final : public PathPart {
+public:
+	LayerPathPart(int partId, ParameterId native, ParameterId id, ParameterId open, ControlHost& host)
+	: PathPart(partId, native, kPathPartAll | static_cast<std::uint8_t>(PathPartOption::Drawing)), id_(id), open_(open), host_(host)
+	{
+	}
+	bool hitTest(const Point2D& at, const OverlayGeometry& geometry) override { return isOpen(geometry) && PathPart::hitTest(at, geometry); }
+	bool penDown(const Point2D& at, OverlayModifiers modifiers, const OverlayGeometry& geometry) override
+	{
+		return tell(geometry, [&] { return PathPart::penDown(at, modifiers, geometry); });
+	}
+	bool doubleClick(const Point2D& at, OverlayModifiers modifiers, const OverlayGeometry& geometry) override
+	{
+		return tell(geometry, [&] { return PathPart::doubleClick(at, modifiers, geometry); });
+	}
+	bool drag(const Point2D& at, const Point2D& delta, OverlayModifiers modifiers, const OverlayGeometry& geometry) override
+	{
+		return tell(geometry, [&] { return PathPart::drag(at, delta, modifiers, geometry); });
+	}
+	bool keyDown(int keySymbol, OverlayModifiers modifiers, const OverlayGeometry& geometry) override
+	{
+		return isOpen(geometry) && tell(geometry, [&] { return PathPart::keyDown(keySymbol, modifiers, geometry); });
+	}
+	void draw(DrawKit& kit, bool selected, const OverlayGeometry& geometry) override
+	{
+		if (isOpen(geometry)) {
+			PathPart::draw(kit, selected, geometry);
+		}
+	}
+
+private:
+	bool isOpen(const OverlayGeometry& geometry) const
+	{
+		double on = 0;
+		return control()->parameters().getNumber(open_, geometry.time, on) && on != 0;
+	}
+	/*! Runs an event, and tells the effect when it changed the path. */
+	template <typename Event>
+	bool tell(const OverlayGeometry& geometry, const Event& event)
+	{
+		PathData before;
+		static_cast<void>(read(geometry.time, before));
+		const bool taken = event();
+		PathData after;
+		if (taken && read(geometry.time, after) && after != before) {
+			host_.pointMoved(id_);
+		}
+		return taken;
+	}
+
+	ParameterId id_;
+	ParameterId open_;
 	ControlHost& host_;
 };
 
@@ -238,14 +297,20 @@ bool isPoint(const ParamSpec& spec) noexcept
 bool hasOverlay(const EffectDeclaration& declaration) noexcept
 {
 	const std::deque<ParamSpec>& specs = declaration.params().specs();
-	return declaration.descriptor().drawsOverlay || std::any_of(specs.begin(), specs.end(), [](const ParamSpec& spec) { return spec.hasControl() || isPoint(spec); });
+	const auto draws = [](const ParamSpec& spec) { return (spec.hasControl() && !spec.isText()) || isPoint(spec) || (spec.type == ParamType::Path && !spec.hidden); };
+	return declaration.descriptor().drawsOverlay || std::any_of(specs.begin(), specs.end(), draws);
 }
 
 std::unique_ptr<OverlayControl> makeOverlay(const EffectDeclaration& declaration, const ParameterMap& map, OverlayParameters& native, ControlHost& host, UiParameters& overlay, UiParameters& panels)
 {
 	auto out = std::make_unique<EffectOverlay>(native);
 	int partId = 0;
-	// The last part added lies on top.
+	// The last part added lies on top. An open path takes every press on the image, so it is the lowest.
+	for (const ParamSpec& spec : declaration.params().specs()) {
+		if (const BooleanParam* open = spec.type == ParamType::Path && !spec.hidden ? map.panelSwitch(spec.id) : nullptr) {
+			out->addPart(std::make_unique<LayerPathPart>(++partId, map.nativeId(spec.id), spec.id, open->id, host));
+		}
+	}
 	for (const ParamSpec& spec : declaration.params().specs()) {
 		if (isPoint(spec) && map.nativeId(spec.id) != kParameterIdNone) {
 			out->addPart(std::make_unique<LayerPointPart>(++partId, map.nativeId(spec.id), spec.id, host));
@@ -258,7 +323,7 @@ std::unique_ptr<OverlayControl> makeOverlay(const EffectDeclaration& declaration
 	}
 	const PanelPart* below = nullptr;
 	for (const ParamSpec& spec : declaration.params().specs()) {
-		const BooleanParam* open = map.panelSwitch(spec.id);
+		const BooleanParam* open = spec.type == ParamType::Path ? nullptr : map.panelSwitch(spec.id);
 		std::unique_ptr<EffectControl> control = open != nullptr ? declaration.effect().createControl(spec.id, panels) : nullptr;
 		if (control != nullptr) {
 			auto panel = std::make_unique<PanelPart>(++partId, std::move(control), spec, open->id, below);

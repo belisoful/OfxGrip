@@ -7,13 +7,15 @@
 	The name of a parameter is `p` and its disk ID. A layer parameter is an input clip of that name. A
 	point is a `Double2D` in OpenFX's coordinates. A 3D point is a `Double3D` in percentages of the layer,
 	because OpenFX gives three dimensions no coordinates. An arbitrary value is the base64 text of its flat
-	form.
+	form. A text is OpenFX's own text parameter. A path is the text of a `PathData` in canonical units, which
+	the overlay edits.
 */
 #pragma once
 
 #include <ofxgrip/adapters/aegrip/Effect.hpp>
 #include <ofxgrip/adapters/aegrip/LayerGrid.hpp>
 #include <ofxgrip/adapters/aegrip/Parameters.hpp>
+#include <ofxgrip/core/Path.hpp>
 #include <ofxgrip/ofx/effect/EffectDescriptor.hpp>
 
 #include <map>
@@ -32,11 +34,11 @@ public:
 	/*! Declares everything in a context, and learns the native identifiers. */
 	void declare(ContextDescriptor& context);
 
-	/*! The native parameter, or `kParameterIdNone` for a layer, a path, and one the host does not get. */
+	/*! The native parameter, or `kParameterIdNone` for a layer and one the host does not get. */
 	ParameterId nativeId(ParameterId id) const noexcept;
 	/*! A parameter or a layer by its OpenFX name, or null. */
 	const ParamSpec* find(std::string_view name) const noexcept;
-	/*! The checkbox that opens the panel of a parameter's control. */
+	/*! The checkbox that opens the panel of a parameter's control, or a path in the viewer. */
 	const BooleanParam* panelSwitch(ParameterId id) const noexcept;
 	const ofxgrip::ButtonParam& options() const noexcept { return options_; }
 
@@ -46,6 +48,10 @@ public:
 	    place 0. */
 	static ParamValue fromHost(const ParamSpec& spec, const Value& value, const LayerGrid& grid);
 
+	/*! The path of a path parameter in the pixels of `grid`, y down. Empty for a text that holds none. */
+	static PathData pathFromHost(const Value& value, const LayerGrid& grid);
+
+	/*! The text the host stores for an arbitrary value, and the value of it. */
 	static std::string textOf(const ParamSpec& spec, const void* value);
 	/*! Null for a text that does not hold a value of the type. */
 	static std::shared_ptr<const void> arbitraryOf(const ParamSpec& spec, std::string_view text);

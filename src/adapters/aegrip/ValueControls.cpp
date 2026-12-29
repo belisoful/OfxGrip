@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/adapters/aegrip/ValueControls.hpp>
 
+#include <ofxgrip/adapters/aegrip/RowContent.hpp>
 #include <ofxgrip/adapters/aegrip/SystemServices.hpp>
 
 #include <algorithm>
@@ -69,6 +70,14 @@ std::unique_ptr<EffectControl> makeTrackerControl(UiParameters& params, ValueAcc
 		write(data);
 	};
 	return std::make_unique<ContentControl>(params, editor, [shown = editor.get(), read = std::move(value.read)] { shown->setData(read()); });
+}
+
+std::unique_ptr<EffectControl> makeTextControl(UiParameters& params, std::string title, bool multiline, ValueAccess<std::string> value)
+{
+	auto row = std::make_shared<TextRow>();
+	row->title = std::move(title);
+	row->multiline = multiline;
+	return std::make_unique<ContentControl>(params, row, [shown = row.get(), read = std::move(value.read)] { shown->setText(read()); });
 }
 
 OFXGRIP_AEGRIP_NAMESPACE_END

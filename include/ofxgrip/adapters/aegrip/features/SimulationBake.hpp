@@ -29,8 +29,6 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::SimulationStore;
-
 /*! The steps of one applied effect. */
 using SimulationBake = ofxgrip::PhysicsBake;
 
@@ -38,6 +36,8 @@ using SimulationBake = ofxgrip::PhysicsBake;
 class PhysicsBake final : public EffectFeature {
 public:
 	PhysicsBake();
+	/*! AEGrip's form. The applied effect's own cache folder holds the files here, so `paths` is not used. */
+	explicit PhysicsBake(const std::shared_ptr<PathService>& paths);
 	~PhysicsBake() override;
 	void setup(EffectDescriptor& descriptor) override;
 

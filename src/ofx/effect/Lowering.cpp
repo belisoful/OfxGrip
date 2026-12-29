@@ -538,6 +538,9 @@ Error lowerEffect(const EffectDescriptor& effect, bool temporalAccess, const Hos
 	props.trySet(key::kMultipleClipPixelAspects, effect.multipleClipPixelAspects, rejected);
 	// A host calls frames-needed only for an effect that declares temporal access itself.
 	props.trySet(key::kTemporalClipAccess, effect.temporalAccess || temporalAccess, rejected);
+	if (!effect.clipPreferencesParams.empty()) {
+		props.trySet(key::kClipPreferencesParams, effect.clipPreferencesParams, rejected);
+	}
 	props.trySet(key::kFieldRenderTwiceAlways, effect.fieldRenderTwiceAlways, rejected);
 	bool openCL = effect.openCLRender;
 #if defined(OFXGRIP_HAS_OPENCL)

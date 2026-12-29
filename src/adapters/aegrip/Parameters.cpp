@@ -113,7 +113,8 @@ void checkSpec(const ParamSpec& spec, std::vector<Error>& problems)
 	} else if (isReservedParameterId(spec.id) && !spec.framework) {
 		problems.push_back(problem(spec, "the disk IDs 9991 to 9999 belong to the framework"));
 	}
-	if (spec.type != ParamType::TopicEnd) {
+	// After Effects draws the label of a button and a checkbox beside the name, which can then stay empty.
+	if (spec.type != ParamType::TopicEnd && !(spec.name.empty() && !spec.label.empty())) {
 		if (const Error name = checkName("the name", spec.name)) {
 			problems.push_back(problem(spec, name.developerMessage()));
 		}

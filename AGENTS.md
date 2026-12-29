@@ -114,7 +114,7 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
 - `include/ofxgrip/core/` — the tools, host-neutral headers with no OpenFX include: `Types`, `Error`,
   `Value`, `Codec`, `Plist`, `ParameterType`, `Rules`, `Services`, `Uuid`, `Image`, `FrameData`, `SharedFile`,
   `StringTable`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Divider`, `Gradient`, `Histogram`,
-  `MacClassNames`, `NativeWindow`, `InstanceWindow`, `ViewContent`, `CurveEditor`, `CurveSetEditor`, `GradientEditor`,
+  `MacClassNames`, `NativeWindow`, `ColorPicker`, `InstanceWindow`, `ViewContent`, `CurveEditor`, `CurveSetEditor`, `GradientEditor`,
   `HistogramEditor`, `LiveImage`, `TrackerOptionsEditor`, `MediaView`, `MediaFile`, `TextSearch`, `TileBrowser`, object tracking (`ObjectTracker`,
   `ObjectTrackerData`), Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`,
   `SimulationStore`, `Fmm`, `InteractionField`, `Scene`, `SceneEngine`, `ParticleEmitter`), the kernel contract
@@ -148,10 +148,11 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   `KernelEffect`, `SpaceEffect`, `InferenceEffect`, `InferenceGenerator`, `InferenceVideoEffect`, and the
   manifest records and former names of the native features.
 - `include/ofxgrip/adapters/aegrip/` — the AEGrip adapter, in namespace `ofxgrip::aegrip`: `Effect`,
-  `EffectDescriptor`, `Parameters`, `ParamEdit`, `PreRender`, `RenderSnapshot`, `RenderFrame`, `FrameKernel`,
+  `EffectDescriptor`, `Parameters`, `ParamEdit`, `PreRender`, `RenderSnapshot`, `RenderFrame`, `FrameKernel`, `FrameStage`,
   `EffectControl`, `Instance`, `InstanceState`, `HostProfile`, `LayerGrid`, `EntryPoint`, and the value types.
+  `CoreNames` puts the names of the tools into the namespace.
   `Namespace.hpp` names the AEGrip commit it follows. No Adobe file, type name, or constant enters it.
-  Its features (`About`, `Licensing`, `Channel`, `Analysis`, `Inference`, `Space`, and more) are in `features/`.
+  Its features (`About`, `Licensing`, `FontMenu`, `Channel`, `Analysis`, `Inference`, `Space`, and more) are in `features/`.
 - A header at `core/` or at the top of `ofx/` that says "The former place of" is a forwarding header. It
   stays for one minor release. The library includes none of them, and tests may.
 - `include/ofxgrip/c/ofxgrip_c.h`, `src/c/` — the C contract. It is additive: a point release adds

@@ -631,6 +631,27 @@ Error ParamSet::deleteAllKeys(const ParamHandle& param)
 	return ParameterApiV1(host_.suites()).deleteAllKeys(entry->handle);
 }
 
+Error ParamSet::writeKeys(const ParamHandle& param, const std::vector<std::pair<Time, Value>>& keys)
+{
+	const Entry* entry = nullptr;
+	if (Error e = present(param.id, entry)) {
+		return e;
+	}
+	if (!paramAnimates(entry->declaration, host_.profile())) {
+		return Error::make(ErrorCode::Unsupported, "The parameter does not animate").with("parameter", entry->declaration.name);
+	}
+	const Edit undo(*this, entry->declaration.label.empty() ? entry->declaration.name : entry->declaration.label);
+	if (Error e = deleteAllKeys(param)) {
+		return e;
+	}
+	for (const auto& [time, value] : keys) {
+		if (Error e = write(param.id, time, value)) {
+			return e;
+		}
+	}
+	return Error::none();
+}
+
 Error ParamSet::copy(const ParamHandle& to, const ParamHandle& from, Time offset)
 {
 	const ParamDeclaration* source = declaration(from.id);

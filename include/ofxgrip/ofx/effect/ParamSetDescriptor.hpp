@@ -160,6 +160,14 @@ public:
 	CustomBuilder& defaultValue(std::string value) { declaration_->defaultValue = Value(std::move(value)); return *this; }
 };
 
+/*! A custom parameter that holds a path. The framework moves the points between two keyframes. Introduced
+    in OfxGrip 0.5.0. */
+class PathBuilder final : public ParamBuilder<PathBuilder, PathParam> {
+public:
+	using ParamBuilder::ParamBuilder;
+	PathBuilder& defaultValue(const PathData& value) { declaration_->defaultValue = detail::paramValue(value); return *this; }
+};
+
 class ParametricBuilder final : public ParamBuilder<ParametricBuilder, ParametricParam> {
 public:
 	using ParamBuilder::ParamBuilder;
@@ -202,6 +210,9 @@ public:
 	/*! Each call declares one parameter. A project saves it under `name`, so the name does not
 	    change between versions of the effect. */
 	NumericBuilder<double> addDouble(std::string name) { return {*this, add(std::move(name), ParamType::Double)}; }
+	/*! A part of a whole, from 0 to 1. A host that knows scales shows 1 as 100 percent. Introduced in
+	    OfxGrip 0.5.0. */
+	NumericBuilder<double> addPercent(std::string name) { return addDouble(std::move(name)).doubleType(DoubleType::Scale).range(0, 1).displayRange(0, 1).increment(0.01).digits(3); }
 	NumericBuilder<Point2D> addDouble2D(std::string name) { return {*this, add(std::move(name), ParamType::Double2D)}; }
 	NumericBuilder<Point3D> addDouble3D(std::string name) { return {*this, add(std::move(name), ParamType::Double3D)}; }
 	NumericBuilder<int> addInteger(std::string name) { return {*this, add(std::move(name), ParamType::Integer)}; }
@@ -219,6 +230,8 @@ public:
 	StringBuilder addString(std::string name) { return {*this, add(std::move(name), ParamType::String)}; }
 	BytesBuilder addBytes(std::string name) { return {*this, add(std::move(name), ParamType::Blob)}; }
 	CustomBuilder addCustom(std::string name) { return {*this, add(std::move(name), ParamType::Custom)}; }
+	/*! A path the user draws in the viewer with `PathPart`. Introduced in OfxGrip 0.5.0. */
+	PathBuilder addPath(std::string name) { return {*this, add(std::move(name), ParamType::Custom)}; }
 	ParametricBuilder addParametric(std::string name) { return {*this, add(std::move(name), ParamType::Parametric)}; }
 	ButtonBuilder addPushButton(std::string name) { return {*this, add(std::move(name), ParamType::PushButton)}; }
 	GroupBuilder addGroup(std::string name) { return {*this, add(std::move(name), ParamType::Group)}; }

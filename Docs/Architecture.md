@@ -46,8 +46,9 @@ Date: 2026-10-15. Phase 3.
                 InferenceImageGenerator, InferenceSequenceEffect,
                 SpaceImageEffect; and what the last seven share with the adapter: KernelPrograms,
                 InferencePass, InferenceClip, SpaceStage
-   features/    licensing, scene capture, physics bake, analysis, versioning, visibility,
-                localization, About, Debug, instance tracking, as components
+   features/    licensing, scene capture, physics bake, analysis, object tracking, versioning,
+                visibility, localization, About, Debug, a menu of actions, the effect's window,
+                instance tracking, the channel to a companion, as components
    ext/         Resolve: the page, source path, source frame, eye, planar images, no spatial
                 awareness; ChannelNudge, the script that wakes a plug-in's instances. Nuke: planes,
                 views, the matrix in place of an image, cameras. Natron: choices that change, custom
@@ -56,7 +57,7 @@ Date: 2026-10-15. Phase 3.
                 parameter descriptors, their lowering, ParamSet, ClipInstance, RenderFrame,
                 RenderSnapshot (+ codec), HostInstance, PluginRegistry (one slot per major,
                 trampolines, OFXGRIP_BUNDLE), RenderWatermark, RenderComposite, RenderLiveImage,
-                requestDialog
+                forEachPixel (FramePixels), InstanceValue, requestDialog
      NativeSlot (private)  the dispatcher: one catch boundary, host profile at load
      InstanceActions (private)  the actions of an instance over its components and hooks
    components/  Component, a part of an effect with its own parameters and hooks; the blocks an
@@ -281,8 +282,10 @@ differently, as the majors of a manifest do.
 ## The AEGrip adapter
 
 `adapters/aegrip` gives an OpenFX author AEGrip's way of writing an effect. It holds the concepts of
-AEGrip at the commit that `Namespace.hpp` names. Each library stays free to follow its own hosts, so an
-effect's source can need small changes to move between the two.
+AEGrip at the commit that `Namespace.hpp` names. An effect of AEGrip compiles after three changes: the paths
+of its includes, the namespace, and the macro of its entry. An effect says `using namespace
+ofxgrip::aegrip` alone. `CoreNames.hpp` puts the names of the core and GPU tools there too. A name that the
+native layer and the adapter both have, such as `RenderFrame`, is the adapter's.
 
 `EffectAdapter` (`src/adapters/aegrip/EffectAdapter.cpp`) is a native `ImageEffect`. AEGrip keeps one `const
 Effect` for the process and OpenFX one object per instance, so every `EffectAdapter` shares the
@@ -300,11 +303,18 @@ Effect` for the process and OpenFX one object per instance, so every `EffectAdap
 | A point | A `Double2D`. The effect gets it in the pixels of the render, with y down |
 | A 3D point | A `Double3D` in percentages of the layer |
 | An arbitrary value | A hidden custom parameter with the base64 of its flat form. Its type interpolates it |
+| A `TextValue` parameter | OpenFX's string parameter. The user types in the host's own field, so the adapter makes no control for it. The field takes several lines after `multiline`, for a control of two rows or more, and for a default of several lines |
 | A path parameter | Left out. It reads as an empty path |
 | `valueInOldProjects` | Written when an instance is restored whose saved state does not list the parameter |
 | Sequence data | A blob in the instance state. A copy takes its own identifier at the first change by the user |
 | A parameter's control | A panel over the image, which the checkbox after the parameter opens (Q-RESOLVE-019). Hiding an arbitrary parameter hides the checkbox |
-| `optionsDialog` | An Options button |
+| `optionsDialog`, `optionsName` | An Options button with that text. `options` can return a message, which the host shows |
+| `setKeys`, `editKeys` | The parameter's keyframes, changed in one undo step. OpenFX states no interpolation, so the host chooses it |
+| `setEntries` | The options of the choice. A host that keeps a menu's first entries refuses (Q-RESOLVE-021) |
+| `movePlayhead` | `TimeService::movePlayhead` |
+| `effectStarts` | The time ranges of the instances that live in this process |
+| `pickColor` | The system's color dialog (`core/ColorPicker.hpp`), because OpenFX has none. macOS and Windows have one. Linux answers `Unsupported` |
+| `dynamicFlags` | `variesOverTime` reaches the clip preferences. The host asks again after a change of a parameter |
 | `EffectFeature` | The same class. `descriptor.add<F>(...)` runs its hooks around the effect's by priority. It can add components of OfxGrip, which exist once per instance (`descriptor.components`) |
 | `readInput`, `startProgress` | The clip's image at a time, and the progress suite. A cancel by the user reaches both |
 | `EncodedValue` and its parameters | Arbitrary values that hold a gradient, curves, histogram levels, or a tracker's data |
@@ -315,17 +325,37 @@ Effect` for the process and OpenFX one object per instance, so every `EffectAdap
 - An effect's control hears the presses, drags, releases, and hovers on it, and every key. It writes a
   parameter in a click, a drag, or a key event only.
 - A `FrameKernel` made in the effect's constructor or in `setup` is known to the adapter. The effect
-  declares a GPU only where every one of its kernels loads.
-- `command`, `externalDependencies`, `dynamicFlags`, `messageReceived`, cursors, and AEGrip's comparison and
-  text form of an arbitrary value have no counterpart.
-- `PreRender::camera`, `lights`, and `clip` give nothing, because OpenFX has no composition and no function
-  that describes a clip. An effect that asks still states `readsCamera`, `readsLights`, or `readsClip`.
+  declares a GPU only where every one of its kernels loads. An effect without a kernel that states
+  `rendersOnGpu` declares each GPU that runs the pixel and the resampling stage. It draws with
+  `RenderFrame::copy`, `drawTransformed`, or `drawDissolve` there.
+- `KernelRun` gives a kernel layers for its `imageref` values and its `frames`, pictures that the effect made,
+  and places for them. With `KernelAlpha::Premultiplied` the adapter converts every layer before the kernel
+  and the output after it, on the frame's own device. Pictures keep their numbers.
+- A picture of curves keeps its rows on every device, because the rows of an OpenFX image ascend.
+- `pickColor` runs on the thread windows belong to. The effect's lock is free while the dialog is open.
+
+These parts of AEGrip have no counterpart in OpenFX. The functions and the statements exist, so a source
+compiles. The log names the statements of an effect that change nothing.
+
+- Nothing calls `command`, `externalDependencies`, `messageReceived`, or `EffectControl::cursor`.
+- `PreRender::camera`, `lights`, `background`, and `clip` give nothing, because OpenFX has no composition and
+  no function that describes a clip. An effect that asks still makes the statement that AEGrip requires.
+- `PreRender::dependsOn` and `Inference::dependsOn` change nothing, because OpenFX has no key of a cached
+  frame. A host can show a frame it kept while a model loaded.
+- `HostProfile::app` is `HostApp::Unknown`. `HostProfile::native` names the host.
+- `DynamicFlags` has three more flags. OpenFX asks for other times and for pixels in actions of their own, so
+  these flags are not needed.
+- The text form of an arbitrary value stays unused, except the one of a text.
+- The adapter leaves out what AEGrip has for Adobe's formats and for its own work: `PixelFormat`,
+  `HostPixels`, the row order, the registry of Adobe's quirks, `ControlSession`, and the constants of its
+  features' parameters. OpenFX's images are RGBA, so `ImageDesc::channelOrder` has one value.
 
 The features are in `adapters/aegrip/features`. Each has AEGrip's name and shape.
 
 | Feature | Work |
 | --- | --- |
 | `About`, `Localization`, `Licensing`, `Versioning` | OfxGrip's components do it. A migration runs once when the host opens the project, because OpenFX takes a value then |
+| `FontMenu` | AEGrip's popup and its hidden name. The popup of an opened project moves to the name, so a machine with other fonts shows the same family |
 | `MenuFeature`, `Debug`, `Visibility`, `InstanceTracker`, `InstanceObjects`, `EffectWindow` | AEGrip's logic over the tools |
 | `Analysis` | Runs in the user's click. The records are part of `kInstanceState`, so they follow undo where the host undoes a custom parameter |
 | `Channel` | The mailbox of the tools. The hidden integer `ofxgrip_channel` lets a companion wake an instance |
@@ -343,9 +373,10 @@ The features are in `adapters/aegrip/features`. Each has AEGrip's name and shape
   The panel draws an editor's menu itself.
 - `CompositionScene` is left out, because OpenFX has no composition. `Space` keeps the identifier of its
   checkbox free.
-- `Inference::dependsOn` and `mixesDependencies` are left out, because OpenFX has no key of a cached frame. A
-  host can show a frame it kept while a model loaded.
-- `TextRow` and `makeTextControl` are left out. They need a text dialog, which OfxGrip does not have.
+- `PhysicsBake` and `Licensing` take the folders that AEGrip's constructors take. The bake keeps its files in
+  the instance's own cache folder all the same.
+- `TextRow` and `makeTextControl` show a text and edit nothing. AEGrip opens a dialog there. OpenFX's string
+  parameter makes that dialog unnecessary, so OfxGrip has none.
 
 ## State tiers (D-002)
 
@@ -454,7 +485,8 @@ a thread of its own through `MediaFile`. The thread calls no host. A pick runs o
 so the extension applies the preset inside an edit scope, which is one undo step. When the browser
 leaves the window, the window shows its earlier content again.
 
-`Effect::setKeyframeValues` writes a preset animation, such as a fade, over the effect's duration.
+`Effect::setKeyframeValues` writes a preset animation, such as a fade, over the effect's duration. A native
+effect gives `ParamSet::setKeys` the keyframes with their times.
 
 ## The instance channel
 
@@ -497,6 +529,11 @@ The manifest property `channelPickup` (default false) applies a waiting preset w
 - Resolve treats the write as an edit in the plug-in's window (Q-RESOLVE-047): the picture follows
   at the next move of the playhead on the Edit and Color pages, and undo has no step for it.
 - Linux has no window thread, so presets keep waiting for a callback there.
+
+A native effect adds the `Channel` feature (`ofx/features/Channel.hpp`), which uses the same mailbox. Its
+receiver gets the message, so a payload is any property list. It takes the waiting messages at a change
+and at a save, and, with a pickup interval, between two actions. The feature declares the hidden integer the
+nudge script changes. It shows no status parameter: an effect reads `statusText`.
 
 ## Analysis (phase 2)
 
@@ -803,6 +840,34 @@ parameter holding base64 text, or from one point parameter per vertex. `OverlayP
 FxGrip's point options from a point parameter's `meta` map and builds the pinned, speed-scaled,
 constrained handle, the axis divider, and the hover label. `CurvePart` draws a display-only
 Catmull-Rom curve through point parameters.
+
+With `PathPartOption::Drawing` the user draws the path itself. While the path is open, a press adds a
+corner and a press on the first corner closes the path. The part then takes every press that no other
+part takes, so `kPathPartAll` leaves the option out. A native effect declares the parameter with
+`addPath`, whose handle reads a `PathData`, and `pathCoverage` gives a pixel's share of the closed
+outline with a soft edge. `EllipsePart` and `EllipseRadiusHandlePart` do for two radii what the circle
+parts do for one.
+
+## Short forms for a native effect
+
+| Name | What it does |
+| --- | --- |
+| `forEachPixel`, `readPixel`, `writePixel`, `PixelF` | A CPU frame, one function per pixel, on the host's threads |
+| `grownByPixels` | A region of interest with a filter's reach around it, in any resolution and pixel aspect |
+| `ClipInstance::image` | One frame of a clip outside a render, for a measurement |
+| `addPercent`, `addPath` | A part from 0 to 1, and a path |
+| `SchemaRenames::values` | The value a parameter has in projects older than the parameter |
+| `InstanceValue<T>` | A value of a type of the effect's own that the project keeps beside the parameters |
+| `SceneCaptureOptions`, `MaskMixOptions` | A scene without the camera controls, and the label and default of the mix |
+
+`runRenderStage` resamples straight color correctly. A mean of straight colors counts the color of
+transparent pixels, so the function multiplies by the alpha first and divides after. It copies only the
+pixels the window needs. An effect that adds pixels up in stages of its own calls
+`premultiplyStageImage`.
+
+OpenFX lets an effect draw a control inside the host's parameter panel (`kOfxParamPropInteractV1`).
+OfxGrip does not use it: Resolve has no such controls (Q-RESOLVE-019). An effect shows its own controls
+in its window (`EffectWindow`).
 
 ## Licensing (phase 3)
 

@@ -20,7 +20,6 @@ OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
 using ofxgrip::AboutEntry;
 using ofxgrip::AboutMenu;
-using ofxgrip::PathService;
 
 /*! The About menu. */
 class About final : public EffectFeature {

@@ -45,7 +45,11 @@ Error PreRender::readAll()
 {
 	for (const ParamSpec& spec : declaration_.params().specs()) {
 		if (spec.type == ParamType::Path) {
-			snapshot_->paths_[spec.id] = {};
+			Result<PathData> path = host_.readPath(spec, info().time);
+			if (!path.ok()) {
+				return Error(path.error()).with("parameter", spec.name);
+			}
+			snapshot_->paths_[spec.id] = std::move(path.value());
 		}
 		if (!spec.hasValue()) {
 			continue;
@@ -118,6 +122,12 @@ std::vector<CompositionLight> PreRender::lights(HostTime) const
 	return {};
 }
 
+std::optional<RGB> PreRender::background() const
+{
+	requireDependencies();
+	return std::nullopt;
+}
+
 std::optional<ClipInfo> PreRender::clip() const
 {
 	if (!declaration_.descriptor().readsClip) {
@@ -138,6 +148,13 @@ void PreRender::requireOtherTimes(HostTime time) const
 	// The host caches a frame by what it knows the frame reads, so an undeclared read gives stale frames.
 	if (time != info().time && !declaration_.descriptor().readsOtherTimes) {
 		misuse("the effect reads another time, and its descriptor does not state readsOtherTimes");
+	}
+}
+
+void PreRender::requireDependencies() const
+{
+	if (!declaration_.descriptor().mixesDependencies) {
+		misuse("the effect uses dependsOn or background, and its descriptor does not state mixesDependencies");
 	}
 }
 

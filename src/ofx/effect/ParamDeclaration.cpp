@@ -211,6 +211,11 @@ Value paramValue<Integer3D>(const Integer3D& value)
 	return Value(Point3D{static_cast<double>(value.x), static_cast<double>(value.y), static_cast<double>(value.z)});
 }
 template <>
+Value paramValue<PathData>(const PathData& value)
+{
+	return Value(value.toText());
+}
+template <>
 double paramValueAs<double>(const Value& value, const double& fallback)
 {
 	return value.toDouble(fallback);
@@ -236,6 +241,13 @@ Integer3D paramValueAs<Integer3D>(const Value& value, const Integer3D& fallback)
 {
 	const Point3D* p = value.tryAs<Point3D>();
 	return p != nullptr ? Integer3D{rounded(p->x), rounded(p->y), rounded(p->z)} : fallback;
+}
+template <>
+PathData paramValueAs<PathData>(const Value& value, const PathData& fallback)
+{
+	const auto* text = value.tryAs<std::string>();
+	PathData path;
+	return text != nullptr && !text->empty() && PathData::fromText(*text, path).ok() ? path : fallback;
 }
 
 }  // namespace detail

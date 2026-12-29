@@ -5,9 +5,8 @@
 #include "StoredFrames.hpp"
 
 #include <ofxgrip/core/Number.hpp>
+#include <ofxgrip/ofx/effect/ClipInstance.hpp>
 #include <ofxgrip/ofx/effect/ImageEffect.hpp>
-
-#include "ofxImageEffect.h"
 
 #include <cmath>
 #include <utility>
@@ -15,41 +14,6 @@
 OFXGRIP_NAMESPACE_BEGIN
 
 namespace {
-
-struct FetchedImage {
-	const Suites* suites{nullptr};
-	OfxPropertySetHandle handle{nullptr};
-	~FetchedImage()
-	{
-		if (handle != nullptr && suites != nullptr) {
-			suites->imageEffect->clipReleaseImage(handle);
-		}
-	}
-};
-
-bool viewOf(const Suites& suites, OfxPropertySetHandle imageHandle, ImageView& out)
-{
-	PropertySet props(suites.property, imageHandle);
-	ImageDesc desc;
-	const std::vector<int> bounds = props.getInts(kOfxImagePropBounds);
-	const std::vector<int> rod = props.getInts(kOfxImagePropRegionOfDefinition);
-	if (bounds.size() == 4) {
-		desc.bounds = RectI{bounds[0], bounds[1], bounds[2], bounds[3]};
-	}
-	desc.regionOfDefinition = rod.size() == 4 ? RectI{rod[0], rod[1], rod[2], rod[3]} : desc.bounds;
-	parseOfxBitDepth(props.getString(kOfxImageEffectPropPixelDepth, std::string(kOfxBitDepthFloat), 0), desc.depth);
-	parseOfxComponents(props.getString(kOfxImageEffectPropComponents, std::string(kOfxImageComponentRGBA), 0), desc.components);
-	parseOfxPremultiplication(props.getString(kOfxImageEffectPropPreMultiplication, std::string(kOfxImagePreMultiplied), 0), desc.premultiplication);
-	const double par = props.getDouble(kOfxImagePropPixelAspectRatio, 1.0, 0);
-	desc.pixelAspect = par > 0.0 ? par : 1.0;
-	void* data = props.getPointer(kOfxImagePropData).value_or(nullptr);
-	const int rowBytes = props.getInt(kOfxImagePropRowBytes, 0, 0);
-	desc.components = imageComponents(desc, rowBytes);
-	out.desc = desc;
-	out.data = static_cast<std::uint8_t*>(data);
-	out.rowBytes = rowBytes != 0 ? rowBytes : static_cast<std::ptrdiff_t>(desc.minimumRowBytes());
-	return data != nullptr;
-}
 
 /*! The index a record of a time is stored under. OpenFX counts time in frames. */
 long frameIndexOf(Time time)
@@ -108,8 +72,8 @@ AnalysisResult Analysis::run(ImageEffect& effect, const AnalysisRequest& request
 {
 	AnalysisResult result;
 	HostInstance& host = effect.host();
-	const OfxImageClipHandle clip = host.clipHandle(request.clip);
-	if (clip == nullptr) {
+	const ClipInstance source(host, request.clip);
+	if (!source.exists()) {
 		result.error = Error::make(ErrorCode::NotFound, "No such clip").with("clip", request.clip);
 		return result;
 	}
@@ -126,27 +90,21 @@ AnalysisResult Analysis::run(ImageEffect& effect, const AnalysisRequest& request
 	pass.began(request.backward ? last : first);
 	FeedbackService& feedback = host.feedback();
 	feedback.progressStart("Analyzing");
-	const Suites& suites = host.suites();
 	for (long i = 0; i < count; ++i) {
 		const Time time = request.backward ? last - static_cast<double>(i) * step : first + static_cast<double>(i) * step;
 		if (feedback.abortRequested()) {
 			result.aborted = true;
 			break;
 		}
-		FetchedImage fetched{&suites, nullptr};
-		if (suites.imageEffect->clipGetImage(clip, time, nullptr, &fetched.handle) != kOfxStatOK || fetched.handle == nullptr) {
-			result.error = Error::make(ErrorCode::HostCall, "The host supplied no image for analysis").with("time", std::to_string(time));
-			break;
-		}
-		ImageView view;
-		if (!viewOf(suites, fetched.handle, view)) {
-			result.error = Error::make(ErrorCode::HostCall, "The analysis image has no data").with("time", std::to_string(time));
+		HostFrame fetched;
+		if (Error e = source.image(time, fetched)) {
+			result.error = e.with("time", std::to_string(time));
 			break;
 		}
 		const long frameIndex = frameIndexOf(time);
 		Bytes record;
 		bool store = false;
-		if (Error e = pass.analyze(view, time, frameIndex, record, store)) {
+		if (Error e = pass.analyze(fetched.view, time, frameIndex, record, store)) {
 			result.error = e.with("time", std::to_string(time));
 			break;
 		}

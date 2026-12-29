@@ -71,6 +71,13 @@ RectD toCanonical(const RectI& pixels, Point2D renderScale, double pixelAspect) 
 	return r;
 }
 
+RectD grownByPixels(const RectD& canonical, Point2D pixels, Point2D renderScale, double pixelAspect) noexcept
+{
+	const double x = pixels.x * (pixelAspect > 0.0 ? pixelAspect : 1.0) / (renderScale.x > 0.0 ? renderScale.x : 1.0);
+	const double y = pixels.y / (renderScale.y > 0.0 ? renderScale.y : 1.0);
+	return {canonical.x1 - x, canonical.y1 - y, canonical.x2 + x, canonical.y2 + y};
+}
+
 std::string_view toString(EffectKind kind) noexcept
 {
 	switch (kind) {

@@ -70,6 +70,8 @@ private:
 	class Question;
 	using Extents = std::function<LayerExtent(const LayerCheckout& checkout)>;
 
+	/*! Groups the applied effects of this kind in OfxGrip's registry of instances. */
+	std::string trackerKey() const { return "aegrip." + declaration_->descriptor().matchName; }
 	/*! The clip of a layer request. A layer parameter without an image can stand for the layer the effect
 	    is on. */
 	std::string clipOf(const LayerCheckout& checkout, const std::function<bool(const std::string&)>& hasImage) const;
@@ -80,6 +82,8 @@ private:
 	RenderInfo infoOf(const ofxgrip::RenderInfo& host, const LayerGrid& grid) const;
 	/*! Runs `preRender`. Throws what fails. */
 	std::shared_ptr<const RenderSnapshot> ask(const ofxgrip::RenderSnapshot& snapshot, const LayerGrid& grid, const RenderInfo& info, const Extents& extents);
+	/*! Whether the picture changes with the time alone, by the current parameters. */
+	bool variesOverTime();
 	/*! Whether the output can pass the layer's edge. */
 	bool expands() const;
 	Error writeOldProjectValues();

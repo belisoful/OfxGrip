@@ -273,7 +273,7 @@ feature goes into the tools or `ofx/features`, and its manifest key and events g
 
 ## 6. The AEGrip adapter
 
-`adapters/aegrip` follows AEGrip's native API at commit `9a20a24`, which `Namespace.hpp` names. AEGrip had
+`adapters/aegrip` follows AEGrip's native API at commit `d25b0c2`, which `Namespace.hpp` names. AEGrip had
 no 0.1 release at that commit, so its API can still change. `Docs/Architecture.md` describes the adapter's
 code.
 
@@ -286,24 +286,31 @@ code.
 | 3D point | AE | Double3D in percentages of the layer |
 | Layer parameter | AE | An optional clip named `p<ID>`. Resolve's Edit and Color pages cannot connect one |
 | Arbitrary data | AE | Custom holding the flattened bytes as base64 text, with the interpolation callback |
+| Text | AE | OpenFX's string parameter, which the host's own field edits |
+| Keyframe writes | AE | The parameter suite, in one undo step |
+| Color dialog | AE | The system's dialog, `core/ColorPicker.hpp` |
 | Sequence data | Both | The blob `aegrip.instance` in `ofxgrip_state`. `aegrip.params` lists the parameters the saved project knew. Render never writes one |
 | Smart pre-render and render | AE | One hook, `preRender`. It runs for the region of definition, the regions of interest, the frames needed, and each render |
 | Parameter checkout at another time | AE | A read in `preRender`. The descriptor states `readsOtherTimes` |
 | Drawing in the composition window | AE | The overlay parts |
 | Drawing in the effect controls | AE | A panel over the image, which the checkbox `p<ID>control` opens. Resolve has no custom parameter interfaces (Q-RESOLVE-019) |
-| GPU filter entry | Premiere | `FrameKernel`, on the kernel engine |
-| Mask path | AE | Left out. It reads as an empty path |
-
+| GPU filter entry | Premiere | `FrameKernel`, on the kernel engine, and `FrameStage`, on the pixel and the resampling stage |
+| Mask path | AE | A path the user draws over the image, which the checkbox `p<ID>control` opens. The host keeps it as text, and it animates |
 | Features | Both | `adapters/aegrip/features`. A feature is a thin layer over the component of `ofx/features` or the tool that does the work |
 | Analysis | Both | A pass in the user's click. The records are in the arbitrary value `kInstanceState` |
 | Physics bake, generated clips | Both | OfxGrip's components, with their own keys in `ofxgrip_state` |
 
-These have no counterpart: custom commands, external dependencies, flags that change per frame, comparing
-and printing arbitrary data, a key of a cached frame, the composition's camera and lights, the description of
-a clip, cursors, and audio.
+These have no counterpart: custom commands, external dependencies, messages between plug-ins, comparing
+and printing arbitrary data, a key of a cached frame, the composition's camera, lights, and background, the
+description of a clip, cursors, and audio. Of the flags that change with the parameters, OpenFX has the one
+for a picture that changes with time.
 
 Rules:
 
+- A source of AEGrip compiles after changes to its includes, its namespace, and its entry macro. A function
+  without a counterpart exists, does nothing or answers `Unsupported`, and says so in its comment.
+- `CoreNames.hpp` lists each public name of a `core` or `gpu` header that AEGrip has too. A new tool joins the
+  list. A store provider stays out, because it is optional in a build.
 - The adapter contains no Adobe header, and no type name or constant copied from one.
 - The same `RenderInfo` gives the same answer in every run of `preRender`, because OpenFX asks for the
   three parts in separate actions.
@@ -473,10 +480,12 @@ these points hold for each:
 | Debug menu | Yes | `Debug`. The menu is a choice, `ofxgrip_debug`. The feature takes the names that stay hidden, which are the `NoDebug` parameters of a manifest |
 | Instance tracking | Yes | `InstanceTracker`. The registry holds `ImageEffect` pointers, and `Effect::from` gives the `Effect` of one. A native effect is grouped by its plug-in identifier |
 | Localization | Yes | `Localization`. The host gets the display strings, and an instance keeps the keys (`Component::described`). On a manifest-based effect the `Api…` events carry the parameter traffic, so an extension named `I18n` localizes them. The string table is a tool, `core/StringTable` |
-| Analysis | Yes | `Analysis`, the records and the pass. The pass calls an `AnalysisPass` per frame. On a manifest-based effect that is the object trackers and `Effect::onAnalyzeFrame`. A native effect runs an `ObjectTracker` in its own pass, because the tracker parameter is a type of the manifest |
+| Analysis | Yes | `Analysis`, the records and the pass. The pass calls an `AnalysisPass` per frame. On a manifest-based effect that is the object trackers and `Effect::onAnalyzeFrame`. A native effect runs a `TrackerPass`, because the tracker parameter is a type of the manifest |
 | Physics bake | Yes | `PhysicsBake`. The bake is saved as before |
 | Scene | Yes | `SceneCapture`, which declares the camera and the lights on a native effect. `addSceneParameters` declares them in a manifest. `Effect::buildSnapshot` runs the components, so its snapshot has the scene |
 | Licensing | Yes | `Licensing`, for a `LicensedProduct`. The instances with one declaration share a provider. The framework draws the watermark. On a manifest-based effect the mark stays before the `Render` event |
+| Instance channel | No | The native `Channel` and the `ChannelRelayExtension` both use `ChannelMailbox`. The relay reads presets, which are a type of the adapter, and the native feature hands any payload to the effect |
+| Menus of actions | New | `ActionMenu`. The FxGrip adapter has the presets control, and the AEGrip adapter has `MenuFeature` |
 | The others in section 3.4 | No | |
 
 Step 5c made `Effect` a class derived from `ImageEffect` and removed the second dispatcher:

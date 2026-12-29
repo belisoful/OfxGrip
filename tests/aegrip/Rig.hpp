@@ -33,7 +33,7 @@ struct Probe : Everything {
 	std::function<Error(const Probe&, ParamAppearance&, const Instance&)> appearance;
 	std::function<void(const std::string&, const Instance&)> sequence;
 	std::function<void(ParamDeclarations&)> more;
-	std::function<Error(Instance&)> dialog;
+	std::function<Error(Instance&, std::string&)> dialog;
 	std::optional<FrameKernel> kernel;
 
 	void declareParams(ParamDeclarations& params) override
@@ -46,7 +46,7 @@ struct Probe : Everything {
 	Error render(const RenderFrame& frame) const override { return work ? work(*this, frame) : Effect::render(frame); }
 	Error paramChanged(ParamChange& edit) const override { return change ? change(*this, edit) : Error::none(); }
 	Error updateParamsUI(ParamAppearance& params, const Instance& instance) const override { return appearance ? appearance(*this, params, instance) : Error::none(); }
-	Error options(Instance& instance) const override { return dialog ? dialog(instance) : Error::none(); }
+	Error options(Instance& instance, std::string& message) const override { return dialog ? dialog(instance, message) : Error::none(); }
 	Error sequenceCreated(Instance& instance) const override { return tell("created", instance); }
 	Error sequenceRestored(Instance& instance) const override { return tell("restored", instance); }
 	void sequenceDestroyed(const Instance& instance) const override { (void)tell("destroyed", instance); }

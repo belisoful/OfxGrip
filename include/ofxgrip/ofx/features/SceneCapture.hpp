@@ -45,13 +45,22 @@ std::string sceneParameterKey(std::string_view field, unsigned light = 0);
     Introduced in OfxGrip 0.5.0. */
 std::optional<SceneSnapshot> sceneFrom(const RenderSnapshot& snapshot);
 
+/*! What a `SceneCapture` declares. Introduced in OfxGrip 0.5.0. */
+struct SceneCaptureOptions {
+	/*! Without one the scene has the default camera. */
+	bool camera{true};
+	/*! At most `kMaximumSceneLightParameters`. */
+	unsigned lights{0};
+};
+
 class SceneCapture : public Component {
 public:
 	/*! The key of the encoded scene among the render snapshot's extras. */
 	static constexpr std::string_view kSnapshotKey = "ofxgrip.scene";
 
 	/*! Declares the camera and `lightCount` lights, at most `kMaximumSceneLightParameters`. */
-	explicit SceneCapture(unsigned lightCount);
+	explicit SceneCapture(unsigned lightCount) : SceneCapture(SceneCaptureOptions{true, lightCount}) {}
+	explicit SceneCapture(SceneCaptureOptions options);
 
 	void describe(ContextDescriptor& context) override;
 	Error created(ImageEffect& effect) override { return visibility_.created(effect); }
@@ -61,7 +70,7 @@ public:
 	void buildSnapshot(ImageEffect& effect, RenderSnapshotBuilder& builder) override;
 
 private:
-	unsigned lightCount_;
+	SceneCaptureOptions options_;
 	Visibility visibility_;
 };
 

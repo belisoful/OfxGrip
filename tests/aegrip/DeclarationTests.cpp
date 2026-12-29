@@ -131,7 +131,7 @@ TEST(Declaration, WrongDescriptorsAreNamed)
 		          d.depth = DeepestDepth::Sixteen;
 	          })),
 	          Messages{"the effect renders on the GPU and does not render 32-bit float"});
-	EXPECT_EQ(problemsOf(Change([](auto& d) { d.version.minor = 16; })), Messages{"a version field is above the limit of 127.15.15"});
+	EXPECT_EQ(problemsOf(Change([](auto& d) { d.version.minor = 16; })), Messages{"a version field is above the limit of 127.15.15 build 511"});
 }
 
 TEST(ParamSpec, AcceptBringsAValueIntoTheType)

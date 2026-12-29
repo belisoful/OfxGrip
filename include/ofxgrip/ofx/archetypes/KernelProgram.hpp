@@ -103,6 +103,9 @@ using KernelValuesOf = std::function<KernelValueMap(const KernelProgram& program
 /*! The images an effect makes for a kernel, by the identifiers of their `imageref` values. */
 using KernelImageMap = std::map<ParameterId, std::shared_ptr<ImageBuffer>>;
 using KernelImagesOf = std::function<KernelImageMap(const KernelProgram& program)>;
+/*! A copy of an image in the form a kernel's texture takes: 32-bit float RGBA, with the values as they are.
+    An alpha image is black, and an RGB image is opaque. */
+std::shared_ptr<ImageBuffer> kernelPicture(const ImageBuffer& image);
 /*! Sets the image of an `imageref` value by its key. False when the metadata has no such value.
     @discussion The kernel gets a copy in 32-bit float RGBA with the values as they are: no color
     space conversion changes them. The render scale and the pixel aspect of the image's description

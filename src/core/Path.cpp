@@ -285,4 +285,28 @@ std::string PathData::toText() const
 	return base64Encode(encode());
 }
 
+float pathCoverage(std::span<const Point2D> outline, const Point2D& at, const Point2D& feather) noexcept
+{
+	if (outline.size() < 3) {
+		return 0;
+	}
+	const Point2D reach{std::max(feather.x, 1.0) / 2, std::max(feather.y, 1.0) / 2};
+	bool inside = false;
+	double nearest = 1;
+	// The last point meets the first one, also where the outline does not repeat it.
+	for (std::size_t i = 0; i < outline.size(); ++i) {
+		const Point2D& from = outline[i == 0 ? outline.size() - 1 : i - 1];
+		const Point2D a{(from.x - at.x) / reach.x, (from.y - at.y) / reach.y};
+		const Point2D b{(outline[i].x - at.x) / reach.x, (outline[i].y - at.y) / reach.y};
+		if ((a.y > 0) != (b.y > 0) && a.x - a.y / (b.y - a.y) * (b.x - a.x) > 0) {
+			inside = !inside;
+		}
+		const Point2D along{b.x - a.x, b.y - a.y};
+		const double length = along.x * along.x + along.y * along.y;
+		const double t = length > 0 ? std::clamp(-(a.x * along.x + a.y * along.y) / length, 0.0, 1.0) : 0;
+		nearest = std::min(nearest, std::hypot(a.x + t * along.x, a.y + t * along.y));
+	}
+	return static_cast<float>((1 + (inside ? nearest : -nearest)) / 2);
+}
+
 OFXGRIP_NAMESPACE_END

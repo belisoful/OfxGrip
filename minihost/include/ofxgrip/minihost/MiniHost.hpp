@@ -131,7 +131,7 @@ struct Project {
 };
 
 /*! One render. An empty window means the whole project at the render scale. A tile size of 0
-    renders the window as one tile. */
+    renders the window as one tile, and so does an effect that states it takes no tiles. */
 struct RenderRequest {
 	Time time{0};
 	Point2D renderScale{1, 1};

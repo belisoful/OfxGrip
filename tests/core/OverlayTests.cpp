@@ -323,6 +323,50 @@ TEST(Overlay, RectangleFamilyResizesWithModifiers)
 	EXPECT_FALSE(control.part(6)->drag({0, 0}, {1, 1}, {}, g));
 }
 
+TEST(Overlay, AnEllipseMovesAndEachHandleWritesItsRadius)
+{
+	Store store;
+	store.points[kA] = {50, 50};
+	store.numbers[kRadius] = 30.0;
+	store.numbers[kAngle] = 10.0;  // the second radius
+	OverlayControl control(store);
+	control.addPart(std::make_unique<EllipsePart>(1, kA, kRadius, kAngle));
+	control.addPart(std::make_unique<EllipseRadiusHandlePart>(2, kA, kRadius, false));
+	control.addPart(std::make_unique<EllipseRadiusHandlePart>(3, kA, kAngle, true));
+	const OverlayGeometry g = geometryAt();
+	EXPECT_EQ(control.hitTest({30, 50}, g), 1);
+	EXPECT_EQ(control.hitTest({30, 60}, g), 0);
+	EXPECT_EQ(control.hitTest({80, 50}, g), 2);
+	EXPECT_EQ(control.hitTest({50, 60}, g), 3);
+	control.penDown({30, 50}, {}, g);
+	control.penMotion({35, 52}, {}, g);
+	control.penUp({35, 52}, {}, g);
+	EXPECT_EQ(store.points[kA], (Point2D{55, 52}));
+	control.penDown({85, 52}, {}, g);
+	control.penMotion({95, 70}, {}, g);
+	control.penUp({95, 70}, {}, g);
+	EXPECT_NEAR(store.numbers[kRadius], 40.0, 1e-9);
+	EXPECT_NEAR(store.numbers[kAngle], 10.0, 1e-9);
+	control.penDown({55, 62}, {}, g);
+	control.penMotion({60, 27}, {}, g);
+	control.penUp({60, 27}, {}, g);
+	EXPECT_NEAR(store.numbers[kAngle], 25.0, 1e-9);
+	RecordingDrawKit kit;
+	control.draw(kit, g);
+	EXPECT_GE(kit.count("polygon"), 1u);
+	// A flat ellipse has no inside, and a missing parameter draws nothing.
+	store.numbers[kAngle] = 0.0;
+	EXPECT_FALSE(control.part(1)->hitTest({55, 52}, g));
+	Store none;
+	OverlayControl missing(none);
+	missing.addPart(std::make_unique<EllipsePart>(1, kA, kRadius, kAngle));
+	missing.addPart(std::make_unique<EllipseRadiusHandlePart>(2, kA, kRadius, false));
+	RecordingDrawKit empty;
+	missing.draw(empty, g);
+	EXPECT_EQ(empty.count("polygon"), 0u);
+	EXPECT_EQ(missing.hitTest({50, 50}, g), 0);
+}
+
 TEST(Overlay, CircleFamilyMovesResizesAndRotates)
 {
 	Store store;

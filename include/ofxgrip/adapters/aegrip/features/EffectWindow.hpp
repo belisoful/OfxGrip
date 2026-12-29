@@ -37,8 +37,6 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::InstanceWindow;
-
 /*! The feature. Its functions run on the main thread. */
 class EffectWindow final : public EffectFeature {
 public:

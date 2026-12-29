@@ -30,6 +30,8 @@ private:
 
 PhysicsBake::PhysicsBake() : applied_(std::make_unique<Applied>()) {}
 
+PhysicsBake::PhysicsBake(const std::shared_ptr<PathService>&) : PhysicsBake() {}
+
 PhysicsBake::~PhysicsBake() = default;
 
 void PhysicsBake::setup(EffectDescriptor& descriptor)

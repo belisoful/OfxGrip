@@ -33,10 +33,13 @@ struct StoredVersion {
 	bool operator==(const StoredVersion&) const = default;
 };
 
-/*! The parameters that change their name after a schema version. */
+/*! The parameters that change their name, or come, after a schema version. */
 struct SchemaRenames {
 	unsigned fromSchemaVersion{0};
-	std::map<std::string, std::string> renames;  /*!< Old name → new name. The effect declares both. */
+	std::map<std::string, std::string> renames{};  /*!< Old name → new name. The effect declares both. */
+	/*! What a parameter that came after this version is set to in an older project, by name. Its default
+	    is for new instances. The renames run first. Introduced in OfxGrip 0.5.0. */
+	std::map<std::string, Value> values{};
 	bool operator==(const SchemaRenames&) const = default;
 };
 

@@ -18,6 +18,7 @@
 #include <ofxgrip/ofx/features/Licensing.hpp>
 
 #include <chrono>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -27,9 +28,6 @@
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
 using ofxgrip::LicensedProduct;
-using ofxgrip::LicenseEntitlement;
-using ofxgrip::LicenseStatus;
-using ofxgrip::LicensingProvider;
 using ofxgrip::LicensingSpec;
 
 /*! The feature. */
@@ -37,6 +35,9 @@ class Licensing final : public EffectFeature {
 public:
 	/*! Without a provider, the registry creates the one the spec names. */
 	Licensing(LicensingSpec spec, LicensedProduct product, std::shared_ptr<LicensingProvider> provider = nullptr);
+	/*! AEGrip's form. `paths` gives a provider that keeps files, and has no folder yet, the support folder.
+	    `configurationProblems` reads the bundle that the host names, so `plugin` is not used. */
+	Licensing(LicensingSpec spec, LicensedProduct product, const std::shared_ptr<PathService>& paths, std::shared_ptr<LicensingProvider> provider = nullptr, const std::filesystem::path& plugin = {});
 	~Licensing() override;
 
 	/*! How long an answer holds that ends with time alone: a trial, an offline grace period, or a license

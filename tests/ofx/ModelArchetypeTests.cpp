@@ -19,6 +19,7 @@ using namespace ofxgrip;
 using namespace ofxgrip::minihost;
 using namespace ofxgrip::testing;
 
+OFXGRIP_DECLARE_KERNEL(GripCurves);
 OFXGRIP_DECLARE_KERNEL(GripInspect);
 
 namespace {
@@ -66,6 +67,22 @@ protected:
 	}
 	void declare(ContextDescriptor& context) override { context.add<MaskMix>(); }
 	GpuApi cpuAccelerator() const override { return accelerator; }
+};
+
+/*! Writes the first curve to red and the second one to green. */
+class CurveRows final : public KernelImageEffect {
+public:
+	CurveRows() : KernelImageEffect(programs()) {}
+
+protected:
+	void configure(EffectDescriptor& effect) override { effect.label = "Curve Rows"; }
+
+private:
+	static const KernelPrograms& programs()
+	{
+		static const KernelPrograms made({kernelRecordFor(OFXGRIP_KERNEL(GripCurves))});
+		return made;
+	}
 };
 
 /*! `GripInspect` whose second texture is the source `count` frames earlier. Mode 3 subtracts it from
@@ -523,6 +540,15 @@ TEST(KernelImageEffect, TheRenderReadsTheParametersAndTheClips)
 	onKernelApis(instance, [&](const RenderResult& r) { expectPixel(r, 2, 2, {0.5f, 0.125f, ramp, 5}, 1e-5f); });
 }
 
+TEST(KernelImageEffect, EachCurveOfASetHasItsOwnRow)
+{
+	EffectRig<CurveRows> rig;
+	Instance& instance = rig.open(kOfxImageEffectContextFilter);
+	instance.setInput("Source", flat({0, 0, 0.75f, 1}));
+	// At a quarter of the width the neutral curves are 0.25 and 0.5.
+	onKernelApis(instance, [](const RenderResult& r) { expectPixel(r, 2, 2, {0.25f, 0.5f, 0.75f, 1}, 1e-4f); });
+}
+
 TEST(KernelImageGenerator, TheKernelDrawsTheSizeTheUserPicks)
 {
 	EffectRig<Pattern> rig;
@@ -872,6 +898,10 @@ TEST(InferenceImageEffect, TheModelsImageIsKept)
 	expectPixel(instance.render({}), 2, 2, {0.25f, 0.5f, 1, 1});
 	expectPixel(instance.render({}), 2, 2, {0.25f, 0.5f, 1, 1});
 	EXPECT_EQ(model->runs, 1);
+	// A host sends no tiles to an effect that states it takes none.
+	RenderRequest tiled;
+	tiled.tileSize = 4;
+	EXPECT_EQ(instance.render(tiled).tileCount, 1);
 	instance.setParam("strength", {4});
 	expectPixel(instance.render({}), 2, 2, {0.5f, 1, 2, 1});
 	EXPECT_EQ(model->runs, 2);

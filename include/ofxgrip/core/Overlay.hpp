@@ -482,6 +482,40 @@ private:
 	ParameterId radius_;
 };
 
+/*! An ellipse bound to a center point parameter and two radius parameters in canonical units. A drag moves
+    the center. Introduced in OfxGrip 0.5.0. */
+class EllipsePart : public OverlayPart {
+public:
+	EllipsePart(int partId, ParameterId center, ParameterId radiusX, ParameterId radiusY) : OverlayPart(partId), center_(center), radiusX_(radiusX), radiusY_(radiusY) {}
+	unsigned segments{48};
+	bool hitTest(const Point2D& canvasPoint, const OverlayGeometry& geometry) override;
+	bool drag(const Point2D& canvasPoint, const Point2D& canvasDelta, OverlayModifiers modifiers, const OverlayGeometry& geometry) override;
+	void draw(DrawKit& kit, bool selected, const OverlayGeometry& geometry) override;
+
+private:
+	bool read(const OverlayGeometry& geometry, Point2D& center, Point2D& radii) const;
+	ParameterId center_;
+	ParameterId radiusX_;
+	ParameterId radiusY_;
+};
+
+/*! A handle on the right or the top of an ellipse that writes that radius. Introduced in OfxGrip 0.5.0. */
+class EllipseRadiusHandlePart : public OverlayPart {
+public:
+	EllipseRadiusHandlePart(int partId, ParameterId center, ParameterId radius, bool vertical) : OverlayPart(partId), center_(center), radius_(radius), vertical_(vertical) {}
+	double hitRadius{10};
+	double handleRadius{4};
+	bool hitTest(const Point2D& canvasPoint, const OverlayGeometry& geometry) override;
+	bool drag(const Point2D& canvasPoint, const Point2D& canvasDelta, OverlayModifiers modifiers, const OverlayGeometry& geometry) override;
+	void draw(DrawKit& kit, bool selected, const OverlayGeometry& geometry) override;
+
+private:
+	bool handle(const OverlayGeometry& geometry, Point2D& out) const;
+	ParameterId center_;
+	ParameterId radius_;
+	bool vertical_;
+};
+
 /*! A handle on a circle's rim that writes the radius. */
 class CircleRadiusHandlePart : public OverlayPart {
 public:

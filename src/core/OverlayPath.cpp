@@ -90,8 +90,13 @@ bool PathPart::hitTest(const Point2D& canvasPoint, const OverlayGeometry& geomet
 	hit_ = Target::None;
 	hitIndex_ = -1;
 	PathData path;
-	if (!read(geometry.time, path) || path.empty()) {
+	if (!read(geometry.time, path)) {
 		return false;
+	}
+	const bool draws = has(PathPartOption::Drawing) && usesPathParameter() && !path.closed();
+	if (path.empty()) {
+		hit_ = draws ? Target::Empty : Target::None;
+		return draws;
 	}
 	const std::vector<PathVertex>& vertices = path.vertices();
 	const double handleReach = vertexHitRadius * geometry.unitsPerPixel();
@@ -138,7 +143,8 @@ bool PathPart::hitTest(const Point2D& canvasPoint, const OverlayGeometry& geomet
 			}
 		}
 	}
-	return false;
+	hit_ = draws ? Target::Empty : Target::None;
+	return draws;
 }
 
 // ---- presses and keys ---------------------------------------------------------------------------
@@ -154,7 +160,10 @@ bool PathPart::penDown(const Point2D& canvasPoint, OverlayModifiers modifiers, c
 			activeIndex_ = -1;
 			return removeSelected(geometry.time);
 		}
-		return false;
+		return has(PathPartOption::Drawing) && hitIndex_ == 0 && closeAt(geometry.time);
+	}
+	if (hit_ == Target::Empty) {
+		return appendAt(geometry.time, canvasPoint);
 	}
 	if (hit_ == Target::Segment && has(PathPartOption::Editable)) {
 		return insertAt(geometry.time, canvasPoint);
@@ -199,6 +208,7 @@ bool PathPart::drag(const Point2D& canvasPoint, const Point2D& canvasDelta, Over
 		return activeIndex_ >= 0 && dragTangent(geometry.time, static_cast<std::size_t>(activeIndex_), active_ == Target::OutTangent, canvasPoint, modifiers);
 	case Target::Segment:
 		return has(PathPartOption::BodyDrag) && translate(geometry.time, canvasDelta);
+	case Target::Empty:
 	case Target::None:
 		break;
 	}
@@ -285,6 +295,34 @@ bool PathPart::dragTangent(Time time, std::size_t index, bool outgoing, const Po
 }
 
 // ---- edits --------------------------------------------------------------------------------------
+
+bool PathPart::appendAt(Time time, const Point2D& canvasPoint)
+{
+	OverlayParameters& parameters = control()->parameters();
+	PathData path;
+	if (!parameters.getPath(path_, time, path)) {
+		return false;
+	}
+	PathVertex vertex;
+	vertex.location = canvasPoint;
+	vertex.style = PathStyle::Linear;
+	const std::size_t index = path.vertices().size();
+	if (!parameters.setPath(path_, time, path.inserting(vertex, index))) {
+		return false;
+	}
+	// The new vertex takes the rest of the press, so a drag places it.
+	selected_ = static_cast<int>(index);
+	active_ = Target::Vertex;
+	activeIndex_ = selected_;
+	return true;
+}
+
+bool PathPart::closeAt(Time time)
+{
+	OverlayParameters& parameters = control()->parameters();
+	PathData path;
+	return usesPathParameter() && parameters.getPath(path_, time, path) && !path.closed() && path.vertices().size() > 2 && parameters.setPath(path_, time, path.withClosed(true));
+}
 
 bool PathPart::insertAt(Time time, const Point2D& canvasPoint)
 {

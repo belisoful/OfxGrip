@@ -19,6 +19,7 @@
 using namespace ofxgrip;
 using namespace ofxgrip::minihost;
 
+OFXGRIP_DECLARE_KERNEL(GripCurves);
 OFXGRIP_DECLARE_KERNEL(GripInspect);
 
 TEST(KernelCurves, AKernelReadsTheCurvesAUserStored)
@@ -70,6 +71,34 @@ TEST(KernelCurves, AKernelReadsTheCurvesAUserStored)
 		EXPECT_NEAR(blue(), lifted.evaluate(x), 1e-5);
 		instance->setStringParam("ramp", "damaged");
 		EXPECT_NEAR(blue(), x, 1e-5);
+	}
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
+TEST(KernelCurves, EachCurveOfAManifestEffectHasItsOwnRow)
+{
+	EffectManifest base;
+	base.identity.ofxId = "com.belisoful.ofxgrip.test.curverows";
+	base.identity.uuid = "66666666-6666-4666-8666-666666666666";
+	base.identity.name = "Curve Rows";
+	auto factory = std::make_unique<KernelEffectFactoryFor<KernelEffect>>(base, std::vector<KernelRecord>{kernelRecordFor(OFXGRIP_KERNEL(GripCurves))});
+	ASSERT_TRUE(factory->error().ok()) << factory->error().describe();
+	const int index = PluginRegistry::instance().registerFactory(std::move(factory));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/test.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	{
+		std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, Project{});
+		ASSERT_NE(instance, nullptr);
+		instance->setInput("Source", makeRampImage(16, 16, BitDepth::Float));
+		const RenderResult result = instance->render({});
+		ASSERT_TRUE(result.ok());
+		// At a quarter of the width the neutral curves are 0.25 and 0.5.
+		const std::uint8_t* pixel = result.image.view().pixel(6, 4);
+		EXPECT_NEAR(readComponent(pixel, BitDepth::Float, 0), 0.25f, 1e-4f);
+		EXPECT_NEAR(readComponent(pixel, BitDepth::Float, 1), 0.5f, 1e-4f);
 	}
 	host.unload();
 	PluginRegistry::instance().clear();

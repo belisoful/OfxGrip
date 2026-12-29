@@ -166,6 +166,7 @@ inline constexpr PropertyKey<EffectOwner, bool> kSingleInstance{kOfxImageEffectP
 inline constexpr PropertyKey<EffectOwner, bool> kMultiResolution{kOfxImageEffectPropSupportsMultiResolution};
 inline constexpr PropertyKey<EffectOwner, bool> kTiles{kOfxImageEffectPropSupportsTiles};
 inline constexpr PropertyKey<EffectOwner, bool> kTemporalClipAccess{kOfxImageEffectPropTemporalClipAccess};
+inline constexpr PropertyKey<EffectOwner, std::vector<std::string>> kClipPreferencesParams{kOfxImageEffectPropClipPreferencesSlaveParam};
 inline constexpr PropertyKey<EffectOwner, bool> kMultipleClipDepths{kOfxImageEffectPropSupportsMultipleClipDepths};
 inline constexpr PropertyKey<EffectOwner, bool> kMultipleClipPixelAspects{kOfxImageEffectPropSupportsMultipleClipPARs};
 inline constexpr PropertyKey<EffectOwner, bool> kFieldRenderTwiceAlways{kOfxImageEffectPluginPropFieldRenderTwiceAlways};

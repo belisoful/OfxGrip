@@ -37,6 +37,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -73,6 +74,10 @@ struct LicensedProduct {
 
 /*! The provider a declaration names, or null. It can show its files in the user's file browser. */
 std::shared_ptr<LicensingProvider> createLicensingProvider(const LicensingSpec& spec);
+
+/*! Gives a provider that keeps files a folder, where it has none yet. Null and other providers stay as they
+    are. */
+void supplyLicensingDirectory(LicensingProvider* provider, const std::filesystem::path& directory);
 
 class Licensing : public Component {
 public:

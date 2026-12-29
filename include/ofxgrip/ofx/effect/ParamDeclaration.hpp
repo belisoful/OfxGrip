@@ -10,6 +10,7 @@
 */
 #pragma once
 
+#include <ofxgrip/core/Path.hpp>
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/ofx/effect/ExtensionProperty.hpp>
 #include <ofxgrip/ofx/effect/RenderSnapshot.hpp>
@@ -205,6 +206,8 @@ template <>
 Value paramValue<Integer2D>(const Integer2D& value);
 template <>
 Value paramValue<Integer3D>(const Integer3D& value);
+template <>
+Value paramValue<PathData>(const PathData& value);
 
 /*! The value as `T`, or `fallback` for a value of another kind. */
 template <typename T>
@@ -223,6 +226,8 @@ template <>
 Integer2D paramValueAs<Integer2D>(const Value& value, const Integer2D& fallback);
 template <>
 Integer3D paramValueAs<Integer3D>(const Value& value, const Integer3D& fallback);
+template <>
+PathData paramValueAs<PathData>(const Value& value, const PathData& fallback);
 
 }  // namespace detail
 
@@ -234,7 +239,7 @@ struct ParamHandle {
 };
 
 /*! Names a parameter whose value is a `T`: `double`, `Point2D`, `Point3D`, `int`, `Integer2D`,
-    `Integer3D`, `RGB`, `RGBA`, `bool`, `std::string`, or `Bytes`. A choice is an `int`, its index. */
+    `Integer3D`, `RGB`, `RGBA`, `bool`, `std::string`, `Bytes`, or `PathData`. A choice is an `int`, its index. */
 template <typename T>
 struct ParamOf : ParamHandle {
 	/*! The value a render reads. */
@@ -257,6 +262,8 @@ using BooleanParam = ParamOf<bool>;
 using ChoiceParam = ParamOf<int>;
 using StringParam = ParamOf<std::string>;
 using BytesParam = ParamOf<Bytes>;
+/*! A path in a custom parameter, as `PathPart` edits it. Introduced in OfxGrip 0.5.0. */
+using PathParam = ParamOf<PathData>;
 
 /*! Names a parametric parameter. */
 struct ParametricParam : ParamHandle {

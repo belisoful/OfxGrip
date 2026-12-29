@@ -30,6 +30,20 @@ OFXGRIP_NAMESPACE_END
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
+/*! A keyframe of a parameter. */
+struct ParamKey {
+	HostTime time{};
+	ParamValue value{};
+};
+
+/*! A change of a parameter's keyframes: first the removals, then the keyframes to write. */
+struct ParamKeyEdit {
+	bool removesAll{false};
+	std::vector<HostTime> removed{};
+	/*! A keyframe at a time that has one already takes its place. */
+	std::vector<ParamKey> written{};
+};
+
 /*! What a parameter edit needs from the host. The adapter implements it. */
 class ParamHost {
 public:
@@ -43,10 +57,13 @@ public:
 	virtual Error setHidden(const ParamSpec& spec, bool hidden) = 0;
 	virtual Error setEnabled(const ParamSpec& spec, bool enabled) = 0;
 	virtual Error setName(const ParamSpec& spec, const std::string& name) = 0;
+	/*! Shows other labels in a popup, whose number can be smaller than the declared one. */
+	virtual Error setEntries(const ParamSpec& spec, const std::vector<PopupEntry>& entries);
 	/*! Reads the value at a time. */
 	virtual Error readAt(const ParamSpec& spec, HostTime time, ParamValue& out) = 0;
 	/*! The times of the parameter's keyframes, in order. Empty for a parameter without any. */
 	virtual Result<std::vector<HostTime>> keyTimes(const ParamSpec& spec) = 0;
+	virtual Error editKeys(const ParamSpec& spec, const ParamKeyEdit& edit);
 	/*! The host's current time. */
 	virtual HostTime currentTime() const = 0;
 	/*! The frames per second of the project. */
@@ -60,6 +77,11 @@ public:
 	virtual Error readInput(HostTime time, const InputUse& use);
 	/*! Never null. */
 	virtual std::unique_ptr<ProgressDialog> startProgress(const std::string& title);
+	virtual Error movePlayhead(HostTime time);
+	/*! Where the applied effects of this kind start, in order. */
+	virtual Result<std::vector<HostTime>> effectStarts();
+	/*! Shows a color dialog, and waits for the user. Nothing for a cancel. */
+	virtual Result<std::optional<RGB>> pickColor(const std::string& title, const RGB& start);
 	/*! OfxGrip's effect, or null in a test without a host. */
 	virtual ImageEffect* native() const noexcept { return nullptr; }
 };
@@ -139,8 +161,30 @@ public:
 	Error setEntry(PopupParam popup, std::string_view key);
 	/*! Writes the value of a parameter by its disk ID. */
 	Error write(ParameterId id, ParamValue value);
+	/*! Replaces the keyframes of a parameter. Without any keys the parameter has no keyframes afterwards, and
+	    the host decides which value remains. The host chooses how the value moves between two of them. The
+	    user can undo it as one step.
+
+		@return An error for a layer, a path, or an arbitrary value, for a parameter that does not animate,
+		and in a host that cannot animate it. The keyframes then stay. */
+	template <typename Handle>
+	Error setKeys(Handle handle, const std::vector<std::pair<HostTime, typename Handle::ValueType>>& keys)
+	{
+		ParamKeyEdit edit{true, {}, {}};
+		for (const auto& [time, value] : keys) {
+			edit.written.push_back({time, {Value(value), nullptr}});
+		}
+		return editKeys(handle.id, std::move(edit));
+	}
+	/*! Changes the keyframes of a parameter by its disk ID. The errors are those of `setKeys`. */
+	Error editKeys(ParameterId id, ParamKeyEdit edit);
 	/*! Shows a text to the user. */
 	void showMessage(std::string text) { host_.showMessage(std::move(text)); }
+	/*! Lets the user pick a color in the system's dialog, because OpenFX has none (`core/ColorPicker.hpp`).
+	    The call returns after the user closed it. The host can call the effect meanwhile, so hold no lock.
+
+		@return Nothing for a cancel, and an error on Linux. */
+	Result<std::optional<RGB>> pickColor(const std::string& title, const RGB& start) { return host_.pickColor(title, start); }
 };
 
 /*! A user's change of a parameter, or a click on a button. */
@@ -168,6 +212,12 @@ public:
 	/*! The host's progress window for a long analysis. Where the host has none, the object shows nothing and
 	    never cancels. */
 	std::unique_ptr<ProgressDialog> startProgress(const std::string& title) { return host_.startProgress(title); }
+	/*! Moves the host's time marker. An error in a host that does not let an effect do so. */
+	Error movePlayhead(HostTime time) { return host_.movePlayhead(time); }
+	/*! The start of each applied effect of this kind, this one among them, from the earliest. OpenFX tells
+	    each effect only its own range, so the answer comes from the effects that live in this process. An
+	    effect on another timeline of the project is among them. */
+	Result<std::vector<HostTime>> effectStarts() { return host_.effectStarts(); }
 
 private:
 	ParameterId changed_;
@@ -195,6 +245,15 @@ public:
 	{
 		return rename(handle.id, name);
 	}
+
+	/*! Shows other entries in a popup, such as the ones that fit the choice in another popup. The project
+	    keeps the row of the user's choice, so the declaration states as many entries as the longest list has,
+	    and its keys name the rows.
+
+		@return An error for more entries than the declaration has, for an empty list, for fewer than the row
+		that is chosen, and in a host that keeps a menu's first entries (Q-RESOLVE-021). An OpenFX menu shows
+		no separators, so a separator that is not where the declaration has one is an error too. */
+	Error setEntries(PopupParam popup, const std::vector<PopupEntry>& entries);
 
 	/*! The same by a disk ID. */
 	Error hide(ParameterId id, bool hidden);

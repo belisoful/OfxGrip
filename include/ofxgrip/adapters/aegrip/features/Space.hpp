@@ -39,9 +39,6 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::ParticleEmitter;
-using ofxgrip::ParticleSprite;
-using ofxgrip::SceneEngine;
 using ofxgrip::SceneEngineMaker;
 using ofxgrip::SpaceStage;
 

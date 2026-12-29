@@ -12,8 +12,8 @@
 	OpenFX hosts seldom let an effect draw in their parameter panel (Q-RESOLVE-019). The adapter shows a
 	parameter's control over the image, in a panel that a checkbox after the parameter opens.
 
-	The adapter makes one control for each viewer of the host. All calls come on the main thread. AEGrip's
-	cursors have no counterpart in OpenFX.
+	The adapter makes one control for each viewer of the host. All calls come on the main thread. OpenFX lets
+	a plug-in choose no cursor, so nothing calls `EffectControl::cursor`.
 */
 #pragma once
 
@@ -25,6 +25,8 @@
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
@@ -32,7 +34,25 @@ OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 /*! Where a control lies. */
 enum class ControlPanel : std::uint8_t {
 	Composition = 0,  /*!< Over the layer. */
+	Layer,            /*!< After Effects' panel of one layer. No control lies there in an OpenFX host. */
 	EffectControls,   /*!< The panel of a parameter. */
+};
+
+/*! The cursors a control can ask for. No OpenFX host shows one. */
+enum class Cursor : std::uint8_t {
+	Host = 0,  /*!< The host chooses. */
+	Arrow,
+	Crosshairs,
+	Finger,
+	Hand,
+	Eyedropper,
+	Pen,
+	PenAdd,
+	PenDelete,
+	ResizeHorizontal,
+	ResizeVertical,
+	Rotate,
+	Count,
 };
 
 /*! What a control reaches of the applied effect. The adapter implements it. */
@@ -50,8 +70,8 @@ public:
 		(void)id;
 		return Error::none();
 	}
-	/*! The user moved a point by the handle the adapter draws. The effect's `paramChanged` hears of it
-	    when the point notifies, as it does of the same drag in After Effects. */
+	/*! The user moved a point by the handle the adapter draws, or edited a path. The effect's `paramChanged`
+	    hears of it when the parameter notifies, as it does of the same drag in After Effects. */
 	virtual void pointMoved(ParameterId id) { (void)id; }
 };
 
@@ -90,6 +110,10 @@ public:
 		}
 		return ParamWriter(params_, *event_).set(handle, std::move(value));
 	}
+
+	/*! Opens the system's color dialog in a click, a drag, or a key event, as `ParamWriter::pickColor` does.
+	    It answers without a color when the user cancels. */
+	Result<std::optional<RGB>> pickColor(const std::string& title, const RGB& start);
 
 	/*! The applied effect's data. */
 	const Instance& instance() const { return host_.instance(); }
@@ -140,6 +164,8 @@ public:
 	explicit EffectControl(UiParameters& params) : OverlayControl(params), params_(params) {}
 
 	UiParameters& params() noexcept { return params_; }
+	/*! The cursor over a place of the canvas. OpenFX has no cursor for a plug-in, so the adapter never asks. */
+	virtual Cursor cursor(const Point2D& canvasPoint, OverlayModifiers modifiers, const OverlayGeometry& geometry);
 
 private:
 	UiParameters& params_;

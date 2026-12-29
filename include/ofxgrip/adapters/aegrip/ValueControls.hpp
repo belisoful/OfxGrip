@@ -32,9 +32,6 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::CurveChannel;
-using ofxgrip::TrackerOptionsEditor;
-
 /*! How a panel reaches its value. */
 template <typename T>
 struct ValueAccess {
@@ -50,10 +47,17 @@ ValueAccess<T> access(UiParameters& params, ArbitraryParam<EncodedValue<T>> hand
 	return {[&params, handle] { return params.value(handle).data; }, [&params, handle](const T& value, bool) { return params.set(handle, value); }};
 }
 
+/*! The access to a text parameter. */
+inline ValueAccess<std::string> access(UiParameters& params, TextParam handle)
+{
+	return {[&params, handle] { return params.value(handle).text; }, [&params, handle](const std::string& value, bool) { return params.set(handle, value); }};
+}
+
 /*! The panels' sizes in screen pixels. */
 inline constexpr WindowSize kGradientRow{240, 132};
 inline constexpr WindowSize kHistogramRow{240, 170};
 inline constexpr WindowSize kTrackerRow = TrackerOptionsEditor::kPreferredSize;
+inline constexpr WindowSize kTextRow{200, 20};
 WindowSize curvesRow(std::size_t channels) noexcept;
 
 std::unique_ptr<EffectControl> makeGradientControl(UiParameters& params, ValueAccess<GradientData> value);
@@ -62,4 +66,9 @@ std::unique_ptr<EffectControl> makeCurvesControl(UiParameters& params, std::span
 std::unique_ptr<EffectControl> makeHistogramControl(UiParameters& params, ValueAccess<HistogramLevels> value);
 /*! Edits the options of a tracker and leaves its samples. */
 std::unique_ptr<EffectControl> makeTrackerControl(UiParameters& params, ValueAccess<ObjectTrackerData> value);
+/*! Shows a text's first line in a box. The host's own text field edits a text parameter, so the adapter makes
+    no control for one and never asks for this. In a control of the effect's own it shows the text and edits
+    nothing: `write` never runs. */
+std::unique_ptr<EffectControl> makeTextControl(UiParameters& params, std::string title, bool multiline, ValueAccess<std::string> value);
+
 OFXGRIP_AEGRIP_NAMESPACE_END

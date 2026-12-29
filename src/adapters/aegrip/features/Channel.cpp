@@ -303,14 +303,7 @@ ChannelLinkStatus Channel::status() const
 
 std::string Channel::statusText() const
 {
-	switch (status()) {
-	case ChannelLinkStatus::Connected:
-		return "Companion link: connected";
-	case ChannelLinkStatus::Idle:
-		return "Companion link: ready; no companion present";
-	default:
-		return "Companion link: unavailable (the channel folder cannot be written)";
-	}
+	return std::string(channelStatusText(status()));
 }
 
 std::size_t Channel::pendingCount(const std::string& instanceId) const

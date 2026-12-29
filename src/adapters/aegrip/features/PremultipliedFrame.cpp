@@ -12,19 +12,6 @@ OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 namespace {
 
 using ofxgrip::InputImage;
-using ofxgrip::PixelOperation;
-
-/*! An image for premultiplied color on the device of `like`. */
-Error makeImage(KernelImage like, KernelImage& out)
-{
-	like.cpu.desc.depth = BitDepth::Float;
-	if (Error error = ofxgrip::makeStageImage(like, out)) {
-		return error;
-	}
-	out.cpu.desc.premultiplication = ofxgrip::Premultiplication::Premultiplied;
-	out.gpu.desc.premultiplication = ofxgrip::Premultiplication::Premultiplied;
-	return Error::none();
-}
 
 Error convert(ofxgrip::RenderFrame& native, PixelOperation operation, const KernelImage& from, const KernelImage& to, const RectI& window)
 {
@@ -61,16 +48,54 @@ private:
 
 }  // namespace
 
+Error makePremultipliedImage(KernelImage like, KernelImage& out)
+{
+	like.cpu.desc.depth = BitDepth::Float;
+	const ofxgrip::ImageDesc from = like.desc();
+	if (Error error = ofxgrip::makeStageImage(like, out)) {
+		return error;
+	}
+	for (ofxgrip::ImageDesc* desc : {&out.cpu.desc, &out.gpu.desc}) {
+		desc->premultiplication = ofxgrip::Premultiplication::Premultiplied;
+		desc->regionOfDefinition = from.regionOfDefinition;
+		desc->pixelAspect = from.pixelAspect;
+		desc->field = from.field;
+		desc->renderScale = from.renderScale;
+	}
+	return Error::none();
+}
+
+Error premultipliedImage(const RenderFrame& frame, const KernelImage& straight, KernelImage& out)
+{
+	if (!straight.connected || straight.bounds().empty()) {
+		out = {};
+		return Error::none();
+	}
+	KernelImage made;
+	if (Error error = makePremultipliedImage(straight, made)) {
+		return error;
+	}
+	if (Error error = convert(frame.native(), PixelOperation::Premultiply, straight, made, straight.bounds())) {
+		return error;
+	}
+	out = std::move(made);
+	return Error::none();
+}
+
+Error writePremultiplied(const RenderFrame& frame, const KernelImage& image)
+{
+	return convert(frame.native(), PixelOperation::Unpremultiply, image, frame.output().forKernel(), frame.grid().toPixels(frame.area()));
+}
+
 Error renderPremultiplied(const RenderFrame& frame, std::optional<LayerRequest> source, const RectI& bounds, const std::function<Error(ofxgrip::RenderFrame& native)>& work)
 {
 	ofxgrip::RenderFrame& native = frame.native();
 	const KernelImage& output = frame.output().forKernel();
-	const RectI window = frame.grid().toPixels(frame.area());
 	KernelImage target = output;
 	if (!output.isGpu() && !bounds.empty()) {
 		target.cpu.desc.bounds = bounds;
 	}
-	if (Error error = makeImage(target, target)) {
+	if (Error error = makePremultipliedImage(target, target)) {
 		return error;
 	}
 	if (!target.isGpu()) {
@@ -78,14 +103,12 @@ Error renderPremultiplied(const RenderFrame& frame, std::optional<LayerRequest> 
 	}
 	std::vector<InputImage> inputs;
 	KernelImage read;
-	if (source && !frame.layer(*source).empty()) {
-		const KernelImage& straight = frame.layer(*source).forKernel();
-		if (Error error = makeImage(straight, read)) {
+	if (source) {
+		if (Error error = premultipliedImage(frame, frame.kernelImage(*source), read)) {
 			return error;
 		}
-		if (Error error = convert(native, PixelOperation::Premultiply, straight, read, straight.bounds())) {
-			return error;
-		}
+	}
+	if (read.connected) {
 		InputImage& image = inputs.emplace_back();
 		image.connected = true;
 		image.time = native.args.time;
@@ -97,7 +120,7 @@ Error renderPremultiplied(const RenderFrame& frame, std::optional<LayerRequest> 
 			return error;
 		}
 	}
-	return convert(native, PixelOperation::Unpremultiply, target, output, window);
+	return writePremultiplied(frame, target);
 }
 
 OFXGRIP_AEGRIP_NAMESPACE_END

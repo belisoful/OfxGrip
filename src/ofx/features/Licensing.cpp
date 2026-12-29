@@ -130,17 +130,6 @@ std::shared_ptr<LicensingProvider> sharedProvider(const LicensingSpec& spec)
 	return provider;
 }
 
-/*! Gives a provider that keeps files the support folder, where its settings name none. */
-void supplyDirectory(LicensingProvider* provider, const std::filesystem::path& directory)
-{
-	if (auto* trial = dynamic_cast<TrialLicensingProvider*>(provider); trial != nullptr && trial->directory().empty()) {
-		trial->setDirectory(directory);
-	}
-	if (auto* file = dynamic_cast<FileLicensingProvider*>(provider); file != nullptr && file->directory().empty()) {
-		file->setDirectory(directory);
-	}
-}
-
 /*! The status a row of the debug menu forces. `Unknown` clears the override. */
 std::optional<LicenseStatus> forcedStatus(int index)
 {
@@ -209,6 +198,16 @@ std::vector<ChoiceOption> Licensing::rows(const LicensingSpec& spec, const Licen
 	return options;
 }
 
+void supplyLicensingDirectory(LicensingProvider* provider, const std::filesystem::path& directory)
+{
+	if (auto* trial = dynamic_cast<TrialLicensingProvider*>(provider); trial != nullptr && trial->directory().empty()) {
+		trial->setDirectory(directory);
+	}
+	if (auto* file = dynamic_cast<FileLicensingProvider*>(provider); file != nullptr && file->directory().empty()) {
+		file->setDirectory(directory);
+	}
+}
+
 Licensing::Licensing(LicensingSpec spec, LicensedProduct product, std::shared_ptr<LicensingProvider> provider)
     : spec_(std::move(spec)), product_(std::move(product)), provider_(provider ? std::move(provider) : sharedProvider(spec_)), liveness_(std::make_shared<Liveness>())
 {
@@ -252,7 +251,7 @@ Error Licensing::created(ImageEffect& effect)
 	if (!spec_.releaseDate.empty() && !parseIso8601(spec_.releaseDate, releaseDate_)) {
 		host.log().warning("The licensing release date does not parse: " + spec_.releaseDate);
 	}
-	supplyDirectory(provider_.get(), host.paths().userSupportDirectory());
+	supplyLicensingDirectory(provider_.get(), host.paths().userSupportDirectory());
 	// The cached entitlement from the document answers before the provider does.
 	Bytes stored;
 	if (host.state().load(kPersistenceKey, stored).ok()) {

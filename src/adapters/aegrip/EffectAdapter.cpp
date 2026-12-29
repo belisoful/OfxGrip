@@ -10,6 +10,9 @@
 #include <ofxgrip/ofx/api/Names.hpp>
 #include <ofxgrip/ofx/archetypes/KernelProgram.hpp>
 #include <ofxgrip/ofx/components/Unpremultiply.hpp>
+#include <ofxgrip/ofx/effect/Lowering.hpp>
+#include <ofxgrip/ofx/effect/RenderStage.hpp>
+#include <ofxgrip/ofx/features/InstanceTracker.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -40,6 +43,26 @@ private:
 [[noreturn]] void fail(Error error)
 {
 	throw OfxGripException(std::move(error));
+}
+
+/*! The statements of a descriptor that OpenFX has no use for. */
+std::string idleStatements(const EffectDescriptor& descriptor)
+{
+	std::string out;
+	const auto add = [&out](bool stated, const char* name) {
+		if (stated) {
+			out += (out.empty() ? "" : ", ") + std::string(name);
+		}
+	};
+	add(descriptor.everyPixelIndependent, "everyPixelIndependent");
+	add(descriptor.readsTransparentPixels, "readsTransparentPixels");
+	add(descriptor.mixesDependencies, "mixesDependencies");
+	add(descriptor.readsCamera, "readsCamera");
+	add(descriptor.readsLights, "readsLights");
+	add(descriptor.readsClip, "readsClip");
+	add(descriptor.externalDependencies, "externalDependencies");
+	add(descriptor.dynamicFlags && !descriptor.variesOverTime, "dynamicFlags");
+	return out;
 }
 
 /*! A time in the host's frames. An exact time goes through a division, so a whole frame is restored. */
@@ -75,7 +98,7 @@ public:
 	// An input clip has no look to change.
 	Error setHidden(const ParamSpec& spec, bool hidden) override
 	{
-		if (spec.type == ParamType::Arbitrary) {
+		if (spec.type == ParamType::Path || (spec.type == ParamType::Arbitrary && !spec.isText())) {
 			// The value itself stays hidden. The user sees the switch of its control.
 			const BooleanParam* panel = owner_.map_.panelSwitch(spec.id);
 			return panel != nullptr ? owner_.ImageEffect::params().setSecret(*panel, hidden) : Error::none();
@@ -112,6 +135,65 @@ public:
 			out.push_back(HostTime::ofFrames(frame, frameRate()));
 		}
 		return out;
+	}
+	Error setEntries(const ParamSpec& spec, const std::vector<PopupEntry>& entries) override
+	{
+		if (!handle(spec)) {
+			return Error::none();
+		}
+		if (owner_.host().profile().has(Quirk::NoDynamicChoices)) {
+			return Error::make(ErrorCode::MissingHostFeature, "The application does not support this change.", "the host keeps the first entries of a menu (Q-RESOLVE-021)").with("parameter", spec.name);
+		}
+		std::vector<ChoiceEntry> options;
+		for (const PopupEntry& entry : entries) {
+			if (!entry.isSeparator()) {
+				options.push_back({entry.label, {}, std::nullopt});
+			}
+		}
+		return owner_.ImageEffect::params().setOptions(handle(spec), options);
+	}
+	Error editKeys(const ParamSpec& spec, const ParamKeyEdit& edit) override
+	{
+		const ofxgrip::ParamHandle param = handle(spec);
+		if (!param) {
+			return missing(spec);
+		}
+		ParamSet& params = owner_.ImageEffect::params();
+		if (!paramAnimates(*params.declaration(param.id), owner_.host().profile())) {
+			return Error::make(ErrorCode::MissingHostFeature, "The application does not support this change.", "the host does not animate this parameter type").with("parameter", spec.name);
+		}
+		const ParamSet::Edit undo(params, spec.name);
+		std::vector<Time> removed;
+		if (Error error = edit.removesAll ? params.deleteAllKeys(param) : params.keyTimes(param, removed)) {
+			return error;
+		}
+		std::erase_if(removed, [&](Time key) { return std::none_of(edit.removed.begin(), edit.removed.end(), [&](HostTime time) { return std::abs(hostFrames(time, frameRate()) - key) < 1e-6; }); });
+		for (const Time key : removed) {
+			if (Error error = params.deleteKey(param, key)) {
+				return error;
+			}
+		}
+		for (const ParamKey& key : edit.written) {
+			if (Error error = params.write(param.id, hostFrames(key.time, frameRate()), ParameterMap::toHost(spec, key.value, grid()))) {
+				return error;
+			}
+		}
+		return Error::none();
+	}
+	Error movePlayhead(HostTime time) override { return owner_.host().time().movePlayhead(hostFrames(time, frameRate())); }
+	Result<std::vector<HostTime>> effectStarts() override
+	{
+		std::vector<HostTime> starts;
+		for (ImageEffect* other : InstanceRegistry::shared().instances(owner_.trackerKey())) {
+			starts.push_back(HostTime::ofFrames(other->host().time().timeBounds().first, frameRate()));
+		}
+		std::sort(starts.begin(), starts.end());
+		return starts;
+	}
+	Result<std::optional<RGB>> pickColor(const std::string& title, const RGB& start) override
+	{
+		const EffectLock::HostCall waiting(owner_.host().effectLock());
+		return ParamHost::pickColor(title, start);
 	}
 	HostTime currentTime() const override { return HostTime::ofFrames(now(), frameRate()); }
 	Rational frameRate() const override { return exactFrameRate(owner_.host().time().frameRate()); }
@@ -221,6 +303,21 @@ public:
 		return Error::none();
 	}
 	Result<LayerExtent> checkOut(const LayerCheckout& request) override { return extents_(request); }
+	Result<PathData> readPath(const ParamSpec& spec, HostTime time) override
+	{
+		const ParameterId id = owner_.map_.nativeId(spec.id);
+		if (id == kParameterIdNone) {
+			return PathData{};
+		}
+		if (const Value* kept = time == info_.time ? snapshot_.value(id) : nullptr) {
+			return ParameterMap::pathFromHost(*kept, grid_);
+		}
+		Value value;
+		if (Error error = owner_.params().read(id, hostFrames(time, info_.frameRate), value)) {
+			return error;
+		}
+		return ParameterMap::pathFromHost(value, grid_);
+	}
 	const ofxgrip::RenderSnapshot* native() const noexcept override { return &snapshot_; }
 
 private:
@@ -261,24 +358,33 @@ void EffectAdapter::describe(ofxgrip::EffectDescriptor& effect)
 	effect.overlay = hasOverlay(*declaration_);
 
 	const std::vector<const FrameKernel*>& kernels = declaration_->kernels();
-	const bool drawsOnGpu = !kernels.empty() || !descriptor.gpuRenderers.empty();
+	const bool hasKernel = !kernels.empty() || !descriptor.gpuRenderers.empty();
 	const auto runs = [&](GpuApi api) {
-		return descriptor.rendersOnGpu && drawsOnGpu && std::all_of(kernels.begin(), kernels.end(), [&](const FrameKernel* kernel) { return kernel->loadsOn(api, effect.log); }) &&
+		// Without a kernel the effect draws with the frame's own functions, such as `drawTransformed`.
+		return descriptor.rendersOnGpu && (hasKernel || renderStageRunsOn(api)) && std::all_of(kernels.begin(), kernels.end(), [&](const FrameKernel* kernel) { return kernel->loadsOn(api, effect.log); }) &&
 		       std::all_of(descriptor.gpuRenderers.begin(), descriptor.gpuRenderers.end(), [&](const auto& renders) { return renders(api, effect.log); });
 	};
 	effect.metalRender = runs(GpuApi::Metal);
 	effect.cudaRender = runs(GpuApi::Cuda);
 	effect.openCLRender = runs(GpuApi::OpenCL);
 
+	if (descriptor.dynamicFlags && descriptor.variesOverTime) {
+		for (const ParamSpec& spec : declaration_->params().specs()) {
+			if (spec.hasValue()) {
+				effect.clipPreferencesParams.push_back(ParameterMap::nameOf(spec.id));
+			}
+		}
+	}
+
 	if (effect.log == nullptr) {
 		return;
 	}
-	if (descriptor.rendersOnGpu && !drawsOnGpu) {
-		effect.log->warning("The effect renders on the GPU and has no FrameKernel member, so it declares the CPU only");
+	if (const std::string idle = idleStatements(descriptor); !idle.empty()) {
+		effect.log->info("OpenFX has no counterpart for these statements of the effect, so they change nothing: " + idle);
 	}
 	for (const ParamSpec& spec : declaration_->params().specs()) {
-		if (spec.type == ParamType::Path) {
-			effect.log->warning("OpenFX has no masks, so the path parameter " + spec.name + " is left out and reads as empty");
+		if (spec.isText() && spec.hasControl()) {
+			effect.log->info("The host's own text field edits " + spec.name + ", so the effect's control is not made");
 		}
 	}
 }
@@ -300,16 +406,35 @@ void EffectAdapter::describeInContext(ContextDescriptor& context)
 	straight.parameter = false;
 	context.add<Unpremultiply>(std::move(straight));
 	context.add<InstanceKeeper>(*this);
+	context.add<ofxgrip::InstanceTracker>(trackerKey());
 }
 
 std::optional<ClipPreferences> EffectAdapter::clipPreferences()
 {
-	if (!declaration_->descriptor().variesOverTime) {
+	if (!variesOverTime()) {
 		return std::nullopt;
 	}
 	ClipPreferences preferences;
 	preferences.frameVarying = true;
 	return preferences;
+}
+
+bool EffectAdapter::variesOverTime()
+{
+	const EffectDescriptor& descriptor = declaration_->descriptor();
+	// The host asks once for every time, so the values of one time answer only for parameters without
+	// keyframes.
+	const auto animated = [this](const ParamSpec& spec) { return !keyframes(spec).empty(); };
+	const std::deque<ParamSpec>& specs = declaration_->params().specs();
+	if (!descriptor.variesOverTime || !descriptor.dynamicFlags || live_ == nullptr || std::any_of(specs.begin(), specs.end(), animated)) {
+		return descriptor.variesOverTime;
+	}
+	DynamicFlags flags{descriptor.readsOtherTimes, descriptor.variesOverTime, descriptor.everyPixelIndependent, descriptor.readsTransparentPixels};
+	if (Error error = declaration_->effect().dynamicFlags(ParamReader(declaration_->params(), *live_), flags)) {
+		host().log().warning("The effect did not state its flags, so the declared ones stand: " + error.describe());
+		return true;
+	}
+	return flags.variesOverTime;
 }
 
 // ---- the instance -----------------------------------------------------------------------------------
@@ -439,7 +564,11 @@ Error EffectAdapter::changed(const InstanceChangedArgs& change)
 		const ParamSpec* spec = map_.find(change.name);
 		Error error;
 		if (map_.options() && change.name == map_.options().name) {
-			error = declaration_->effect().options(*data_);
+			std::string message;
+			error = declaration_->effect().options(*data_, message);
+			if (!message.empty()) {
+				live_->showMessage(std::move(message));
+			}
 		} else if (spec != nullptr && (spec->notifies || spec->type == ParamType::Button)) {
 			ParamChange edit(spec->id, *data_, declaration_->params(), *live_);
 			error = declaration_->paramChanged(edit);

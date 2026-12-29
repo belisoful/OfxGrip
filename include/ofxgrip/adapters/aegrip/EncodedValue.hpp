@@ -11,6 +11,8 @@
 		GradientParam ramp = params.arbitrary<GradientValue>(5, "Ramp").control(240, 132);
 		...
 		const GradientData& gradient = frame.value(ramp).data;
+
+	A text is a `TextValue`. OpenFX has a text parameter, so the host shows its own field for it.
 */
 #pragma once
 
@@ -29,11 +31,6 @@
 #include <utility>
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
-
-using ofxgrip::CurveSet;
-using ofxgrip::GradientData;
-using ofxgrip::HistogramLevels;
-using ofxgrip::ObjectTrackerData;
 
 /*! A value with a form as bytes and as text. Empty text is its default. */
 template <typename T>
@@ -62,6 +59,28 @@ struct EncodedValue {
 	std::string toText() const { return data.toText(); }
 	static bool fromText(std::string_view text, EncodedValue& out) { return T::fromText(text, out.data).ok(); }
 };
+
+/*! A text as a parameter's value. The user types it in the host's panel. It holds its value between two
+    keyframes. */
+struct TextValue {
+	static constexpr std::uint16_t kVersion = 1;
+	/*! The host's text field edits the value. */
+	static constexpr bool kPlainText = true;
+	std::string text;
+
+	TextValue() = default;
+	explicit(false) TextValue(std::string value) : text(std::move(value)) {}  // NOLINT(google-explicit-constructor)
+	bool operator==(const TextValue&) const = default;
+	void encode(ByteWriter& writer) const { writer.str(text); }
+	static bool decode(ByteReader& reader, std::uint16_t, TextValue& out) { return reader.str(out.text); }
+	std::string toText() const { return text; }
+	static bool fromText(std::string_view utf8, TextValue& out)
+	{
+		out.text = utf8;
+		return true;
+	}
+};
+using TextParam = ArbitraryParam<TextValue>;
 
 using GradientValue = EncodedValue<GradientData>;
 using CurvesValue = EncodedValue<CurveSet>;

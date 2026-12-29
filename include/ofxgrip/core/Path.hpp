@@ -119,4 +119,11 @@ private:
 	bool closed_{false};
 };
 
+/*! How much of a point a closed outline covers, from 0 to 1.
+    @discussion `outline` is what `PathData::flattened` gives of a closed path, in the units of `at`. For a
+    render that is pixels, and `at` is a pixel's center. The cover is a half on the outline and runs to 0 and 1
+    over `feather`, which counts as at least one unit on each axis. Two parts of a path that overlap cancel each
+    other. An outline without an area covers nothing. Introduced in OfxGrip 0.5.0. */
+float pathCoverage(std::span<const Point2D> outline, const Point2D& at, const Point2D& feather = {1, 1}) noexcept;
+
 OFXGRIP_NAMESPACE_END

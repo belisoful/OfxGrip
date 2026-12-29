@@ -7,7 +7,20 @@
 
 #include <algorithm>
 #include <mutex>
+#include <string>
 #include <vector>
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
@@ -85,6 +98,35 @@ bool SystemPaths::openUrl(std::string_view url)
 bool SystemPaths::reveal(const std::filesystem::path& path)
 {
 	return revealInFileBrowser(path);
+}
+
+std::filesystem::path pluginFileOf(const void* address)
+{
+#if defined(_WIN32)
+	HMODULE module = nullptr;
+	if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(address), &module) == 0) {
+		return {};
+	}
+	std::wstring name(32768, L'\0');
+	name.resize(GetModuleFileNameW(module, name.data(), static_cast<DWORD>(name.size())));
+	return resourceBundleOf(std::filesystem::path(name));
+#else
+	Dl_info info{};
+	if (dladdr(address, &info) == 0 || info.dli_fname == nullptr) {
+		return {};
+	}
+	return resourceBundleOf(std::filesystem::path(info.dli_fname));
+#endif
+}
+
+std::filesystem::path resourceBundleOf(const std::filesystem::path& pluginFile)
+{
+	for (std::filesystem::path folder = pluginFile; folder.has_relative_path(); folder = folder.parent_path()) {
+		if (folder.extension() == ".bundle") {
+			return folder;
+		}
+	}
+	return pluginFile;
 }
 
 OFXGRIP_AEGRIP_NAMESPACE_END

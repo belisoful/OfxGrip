@@ -2,10 +2,10 @@
 // Copyright © 2026 Belisoful
 /*!
 	@file  RowContent.hpp
-	@brief The contents of simple panels: a caption and a divider.
+	@brief The contents of simple panels: a line of text, a caption, and a divider.
 
-	Introduced in OfxGrip 0.5.0. AEGrip also has a row that opens a dialog for a text. OfxGrip has no such
-	dialog, and OpenFX has a text parameter that the host edits, so the row is left out.
+	Introduced in OfxGrip 0.5.0. In AEGrip a click on a text row opens a dialog that edits the text. OpenFX
+	has a text parameter that the host edits, so the row shows the text and nothing more.
 */
 #pragma once
 
@@ -14,13 +14,27 @@
 #include <ofxgrip/core/ViewContent.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::DividerLayout;
-using ofxgrip::DrawKit;
-using ofxgrip::ViewContent;
+/*! A text in a box. */
+class TextRow final : public ViewContent {
+public:
+	/*! The title of AEGrip's dialog, and whether it takes lines. They change nothing here. */
+	std::string title;
+	bool multiline{false};
+	/*! Never runs, because the row edits nothing. */
+	std::function<void(const std::string&)> onCommit;
+
+	const std::string& text() const noexcept { return text_; }
+	void setText(std::string text);
+	void draw(DrawKit& kit) override;
+
+private:
+	std::string text_;
+};
 
 /*! How a caption looks. */
 enum class CaptionStyle : std::uint8_t {

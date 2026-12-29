@@ -22,8 +22,23 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
+/*! The order of an RGBA pixel's channels. OpenFX has one. Introduced in OfxGrip 0.5.0. */
+enum class ChannelOrder : std::uint8_t {
+	RGBA = 0,
+};
+
+/*! The component that holds a channel: red, green, blue, alpha from 0. Introduced in OfxGrip 0.5.0. */
+constexpr std::size_t channelIndex(ChannelOrder order, std::size_t channel) noexcept
+{
+	static_cast<void>(order);
+	return channel;
+}
+
 /*! The layout of an image. */
 struct ImageDesc {
+	/*! For code that AEGrip shares, whose images have other orders too. Introduced in OfxGrip 0.5.0. */
+	static constexpr ChannelOrder channelOrder{ChannelOrder::RGBA};
+
 	RectI bounds;                                 /*!< The pixels the data covers. */
 	RectI regionOfDefinition;                     /*!< The image's full extent; may exceed bounds. */
 	BitDepth depth{BitDepth::Float};
@@ -33,6 +48,7 @@ struct ImageDesc {
 	Field field{Field::None};
 	Point2D renderScale{1, 1};
 
+	std::size_t componentOf(std::size_t channel) const noexcept { return channelIndex(channelOrder, channel); }
 	std::size_t pixelBytes() const noexcept { return bytesPerComponent(depth) * componentCount(components); }
 	std::size_t minimumRowBytes() const noexcept { return pixelBytes() * static_cast<std::size_t>(bounds.width()); }
 	bool operator==(const ImageDesc&) const = default;

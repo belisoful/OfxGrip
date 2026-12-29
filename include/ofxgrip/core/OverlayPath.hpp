@@ -33,9 +33,13 @@ enum class PathPartOption : std::uint8_t {
 	TangentHandles = 1u << 1,  /*!< Draws and drags the tangents of Bezier and super-ellipse vertices. */
 	Editable = 1u << 2,        /*!< A segment click inserts a vertex, a delete click or the Delete key removes one, and a double click toggles corner and smooth. Inserting and removing need the path backing. */
 	BodyDrag = 1u << 3,        /*!< A segment drag moves the whole path. */
+	/*! Draws a path from nothing. While the path is open, a press away from it adds a corner at its end,
+	    and a press on the first of three or more corners closes it. It needs the path backing, and takes
+	    every press no other part takes. `kPathPartAll` leaves it out. Introduced in OfxGrip 0.5.0. */
+	Drawing = 1u << 4,
 };
 constexpr std::uint8_t operator|(PathPartOption a, PathPartOption b) noexcept { return static_cast<std::uint8_t>(static_cast<std::uint8_t>(a) | static_cast<std::uint8_t>(b)); }
-inline constexpr std::uint8_t kPathPartAll = 0xFF;
+inline constexpr std::uint8_t kPathPartAll = 0x0F;
 
 /*! A path, drawn and edited in place. Introduced in OfxGrip 0.5.0.
     @discussion A hit prefers a vertex, then a tangent tip, then the stroke. A press selects the
@@ -91,7 +95,7 @@ public:
 	bool handlesFineDrag() const override { return activeIsTangent(); }
 
 private:
-	enum class Target : std::uint8_t { None, Vertex, InTangent, OutTangent, Segment };
+	enum class Target : std::uint8_t { None, Vertex, InTangent, OutTangent, Segment, Empty };
 
 	bool has(PathPartOption option) const noexcept { return (options & static_cast<std::uint8_t>(option)) != 0; }
 	bool activeIsTangent() const noexcept { return active_ == Target::InTangent || active_ == Target::OutTangent; }
@@ -100,6 +104,8 @@ private:
 	bool translate(Time time, const Point2D& delta);
 	bool dragTangent(Time time, std::size_t index, bool outgoing, const Point2D& canvasPoint, OverlayModifiers modifiers);
 	bool insertAt(Time time, const Point2D& canvasPoint);
+	bool appendAt(Time time, const Point2D& canvasPoint);
+	bool closeAt(Time time);
 	bool removeSelected(Time time);
 	bool toggleCorner(Time time, std::size_t index);
 

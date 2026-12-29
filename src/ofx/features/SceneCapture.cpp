@@ -142,8 +142,8 @@ Error readLight(Reader& reader, unsigned n, std::vector<SceneLight>& lights)
 
 }  // namespace
 
-SceneCapture::SceneCapture(unsigned lightCount)
-    : lightCount_(std::min(lightCount, kMaximumSceneLightParameters)), visibility_(lightRules(lightCount_))
+SceneCapture::SceneCapture(SceneCaptureOptions options)
+: options_{options.camera, std::min(options.lights, kMaximumSceneLightParameters)}, visibility_(lightRules(options_.lights))
 {
 }
 
@@ -152,16 +152,18 @@ void SceneCapture::describe(ContextDescriptor& context)
 	ParamSetDescriptor& params = context.params();
 	const auto angle = [&params](std::string name, double value) { return params.addDouble(std::move(name)).defaultValue(value).range(-360, 360).doubleType(DoubleType::Angle); };
 
-	const auto camera = [](std::string_view field) { return sceneParameterKey(field); };
-	const GroupParam cameraGroup = params.addGroup("camera").label("Camera");
-	params.addDouble3D(camera("position")).label("Position").defaultValue(kSceneCameraPosition).parent(cameraGroup);
-	params.addDouble3D(camera("target")).label("Target").defaultValue({0, 0, 0}).parent(cameraGroup);
-	angle(camera("roll"), 0).label("Roll").parent(cameraGroup);
-	params.addDouble(camera("focalLength")).label("Focal Length").hint("The focal length in millimeters on a 24 mm sensor height.").defaultValue(kSceneFocalLength).range(1, 2000).displayRange(10, 300).parent(cameraGroup);
-	params.addDouble(camera("near")).label("Near Plane").defaultValue(0.01).range(0.0001, 1e6).displayRange(0.001, 10).parent(cameraGroup);
-	params.addDouble(camera("far")).label("Far Plane").defaultValue(1000).range(0.001, 1e9).displayRange(10, 10000).parent(cameraGroup);
+	if (options_.camera) {
+		const auto camera = [](std::string_view field) { return sceneParameterKey(field); };
+		const GroupParam cameraGroup = params.addGroup("camera").label("Camera");
+		params.addDouble3D(camera("position")).label("Position").defaultValue(kSceneCameraPosition).parent(cameraGroup);
+		params.addDouble3D(camera("target")).label("Target").defaultValue({0, 0, 0}).parent(cameraGroup);
+		angle(camera("roll"), 0).label("Roll").parent(cameraGroup);
+		params.addDouble(camera("focalLength")).label("Focal Length").hint("The focal length in millimeters on a 24 mm sensor height.").defaultValue(kSceneFocalLength).range(1, 2000).displayRange(10, 300).parent(cameraGroup);
+		params.addDouble(camera("near")).label("Near Plane").defaultValue(0.01).range(0.0001, 1e6).displayRange(0.001, 10).parent(cameraGroup);
+		params.addDouble(camera("far")).label("Far Plane").defaultValue(1000).range(0.001, 1e9).displayRange(10, 10000).parent(cameraGroup);
+	}
 
-	for (unsigned n = 1; n <= lightCount_; ++n) {
+	for (unsigned n = 1; n <= options_.lights; ++n) {
 		const auto key = [n](std::string_view field) { return sceneParameterKey(field, n); };
 		const GroupParam group = params.addGroup("light" + std::to_string(n)).label("Light " + std::to_string(n));
 		params.addChoice(key("kind")).label("Kind").option("Off").option("Ambient").option("Directional").option("Point").option("Spot").defaultIndex(0).parent(group);

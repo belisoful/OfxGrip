@@ -9,11 +9,12 @@
 	effect cannot keep one instance's state where several renders would share it. The data of an applied
 	effect arrives as an `Instance`.
 
-	These hooks of AEGrip have no counterpart in OpenFX: `command`, `externalDependencies`, `dynamicFlags`,
-	and `messageReceived`.
+	Nothing in OpenFX calls these hooks of AEGrip, which are here for its sources: `command`,
+	`externalDependencies`, and `messageReceived`.
 */
 #pragma once
 
+#include <ofxgrip/adapters/aegrip/Command.hpp>
 #include <ofxgrip/adapters/aegrip/EffectControl.hpp>
 #include <ofxgrip/adapters/aegrip/EffectDescriptor.hpp>
 #include <ofxgrip/adapters/aegrip/Instance.hpp>
@@ -32,6 +33,16 @@ OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
 class FrameKernel;
 
+/*! The declared answers that `Effect::dynamicFlags` can change for the current parameters. Each starts
+    as the descriptor states it. OpenFX has a counterpart for `variesOverTime` alone. */
+struct DynamicFlags {
+	bool readsOtherTimes{false};
+	bool variesOverTime{false};
+	bool everyPixelIndependent{false};
+	bool readsTransparentPixels{false};
+	bool operator==(const DynamicFlags&) const = default;
+};
+
 /*! An effect. */
 class Effect {
 public:
@@ -49,6 +60,9 @@ public:
 	virtual void declareParams(ParamDeclarations& params) { (void)params; }
 	/*! The host is about to unload the effect. Main thread, once. */
 	virtual void teardown() {}
+
+	/*! Sees each command of an Adobe host in AEGrip. Nothing calls it here. */
+	virtual void command(const CommandCall& call) const { (void)call; }
 
 	/*! The effect was applied to a layer. */
 	virtual Error sequenceCreated(Instance& instance) const
@@ -86,11 +100,12 @@ public:
 		(void)instance;
 		return Error::none();
 	}
-	/*! The user clicked the effect's Options button. The descriptor states `optionsDialog`. Main
-	    thread. */
-	virtual Error options(Instance& instance) const
+	/*! The user clicked the effect's Options button. The descriptor states `optionsDialog`. A text in
+	    `message` shows to the user afterwards. Main thread. */
+	virtual Error options(Instance& instance, std::string& message) const
 	{
 		(void)instance;
+		(void)message;
 		return Error::none();
 	}
 	/*! Makes the control over the layer, once for each viewer. The descriptor states `drawsOverlay`.
@@ -107,6 +122,34 @@ public:
 		(void)parameter;
 		(void)params;
 		return nullptr;
+	}
+	/*! Names what the project needs beside its footage, such as a font or a file, one name a line. With
+	    `missingOnly` it names only what this machine lacks. The descriptor states `externalDependencies`.
+	    No OpenFX host collects a project's files, so nothing calls it. */
+	virtual std::string externalDependencies(const Instance& instance, bool missingOnly) const
+	{
+		(void)instance;
+		(void)missingOnly;
+		return {};
+	}
+	/*! Narrows the declared flags by the current parameters, so the host caches more. The descriptor states
+	    `dynamicFlags` and every flag this can turn on. The host is told `variesOverTime`, again after each
+	    change of a parameter. A parameter with keyframes has several values, so the descriptor's answer then
+	    stands. */
+	virtual Error dynamicFlags(const ParamReader& params, DynamicFlags& flags) const
+	{
+		(void)params;
+		(void)flags;
+		return Error::none();
+	}
+	/*! A message from another plug-in. Both sides agree on what `message` points at. No OpenFX host passes
+	    messages between plug-ins, so nothing calls it. The `Channel` feature carries messages between the
+	    effects of a developer. */
+	virtual Error messageReceived(Instance& instance, void* message) const
+	{
+		(void)instance;
+		(void)message;
+		return Error::none();
 	}
 	/*! Names the layers and the output of a render. Any thread, beside other renders. The default
 	    requests the requested part of the input as `kInput`. */

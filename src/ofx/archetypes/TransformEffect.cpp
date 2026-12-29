@@ -9,15 +9,6 @@
 
 OFXGRIP_NAMESPACE_BEGIN
 
-namespace {
-
-RectD grown(const RectD& r, double x, double y)
-{
-	return {r.x1 - x, r.y1 - y, r.x2 + x, r.y2 + y};
-}
-
-}  // namespace
-
 void TransformEffect::prepare(EffectDescriptor& effect)
 {
 	nuke::declareTransforms(effect);
@@ -48,7 +39,7 @@ std::optional<RectD> TransformEffect::regionOfDefinition(const RegionArgs& args,
 	}
 	// The filter spreads the edge. Where the plane has no bounded image the host's default stands.
 	const double reach = resampleReach(resampleFilter(snapshot));
-	return matrix.bounds(grown(*source, reach / args.renderScale.x, reach / args.renderScale.y));
+	return matrix.bounds(grownByPixels(*source, {reach, reach}, args.renderScale, snapshot.info().pixelAspect));
 }
 
 std::optional<ClipRegions> TransformEffect::regionsOfInterest(const RegionArgs& args, const RenderSnapshot& snapshot)
@@ -64,7 +55,7 @@ std::optional<ClipRegions> TransformEffect::regionsOfInterest(const RegionArgs& 
 		return source ? std::optional<ClipRegions>(ClipRegions{{kClipSource, *source}}) : std::nullopt;
 	}
 	const double reach = resampleReach(resampleFilter(snapshot));
-	return ClipRegions{{kClipSource, grown(*region, reach / args.renderScale.x, reach / args.renderScale.y)}};
+	return ClipRegions{{kClipSource, grownByPixels(*region, {reach, reach}, args.renderScale, snapshot.info().pixelAspect)}};
 }
 
 std::optional<Identical> TransformEffect::identity(const IsIdentityArgs&, const RenderSnapshot& snapshot)

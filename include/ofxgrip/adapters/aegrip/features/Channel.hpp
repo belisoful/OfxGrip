@@ -43,18 +43,6 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::ChannelInstanceRecord;
-using ofxgrip::ChannelMailbox;
-using ofxgrip::ChannelMessage;
-using ofxgrip::PlistValue;
-
-/*! How far the link to a companion reaches. */
-enum class ChannelLinkStatus : std::uint8_t {
-	Unavailable = 0,  /*!< The folder cannot be written. */
-	Idle,             /*!< The channel works, and no companion refreshed its presence recently. */
-	Connected,        /*!< A companion refreshed its presence within the presence window. */
-};
-
 /*! What the channel does. */
 struct ChannelSettings {
 	/*! Gives waiting messages to the receiver at each change by the user. Without it, the effect calls

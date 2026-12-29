@@ -9,7 +9,7 @@
 		void setup(EffectDescriptor& d) override { inference_ = &d.add<Inference>(paths); }
 		Error preRender(PreRender& pre) const override
 		{
-			Inference::request(pre, kInput);
+			Inference::request(pre, kInput, *model_);
 			return Error::none();
 		}
 		Error render(const RenderFrame& frame) const override
@@ -41,14 +41,9 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::InferenceBackend;
 using ofxgrip::InferenceClip;
 using ofxgrip::InferenceClipState;
-using ofxgrip::InferenceItem;
 using ofxgrip::InferencePass;
-using ofxgrip::InferenceRequest;
-using ofxgrip::InferenceResult;
-using ofxgrip::PathService;
 
 /*! One frame for a model. */
 struct InferenceFrame {
@@ -76,6 +71,7 @@ class Inference final : public EffectFeature {
 public:
 	explicit Inference(std::shared_ptr<PathService> paths, InferenceSettings settings = {});
 
+	void setup(EffectDescriptor& descriptor) override { descriptor.mixesDependencies = true; }
 	void teardown() override { passes_.clear(); }
 	Error sequenceCreated(Instance& instance) const override { return started(instance); }
 	Error sequenceRestored(Instance& instance) const override { return started(instance); }
@@ -84,6 +80,11 @@ public:
 
 	/*! Requests all of the input layer, which a model needs, and states it as the result. */
 	static LayerExtent request(PreRender& pre, LayerRequest name);
+	/*! The same with a call to `dependsOn`. */
+	static LayerExtent request(PreRender& pre, LayerRequest name, const InferenceBackend& backend);
+	/*! AEGrip ties the frame to whether the backend is ready. OpenFX has no such key, so this changes
+	    nothing (`PreRender::dependsOn`). */
+	static void dependsOn(PreRender& pre, const InferenceBackend& backend);
 	/*! Renders a frame through a model. While the backend is not ready the frame shows its source, or stays
 	    transparent without one, so a timeline stays usable while a model loads. */
 	Error render(const RenderFrame& frame, InferenceFrame asked) const;

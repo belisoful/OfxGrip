@@ -12,12 +12,22 @@
 #include <ofxgrip/core/Types.hpp>
 #include <ofxgrip/ofx/api/Properties.hpp>
 #include <ofxgrip/ofx/effect/HostInstance.hpp>
+#include <ofxgrip/ofx/effect/InputImage.hpp>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
+
+/*! A clip's CPU image outside a render. The view holds while a copy of the frame lives, and at most until
+    the action ends. Introduced in OfxGrip 0.5.0. */
+struct HostFrame {
+	ImageView view;
+	Time time{0};
+	std::shared_ptr<const HostImage> owner;
+};
 
 /*! A view, made where it is used. */
 class ClipInstance {
@@ -46,6 +56,10 @@ public:
 	/*! In the effect's canonical coordinates (`HostInstance::canonicalScale`). Empty when the clip
 	    has no image. That includes a clip the host states as not connected (Q-RESOLVE-054). */
 	std::optional<RectD> regionOfDefinition(Time time) const;
+	/*! Reads one frame of the clip, for a measurement. Call it while a parameter change is handled. A
+	    render uses `RenderFrame::inputAt`, and a pass over many frames the `Analysis` feature. The host
+	    chooses the image's resolution. Introduced in OfxGrip 0.5.0. */
+	Error image(Time time, HostFrame& out) const;
 
 private:
 	HostInstance& host_;

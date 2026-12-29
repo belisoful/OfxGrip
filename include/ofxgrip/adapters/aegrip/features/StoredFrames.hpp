@@ -30,9 +30,6 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
-using ofxgrip::FrameData;
-using ofxgrip::PathService;
-
 /*! The sets saved under one key. Safe on several threads at once. */
 class StoredFrames {
 public:

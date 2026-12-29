@@ -36,6 +36,8 @@ struct MaskMixOptions {
 	std::string clip{"Mask"};
 	bool mask{true};
 	bool mix{true};
+	std::string mixLabel{"Mix"};
+	double mixDefault{1};
 	/*! The group the parameters go in. */
 	GroupParam parent{};
 };

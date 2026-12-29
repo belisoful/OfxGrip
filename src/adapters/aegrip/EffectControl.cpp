@@ -22,17 +22,18 @@ public:
 	Error readCurrent(const ParamSpec& spec, ParamValue& out) override { return host_.readCurrent(spec, out); }
 	Error write(const ParamSpec& spec, const ParamValue& value) override
 	{
-		if (spec.id != kParameterIdInstanceState && reported_.insert(spec.id).second) {
-			if (Error error = control_.controlWrites(spec.id)) {
-				reported_.erase(spec.id);
-				return error;
-			}
-		}
-		return host_.write(spec, value);
+		const Error refused = report(spec);
+		return refused ? refused : host_.write(spec, value);
+	}
+	Error editKeys(const ParamSpec& spec, const ParamKeyEdit& edit) override
+	{
+		const Error refused = report(spec);
+		return refused ? refused : host_.editKeys(spec, edit);
 	}
 	Error setHidden(const ParamSpec& spec, bool hidden) override { return host_.setHidden(spec, hidden); }
 	Error setEnabled(const ParamSpec& spec, bool enabled) override { return host_.setEnabled(spec, enabled); }
 	Error setName(const ParamSpec& spec, const std::string& name) override { return host_.setName(spec, name); }
+	Error setEntries(const ParamSpec& spec, const std::vector<PopupEntry>& entries) override { return host_.setEntries(spec, entries); }
 	Error readAt(const ParamSpec& spec, HostTime time, ParamValue& out) override { return host_.readAt(spec, time, out); }
 	Result<std::vector<HostTime>> keyTimes(const ParamSpec& spec) override { return host_.keyTimes(spec); }
 	HostTime currentTime() const override { return host_.currentTime(); }
@@ -42,9 +43,22 @@ public:
 	void showMessage(std::string text) override { host_.showMessage(std::move(text)); }
 	Error readInput(HostTime time, const InputUse& use) override { return host_.readInput(time, use); }
 	std::unique_ptr<ProgressDialog> startProgress(const std::string& title) override { return host_.startProgress(title); }
+	Error movePlayhead(HostTime time) override { return host_.movePlayhead(time); }
+	Result<std::vector<HostTime>> effectStarts() override { return host_.effectStarts(); }
+	Result<std::optional<RGB>> pickColor(const std::string& title, const RGB& start) override { return host_.pickColor(title, start); }
 	ImageEffect* native() const noexcept override { return host_.native(); }
 
 private:
+	Error report(const ParamSpec& spec)
+	{
+		if (spec.id != kParameterIdInstanceState && reported_.insert(spec.id).second) {
+			if (Error error = control_.controlWrites(spec.id)) {
+				reported_.erase(spec.id);
+				return error;
+			}
+		}
+		return Error::none();
+	}
 	ControlHost& control_;
 	ParamHost& host_;
 	std::set<ParameterId> reported_;
@@ -139,6 +153,14 @@ Error UiParameters::refusal() const
 	return isWritable() ? Error::none() : Error::make(ErrorCode::WrongPhase, "The value cannot change now.", "a control changes a value outside a click, a drag, or a key event");
 }
 
+Result<std::optional<RGB>> UiParameters::pickColor(const std::string& title, const RGB& start)
+{
+	if (Error error = refusal()) {
+		return error;
+	}
+	return event_->pickColor(title, start);
+}
+
 ParamWriter UiParameters::writer() const
 {
 	if (Error error = refusal()) {
@@ -153,6 +175,11 @@ Instance& UiParameters::editInstance()
 		throw OfxGripException(std::move(error));
 	}
 	return host_.editInstance();
+}
+
+Cursor EffectControl::cursor(const Point2D& canvasPoint, OverlayModifiers, const OverlayGeometry& geometry)
+{
+	return hitTest(canvasPoint, geometry) != 0 ? Cursor::Finger : Cursor::Host;
 }
 
 OFXGRIP_AEGRIP_NAMESPACE_END

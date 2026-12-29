@@ -23,6 +23,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
@@ -117,6 +118,21 @@ public:
 	Error keyTimes(const ParamHandle& param, std::vector<Time>& out) const;
 	Error deleteKey(const ParamHandle& param, Time time);
 	Error deleteAllKeys(const ParamHandle& param);
+	/*! Replaces the keyframes of a parameter, as one undo step. Without any, the parameter has none
+	    afterwards, and the host decides which value stays.
+	    @discussion The keyframes stay as they are, and the answer is an error, for a parameter that does
+	    not animate and where a write is not allowed. The host chooses how the value moves between two of
+	    them. Introduced in OfxGrip 0.5.0. */
+	template <typename T>
+	Error setKeys(const ParamOf<T>& param, const std::vector<std::pair<Time, std::type_identity_t<T>>>& keys)
+	{
+		std::vector<std::pair<Time, Value>> values;
+		for (const auto& [time, value] : keys) {
+			values.emplace_back(time, detail::paramValue(value));
+		}
+		return writeKeys(param, values);
+	}
+	Error writeKeys(const ParamHandle& param, const std::vector<std::pair<Time, Value>>& keys);
 	/*! Copies the value and every keyframe between two parameters of one type, key by key
 	    (Q-RESOLVE-006). */
 	Error copy(const ParamHandle& to, const ParamHandle& from, Time offset = 0);

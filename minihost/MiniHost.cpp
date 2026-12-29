@@ -2401,7 +2401,9 @@ RenderResult Instance::render(const RenderRequest& request)
 	}
 
 	std::vector<RectI> tiles;
-	if (request.tileSize <= 0) {
+	const PropSet* described = host_.descriptorProps();
+	const bool takesTiles = described == nullptr || described->getInt(kOfxImageEffectPropSupportsTiles, 1) != 0;
+	if (request.tileSize <= 0 || !takesTiles) {
 		tiles.push_back(window);
 	} else {
 		for (int y = window.y1; y < window.y2; y += request.tileSize) {
