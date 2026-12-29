@@ -7,6 +7,7 @@
 #include <commctrl.h>
 #include <windowsx.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cwctype>
@@ -135,17 +136,17 @@ int symbolOf(WPARAM key) noexcept
 	switch (key) {
 	case VK_BACK: return kOverlayKeyBackSpace;
 	case VK_DELETE: return kOverlayKeyDelete;
-	case VK_TAB: return 0xFF09;
-	case VK_RETURN: return 0xFF0D;
-	case VK_ESCAPE: return 0xFF1B;
-	case VK_HOME: return 0xFF50;
-	case VK_LEFT: return 0xFF51;
-	case VK_UP: return 0xFF52;
-	case VK_RIGHT: return 0xFF53;
-	case VK_DOWN: return 0xFF54;
-	case VK_PRIOR: return 0xFF55;
-	case VK_NEXT: return 0xFF56;
-	case VK_END: return 0xFF57;
+	case VK_TAB: return kOverlayKeyTab;
+	case VK_RETURN: return kOverlayKeyReturn;
+	case VK_ESCAPE: return kOverlayKeyEscape;
+	case VK_HOME: return kOverlayKeyHome;
+	case VK_LEFT: return kOverlayKeyLeft;
+	case VK_UP: return kOverlayKeyUp;
+	case VK_RIGHT: return kOverlayKeyRight;
+	case VK_DOWN: return kOverlayKeyDown;
+	case VK_PRIOR: return kOverlayKeyPageUp;
+	case VK_NEXT: return kOverlayKeyPageDown;
+	case VK_END: return kOverlayKeyEnd;
 	default: return 0;
 	}
 }
@@ -197,6 +198,15 @@ void endDrag(ViewState& state, const ViewMouse& mouse)
 	state.drag.reset();
 	ReleaseCapture();
 	state.content->mouseUp(mouse);
+}
+
+/*! The distance of one wheel message in points. */
+double wheelDistance(WPARAM wParam, UINT setting, double unit) noexcept
+{
+	UINT steps = 3;
+	SystemParametersInfoW(setting, 0, &steps, 0);
+	// The setting may ask for a page a step.
+	return GET_WHEEL_DELTA_WPARAM(wParam) / static_cast<double>(WHEEL_DELTA) * std::min<UINT>(steps, 20) * unit;
 }
 
 LRESULT handleView(ViewState& state, HWND window, UINT message, WPARAM wParam, LPARAM lParam)
@@ -273,6 +283,18 @@ LRESULT handleView(ViewState& state, HWND window, UINT message, WPARAM wParam, L
 		state.tracking = false;
 		content.mouseExited();
 		return 0;
+	case WM_MOUSEWHEEL:
+	case WM_MOUSEHWHEEL: {
+		constexpr double line = 16;
+		POINT at{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+		ScreenToClient(window, &at);
+		// A wheel tilted to the right counts up, and that shows what lies to the right.
+		const Point2D distance = message == WM_MOUSEWHEEL ? Point2D{0, wheelDistance(wParam, SPI_GETWHEELSCROLLLINES, line)} : Point2D{-wheelDistance(wParam, SPI_GETWHEELSCROLLCHARS, line), 0};
+		if (content.scrolled(positionOf(window, at), distance)) {
+			return 0;
+		}
+		break;
+	}
 	case WM_CONTEXTMENU:
 		showMenu(state, window, lParam);
 		return 0;

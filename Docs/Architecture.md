@@ -364,7 +364,7 @@ FxPlug's parameter types without an OpenFX counterpart lower to standard types:
 | `Versioning` (a native component, `ofx/features/`) | The stored schema and plug-in version (`ofxgrip.version`). Runs the manifest's renames and `Effect::onMigrate` when the document is older; records the new version only on success. A deprecated major registers its own plug-in slot. | CreateInstance −19 |
 | `MetaExtension` | The `MetaManager`: tags, meta, the tag index; seeds from the manifest additively, merges the stored copy (stored wins), applies target presets in the order values, flags, tags, meta, labels, snaps momentary controls back to their reset value, saves on flush. Off with the manifest property `manageMeta` = false. | CreateInstance −18, InstanceChanged −10, Flush −14 |
 | `Visibility` (a native component, `ofx/features/`) | Parsed `visibleWhen` and `enabledWhen` rules and their dependents; sets `Secret` and `Enabled`. Off with `manageVisibility` = false. | CreateInstance −17, InstanceChanged 0, SyncPrivateData 0 |
-| `PresetsExtension` | The presets controls: lists the presets for the control's first tag, applies the picked one, records the selection by name (`ofxgrip.selectedPreset` in the meta store), handles Reveal and Save. Loaded when the manifest declares a `Presets` control. | CreateInstance −16, InstanceChanged −12 |
+| `PresetsExtension` | The presets controls: lists the presets for the control's first tag, applies the picked one, records the selection by name (`ofxgrip.selectedPreset` in the meta store), handles Browse, Reveal, and Save. Loaded when the manifest declares a `Presets` control. | CreateInstance −16, InstanceChanged −12, DestroyInstance 10 |
 | `Analysis` (a native component, `ofx/features/`) | The `FrameData` store (`ofxgrip.analysis`), its spill directory under the cache folder, and its save on flush. Loaded for an `Analyzer` control or the `analysis` property. | CreateInstance −18, Flush −14 |
 | `About`, `Debug` (native components, `ofx/features/`) | The momentary About and Debug menus (parameters 9993 and 9994, appended by `frameworkParameters`). The debug menu needs `debugMenu` and `EffectFactory::allowsDebugFeatures()`. | InstanceChanged −12 |
 | `Localization` (a native component, `ofx/features/`) | Runtime localization through the bundle's `.strings` table, by an extension named `I18n` on the bus; the adapter localizes a copy of the manifest at describe. Needs `internationalize` and a table in the bundle. | API label, value, and option events |
@@ -405,6 +405,26 @@ effect's start (`FxGripPresetParameterKeyframes`) and records the frame rate
 writes the preset's keys from the target effect's start. Key times scale and round to whole
 frames when the rates differ. OpenFX exposes no key interpolation, so a preset carries none. The
 presets control's Save row captures values only, as FxGrip's does.
+
+A preset may name a category, a thumbnail image, and a preview movie. The two files lie in its media
+folder: the preset file's own folder, or the bundle's `Presets/<tag>` folder for a preset from the
+manifest. Without a stated file, `Preset::thumbnailFile` and `Preset::previewFile` look for one with
+the preset's base name. A path that leaves the folder is ignored, because a preset file is untrusted.
+
+A control with `browser` set to true has a "Browse Presets..." row. The row opens a `TileBrowser` in
+the effect's window: the `WindowExtension` the plug-in loaded, or a window of the control's own. The
+row is in the menu on every platform, so a saved index means the same row everywhere.
+
+- user presets → the section "My Presets"
+- plug-in presets with a category → a section per category
+- the other plug-in presets → the section "Built-in Presets"
+
+`TileBrowser` is a tool without a word about presets. It draws through `DrawKit` and reads its files on
+a thread of its own through `MediaFile`. The thread calls no host. A pick runs outside any host action,
+so the extension applies the preset inside an edit scope, which is one undo step. When the browser
+leaves the window, the window shows its earlier content again.
+
+`Effect::setKeyframeValues` writes a preset animation, such as a fade, over the effect's duration.
 
 ## The instance channel
 

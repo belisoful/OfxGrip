@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Belisoful
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/minihost/BundleLoader.hpp>
 #include <ofxgrip/minihost/MiniHost.hpp>
 
@@ -236,4 +237,7 @@ TEST(BundleLoader, ReportsMissingAndInvalidBinaries)
 	const std::filesystem::path binary = binaryPathInBundle("/tmp/Example.ofx.bundle");
 	EXPECT_EQ(binary.filename().string(), "Example.ofx");
 	EXPECT_EQ(binaryPathInBundle("/tmp/plain.ofx").string(), "/tmp/plain.ofx");
+	// No single code page of Windows has all of these characters.
+	EXPECT_EQ(pathText(binaryPathInBundle(pathFromText("/tmp/Éclat 光 Ж.ofx.bundle")).filename()), "Éclat 光 Ж.ofx");
+	EXPECT_EQ(bundle.open(pathFromText("/tmp/none/Éclat 光 Ж.ofx.bundle")).code(), ErrorCode::NotFound);
 }

@@ -6,3 +6,4 @@ external/** linguist-vendored
 tests/baseline/** text eol=lf
 # The Resolve stills are binary. Line-ending conversion damages them.
 tests/baseline/resolve/*.tif binary
+tests/fixtures/media/* binary

@@ -100,7 +100,8 @@ bundle there (a copy, never a symlink: Q-RESOLVE-025). Resolve caches descriptor
   package). The OpenCL library, the Vulkan loader, the CUDA driver, InferKit, and
   `FxFactory.framework` on macOS are opened at run time and are never linked. So is OpenGL on Linux, through `GlFunctions`, with no OpenGL
   header, and so are fontconfig, FreeType, zlib, and liblzma on Linux, with their interfaces declared in
-  the source. The CUDA backend declares the driver's interface itself (`CudaDriver.hpp`) and
+  the source, and so are AVFoundation on macOS and Media Foundation on Windows, at the first preview
+  movie. The CUDA backend declares the driver's interface itself (`CudaDriver.hpp`) and
   includes no NVIDIA header.
 
 The reference repositories under `local/` are concept-only (D-001). Never copy, port, or closely
@@ -114,7 +115,7 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   `Value`, `Codec`, `Plist`, `ParameterType`, `Rules`, `Services`, `Uuid`, `Image`, `FrameData`, `SharedFile`,
   `StringTable`, `FolderWatcher`, `FontCatalog`, `TextImage`, `Divider`, `Gradient`, `Histogram`,
   `MacClassNames`, `NativeWindow`, `InstanceWindow`, `ViewContent`, `CurveEditor`, `CurveSetEditor`, `GradientEditor`,
-  `HistogramEditor`, `LiveImage`, `TrackerOptionsEditor`, `MediaView`, object tracking (`ObjectTracker`,
+  `HistogramEditor`, `LiveImage`, `TrackerOptionsEditor`, `MediaView`, `MediaFile`, `TextSearch`, `TileBrowser`, object tracking (`ObjectTracker`,
   `ObjectTrackerData`), Space (`SpaceMath`, `SpaceMotion`, `ParticleInteraction`, `ParticleSystem`,
   `SimulationStore`, `Fmm`, `InteractionField`, `Scene`, `SceneEngine`, `ParticleEmitter`), the kernel contract
   (`KernelLayout`, `KernelMetadata`, `KernelGeometry`, `KernelTile`, `KernelValues`, `KernelCatalog`), the overlay model
@@ -180,7 +181,8 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
 - `src/mac/` — the Mac module (`ofxgrip_mac`): Objective-C++ behind the Mac seams of the tools,
   linked into them on macOS. The Mac sources of the stores are here too and build into
   `ofxgrip_stores`.
-- `src/win/` — the Windows window and view behind the `NativeWindow` and `ViewContent` seams, built
+- `src/win/` — the Windows window and view behind the `NativeWindow` and `ViewContent` seams, and the media
+  reader behind `MediaFile`, built
   into `ofxgrip_tools` on Windows.
 - `minihost/` — the headless OFX host (library and `ofxgrip-minihost` CLI).
 - `plugins/` — `HostDump` (probe), `Gain` (sample), `Checker` (the sample generator), `Soften` (the

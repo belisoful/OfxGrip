@@ -222,7 +222,7 @@ void declareTyped(const EffectManifest& manifest, const ManifestSources& sources
 		// The menu lists the presets present now. A host that freezes options after describe
 		// (Q-RESOLVE-021) shows new user presets after a restart.
 		const std::vector<ChoiceOption> options =
-		    spec.type == ParameterType::Presets ? presetMenuOptions(presetMenuEntriesForTag(manifest, sources.bundlePath, sources.userSupportDirectory, spec.tags.empty() ? std::string() : spec.tags.front())) : spec.options;
+		    spec.type == ParameterType::Presets ? presetMenuOptions(presetMenuEntriesForTag(manifest, sources.bundlePath, sources.userSupportDirectory, spec.tags.empty() ? std::string() : spec.tags.front(), showsPresetBrowser(spec))) : spec.options;
 		for (const ChoiceOption& option : options) {
 			d.options.push_back({option.label.empty() ? option.key : option.label, option.key, std::nullopt});
 		}

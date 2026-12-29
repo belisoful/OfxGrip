@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/ofx/effect/HostInstance.hpp>
 
+#include <ofxgrip/core/PathText.hpp>
 #include <ofxgrip/ofx/api/ResolveExtensions.hpp>
 #include <ofxgrip/ofx/api/SuiteApi.hpp>
 #include <ofxgrip/ofx/effect/FileLogger.hpp>
@@ -16,7 +17,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <objbase.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #else
 #include <spawn.h>
 #include <sys/wait.h>
@@ -29,6 +32,7 @@ extern char** environ;  // NOLINT(bugprone-reserved-identifier)
 #include <map>
 #include <mutex>
 #include <set>
+#include <system_error>
 #include <tuple>
 #include <utility>
 
@@ -465,7 +469,7 @@ static bool launch(const std::string& target, bool isPath)
 	}
 #if defined(_WIN32)
 	(void)isPath;  // ShellExecute opens a folder and a URL the same way.
-	const std::wstring wide(target.begin(), target.end());
+	const std::wstring wide = pathFromText(target).wstring();
 	return reinterpret_cast<std::intptr_t>(ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 #else
 	// posix_spawn, never a shell: the target is passed as one argument, so no quoting applies.
@@ -505,9 +509,31 @@ bool HostPaths::openUrl(std::string_view url)
 bool revealInFileBrowser(const std::filesystem::path& path)
 {
 #if defined(_WIN32)
-	return !path.empty() && reinterpret_cast<std::intptr_t>(ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
-#else
+	if (path.empty()) {
+		return false;
+	}
+	std::error_code ec;
+	if (std::filesystem::is_directory(path, ec)) {
+		return reinterpret_cast<std::intptr_t>(ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+	}
+	// Opening a file would start its program, so the folder opens with the file selected.
+	const PIDLIST_ABSOLUTE item = ILCreateFromPathW(std::filesystem::path(path).make_preferred().c_str());
+	if (item == nullptr) {
+		return false;
+	}
+	const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+	const HRESULT shown = SHOpenFolderAndSelectItems(item, 0, nullptr, 0);
+	if (SUCCEEDED(com)) {
+		CoUninitialize();
+	}
+	ILFree(item);
+	return SUCCEEDED(shown);
+#elif defined(__APPLE__)
 	return launch(path.string(), true);
+#else
+	// `xdg-open` starts a file's program, so a file's folder opens.
+	std::error_code ec;
+	return launch((std::filesystem::is_regular_file(path, ec) ? path.parent_path() : path).string(), true);
 #endif
 }
 

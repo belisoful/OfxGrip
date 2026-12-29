@@ -121,7 +121,7 @@ AnalysisResult Analysis::run(ImageEffect& effect, const AnalysisRequest& request
 		return result;
 	}
 	startNewFiles(data_, !request.clearFirst);
-	const long count = static_cast<long>(std::floor((last - first) / step)) + 1;
+	const long count = integerFrom<long>(std::floor((last - first) / step) + 1);
 	host.log().info("Analyzes " + std::to_string(count) + " frames of " + request.clip + " from " + std::to_string(first) + " to " + std::to_string(last));
 	pass.began(request.backward ? last : first);
 	FeedbackService& feedback = host.feedback();

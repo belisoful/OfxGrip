@@ -183,7 +183,24 @@ int symbolOf(NSString* characters)
 		return 0;
 	}
 	const unichar character = [characters characterAtIndex:0];
-	return character == NSDeleteCharacter ? kOverlayKeyBackSpace : character == NSDeleteFunctionKey ? kOverlayKeyDelete : static_cast<int>(character);
+	switch (character) {
+	case NSDeleteCharacter: return kOverlayKeyBackSpace;
+	case NSDeleteFunctionKey: return kOverlayKeyDelete;
+	case NSTabCharacter:
+	case NSBackTabCharacter: return kOverlayKeyTab;
+	case NSCarriageReturnCharacter:
+	case NSEnterCharacter: return kOverlayKeyReturn;
+	case 0x1B: return kOverlayKeyEscape;
+	case NSHomeFunctionKey: return kOverlayKeyHome;
+	case NSLeftArrowFunctionKey: return kOverlayKeyLeft;
+	case NSUpArrowFunctionKey: return kOverlayKeyUp;
+	case NSRightArrowFunctionKey: return kOverlayKeyRight;
+	case NSDownArrowFunctionKey: return kOverlayKeyDown;
+	case NSPageUpFunctionKey: return kOverlayKeyPageUp;
+	case NSPageDownFunctionKey: return kOverlayKeyPageDown;
+	case NSEndFunctionKey: return kOverlayKeyEnd;
+	default: return static_cast<int>(character);
+	}
 }
 
 }  // namespace
@@ -294,6 +311,17 @@ int symbolOf(NSString* characters)
 	(void)event;
 	if (const std::shared_ptr<ViewContent> content = _content) {
 		content->mouseExited();
+	}
+}
+
+- (void)scrollWheel:(NSEvent*)event
+{
+	// A wheel with steps counts lines.
+	constexpr CGFloat line = 16;
+	const CGFloat unit = event.hasPreciseScrollingDeltas ? 1 : line;
+	const std::shared_ptr<ViewContent> content = _content;
+	if (!content || !content->scrolled([self mouseOf:event clicks:0].position, {event.scrollingDeltaX * unit, event.scrollingDeltaY * unit})) {
+		[super scrollWheel:event];
 	}
 }
 

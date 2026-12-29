@@ -52,6 +52,7 @@ add_executable(ofxgrip_core_tests
   core/StringTableTests.cpp
   core/PresetTests.cpp
   core/PresetsTests.cpp
+  core/PresetBrowserTests.cpp
   core/InstanceChannelTests.cpp
   core/ChannelRelayTests.cpp
   core/ChannelNudgeTests.cpp
@@ -84,6 +85,9 @@ add_executable(ofxgrip_core_tests
   core/FolderWatcherTests.cpp
   core/FontCatalogTests.cpp
   core/TextImageTests.cpp
+  core/TextSearchTests.cpp
+  core/TileBrowserTests.cpp
+  core/MediaFileTests.cpp
   core/ObjectTrackerTests.cpp
   core/ObjectTrackerDataTests.cpp
   core/ObjectTrackerAnalysisTests.cpp
@@ -130,7 +134,7 @@ if(WIN32)
   target_sources(ofxgrip_core_tests PRIVATE core/ToolWindowTests.cpp core/ContentViewWinTests.cpp)
   target_include_directories(ofxgrip_core_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/win")
 endif()
-target_compile_definitions(ofxgrip_core_tests PRIVATE OFXGRIP_KERNEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/kernels")
+target_compile_definitions(ofxgrip_core_tests PRIVATE OFXGRIP_KERNEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/kernels" OFXGRIP_MEDIA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/media")
 gtest_discover_tests(ofxgrip_core_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120)
 
 add_executable(ofxgrip_ofx_tests

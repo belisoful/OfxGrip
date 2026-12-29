@@ -8,12 +8,15 @@
 #include <ofxgrip/core/Uuid.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <fstream>
+#include <span>
 #include <sstream>
+#include <system_error>
 
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
 
@@ -42,7 +45,66 @@ PlistValue valuesToPlist(const std::map<ParameterId, Value>& values)
 	return PlistValue(std::move(dict));
 }
 
+constexpr std::array<std::string_view, 6> kThumbnailExtensions{".png", ".jpg", ".jpeg", ".heic", ".tiff", ".tif"};
+constexpr std::array<std::string_view, 3> kPreviewExtensions{".mov", ".mp4", ".m4v"};
+
+/*! The existing file a relative path names inside a folder, or an empty path. */
+std::filesystem::path fileInside(const std::filesystem::path& folder, const std::filesystem::path& relative)
+{
+	// Resolving a path with a root can reach another machine on Windows, so it is refused by its text.
+	if (relative.empty() || relative.has_root_path()) {
+		return {};
+	}
+	const std::filesystem::path inner = relative.lexically_normal();
+	if (inner.empty() || *inner.begin() == "..") {
+		return {};
+	}
+	std::error_code ec;
+	const std::filesystem::path root = std::filesystem::canonical(folder, ec);
+	if (ec) {
+		return {};
+	}
+	const std::filesystem::path file = std::filesystem::canonical(root / inner, ec);
+	if (ec || !std::filesystem::is_regular_file(file, ec)) {
+		return {};
+	}
+	// A symbolic link may lead out of the folder.
+	const auto [rootEnd, rest] = std::mismatch(root.begin(), root.end(), file.begin(), file.end());
+	return rootEnd == root.end() && rest != file.end() ? file : std::filesystem::path();
+}
+
+std::filesystem::path mediaFile(const Preset& preset, const std::string& stated, std::span<const std::string_view> extensions)
+{
+	const std::filesystem::path folder = preset.mediaDirectory.empty() ? preset.path.parent_path() : preset.mediaDirectory;
+	if (folder.empty()) {
+		return {};
+	}
+	if (std::filesystem::path file = fileInside(folder, pathFromText(stated)); !file.empty()) {
+		return file;
+	}
+	const std::string base = preset.path.empty() ? preset.name : pathText(preset.path.stem());
+	if (base.empty()) {
+		return {};
+	}
+	for (std::string_view extension : extensions) {
+		if (std::filesystem::path file = fileInside(folder, pathFromText(base + std::string(extension))); !file.empty()) {
+			return file;
+		}
+	}
+	return {};
+}
+
 }  // namespace
+
+std::filesystem::path Preset::thumbnailFile() const
+{
+	return mediaFile(*this, thumbnail, kThumbnailExtensions);
+}
+
+std::filesystem::path Preset::previewFile() const
+{
+	return mediaFile(*this, preview, kPreviewExtensions);
+}
 
 PlistValue Preset::toPlist() const
 {
@@ -123,6 +185,11 @@ PlistValue Preset::toPlist() const
 	}
 	if (frameRate > 0) {
 		root.emplace_back(presetkeys::kFxGripFrameRate, PlistValue(frameRate));
+	}
+	for (const auto& [key, text] : {std::pair{presetkeys::kFxGripCategory, &category}, {presetkeys::kFxGripThumbnail, &thumbnail}, {presetkeys::kFxGripPreview, &preview}}) {
+		if (!text->empty()) {
+			root.emplace_back(key, PlistValue(*text));
+		}
 	}
 	return PlistValue(std::move(root));
 }
@@ -256,6 +323,11 @@ Error Preset::fromPlist(const PlistValue& plist, Preset& out)
 	if (const PlistValue* v = plist.get(presetkeys::kFxGripFrameRate)) {
 		const double rate = v->toDouble();
 		p.frameRate = std::isfinite(rate) && rate > 0 ? rate : 0;
+	}
+	for (const auto& [key, text] : {std::pair{presetkeys::kFxGripCategory, &p.category}, {presetkeys::kFxGripThumbnail, &p.thumbnail}, {presetkeys::kFxGripPreview, &p.preview}}) {
+		if (const PlistValue* v = plist.get(key); v != nullptr && v->is<std::string>()) {
+			*text = v->as<std::string>();
+		}
 	}
 	out = std::move(p);
 	return Error::none();

@@ -34,8 +34,14 @@ public:
 		return takesKeys;
 	}
 	std::vector<ViewMenuItem> menu(const Point2D&) override { return {{"Off", false, nullptr}, {}, {"On", true, [this] { ++ran; }}}; }
+	bool scrolled(const Point2D& position, const Point2D& distance) override
+	{
+		scrolls.emplace_back(position, distance);
+		return true;
+	}
 	std::string toolTip() const override { return tip; }
 
+	std::vector<std::pair<Point2D, Point2D>> scrolls;
 	std::vector<ViewMouse> downs, drags, ups;
 	std::vector<int> keys;
 	bool takesKeys{true};
@@ -119,6 +125,30 @@ TEST_F(ContentViewTest, TheDeleteKeysArriveAsKeySymbols)
 	[view keyDown:key(NSDeleteFunctionKey)];
 	[view keyDown:key('a')];
 	EXPECT_EQ(content->keys, (std::vector<int>{kOverlayKeyBackSpace, kOverlayKeyDelete, 'a'}));
+}
+
+TEST_F(ContentViewTest, TheFunctionKeysArriveAsKeySymbols)
+{
+	for (const unichar character : {static_cast<unichar>('\t'), static_cast<unichar>('\r'), static_cast<unichar>(0x1B), static_cast<unichar>(NSHomeFunctionKey), static_cast<unichar>(NSLeftArrowFunctionKey),
+	                                static_cast<unichar>(NSUpArrowFunctionKey), static_cast<unichar>(NSRightArrowFunctionKey), static_cast<unichar>(NSDownArrowFunctionKey),
+	                                static_cast<unichar>(NSPageUpFunctionKey), static_cast<unichar>(NSPageDownFunctionKey), static_cast<unichar>(NSEndFunctionKey)}) {
+		[view keyDown:key(character)];
+	}
+	EXPECT_EQ(content->keys, (std::vector<int>{kOverlayKeyTab, kOverlayKeyReturn, kOverlayKeyEscape, kOverlayKeyHome, kOverlayKeyLeft, kOverlayKeyUp, kOverlayKeyRight, kOverlayKeyDown, kOverlayKeyPageUp, kOverlayKeyPageDown, kOverlayKeyEnd}));
+}
+
+TEST_F(ContentViewTest, AScrollCarriesItsDistanceInPoints)
+{
+	const auto scroll = [&](CGScrollEventUnit unit, int32_t y, int32_t x) {
+		CGEventRef event = CGEventCreateScrollWheelEvent(nullptr, unit, 2, y, x);
+		[view scrollWheel:[NSEvent eventWithCGEvent:event]];
+		CFRelease(event);
+	};
+	scroll(kCGScrollEventUnitPixel, 30, -7);
+	scroll(kCGScrollEventUnitLine, -2, 0);
+	ASSERT_EQ(content->scrolls.size(), 2u);
+	EXPECT_EQ(content->scrolls[0].second, (Point2D{-7, 30}));
+	EXPECT_LT(content->scrolls[1].second.y, -10);
 }
 
 TEST_F(ContentViewTest, ACommandKeyReachesTheContentBeforeTheHostsMenu)

@@ -40,6 +40,9 @@ Preset resolveManifestPreset(const EffectManifest& manifest, const ManifestPrese
 			out.meta[spec->id] = entries;
 		}
 	}
+	out.category = source.category;
+	out.thumbnail = source.thumbnail;
+	out.preview = source.preview;
 	return out;
 }
 
@@ -199,7 +202,7 @@ std::vector<Preset> presetsInDirectory(const std::filesystem::path& directory, s
 	return out;
 }
 
-std::vector<PresetMenuEntry> presetMenuEntries(const std::vector<Preset>& user, const std::vector<Preset>& plugin)
+std::vector<PresetMenuEntry> presetMenuEntries(const std::vector<Preset>& user, const std::vector<Preset>& plugin, bool browse)
 {
 	std::vector<PresetMenuEntry> out;
 	out.push_back({PresetMenuEntry::Kind::Default, "Default", ""});
@@ -215,6 +218,9 @@ std::vector<PresetMenuEntry> presetMenuEntries(const std::vector<Preset>& user, 
 	section(user, PresetMenuEntry::Kind::User);
 	section(plugin, PresetMenuEntry::Kind::Plugin);
 	out.push_back({PresetMenuEntry::Kind::Separator, "\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80\xE2\x94\x80", ""});
+	if (browse) {
+		out.push_back({PresetMenuEntry::Kind::Browse, "Browse Presets...", ""});
+	}
 	out.push_back({PresetMenuEntry::Kind::Reveal, "Reveal User Presets...", ""});
 	out.push_back({PresetMenuEntry::Kind::Save, "Save Preset", ""});
 	return out;
@@ -233,13 +239,14 @@ std::vector<ChoiceOption> presetMenuOptions(const std::vector<PresetMenuEntry>& 
 		case PresetMenuEntry::Kind::Plugin: key = "plugin:" + entry.name; break;
 		case PresetMenuEntry::Kind::Reveal: key = "reveal"; break;
 		case PresetMenuEntry::Kind::Save: key = "save"; break;
+		case PresetMenuEntry::Kind::Browse: key = "browse"; break;
 		}
 		out.push_back({key, entry.label});
 	}
 	return out;
 }
 
-std::vector<PresetMenuEntry> presetMenuEntriesForTag(const EffectManifest& manifest, const std::filesystem::path& bundlePath, const std::filesystem::path& userSupportDirectory, std::string_view tag)
+std::vector<PresetMenuEntry> presetMenuEntriesForTag(const EffectManifest& manifest, const std::filesystem::path& bundlePath, const std::filesystem::path& userSupportDirectory, std::string_view tag, bool browse)
 {
 	std::vector<Preset> plugin;
 	for (const ManifestPreset& preset : manifest.presets) {
@@ -255,7 +262,43 @@ std::vector<PresetMenuEntry> presetMenuEntriesForTag(const EffectManifest& manif
 	if (!userSupportDirectory.empty() && !tag.empty()) {
 		user = presetsInDirectory(userSupportDirectory / "Presets" / pathFromText(tag), tag, PresetSource::User);
 	}
-	return presetMenuEntries(user, plugin);
+	return presetMenuEntries(user, plugin, browse);
+}
+
+bool showsPresetBrowser(const ParameterSpec& control)
+{
+	const auto entry = control.meta.find(kPresetBrowserMeta);
+	return control.type == ParameterType::Presets && entry != control.meta.end() && entry->second.toBool(false);
+}
+
+std::vector<TileSection> presetBrowserSections(const std::vector<Preset>& user, const std::vector<Preset>& plugin)
+{
+	std::vector<TileSection> out;
+	std::size_t id = 0;
+	const auto add = [&](TileSection& section, const Preset& preset) { section.items.push_back({id, preset.name, preset.category, preset.thumbnailFile(), preset.previewFile()}); };
+	TileSection mine{std::string(kPresetBrowserUserSection), {}};
+	for (const Preset& preset : user) {
+		if (!preset.name.empty()) {
+			add(mine, preset);
+		}
+		++id;
+	}
+	if (!mine.items.empty()) {
+		out.push_back(std::move(mine));
+	}
+	const auto firstPlugin = static_cast<std::ptrdiff_t>(out.size());
+	for (const Preset& preset : plugin) {
+		if (!preset.name.empty()) {
+			const std::string_view title = preset.category.empty() ? kPresetBrowserBuiltInSection : std::string_view(preset.category);
+			auto section = std::find_if(out.begin() + firstPlugin, out.end(), [&](const TileSection& s) { return s.title == title; });
+			if (section == out.end()) {
+				section = out.insert(out.end(), TileSection{std::string(title), {}});
+			}
+			add(*section, preset);
+		}
+		++id;
+	}
+	return out;
 }
 
 // ---- PresetManager ------------------------------------------------------------------------------
@@ -498,6 +541,7 @@ std::vector<Preset> PresetManager::manifestPresets(std::string_view tag) const
 	for (const ManifestPreset& preset : host_.manifest().presets) {
 		if (preset.tag == tag) {
 			out.push_back(resolveManifestPreset(host_.manifest(), preset));
+			out.back().mediaDirectory = bundlePresetDirectory(tag);
 		}
 	}
 	return out;
@@ -561,9 +605,9 @@ std::optional<Preset> PresetManager::find(std::string_view tag, std::string_view
 	return std::nullopt;
 }
 
-std::vector<PresetMenuEntry> PresetManager::menuEntries(std::string_view tag) const
+std::vector<PresetMenuEntry> PresetManager::menuEntries(std::string_view tag, bool browse) const
 {
-	return presetMenuEntries(userPresets(tag), pluginPresets(tag));
+	return presetMenuEntries(userPresets(tag), pluginPresets(tag), browse);
 }
 
 Error PresetManager::saveUserPreset(Preset& preset) const
@@ -605,9 +649,30 @@ int rowOfSelection(const std::vector<PresetMenuEntry>& list, std::string_view na
 
 // ---- PresetsExtension ---------------------------------------------------------------------------
 
+/*! The browser's window on an effect without a `WindowExtension`. */
+class PresetsExtension::OwnWindow final : public InstanceWindow {
+public:
+	explicit OwnWindow(std::string name) : name_(std::move(name)) {}
+
+private:
+	std::string effectName() const override { return name_; }
+	std::string name_;
+};
+
+PresetsExtension::PresetsExtension(MetaManager* meta) : meta_(meta), link_(std::make_shared<Link>())
+{
+	link_->extension = this;
+}
+
+PresetsExtension::~PresetsExtension()
+{
+	link_->extension = nullptr;
+	dropBrowser();
+}
+
 std::vector<EventId> PresetsExtension::interests() const
 {
-	return {EventId::CreateInstance, EventId::InstanceChanged};
+	return {EventId::CreateInstance, EventId::InstanceChanged, EventId::DestroyInstance};
 }
 
 int PresetsExtension::priority(EventId id) const
@@ -648,7 +713,10 @@ void PresetsExtension::watchUserFolders()
 		if (watches_.count(tag) != 0) {
 			continue;
 		}
-		if (std::unique_ptr<FolderWatch> watch = manager_->watchUserPresets(tag, [this]() { stale_ = true; })) {
+		if (std::unique_ptr<FolderWatch> watch = manager_->watchUserPresets(tag, [this]() {
+			    stale_ = true;
+			    withBrowser(&PresetsExtension::reloadBrowser);
+		    })) {
 			watches_[tag] = std::move(watch);
 		}
 	}
@@ -697,6 +765,10 @@ void PresetsExtension::handle(Event& event)
 			refreshMenus();
 		}
 		break;
+	case EventId::DestroyInstance:
+		link_->extension = nullptr;
+		dropBrowser();
+		break;
 	default:
 		break;
 	}
@@ -705,7 +777,11 @@ void PresetsExtension::handle(Event& event)
 std::vector<PresetMenuEntry> PresetsExtension::entries(ParameterId control) const
 {
 	auto it = tags_.find(control);
-	return it == tags_.end() ? std::vector<PresetMenuEntry>{} : manager_->menuEntries(it->second);
+	if (it == tags_.end()) {
+		return {};
+	}
+	const ParameterSpec* spec = host()->services().parameters().spec(control);
+	return manager_->menuEntries(it->second, spec != nullptr && showsPresetBrowser(*spec));
 }
 
 std::string PresetsExtension::tagOf(ParameterId control) const
@@ -791,6 +867,7 @@ void PresetsExtension::select(ParameterId control, int index)
 	case PresetMenuEntry::Kind::Default:
 		record(control, "Default");
 		lastIndex_[control] = index;
+		withBrowser(&PresetsExtension::markBrowserSelection);
 		return;
 	case PresetMenuEntry::Kind::Separator:
 		restore();
@@ -811,15 +888,15 @@ void PresetsExtension::select(ParameterId control, int index)
 			stale_ = true;
 			return;
 		}
-		Preset copy = *preset;
-		copy.createdBy = control;
-		if (Error e = manager_->apply(copy)) {
-			services.log().warning("Preset " + entry.name + " did not apply cleanly: " + e.describe());
-		}
-		record(control, entry.name);
+		applyAndRecord(control, std::move(*preset));
 		lastIndex_[control] = index;
+		withBrowser(&PresetsExtension::markBrowserSelection);
 		return;
 	}
+	case PresetMenuEntry::Kind::Browse:
+		restore();
+		browse(control);
+		return;
 	case PresetMenuEntry::Kind::Reveal: {
 		const std::filesystem::path dir = manager_->userPresetDirectory(tag);
 		std::error_code ec;
@@ -842,12 +919,207 @@ void PresetsExtension::select(ParameterId control, int index)
 			restore();
 			stale_ = true;
 			refreshMenus();
+			withBrowser(&PresetsExtension::reloadBrowser);
 			return;
 		}
 		restore();
+		withBrowser(&PresetsExtension::reloadBrowser);
 		return;
 	}
 	}
+}
+
+void PresetsExtension::applyAndRecord(ParameterId control, Preset preset)
+{
+	preset.createdBy = control;
+	if (Error e = manager_->apply(preset)) {
+		host()->services().log().warning("Preset " + preset.name + " did not apply cleanly: " + e.describe());
+	}
+	record(control, preset.name);
+}
+
+// ---- The preset browser -------------------------------------------------------------------------
+
+namespace {
+
+constexpr WindowSize kBrowserLeast{420, 320};
+constexpr WindowSize kBrowserMost{1280, 960};
+
+}  // namespace
+
+InstanceWindow& PresetsExtension::browserWindow()
+{
+	if (InstanceWindow* window = windowProvider ? windowProvider() : nullptr) {
+		return *window;
+	}
+	if (ownWindow_ == nullptr) {
+		ownWindow_ = std::make_unique<OwnWindow>(host()->manifest().identity.name);
+	}
+	return *ownWindow_;
+}
+
+void PresetsExtension::browse(ParameterId control)
+{
+	const auto report = [](PresetsExtension& self, const Error& error) {
+		if (error) {
+			self.host()->services().feedback().message(MessageKind::Error, "ofxgrip.presets.browse", "The preset browser could not open: " + error.message());
+		}
+	};
+	if (isWindowThread()) {
+		report(*this, presentBrowser(control));
+		return;
+	}
+	const bool posted = postToWindowThread([link = link_, control, report] {
+		if (PresetsExtension* const self = link->extension) {
+			report(*self, self->presentBrowser(control));
+		}
+	});
+	if (!posted) {
+		report(*this, Error::make(ErrorCode::Unsupported, "This host cannot show the plug-in's window"));
+	}
+}
+
+Error PresetsExtension::presentBrowser(ParameterId control)
+{
+	if (!isWindowThread()) {
+		return Error::make(ErrorCode::WrongPhase, "The window opens only on the host's main thread");
+	}
+	if (tags_.find(control) == tags_.end()) {
+		return Error::make(ErrorCode::NotFound, "No such presets control").with("parameter", std::to_string(control));
+	}
+	InstanceWindow& window = browserWindow();
+	if (browser_ == nullptr) {
+		browser_ = std::make_shared<TileBrowser>();
+		browserView_ = makeContentView(browser_, kBrowserLeast);
+		if (browserView_ == nullptr) {
+			browser_.reset();
+			return Error::make(ErrorCode::Unsupported, "This host cannot show the plug-in's window");
+		}
+		browser_->onPick = [link = link_](const TileItem& item) {
+			if (PresetsExtension* const self = link->extension) {
+				self->pickInBrowser(item);
+			}
+		};
+		// The view also leaves the window when another content takes its place, so the check waits until that is done.
+		browser_->onLeftWindow = [link = link_] {
+			postToWindowThread([link] {
+				if (PresetsExtension* const self = link->extension) {
+					self->browserLeftWindow();
+				}
+			});
+		};
+		browsing_ = true;
+	}
+	browserControl_ = control;
+	reloadBrowser();
+	if (window.contentView() != browserView_) {
+		previousContent_ = window.contentView();
+		window.setContentView(browserView_);
+	}
+	Error error = window.present(kBrowserLeast, kBrowserMost);
+	if (error) {
+		window.setContentView(previousContent_);
+		dropBrowser();
+	}
+	return error;
+}
+
+void PresetsExtension::withBrowser(void (PresetsExtension::*work)())
+{
+	if (!browsing_.load()) {
+		return;
+	}
+	if (isWindowThread()) {
+		(this->*work)();
+		return;
+	}
+	postToWindowThread([link = link_, work] {
+		if (PresetsExtension* const self = link->extension) {
+			(self->*work)();
+		}
+	});
+}
+
+void PresetsExtension::reloadBrowser()
+{
+	if (browser_ == nullptr) {
+		return;
+	}
+	const std::string tag = tagOf(browserControl_);
+	std::vector<Preset> user = manager_->userPresets(tag);
+	const std::vector<Preset> plugin = manager_->pluginPresets(tag);
+	std::vector<TileSection> sections = presetBrowserSections(user, plugin);
+	if (localize) {
+		for (TileSection& section : sections) {
+			section.title = localize(section.title);
+		}
+	}
+	browserPresets_ = std::move(user);
+	browserPresets_.insert(browserPresets_.end(), plugin.begin(), plugin.end());
+	browser_->setSections(std::move(sections));
+	markBrowserSelection();
+}
+
+void PresetsExtension::markBrowserSelection()
+{
+	if (browser_ != nullptr) {
+		browser_->setSelectedName(selectedName(browserControl_));
+	}
+}
+
+void PresetsExtension::pickInBrowser(const TileItem& item)
+{
+	HostServices& services = host()->services();
+	if (item.id >= browserPresets_.size()) {
+		return;
+	}
+	const Preset preset = browserPresets_[item.id];
+	const ParameterId control = browserControl_;
+	// The host can run its event loop inside an action, and a parameter then takes no edit from here.
+	std::optional<EditScope> scope;
+	if (services.phase() == Phase::None) {
+		scope.emplace(services, "Apply " + preset.name);
+	}
+	if (!scope || !scope->open()) {
+		services.log().warning("The preset " + preset.name + " did not apply: the host takes no edit now");
+		markBrowserSelection();
+		return;
+	}
+	applyAndRecord(control, preset);
+	const PresetMenuEntry::Kind kind = preset.source == PresetSource::User ? PresetMenuEntry::Kind::User : PresetMenuEntry::Kind::Plugin;
+	const std::vector<PresetMenuEntry> list = shownEntries(control);
+	const auto row = std::find_if(list.begin(), list.end(), [&](const PresetMenuEntry& entry) { return entry.kind == kind && entry.name == preset.name; });
+	// A menu the host froze can lack a new preset.
+	const int index = row == list.end() ? 0 : static_cast<int>(row - list.begin());
+	services.parameters().setCurrent(control, Value(index));
+	lastIndex_[control] = index;
+}
+
+void PresetsExtension::browserLeftWindow()
+{
+	if (browser_ == nullptr || browser_->inWindow()) {
+		return;
+	}
+	if (InstanceWindow& window = browserWindow(); window.contentView() == browserView_) {
+		window.setContentView(previousContent_);
+	}
+	dropBrowser();
+}
+
+/*! Ends the browser's thread and lets its view go. */
+void PresetsExtension::dropBrowser()
+{
+	browsing_ = false;
+	if (browser_ != nullptr) {
+		browser_->onPick = nullptr;
+		browser_->onLeftWindow = nullptr;
+		browser_->stop();
+	}
+	browser_.reset();
+	browserView_.reset();
+	previousContent_.reset();
+	browserPresets_.clear();
+	ownWindow_.reset();
 }
 
 OFXGRIP_FXGRIP_NAMESPACE_END

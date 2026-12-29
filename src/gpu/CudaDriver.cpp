@@ -23,7 +23,7 @@ static_assert(sizeof(CudaMemcpy2D) == 128, "CudaMemcpy2D must match CUDA_MEMCPY2
 bool CudaDriver::complete() const noexcept
 {
 	return init != nullptr && ctxGetCurrent != nullptr && ctxGetDevice != nullptr && ctxSynchronize != nullptr && deviceGetAttribute != nullptr && getErrorName != nullptr && moduleLoadData != nullptr && moduleUnload != nullptr
-	       && moduleGetFunction != nullptr && moduleGetGlobal != nullptr && memAlloc != nullptr && memFree != nullptr && memcpyHtoD != nullptr && memcpy2D != nullptr && memcpy2DAsync != nullptr
+	       && moduleGetFunction != nullptr && moduleGetGlobal != nullptr && memAlloc != nullptr && memFree != nullptr && memcpyHtoD != nullptr && memcpyHtoDAsync != nullptr && memcpy2D != nullptr && memcpy2DAsync != nullptr
 	       && arrayCreate != nullptr && arrayDestroy != nullptr && texObjectCreate != nullptr && texObjectDestroy != nullptr && surfObjectCreate != nullptr && surfObjectDestroy != nullptr
 	       && launchKernel != nullptr && streamSynchronize != nullptr;
 }
@@ -90,6 +90,7 @@ bool loadSystemDriver(CudaDriver& driver) noexcept
 	resolve(library, "cuMemAlloc_v2", driver.memAlloc);
 	resolve(library, "cuMemFree_v2", driver.memFree);
 	resolve(library, "cuMemcpyHtoD_v2", driver.memcpyHtoD);
+	resolve(library, "cuMemcpyHtoDAsync_v2", driver.memcpyHtoDAsync);
 	resolve(library, "cuMemcpy2D_v2", driver.memcpy2D);
 	resolve(library, "cuMemcpy2DAsync_v2", driver.memcpy2DAsync);
 	resolve(library, "cuArrayCreate_v2", driver.arrayCreate);

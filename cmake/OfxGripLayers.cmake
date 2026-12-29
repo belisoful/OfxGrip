@@ -30,6 +30,7 @@ set(OFXGRIP_LAYER_TOOLS
   core/HistogramEditor
   core/LiveImage
   core/TrackerOptionsEditor
+  core/MediaFile
   core/MediaView
   core/Image
   core/ImageCompression
@@ -75,6 +76,8 @@ set(OFXGRIP_LAYER_TOOLS
   core/StringTable
   core/SystemImageCodecs
   core/TextImage
+  core/TextSearch
+  core/TileBrowser
   core/Timecode
   core/Transform2D
   core/Types

@@ -57,6 +57,10 @@ public:
 	/*! The mouse moved with no button down. */
 	virtual void mouseMoved(const ViewMouse& mouse) { (void)mouse; }
 	virtual void mouseExited() {}
+	/*! The wheel or the trackpad scrolled by a distance in points. A positive y shows what lies above,
+	    and a positive x what lies to the left. False leaves it to the window. Introduced in
+	    OfxGrip 0.5.0. */
+	virtual bool scrolled(const Point2D& position, const Point2D& distance) { (void)position; (void)distance; return false; }
 	/*! Handles a key, as an OpenFX key symbol. False leaves the key to the window. */
 	virtual bool keyDown(int keySymbol, OverlayModifiers modifiers) { (void)keySymbol; (void)modifiers; return false; }
 	/*! The contextual menu at a position. No rows show no menu. */

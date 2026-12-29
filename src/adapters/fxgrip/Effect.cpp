@@ -5,6 +5,7 @@
 #include <ofxgrip/core/CustomInterpolation.hpp>
 #include <ofxgrip/core/LicensingProviders.hpp>
 #include <ofxgrip/adapters/fxgrip/Descriptor.hpp>
+#include <ofxgrip/adapters/fxgrip/WindowExtension.hpp>
 #include <ofxgrip/ofx/effect/RenderWatermark.hpp>
 
 #include "EventBusComponent.hpp"
@@ -14,7 +15,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <random>
+#include <utility>
 
 OFXGRIP_FXGRIP_NAMESPACE_BEGIN
 
@@ -93,6 +96,69 @@ Error Effect::rerollRandom(std::string_view key, Time time)
 	}
 	return Error::make(ErrorCode::BadIndex, "No Random parameter has the key " + std::string(key));
 }
+
+Error Effect::setKeyframeValues(std::string_view key, const std::vector<double>& values, const std::vector<double>& fractions, std::string_view undoName)
+{
+	const auto invalid = [&](const char* reason) { return Error::make(ErrorCode::InvalidParameter, reason).with("parameter", std::string(key)); };
+	ParameterService& params = services_->parameters();
+	const ParameterId id = params.idForKey(key);
+	const ParameterSpec* spec = params.spec(id);
+	const bool integer = spec != nullptr && spec->type == ParameterType::Int;
+	if (spec == nullptr || (!integer && spec->type != ParameterType::Float && spec->type != ParameterType::Percent && spec->type != ParameterType::Angle) || spec->hostFlags.has(HostFlag::NotAnimatable)) {
+		return invalid("The parameter takes no keyframe values");
+	}
+	if (values.empty() || !std::all_of(values.begin(), values.end(), [](double value) { return std::isfinite(value); })) {
+		return invalid("The keyframes need finite values");
+	}
+	std::vector<double> places = fractions;
+	if (places.empty()) {
+		for (std::size_t i = 0; i < values.size(); ++i) {
+			places.push_back(values.size() > 1 ? static_cast<double>(i) / static_cast<double>(values.size() - 1) : 0.0);
+		}
+	}
+	double previous = -1;
+	const bool fits = places.size() == values.size() && std::all_of(places.begin(), places.end(), [&](double place) { return place >= 0 && place <= 1 && place > std::exchange(previous, place); });
+	if (!fits) {
+		return invalid("The keyframe fractions must increase from 0 through 1, one for each value");
+	}
+	const auto [first, last] = services_->time().timeBounds();
+	if (!std::isfinite(first) || !std::isfinite(last) || last < first || (last == first && values.size() > 1)) {
+		return invalid("The effect reports no duration to place keyframes in");
+	}
+	std::optional<EditScope> scope;
+	if (!undoName.empty()) {
+		scope.emplace(*services_, undoName);
+	}
+	// Checked first, so a refusal does not cost the old keyframes.
+	if (!params.canWrite()) {
+		return Error::make(ErrorCode::WrongPhase, "Parameter writes are not allowed in this phase");
+	}
+	if (Error e = removeKeyframes(key)) {
+		return e;
+	}
+	for (std::size_t i = 0; i < values.size(); ++i) {
+		const Value value = integer ? Value(static_cast<int>(std::lround(std::clamp(values[i], -2147483648.0, 2147483647.0)))) : Value(values[i]);
+		if (Error e = params.set(id, first + (last - first) * places[i], value)) {
+			return e;
+		}
+	}
+	return Error::none();
+}
+
+Error Effect::removeKeyframes(std::string_view key)
+{
+	ParameterService& params = services_->parameters();
+	const ParameterId id = params.idForKey(key);
+	if (id == kParameterIdNone) {
+		return Error::make(ErrorCode::NotFound, "No such parameter").with("parameter", std::string(key));
+	}
+	int count = 0;
+	if (Error e = params.keyframeCount(id, count)) {
+		return e;
+	}
+	return count > 0 ? params.deleteAllKeyframes(id) : Error::none();
+}
+
 void Effect::setClickAction(std::string name, ClickAction action)
 {
 	if (action) {
@@ -275,6 +341,8 @@ void Effect::loadFrameworkExtensions()
 	}
 	if (hasPresetsControl) {
 		presetsExtension_ = static_cast<PresetsExtension*>(extensions_->load(std::make_unique<PresetsExtension>(metaManager)));
+		presetsExtension_->windowProvider = [this]() -> InstanceWindow* { return extensions_->find<WindowExtension>(); };
+		presetsExtension_->localize = [this](std::string_view text) { return stringTable() != nullptr ? stringTable()->localize(text) : std::string(text); };
 	}
 	if (localization_ != nullptr) {
 		extensions_->load(localizedTraffic(*localization_));

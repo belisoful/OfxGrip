@@ -68,6 +68,8 @@ struct Fake {
 	std::vector<std::string> images;
 	int unloads{0};
 	int launches{0};
+	/*! The stream of each asynchronous copy from host memory. */
+	std::vector<void*> copyStreams;
 	int synchronizations{0};
 	int contextWaits{0};
 	std::vector<PendingCopy> pending;
@@ -226,6 +228,14 @@ CudaDriver fakeDriver()
 		if (gFake->fails("memcpyHtoD")) {
 			return kFailure;
 		}
+		std::memcpy(hostOf(destination), source, bytes);
+		return kCudaSuccess;
+	};
+	d.memcpyHtoDAsync = [](CudaDevicePointer destination, const void* source, std::size_t bytes, void* stream) -> CudaResult {
+		if (gFake->fails("memcpyHtoDAsync")) {
+			return kFailure;
+		}
+		gFake->copyStreams.push_back(stream);
 		std::memcpy(hostOf(destination), source, bytes);
 		return kCudaSuccess;
 	};
@@ -570,6 +580,8 @@ TEST_F(CudaBackend, BindsTheGlobalsLaunchesAndStoresTheWindow)
 		EXPECT_EQ(fake_.launches, 1);
 		EXPECT_EQ(fake_.synchronizations, 1);
 		EXPECT_EQ(fake_.stream, stream);
+		// The uniforms, the tile, and the globals travel on the kernel's stream.
+		EXPECT_EQ(fake_.copyStreams, (std::vector<void*>(3, stream)));
 		EXPECT_EQ(fake_.grid[0], 2u);  // 13 texels in 8-wide groups
 		EXPECT_EQ(fake_.grid[1], 2u);  // 9 texels in 8-high groups
 		EXPECT_EQ(fake_.grid[2], 1u);
@@ -886,9 +898,9 @@ TEST_F(CudaBackend, ReleasesEverythingWhenTheDriverFails)
 	    {"memcpy2DAsync", 1, ErrorCode::Render},     // the store into the host's frame
 	    {"memcpy2D", 0, ErrorCode::Render},          // the clear of an unbound texture
 	    {"surfObjectCreate", 0, ErrorCode::Render},
-	    {"memcpyHtoD", 0, ErrorCode::Render},        // the uniforms
-	    {"memcpyHtoD", 1, ErrorCode::Render},        // the tile
-	    {"memcpyHtoD", 2, ErrorCode::Render},        // the globals
+	    {"memcpyHtoDAsync", 0, ErrorCode::Render},   // the uniforms
+	    {"memcpyHtoDAsync", 1, ErrorCode::Render},   // the tile
+	    {"memcpyHtoDAsync", 2, ErrorCode::Render},   // the globals
 	    {"launchKernel", 0, ErrorCode::Render},
 	    {"streamSynchronize", 0, ErrorCode::Render},
 	};
@@ -905,6 +917,9 @@ TEST_F(CudaBackend, ReleasesEverythingWhenTheDriverFails)
 		const Error e = backend.dispatch(d);
 		EXPECT_EQ(e.code(), c.code) << c.function << " call " << c.call << ": " << e.describe();
 		EXPECT_EQ(fresh.liveResources(), 0u) << c.function << " call " << c.call;
+		if (!fresh.copyStreams.empty() && fresh.failOn != "streamSynchronize") {
+			EXPECT_EQ(fresh.synchronizations, 1) << "the copies end before their memory is freed";
+		}
 		if (fresh.launches > 0 && fresh.failOn != "streamSynchronize") {
 			EXPECT_EQ(fresh.synchronizations, 1) << "the kernel ends before its array is freed";
 		}

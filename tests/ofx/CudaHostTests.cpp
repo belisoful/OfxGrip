@@ -107,6 +107,13 @@ const CudaDriver& fakeDriver()
 			std::memcpy(reinterpret_cast<void*>(static_cast<std::uintptr_t>(to)), from, bytes);
 			return kCudaSuccess;
 		};
+		d.memcpyHtoDAsync = [](CudaDevicePointer to, const void* from, std::size_t bytes, void*) -> CudaResult {
+			if (const CudaResult r = card->enter("memcpyHtoDAsync")) {
+				return r;
+			}
+			std::memcpy(reinterpret_cast<void*>(static_cast<std::uintptr_t>(to)), from, bytes);
+			return kCudaSuccess;
+		};
 		d.memcpy2D = [](const CudaMemcpy2D* copy) -> CudaResult {
 			if (const CudaResult r = card->enter("memcpy2D")) {
 				return r;

@@ -102,6 +102,19 @@ inline constexpr bool kOverlayMacConvention = false;
 inline constexpr int kOverlayKeyBackSpace = 0xFF08;
 inline constexpr int kOverlayKeyDelete = 0xFFFF;
 
+/*! The other key symbols of OpenFX that type no character. Introduced in OfxGrip 0.5.0. */
+inline constexpr int kOverlayKeyTab = 0xFF09;
+inline constexpr int kOverlayKeyReturn = 0xFF0D;
+inline constexpr int kOverlayKeyEscape = 0xFF1B;
+inline constexpr int kOverlayKeyHome = 0xFF50;
+inline constexpr int kOverlayKeyLeft = 0xFF51;
+inline constexpr int kOverlayKeyUp = 0xFF52;
+inline constexpr int kOverlayKeyRight = 0xFF53;
+inline constexpr int kOverlayKeyDown = 0xFF54;
+inline constexpr int kOverlayKeyPageUp = 0xFF55;
+inline constexpr int kOverlayKeyPageDown = 0xFF56;
+inline constexpr int kOverlayKeyEnd = 0xFF57;
+
 /*! Whether a key symbol deletes: Backspace or Delete, as a key symbol or as its ASCII code.
     Introduced in OfxGrip 0.5.0. */
 constexpr bool overlayIsDeleteKey(int keySymbol) noexcept

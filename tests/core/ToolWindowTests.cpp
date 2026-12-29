@@ -302,7 +302,8 @@ TEST_F(ToolWindowTest, AnotherThreadMayPostBeforeAnyWindowIsMade)
 	posted.get_future().wait();
 	EXPECT_TRUE(order.empty());
 	EXPECT_TRUE(pumpWindowThreadUntil([&] { return order.size() == 3; }));
-	EXPECT_TRUE(hasServiceWindow());
+	// One look can miss the window while another process closes one of the same class name.
+	EXPECT_TRUE(pumpWindowThreadUntil([] { return hasServiceWindow(); }));
 	handled.set_value();
 	poster.join();
 	EXPECT_EQ(order, (std::vector<int>{0, 1, 2}));

@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -219,6 +220,7 @@ TEST(ParticleSystem, TheTimeStepAndStartTimeShapeTheGrid)
 	EXPECT_EQ(system.stepIndex(1.54), 5);
 	EXPECT_EQ(system.stepIndex(1.56), 6);
 	EXPECT_EQ(system.stepIndex(2.0), 10);
+	EXPECT_EQ(system.stepIndex(1e300), std::numeric_limits<long>::max());
 	system.setTimeStep(0);
 	EXPECT_EQ(system.stepIndex(2.0), 60);
 	system.advance(1.5);

@@ -2150,6 +2150,29 @@ OfxStatus Instance::framesNeeded(Time time, std::map<std::string, std::vector<Fr
 	return status;
 }
 
+OfxStatus Instance::regionsOfInterest(Time time, Point2D renderScale, const RectD& region, std::map<std::string, RectD>& regions)
+{
+	PropSet in;
+	in.setDouble(kOfxPropTime, time);
+	in.setDoubles(kOfxImageEffectPropRenderScale, {renderScale.x, renderScale.y});
+	in.setDoubles(kOfxImageEffectPropRegionOfInterest, {region.x1, region.y1, region.x2, region.y2});
+	const std::string prefix = "OfxImageClipPropRoI_";
+	PropSet outArgs;
+	for (const auto& clip : object_->clips()) {
+		if (!clip->isOutput()) {
+			outArgs.setDoubles(prefix + clip->name(), {region.x1, region.y1, region.x2, region.y2});
+		}
+	}
+	const OfxStatus status = dispatch(kOfxImageEffectActionGetRegionsOfInterest, &in, &outArgs);
+	regions.clear();
+	for (const auto& clip : object_->clips()) {
+		if (const std::vector<double> r = outArgs.getDoubles(prefix + clip->name()); !clip->isOutput() && r.size() == 4) {
+			regions[clip->name()] = {r[0], r[1], r[2], r[3]};
+		}
+	}
+	return status;
+}
+
 OfxStatus Instance::regionOfDefinition(Time time, Point2D renderScale, RectD& out)
 {
 	PropSet in;

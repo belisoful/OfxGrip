@@ -99,6 +99,66 @@ TEST_F(RenderCompositeTest, AnOpenGLRenderIsRefused)
 	EXPECT_EQ(compositeOver(frame, stagePattern(kFrame, BitDepth::Float, Components::RGBA, 1).view()).code(), ErrorCode::Unsupported);
 }
 
+TEST_F(RenderCompositeTest, TextOnAPointCoversTheSamePartOfThePictureAtEveryScale)
+{
+	EXPECT_TRUE(textArea("", {}, {50, 50}).empty());
+	if (!textRenderingAvailable()) {
+		GTEST_SKIP() << "This system has no text renderer";
+	}
+	TextStyle style;
+	style.size = 60;
+	const RectD area = textArea("HEH", style, {200, 100});
+	EXPECT_DOUBLE_EQ((area.x1 + area.x2) / 2, 200);
+	EXPECT_DOUBLE_EQ((area.y1 + area.y2) / 2, 100);
+	const std::optional<ImageBuffer> natural = textImage("HEH", style, 0);
+	EXPECT_EQ(area.width(), natural->desc().bounds.width());
+
+	/*! The canonical extent of what a render draws. */
+	const auto drawn = [&](const Point2D& scale, double aspect, const RectD& place) {
+		args.renderScale = scale;
+		args.renderWindow = toPixels({0, 0, 400, 200}, scale, aspect);
+		ImageBuffer image = stagePattern(args.renderWindow, BitDepth::Float, Components::RGBA, 0);
+		std::fill(image.bytes().begin(), image.bytes().end(), std::uint8_t{0});
+		frame.output = image.view();
+		frame.output.desc.pixelAspect = aspect;
+		const Error e = drawText(frame, "HEH", style, place);
+		EXPECT_TRUE(e.ok()) << e.describe();
+		RectI inked;
+		for (int y = args.renderWindow.y1; y < args.renderWindow.y2; ++y) {
+			for (int x = args.renderWindow.x1; x < args.renderWindow.x2; ++x) {
+				if (readComponent(image.view().pixel(x, y), BitDepth::Float, 3) > 0.5f) {
+					inked = inked.unite({x, y, x + 1, y + 1});
+				}
+			}
+		}
+		return toCanonical(inked, scale, aspect);
+	};
+	const RectD full = drawn({1, 1}, 1, area);
+	EXPECT_GT(full.width(), 80);
+	EXPECT_GE(full.x1, area.x1);
+	EXPECT_LE(full.x2, area.x2);
+	struct Case {
+		Point2D scale;
+		double aspect;
+	};
+	for (const Case& c : {Case{{0.5, 0.5}, 1}, Case{{0.25, 0.25}, 1}, Case{{1, 1}, 2}, Case{{0.5, 0.5}, 0.5}, Case{{1, 0.5}, 1}}) {
+		const RectD other = drawn(c.scale, c.aspect, area);
+		const double x = 2 * c.aspect / c.scale.x;
+		const double y = 2 / c.scale.y;
+		EXPECT_NEAR(other.x1, full.x1, x) << c.scale.x << " " << c.aspect;
+		EXPECT_NEAR(other.x2, full.x2, x) << c.scale.x << " " << c.aspect;
+		EXPECT_NEAR(other.y1, full.y1, y) << c.scale.x << " " << c.aspect;
+		EXPECT_NEAR(other.y2, full.y2, y) << c.scale.x << " " << c.aspect;
+	}
+	// A larger rectangle scales the text.
+	const RectD wide = drawn({1, 1}, 1, {area.x1 - area.width() / 2, area.y1, area.x2 + area.width() / 2, area.y2});
+	EXPECT_NEAR(wide.width(), full.width() * 2, 4);
+	EXPECT_NEAR(wide.height(), full.height(), 2);
+	// Nothing to draw is no error.
+	EXPECT_TRUE(drawn({1, 1}, 1, {}).empty());
+	EXPECT_TRUE(drawText(frame, "", style, area).ok());
+}
+
 TEST_F(RenderCompositeTest, TextIsDrawnFromItsLowerLeftCorner)
 {
 	args.renderWindow = {0, 0, 120, 60};

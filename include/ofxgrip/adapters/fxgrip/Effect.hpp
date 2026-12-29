@@ -163,6 +163,23 @@ public:
 	/*! Writes a uniform draw in a Random parameter's range at `time`: the click of a
 	    `ParameterSpec::rerollButton`. Introduced in OfxGrip 0.5.0. */
 	Error rerollRandom(std::string_view key, Time time);
+	/*! Replaces a parameter's keyframes with values placed over the effect's duration: a preset
+	    animation, such as a fade or a dip. Call it where the host accepts parameter writes.
+	    @param values The values in time order, at least one.
+	    @param fractions The place of each value from 0, the effect's first frame, through 1, its last.
+	        They increase, one for each value. Empty spreads the values evenly, and one value goes at
+	        the start.
+	    @param key A Float, Percent, Angle, or Int parameter that animates.
+	    @param undoName The name of the undo step. It opens an edit scope, which a write outside a host
+	        action needs. Empty opens none, for a parameter action and for a caller with its own scope.
+	    @discussion Wrong arguments and an effect without a duration give `InvalidParameter`, and the
+	    keyframes stay, as they do where no write is allowed (`WrongPhase`). A write the host refuses gives the host's error, and the keyframes written so far
+	    stay. OpenFX gives a keyframe no interpolation, so the host chooses it. Introduced in
+	    OfxGrip 0.5.0. */
+	Error setKeyframeValues(std::string_view key, const std::vector<double>& values, const std::vector<double>& fractions = {}, std::string_view undoName = {});
+	/*! Removes every keyframe of a parameter. The host decides the value that remains. Introduced in
+	    OfxGrip 0.5.0. */
+	Error removeKeyframes(std::string_view key);
 	/*! A click action: the work a push button runs when its `ParameterSpec::selector` names it. */
 	using ClickAction = std::function<Error(ParameterId id, Time time)>;
 	/*! Names a click action (FxGrip's configuration selector). A button whose selector names it

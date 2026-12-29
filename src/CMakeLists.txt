@@ -39,6 +39,8 @@ add_library(ofxgrip_tools STATIC
   core/WicCodecs.cpp
   core/LinuxCompression.cpp
   core/TextImage.cpp
+  core/TextSearch.cpp
+  core/TileBrowser.cpp
   core/ObjectTracker.cpp
   core/ObjectTrackerData.cpp
   core/SpaceMath.cpp
@@ -75,6 +77,7 @@ add_library(ofxgrip_tools STATIC
   core/HistogramEditor.cpp
   core/LiveImage.cpp
   core/TrackerOptionsEditor.cpp
+  core/MediaFile.cpp
   core/MediaView.cpp
   core/Divider.cpp
   core/MacClassNames.cpp
@@ -111,7 +114,7 @@ if(APPLE)
   set_property(GLOBAL PROPERTY OFXGRIP_MAC_CLASSES OGContentView OGMediaView)
   # The Mac seams of the tools call into it. It reads the tools' headers and needs none of their
   # symbols.
-  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm mac/PanelWindow.mm)
+  add_library(ofxgrip_mac STATIC mac/VisionTracker.mm mac/SceneKitEngine.mm mac/SceneKitInteraction.mm mac/PanelWindow.mm mac/MovieFile.mm)
   add_library(OfxGrip::mac ALIAS ofxgrip_mac)
   target_include_directories(ofxgrip_mac PRIVATE "${PROJECT_SOURCE_DIR}/include")
   target_link_libraries(ofxgrip_mac PRIVATE OfxGrip::options)
@@ -120,8 +123,8 @@ if(APPLE)
   target_link_libraries(ofxgrip_mac PUBLIC "-framework Vision" "-framework Foundation" "-framework CoreGraphics" "-framework SceneKit" "-framework Metal" "-framework AppKit")
   target_link_libraries(ofxgrip_tools PUBLIC ofxgrip_mac)
 elseif(WIN32)
-  target_sources(ofxgrip_tools PRIVATE win/WindowThread.cpp win/ToolWindow.cpp win/ViewDrawKit.cpp win/ContentView.cpp)
-  target_link_libraries(ofxgrip_tools PUBLIC gdi32 user32 ole32 oleaut32 windowscodecs d2d1 dwrite dwmapi comctl32)
+  target_sources(ofxgrip_tools PRIVATE win/WindowThread.cpp win/ToolWindow.cpp win/ViewDrawKit.cpp win/ContentView.cpp win/MediaFile.cpp)
+  target_link_libraries(ofxgrip_tools PUBLIC gdi32 user32 ole32 oleaut32 windowscodecs d2d1 dwrite dwmapi comctl32 mfuuid)
 else()
   # fontconfig is opened at run time (FontCatalog), never linked.
   target_link_libraries(ofxgrip_tools PRIVATE ${CMAKE_DL_LIBS})

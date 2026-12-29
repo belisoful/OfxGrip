@@ -59,6 +59,10 @@ struct TargetPreset {
 	bool operator==(const TargetPreset&) const = default;
 };
 
+/*! The meta entry of a presets control that shows the preset browser's row, a boolean. In the JSON
+    manifest it is the key `browser`. Introduced in OfxGrip 0.5.0. */
+inline constexpr const char* kPresetBrowserMeta = "presetBrowser";
+
 /*! The declaration of one parameter. */
 struct ParameterSpec {
 	ParameterId id{kParameterIdNone};
@@ -244,6 +248,9 @@ struct ManifestPreset {
 	std::map<std::string, Value> values;
 	std::map<std::string, std::vector<std::string>> tags;
 	std::map<std::string, std::map<std::string, Value>> meta;
+	std::string category;   /*!< The preset browser's section. Introduced in OfxGrip 0.5.0. */
+	std::string thumbnail;  /*!< An image in the bundle's `Presets/<tag>` folder. Introduced in OfxGrip 0.5.0. */
+	std::string preview;    /*!< A movie in that folder. Introduced in OfxGrip 0.5.0. */
 	bool operator==(const ManifestPreset&) const = default;
 };
 

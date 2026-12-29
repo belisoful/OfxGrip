@@ -20,12 +20,13 @@
 
 namespace ofxgrip::testing {
 
-/*! Pumps until the condition holds or the time is up, and answers the condition. */
+/*! Pumps until the condition holds or the time is up. Answers the last look, and looks no more once it held. */
 template <typename Condition>
 bool pumpWindowThreadUntil(Condition condition, std::chrono::milliseconds limit = std::chrono::seconds(10))
 {
 	const auto deadline = std::chrono::steady_clock::now() + limit;
-	while (!condition() && std::chrono::steady_clock::now() < deadline) {
+	bool holds = condition();
+	while (!holds && std::chrono::steady_clock::now() < deadline) {
 #if defined(__APPLE__)
 		CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.005, false);
 #elif defined(_WIN32)
@@ -35,8 +36,9 @@ bool pumpWindowThreadUntil(Condition condition, std::chrono::milliseconds limit 
 		}
 #endif
 		std::this_thread::sleep_for(std::chrono::milliseconds(2));
+		holds = condition();
 	}
-	return condition();
+	return holds;
 }
 
 }  // namespace ofxgrip::testing

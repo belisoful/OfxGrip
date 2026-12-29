@@ -16,6 +16,14 @@
 	A preset may also carry keyframes (OfxGrip 0.5.0): per parameter, the times and values of its
 	keys. A key time counts frames from the effect's start at the frame rate the preset records,
 	so an animated preset applies to an effect at any position in a timeline.
+
+	A preset may carry media for the preset browser (OfxGrip 0.5.0): a thumbnail image and a preview
+	movie. `thumbnailFile` and `previewFile` find each one in the preset's media folder.
+
+	- `thumbnail` or `preview` names a file in the folder → that file
+	- otherwise a file with the preset file's base name and a media extension, such as `Warm.png` and
+	  `Warm.mov` beside `Warm.fxpreset`
+	- otherwise none
 */
 #pragma once
 
@@ -60,6 +68,9 @@ inline constexpr const char* kFxGripParameterMeta = "FxGripPresetParameterMeta";
 inline constexpr const char* kFxGripParameterTags = "FxGripPresetParameterTags";
 inline constexpr const char* kFxGripParameterKeyframes = "FxGripPresetParameterKeyframes";
 inline constexpr const char* kFxGripFrameRate = "FxGripPresetFrameRate";
+inline constexpr const char* kFxGripCategory = "FxGripPresetCategory";
+inline constexpr const char* kFxGripThumbnail = "FxGripPresetThumbnail";
+inline constexpr const char* kFxGripPreview = "FxGripPresetPreview";
 inline constexpr const char* kKeyframeTime = "time";
 inline constexpr const char* kKeyframeValue = "value";
 inline constexpr const char* kExtension = ".fxpreset";
@@ -99,8 +110,21 @@ struct Preset {
 	std::string pluginVersion;
 	std::string productId;
 
+	std::string category;   /*!< The section the preset browser lists the preset under. */
+	std::string thumbnail;  /*!< The thumbnail image, relative to the media folder. */
+	std::string preview;    /*!< The preview movie, relative to the media folder. */
+
 	PresetSource source{PresetSource::Code};
 	std::filesystem::path path;  /*!< The file the preset came from or was saved to. */
+	/*! The folder that holds the preset's media. Empty means the folder of `path`. The file form does
+	    not carry it. Introduced in OfxGrip 0.5.0. */
+	std::filesystem::path mediaDirectory;
+
+	/*! The thumbnail image, or an empty path without one. A preset file is untrusted input, so a path
+	    that leaves the media folder is ignored. Introduced in OfxGrip 0.5.0. */
+	std::filesystem::path thumbnailFile() const;
+	/*! The preview movie, with the rules of `thumbnailFile`. Introduced in OfxGrip 0.5.0. */
+	std::filesystem::path previewFile() const;
 
 	/*! The file-form dictionary. Empty fields are omitted. */
 	PlistValue toPlist() const;
@@ -126,7 +150,8 @@ struct Preset {
 	{
 		return createdBy == other.createdBy && values == other.values && tags == other.tags && meta == other.meta && keyframes == other.keyframes && frameRate == other.frameRate && framework == other.framework && uuid == other.uuid && name == other.name
 		       && tag == other.tag && createdTime == other.createdTime && pluginAuthor == other.pluginAuthor && pluginLocalizedName == other.pluginLocalizedName
-		       && pluginLocalizedNames == other.pluginLocalizedNames && pluginUuid == other.pluginUuid && pluginVersion == other.pluginVersion && productId == other.productId;
+		       && pluginLocalizedNames == other.pluginLocalizedNames && pluginUuid == other.pluginUuid && pluginVersion == other.pluginVersion && productId == other.productId
+		       && category == other.category && thumbnail == other.thumbnail && preview == other.preview;
 	}
 };
 

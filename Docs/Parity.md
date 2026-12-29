@@ -98,7 +98,7 @@ native window that hosts the real view on macOS.
 | Section, Divider | Group; a disabled label whose line is the divider's width (`DividerLayout`: width, margins, height, read from the `width`, `margintop`, and `marginbottom` meta) | Partial, Companion | OpenFX lays out no margins. The window draws the full layout. |
 | Banner, Capsule, Status, Progress | Label string or disabled standard parameter | Parity | — |
 | Switch | Boolean | Parity | — |
-| Presets | Choice with Default, user, plug-in, Reveal, Save | Parity | — |
+| Presets, with FxGrip's `browser` property | Choice with Default, user, plug-in, Browse, Reveal, Save. Browse opens the preset browser (`TileBrowser`) in the effect's window | Parity | FxGrip shows the browser in the inspector, and an OpenFX inspector takes no views. Linux has no window, so the row says so there. |
 | Analyzer | Push button that starts the analysis pass | Parity | — |
 | TrackingOpacity | A disabled Double that does not animate; `runAnalysis` holds it at 0 for the pass and restores it | Parity | — |
 | Random | Integer from `randomParam`; `rerollButton` declares the reload button, whose click writes a uniform draw in the range | Parity | — |
@@ -144,15 +144,16 @@ native window that hosts the real view on macOS.
 | `FxGripColorGamut`, the `ColorGamut` category | `ColorGamut`: five gamuts, nine transfer functions, conversion matrices with Bradford adaptation, and the OpenFX colourspace names. `capabilities.colorManagement` fills `RenderInfo::colourspace` from the host or the Color Space menu, and `RenderSnapshot::colorSpace` resolves it | Partial | OpenFX does not state the curve of a color parameter, so `isGammaColorParameters` and `isLinearColorParameters` have no counterpart. |
 | `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `CompressedImage`, `ImageCompression`: the immutable compressed image, layout conversion, serialization, the built-in LZ4 codec, on the Mac the Compression library's LZFSE, zlib, and LZMA and ImageIO's JPEG, HEIC, and AVIF in FxGrip's lossy envelope, on Linux zlib and liblzma opened at run time, the compression envelope, and the `ImageCodecs` seam | Partial | Windows has WIC's JPEG and HEIC, and no AVIF, LZFSE, zlib, or LZMA. Linux has no LZFSE and no lossy codec. The Metal texture bridge and the `NSImage` preview belong to the Mac module. OfxGrip's layouts are OpenFX's (RGBA, RGB, Alpha; 8-bit, 16-bit, half, float), so FxGrip's gray-alpha and 32-bit integer formats have no counterpart. |
 | `FxGripWatermark` | `Watermark` on CPU, Metal, OpenCL, and CUDA frames | Parity | — |
-| `FxGripTextImage`, `fxg_drawText:` | `TextImage`: text in a family, size, color, and weight into a premultiplied RGBA8 image, over CoreText on the Mac, GDI on Windows, and FreeType with fontconfig on Linux; the watermark keeps its 5×7 glyph font. A kernel shows the image through an `imageref` value | Parity | The Linux renderer shapes no ligatures or joined scripts. |
-| `fxg_compositeCIImage:` (`FxTileImage+FxGrip`) | `compositeOver`: a premultiplied overlay source-over onto a CPU frame with opacity, placed by its bounds; `ofx/effect/RenderComposite.hpp` does it on a render's output in CPU, Metal, OpenCL, and CUDA memory, and `drawText` places a text there | Parity | An OpenGL render is refused. |
+| `FxGripTextImage`, `fxg_drawText:`, `fxg_drawAttributedString:` | `TextImage`: text in a family, size, color, and weight into a premultiplied RGBA8 image, over CoreText on the Mac, GDI on Windows, and FreeType with fontconfig on Linux; the watermark keeps its 5×7 glyph font. A kernel shows the image through an `imageref` value | Parity | The Linux renderer shapes no ligatures or joined scripts. |
+| `fxg_compositeCIImage:` (`FxTileImage+FxGrip`) | `compositeOver`: a premultiplied overlay source-over onto a CPU frame with opacity, placed by its bounds; `ofx/effect/RenderComposite.hpp` does it on a render's output in CPU, Metal, OpenCL, and CUDA memory, and `drawText` places a text there, at a pixel or in a canonical rectangle that `textArea` centers on a point parameter | Parity | An OpenGL render is refused. |
 | `FxMatrix44` helpers, matrix pixel and image conversions, matrix coding | `Float4x4` in `SpaceMath`; `toPixels` and `toCanonical` for the pixel and image rectangles; the scene snapshot codes its matrices | Replaced | OpenFX hands no tile transform matrix. Render scale and pixel aspect are the whole pixel transform. |
 
 ### 3.7 Extensions and state
 
 | FxGrip subsystem | OfxGrip counterpart | Status | Remaining |
 | --- | --- | --- | --- |
-| Presets, `.fxpreset`, `FxGripPresetsAPI_v1` | `Preset`, `PresetManager`, `Plist`; `watchUserPresets` over `FolderWatcher` | Partial | A watched change reaches the menu at the next parameter change, on a host that lets choices change (not Resolve or Nuke). A keyframed capture carries no key interpolation, which OpenFX does not expose. |
+| Presets, `.fxpreset`, `FxGripPresetsAPI_v1` | `Preset` with its category, thumbnail, and preview movie, `PresetManager`, `Plist`; `watchUserPresets` over `FolderWatcher` | Partial | A watched change reaches the menu at the next parameter change, on a host that lets choices change (not Resolve or Nuke). A keyframed capture carries no key interpolation, which OpenFX does not expose. |
+| Preset animations (`FxGripTileableEffect+Keyframes`) | `Effect::setKeyframeValues`, `Effect::removeKeyframes` | Parity | The last fraction lands on the effect's last frame, where FxGrip's lands on its end time. OpenFX gives a keyframe no interpolation, so there is no segment style. |
 | Analysis pass (`FxGripAnalysis`) | `Analysis`, `runAnalysis`, `Effect::onAnalyzeFrame` | Parity | — |
 | `FxGripI18N` | `I18n`, after the system languages of macOS and Windows | Parity | — |
 | `FxGripAboutMenu`, `FxGripDebugMenu` | `About`, `Debug` | Parity | — |
@@ -217,7 +218,7 @@ both frameworks avoids them. OfxGrip saves the clip in the instance state (`Save
 | Excluded | 8,000 |
 
 FxGrip is 88,556 source lines with its three companion frameworks (counted on 2026-12-05).
-OfxGrip is about 59,000 lines of product code (`include`, `src`, `minihost`, counted on 2026-12-23). The three lower rows are summed from the files named in section 3. The
+OfxGrip is about 95,000 lines of product code (`include`, `src`, `minihost`, counted on 2026-12-28). The three lower rows are summed from the files named in section 3. The
 first row is the remainder. The 2026-11-26 ports (color gamut, timecode, curves, path, URL
 whitelist, dictionary) moved about 4,000 lines from the second row to the first. The 2026-12-05
 check found about 2,400 lines that the first row counted and that section 3 now lists as Missing,
@@ -237,6 +238,7 @@ subsystem unavailable. An OS without an implementation runs the seam's null impl
 | --- | --- | --- | --- | --- |
 | Preset folder watching | Folder watcher (`FolderWatcher`, done) | FSEvents | Change notifications (`FindFirstChangeNotificationW`) | inotify |
 | Font list (FontMenu) | Font catalog (`FontCatalog`, done) | CoreText | GDI (`EnumFontFamiliesExW`) | fontconfig |
+| Pictures and movies of the preset browser | Media reader (`MediaFile`, done) | ImageIO; AVFoundation, opened at the first movie | The Imaging Component; Media Foundation, opened at the first movie | none |
 | Text into an image (`FxGripTextImage`) | Text renderer (`TextImage`, done) | CoreText | GDI, grayscale coverage as alpha | FreeType with fontconfig, opened at run time |
 | Image codecs (`FxGripImageCompression`) | `ImageCodecs` | ImageIO (JPEG, HEIC, AVIF) and Compression (LZFSE, zlib, LZMA), done | WIC (JPEG and HEIC in FxGrip's envelope), done | zlib and liblzma, opened at run time (done) |
 | Inspector window (`FxGripWindow`) | Window (`NativeWindow`, Mac and Windows done) | AppKit | Win32 | none |
@@ -366,7 +368,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   a HostDump instance added at Half read the full project once the script ran. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 720. FxGrip has about 3,800.
+- Tests: OfxGrip has 1526 on the Mac (2026-12-28). FxGrip has about 3,800.
 - Documentation: OfxGrip has five documents. FxGrip has 63 DocC articles.
 
 ## 9. Order

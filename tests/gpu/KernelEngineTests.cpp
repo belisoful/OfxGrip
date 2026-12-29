@@ -218,7 +218,8 @@ TEST(KernelEngine, RegistersTheCpuBackendAndRefusesIncompleteDispatches)
 	KernelEngine& engine = KernelEngine::shared();
 	ASSERT_NE(engine.backend(GpuApi::None), nullptr);
 	EXPECT_TRUE(engine.backend(GpuApi::None)->available());
-	EXPECT_EQ(engine.backend(GpuApi::Cuda), nullptr);
+	// A CUDA test earlier in the same process leaves its backend registered.
+	const bool withoutCuda = engine.backend(GpuApi::Cuda) == nullptr;
 	const std::vector<GpuApi> apis = engine.availableApis();
 	EXPECT_NE(std::find(apis.begin(), apis.end(), GpuApi::None), apis.end());
 	KernelDispatch empty;
@@ -228,7 +229,11 @@ TEST(KernelEngine, RegistersTheCpuBackendAndRefusesIncompleteDispatches)
 	ASSERT_NE(blur.implementation, nullptr);
 	KernelDispatch d = blur.dispatch({});
 	d.destination.gpu.api = GpuApi::Cuda;
-	EXPECT_EQ(engine.run(d).code(), ErrorCode::MissingHostFeature);
+	const Error refused = engine.run(d);
+	EXPECT_FALSE(refused.ok());
+	if (withoutCuda) {
+		EXPECT_EQ(refused.code(), ErrorCode::MissingHostFeature);
+	}
 	// A Metal implementation handed to the CPU destination is refused.
 	Prepared metalBlur(OFXGRIP_KERNEL(GripBlur), GpuApi::Metal);
 	ASSERT_NE(metalBlur.implementation, nullptr);

@@ -509,11 +509,18 @@ Error CudaKernelBackend::dispatch(const KernelDispatch& d)
 	const GripTile tile = makeKernelTile(d, window, bounds);
 	Bytes uniforms = d.uniforms;
 	uniforms.resize(uniformsBytes, 0);
-	if (CudaResult r = driver.memcpyHtoD(block, uniforms.data(), uniformsBytes); r != kCudaSuccess) {
-		return failed(driver, "CUDA copied no uniforms to the device", r);
+	// The copies go on the kernel's stream, so the kernel starts after them. A copy on the default stream
+	// has no order with a stream the host made non-blocking. A refusal waits for the copies before it,
+	// because they read this function's memory and write what the frame frees.
+	const auto refused = [&](const char* message, CudaResult r) {
+		driver.streamSynchronize(stream);
+		return failed(driver, message, r);
+	};
+	if (CudaResult r = driver.memcpyHtoDAsync(block, uniforms.data(), uniformsBytes, stream); r != kCudaSuccess) {
+		return refused("CUDA copied no uniforms to the device", r);
 	}
-	if (CudaResult r = driver.memcpyHtoD(block + tileOffset, &tile, sizeof tile); r != kCudaSuccess) {
-		return failed(driver, "CUDA copied no tile to the device", r);
+	if (CudaResult r = driver.memcpyHtoDAsync(block + tileOffset, &tile, sizeof tile, stream); r != kCudaSuccess) {
+		return refused("CUDA copied no tile to the device", r);
 	}
 	const CudaDevicePointer uniformsPointer = block;
 	const CudaDevicePointer tilePointer = block + tileOffset;
@@ -544,11 +551,11 @@ Error CudaKernelBackend::dispatch(const KernelDispatch& d)
 		// The module's constant memory is shared by every launch, so the globals stay in place
 		// until this launch has finished.
 		std::lock_guard<std::mutex> lock(module->launch);
-		if (CudaResult r = driver.memcpyHtoD(module->globals, globals.data(), layout.globalsLength()); r != kCudaSuccess) {
-			return failed(driver, "CUDA copied no globals into the module", r);
+		if (CudaResult r = driver.memcpyHtoDAsync(module->globals, globals.data(), layout.globalsLength(), stream); r != kCudaSuccess) {
+			return refused("CUDA copied no globals into the module", r);
 		}
 		if (CudaResult r = driver.launchKernel(module->function, gridX, gridY, 1, group[0], group[1], group[2], 0, stream, nullptr, nullptr); r != kCudaSuccess) {
-			return failed(driver, "CUDA launched no kernel", r).with("kernel", d.cacheKey);
+			return refused("CUDA launched no kernel", r).with("kernel", d.cacheKey);
 		}
 		// The one wait covers the store too. OpenFX asks a render without a stream to finish its own
 		// work, and a store on the default stream outlives the call. A refused store waits as well,

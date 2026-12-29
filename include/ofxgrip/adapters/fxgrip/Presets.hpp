@@ -12,6 +12,11 @@
 	from three places, listed plug-in then user: the manifest's presets table, `.fxpreset` files
 	under the bundle's `Contents/Resources/Presets/<tag>/`, and `.fxpreset` files under the user
 	support folder's `Presets/<tag>/`.
+
+	A presets control whose meta entry `presetBrowser` (`kPresetBrowserMeta`) is true has a "Browse
+	Presets..." row (OfxGrip 0.5.0). In the JSON manifest it is the parameter's key `browser`. The row
+	opens the presets as pictures in the instance's window: the `WindowExtension` the plug-in loaded, or
+	a window of the control's own.
 */
 #pragma once
 
@@ -19,6 +24,8 @@
 #include <ofxgrip/core/Error.hpp>
 #include <ofxgrip/adapters/fxgrip/Extension.hpp>
 #include <ofxgrip/core/FolderWatcher.hpp>
+#include <ofxgrip/core/InstanceWindow.hpp>
+#include <ofxgrip/core/TileBrowser.hpp>
 #include <ofxgrip/adapters/fxgrip/Manifest.hpp>
 #include <ofxgrip/adapters/fxgrip/MetaManager.hpp>
 #include <ofxgrip/adapters/fxgrip/Preset.hpp>
@@ -69,16 +76,16 @@ std::filesystem::path bundleDirectoryFor(const std::filesystem::path& reported);
 
 /*! One row of a presets menu. */
 struct PresetMenuEntry {
-	enum class Kind : std::uint8_t { Default = 0, Separator, User, Plugin, Reveal, Save };
+	enum class Kind : std::uint8_t { Default = 0, Separator, User, Plugin, Reveal, Save, Browse };
 	Kind kind{Kind::Default};
 	std::string label;
 	std::string name;  /*!< The preset's display name for User and Plugin rows. */
 	bool operator==(const PresetMenuEntry&) const = default;
 };
 
-/*! Builds the menu: Default, the user presets, the plug-in presets, Reveal, Save, with
-    separators between non-empty sections. The labels of the fixed rows are localizable. */
-std::vector<PresetMenuEntry> presetMenuEntries(const std::vector<Preset>& user, const std::vector<Preset>& plugin);
+/*! Builds the menu: Default, the user presets, the plug-in presets, Browse with `browse`, Reveal,
+    Save, with separators between non-empty sections. The labels of the fixed rows are localizable. */
+std::vector<PresetMenuEntry> presetMenuEntries(const std::vector<Preset>& user, const std::vector<Preset>& plugin, bool browse = false);
 /*! The choice options for a menu: the entry's label, with the key `kind:name`. */
 std::vector<ChoiceOption> presetMenuOptions(const std::vector<PresetMenuEntry>& entries);
 /*! The presets under a directory, sorted by name, tagged with `tag`. */
@@ -86,7 +93,19 @@ std::vector<Preset> presetsInDirectory(const std::filesystem::path& directory, s
 /*! The describe-time menu for a tag from the manifest, the bundle, and the user folder, so a
     host that freezes choice options after describe (Q-RESOLVE-021) still lists every preset
     present at load. */
-std::vector<PresetMenuEntry> presetMenuEntriesForTag(const EffectManifest& manifest, const std::filesystem::path& bundlePath, const std::filesystem::path& userSupportDirectory, std::string_view tag);
+std::vector<PresetMenuEntry> presetMenuEntriesForTag(const EffectManifest& manifest, const std::filesystem::path& bundlePath, const std::filesystem::path& userSupportDirectory, std::string_view tag, bool browse = false);
+
+/*! Whether a presets control has the Browse row. Introduced in OfxGrip 0.5.0. */
+bool showsPresetBrowser(const ParameterSpec& control);
+/*! The titles of the browser's sections for the user presets, and for the plug-in presets without a
+    category. Introduced in OfxGrip 0.5.0. */
+inline constexpr std::string_view kPresetBrowserUserSection = "My Presets";
+inline constexpr std::string_view kPresetBrowserBuiltInSection = "Built-in Presets";
+/*! The sections of the preset browser: the user presets, then the plug-in presets by category, in the
+    order the categories first appear. A tile's `id` counts the user presets and then the plug-in
+    presets. A preset without a name is left out, and so is an empty section. Introduced in
+    OfxGrip 0.5.0. */
+std::vector<TileSection> presetBrowserSections(const std::vector<Preset>& user, const std::vector<Preset>& plugin);
 
 /*! The per-instance preset service. */
 class PresetManager {
@@ -119,7 +138,7 @@ public:
 	/*! The first preset with a name under a tag, user presets first so a user preset shadows a
 	    plug-in preset of the same name. */
 	std::optional<Preset> find(std::string_view tag, std::string_view name) const;
-	std::vector<PresetMenuEntry> menuEntries(std::string_view tag) const;
+	std::vector<PresetMenuEntry> menuEntries(std::string_view tag, bool browse = false) const;
 
 	std::filesystem::path bundlePresetDirectory(std::string_view tag) const;
 	std::filesystem::path userPresetDirectory(std::string_view tag) const;
@@ -140,13 +159,14 @@ private:
 
 /*! The framework extension behind a `Presets` control: lists the presets for the control's
     first tag, applies the one the user picks, records the selection by name in the meta store so
-    it survives a reordered menu, and handles the Reveal and Save rows. Loaded on every instance
-    whose manifest declares a presets control. */
+    it survives a reordered menu, and handles the Browse, Reveal, and Save rows. Loaded on every
+    instance whose manifest declares a presets control. */
 class PresetsExtension final : public Extension {
 public:
 	/*! `meta` is the instance's meta manager, or null on an effect without one; selections are
 	    then not recorded. */
-	explicit PresetsExtension(MetaManager* meta = nullptr) : meta_(meta) {}
+	explicit PresetsExtension(MetaManager* meta = nullptr);
+	~PresetsExtension() override;
 	std::string name() const override { return "Presets"; }
 	std::vector<EventId> interests() const override;
 	int priority(EventId id) const override;
@@ -167,6 +187,17 @@ public:
 	/*! The tag a control lists. */
 	std::string tagOf(ParameterId control) const;
 
+	/*! The window the browser opens in, asked at each opening. Without one, or when it answers null,
+	    the browser has a window of its own. Introduced in OfxGrip 0.5.0. */
+	std::function<InstanceWindow*()> windowProvider;
+	/*! Turns a text of the browser into the user's language. Introduced in OfxGrip 0.5.0. */
+	std::function<std::string(std::string_view)> localize;
+	/*! Opens the browser for a control, or brings it to the front. Call it on the window thread.
+	    `Unsupported` where no window can open. Introduced in OfxGrip 0.5.0. */
+	Error presentBrowser(ParameterId control);
+	/*! The browser, or null while it is closed. Introduced in OfxGrip 0.5.0. */
+	const std::shared_ptr<TileBrowser>& browser() const noexcept { return browser_; }
+
 private:
 	void restoreSelections();
 	void watchUserFolders();
@@ -174,6 +205,22 @@ private:
 	void onChange(const ChangeEvent& change);
 	void select(ParameterId control, int index);
 	void record(ParameterId control, std::string_view name);
+	void applyAndRecord(ParameterId control, Preset preset);
+	void browse(ParameterId control);
+	void reloadBrowser();
+	void markBrowserSelection();
+	void pickInBrowser(const TileItem& item);
+	void browserLeftWindow();
+	void dropBrowser();
+	InstanceWindow& browserWindow();
+
+	/*! What work on the window thread and the browser's handlers reach the extension through. */
+	struct Link {
+		std::atomic<PresetsExtension*> extension{nullptr};
+	};
+	/*! Runs work on the window thread, now or later, while the browser is open. */
+	void withBrowser(void (PresetsExtension::*work)());
+	class OwnWindow;
 
 	std::unique_ptr<PresetManager> manager_;
 	MetaManager* meta_{nullptr};
@@ -182,6 +229,16 @@ private:
 	std::map<ParameterId, int> lastIndex_;
 	std::map<ParameterId, std::vector<PresetMenuEntry>> shown_;
 	std::atomic<bool> stale_{false};
+	std::shared_ptr<Link> link_;
+	std::atomic<bool> browsing_{false};
+	ParameterId browserControl_{kParameterIdNone};
+	/*! The presets on show, by the tiles' `id`. */
+	std::vector<Preset> browserPresets_;
+	std::shared_ptr<TileBrowser> browser_;
+	NativeView browserView_;
+	/*! What the window showed before the browser. */
+	NativeView previousContent_;
+	std::unique_ptr<OwnWindow> ownWindow_;
 	// Declared last: a watch's handler writes stale_, so the watches end first.
 	std::map<std::string, std::unique_ptr<FolderWatch>> watches_;
 };

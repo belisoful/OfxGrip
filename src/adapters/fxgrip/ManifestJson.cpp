@@ -253,8 +253,9 @@ Error readMembers(const Json& j, const std::string& path, ParameterSpec& out)
 	if (j.contains("alpha")) {
 		out.alpha = j["alpha"].get<double>();
 	}
-	// The kernel binding keys of a metadata record (KernelMetadata.hpp) ride on the meta map.
-	for (const auto& [json, meta] : {std::pair<const char*, const char*>{"constant", "kernelConstant"}, {"pixelUnits", "kernelPixelUnits"}, {"allowContinuousConstant", "kernelContinuousConstant"}}) {
+	// The kernel binding keys of a metadata record (KernelMetadata.hpp) and the preset browser's switch ride on the
+	// meta map.
+	for (const auto& [json, meta] : {std::pair<const char*, const char*>{"constant", "kernelConstant"}, {"pixelUnits", "kernelPixelUnits"}, {"allowContinuousConstant", "kernelContinuousConstant"}, {"browser", kPresetBrowserMeta}}) {
 		if (j.contains(json)) {
 			if (!j[json].is_boolean()) {
 				return fail(path + "." + json, "expected a boolean");
@@ -414,6 +415,8 @@ Json writeParameter(const ParameterSpec& spec)
 			j["pixelUnits"] = v.toBool(false);
 		} else if (name == "kernelContinuousConstant") {
 			j["allowContinuousConstant"] = v.toBool(false);
+		} else if (name == kPresetBrowserMeta) {
+			j["browser"] = v.toBool(false);
 		} else {
 			specMeta[name] = writeValue(v);
 		}
@@ -697,6 +700,9 @@ Error readManifest(const Json& root, std::string& section, EffectManifest& out)
 			ManifestPreset preset;
 			preset.name = entry.value("name", "");
 			preset.tag = entry.value("tag", "");
+			preset.category = entry.value("category", "");
+			preset.thumbnail = entry.value("thumbnail", "");
+			preset.preview = entry.value("preview", "");
 			if (entry.contains("values") && entry["values"].is_object()) {
 				for (const auto& [key, v] : entry["values"].items()) {
 					Value value;
@@ -989,6 +995,11 @@ std::string writeManifestJson(const EffectManifest& m)
 					meta[key] = inner;
 				}
 				entry["meta"] = meta;
+			}
+			for (const auto& [key, text] : {std::pair{"category", &preset.category}, {"thumbnail", &preset.thumbnail}, {"preview", &preset.preview}}) {
+				if (!text->empty()) {
+					entry[key] = *text;
+				}
 			}
 			presets.push_back(entry);
 		}

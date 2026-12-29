@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include <ofxgrip/core/ParticleSystem.hpp>
 
+#include <ofxgrip/core/Number.hpp>
 #include <ofxgrip/core/SpaceMotion.hpp>
 
 #include <algorithm>
@@ -135,7 +136,7 @@ long ParticleSystem::stepIndex(double seconds) const noexcept
 {
 	const double step = timeStep_ > 0 ? timeStep_ : kDefaultTimeStep;
 	const double target = std::max(seconds, startTime_);
-	return std::max(0L, static_cast<long>((target - startTime_) / step + 0.5));
+	return std::max(0L, integerFrom<long>((target - startTime_) / step + 0.5));
 }
 
 float ParticleSystem::effectiveTimeStep() const noexcept
@@ -257,7 +258,7 @@ void ParticleSystem::emit(float dt, float stepStartTime)
 	birthAccumulator_ += static_cast<double>(c.birthRate) * static_cast<double>(dt);
 	const double whole = std::floor(birthAccumulator_);
 	birthAccumulator_ -= whole;
-	const long births = static_cast<long>(whole);
+	const long births = integerFrom<long>(whole);
 	if (births <= 0) {
 		return;
 	}

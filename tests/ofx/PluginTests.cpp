@@ -557,6 +557,67 @@ TEST(PluginChangeAction, ASelectorNamingAnActionRunsItOnAChange)
 	PluginRegistry::instance().clear();
 }
 
+TEST(PluginKeyframes, APresetAnimationSpansTheEffect)
+{
+	PluginRegistry::instance().clear();
+	const int index = PluginRegistry::instance().registerFactory(std::make_unique<EffectFactoryFor<TestEffect>>(testManifest()));
+	ASSERT_GE(index, 0);
+	MiniHost host(HostOptions::spec());
+	ASSERT_EQ(host.load(PluginRegistry::instance().plugin(index), "/tmp/keyframes.ofx.bundle"), kOfxStatOK);
+	ASSERT_EQ(host.describe(), kOfxStatOK);
+	Project project;
+	project.firstFrame = 10;
+	project.lastFrame = 30;
+	std::unique_ptr<Instance> instance = host.createInstance(kOfxImageEffectContextFilter, project);
+	ASSERT_NE(instance, nullptr);
+	Effect* effect = static_cast<Effect*>(instance->props().getPointer(kOfxPropInstanceData));
+	ASSERT_NE(effect, nullptr);
+	const auto* gain = instance->param("gain");
+	using Times = std::vector<Time>;
+
+	const std::size_t steps = instance->editNames().size();
+	ASSERT_TRUE(effect->setKeyframeValues("gain", {0, 2, 0}, {}, "Dip").ok());
+	EXPECT_EQ(gain->keyTimes(), (Times{10, 20, 30}));
+	EXPECT_EQ(gain->numericValueAt(20), std::vector<double>{2});
+	EXPECT_EQ(gain->numericValueAt(30), std::vector<double>{0});
+	ASSERT_EQ(instance->editNames().size(), steps + 1);
+	EXPECT_EQ(instance->editNames().back(), "Dip");
+
+	// Without a name the caller opens the scope. A refused write leaves the keyframes.
+	EXPECT_EQ(effect->setKeyframeValues("gain", {1, 3}).code(), ErrorCode::WrongPhase);
+	EXPECT_EQ(gain->keyCount(), 3);
+	EditScope scope = effect->edit("Several");
+	ASSERT_TRUE(effect->setKeyframeValues("gain", {1, 3}, {0.25, 0.75}).ok());
+	EXPECT_EQ(gain->keyTimes(), (Times{15, 25}));
+	EXPECT_EQ(instance->editNames().size(), steps + 2);
+	ASSERT_TRUE(effect->setKeyframeValues("inner", {4.4, 7.6}).ok());
+	EXPECT_EQ(instance->param("inner")->numericValueAt(10), std::vector<double>{4});
+	EXPECT_EQ(instance->param("inner")->numericValueAt(30), std::vector<double>{8});
+
+	// Wrong arguments leave the keyframes.
+	const double nan = std::numeric_limits<double>::quiet_NaN();
+	EXPECT_EQ(effect->setKeyframeValues("gain", {}).code(), ErrorCode::InvalidParameter);
+	EXPECT_EQ(effect->setKeyframeValues("gain", {nan}).code(), ErrorCode::InvalidParameter);
+	EXPECT_EQ(effect->setKeyframeValues("center", {1}).code(), ErrorCode::InvalidParameter);
+	EXPECT_EQ(effect->setKeyframeValues("missing", {1}).code(), ErrorCode::InvalidParameter);
+	for (const std::vector<double>& fractions : {std::vector<double>{0}, {0.5, 0.5}, {0.6, 0.4}, {-0.1, 1}, {0, 1.1}, {nan, 1}, {0, nan}}) {
+		EXPECT_EQ(effect->setKeyframeValues("gain", {1, 2}, fractions).code(), ErrorCode::InvalidParameter);
+	}
+	EXPECT_EQ(gain->keyTimes(), (Times{15, 25}));
+
+	// One value goes at the start.
+	ASSERT_TRUE(effect->setKeyframeValues("gain", {5}).ok());
+	EXPECT_EQ(gain->keyTimes(), Times{10});
+	ASSERT_TRUE(effect->removeKeyframes("gain").ok());
+	EXPECT_EQ(gain->keyCount(), 0);
+	EXPECT_TRUE(effect->removeKeyframes("gain").ok());
+	EXPECT_EQ(effect->removeKeyframes("missing").code(), ErrorCode::NotFound);
+	scope.close();
+	instance.reset();
+	host.unload();
+	PluginRegistry::instance().clear();
+}
+
 TEST(PluginRandom, ARerollButtonMustNameARandomParameter)
 {
 	EffectManifest m = testManifest();
@@ -969,13 +1030,9 @@ TEST(AnsweringEffect, HandledGeometryClipPreferencesAndRenderOutcomes)
 	EXPECT_EQ(rod.x2, 50.0);
 	EXPECT_EQ(rod.y2, 25.0);
 
-	minihost::PropSet in;
-	in.setDouble(kOfxPropTime, 0.0);
-	in.setDoubles(kOfxImageEffectPropRenderScale, {1.0, 1.0});
-	in.setDoubles(kOfxImageEffectPropRegionOfInterest, {2, 2, 4, 4});
-	minihost::PropSet out;
-	EXPECT_EQ(plugin->mainEntry(kOfxImageEffectActionGetRegionsOfInterest, instance->effectHandle(), in.handle(), out.handle()), kOfxStatOK);
-	EXPECT_EQ(out.getDoubles("OfxImageClipPropRoI_Source"), (std::vector<double>{1, 1, 5, 5}));
+	std::map<std::string, RectD> regions;
+	EXPECT_EQ(instance->regionsOfInterest(0, {1, 1}, {2, 2, 4, 4}, regions), kOfxStatOK);
+	EXPECT_EQ(regions, (std::map<std::string, RectD>{{"Source", {1, 1, 5, 5}}}));
 
 	minihost::PropSet prefs;
 	EXPECT_EQ(plugin->mainEntry(kOfxImageEffectActionGetClipPreferences, instance->effectHandle(), nullptr, prefs.handle()), kOfxStatOK);

@@ -129,6 +129,7 @@ struct CudaDriver {
 	CudaResult (*memAlloc)(CudaDevicePointer* pointer, std::size_t bytes){nullptr};
 	CudaResult (*memFree)(CudaDevicePointer pointer){nullptr};
 	CudaResult (*memcpyHtoD)(CudaDevicePointer destination, const void* source, std::size_t bytes){nullptr};
+	CudaResult (*memcpyHtoDAsync)(CudaDevicePointer destination, const void* source, std::size_t bytes, void* stream){nullptr};
 	CudaResult (*memcpy2D)(const CudaMemcpy2D* copy){nullptr};
 	CudaResult (*memcpy2DAsync)(const CudaMemcpy2D* copy, void* stream){nullptr};
 	CudaResult (*arrayCreate)(void** array, const CudaArrayDescriptor* descriptor){nullptr};

@@ -78,8 +78,14 @@ public:
 		keys.push_back(keySymbol);
 		return true;
 	}
+	bool scrolled(const Point2D& position, const Point2D& distance) override
+	{
+		scrolls.emplace_back(position, distance);
+		return true;
+	}
 	std::string toolTip() const override { return tip; }
 
+	std::vector<std::pair<Point2D, Point2D>> scrolls;
 	int draws{0};
 	int exits{0};
 	Point2D textExtent;
@@ -184,6 +190,26 @@ TEST_F(WinContentViewTest, ARampHidesWhatLiesBehindIt)
 			EXPECT_EQ(picture.at(right + 3, y), (std::array<int, 3>{0, 255, 0}));
 		}
 	}
+}
+
+TEST_F(WinContentViewTest, AWheelScrollsInPoints)
+{
+	POINT corner{0, 0};
+	ClientToScreen(view, &corner);
+	// 30 from the left and 40 above the lower edge.
+	const LPARAM at = MAKELPARAM(corner.x + 30, corner.y + 60);
+	SendMessageW(view, WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<WORD>(WHEEL_DELTA)), at);
+	SendMessageW(view, WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<WORD>(-WHEEL_DELTA / 2)), at);
+	SendMessageW(view, WM_MOUSEHWHEEL, MAKEWPARAM(0, static_cast<WORD>(WHEEL_DELTA)), at);
+	ASSERT_EQ(content->scrolls.size(), 3u);
+	EXPECT_EQ(content->scrolls[0].first, (Point2D{30, 40}));
+	UINT lines = 0;
+	SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
+	EXPECT_GE(content->scrolls[0].second.y, lines > 0 ? 16 : 0);
+	EXPECT_EQ(content->scrolls[1].second.y, -content->scrolls[0].second.y / 2);
+	EXPECT_EQ(content->scrolls[0].second.x, 0);
+	EXPECT_LE(content->scrolls[2].second.x, 0);
+	EXPECT_EQ(content->scrolls[2].second.y, 0);
 }
 
 TEST_F(WinContentViewTest, TextIsMeasured)

@@ -281,6 +281,9 @@ public:
 	/*! The region of definition the plug-in answers, or the default (the union of connected
 	    inputs, else the project) when it replies default. */
 	OfxStatus regionOfDefinition(Time time, Point2D renderScale, RectD& out);
+	/*! Asks regions-of-interest for a canonical region of the output. Each input clip starts at that region,
+	    as the specification has the host do. Introduced in OfxGrip 0.5.0. */
+	OfxStatus regionsOfInterest(Time time, Point2D renderScale, const RectD& region, std::map<std::string, RectD>& regions);
 	/*! Asks frames-needed. Each input clip starts at the render time, as the specification has
 	    the host do, and `frames` receives the ranges after the plug-in answers. */
 	OfxStatus framesNeeded(Time time, std::map<std::string, std::vector<FrameRange>>& frames);
