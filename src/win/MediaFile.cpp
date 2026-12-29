@@ -347,21 +347,24 @@ std::optional<ImageBuffer> readImageFile(const std::filesystem::path& file, int 
 	ComPtr<IWICBitmapScaler> scaler;
 	ComPtr<IWICBitmap> scaled;
 	ComPtr<IWICBitmapFlipRotator> turned;
+	ComPtr<IWICFormatConverter> ordered;
 	if (FAILED(frame->GetSize(&width, &height)) || width == 0 || height == 0) {
 		return std::nullopt;
 	}
 	const PictureSize reduced = fitted(width, height, longestSide);
 	// Premultiplied before the scaling, so a transparent pixel adds no color.
-	if (FAILED(factory->CreateFormatConverter(converter.GetAddressOf())) || FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppPRGBA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) ||
+	if (FAILED(factory->CreateFormatConverter(converter.GetAddressOf())) || FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) ||
 	    FAILED(factory->CreateBitmapScaler(scaler.GetAddressOf())) || FAILED(scaler->Initialize(converter.Get(), static_cast<UINT>(reduced.width), static_cast<UINT>(reduced.height), WICBitmapInterpolationModeFant)) ||
 	    FAILED(factory->CreateBitmapFromSource(scaler.Get(), WICBitmapCacheOnLoad, scaled.GetAddressOf())) || FAILED(factory->CreateBitmapFlipRotator(turned.GetAddressOf())) ||
-	    FAILED(turned->Initialize(scaled.Get(), uprightTurn(*frame.Get()))) || FAILED(turned->GetSize(&width, &height))) {
+	    FAILED(turned->Initialize(scaled.Get(), uprightTurn(*frame.Get()))) || FAILED(turned->GetSize(&width, &height)) ||
+	    // The steps before choose their own format, so the order of the channels is set last.
+	    FAILED(factory->CreateFormatConverter(ordered.GetAddressOf())) || FAILED(ordered->Initialize(turned.Get(), GUID_WICPixelFormat32bppPRGBA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))) {
 		return std::nullopt;
 	}
 	ImageBuffer picture = blankPicture({static_cast<int>(width), static_cast<int>(height)});
 	const std::size_t rowBytes = picture.rowBytes();
 	Bytes rows(rowBytes * height);
-	if (FAILED(turned->CopyPixels(nullptr, static_cast<UINT>(rowBytes), static_cast<UINT>(rows.size()), rows.data()))) {
+	if (FAILED(ordered->CopyPixels(nullptr, static_cast<UINT>(rowBytes), static_cast<UINT>(rows.size()), rows.data()))) {
 		return std::nullopt;
 	}
 	// The Imaging Component stores the top row first.
