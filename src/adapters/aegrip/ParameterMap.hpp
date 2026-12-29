@@ -42,7 +42,8 @@ public:
 
 	/*! `grid` sets the pixels a point is stated in. */
 	static Value toHost(const ParamSpec& spec, const ParamValue& value, const LayerGrid& grid);
-	/*! An arbitrary value that cannot be read comes back empty. */
+	/*! An arbitrary value that cannot be read comes back empty. A popup's index without an entry gives the
+	    place 0. */
 	static ParamValue fromHost(const ParamSpec& spec, const Value& value, const LayerGrid& grid);
 
 	static std::string textOf(const ParamSpec& spec, const void* value);

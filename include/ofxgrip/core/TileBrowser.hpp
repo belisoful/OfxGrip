@@ -38,19 +38,19 @@ OFXGRIP_NAMESPACE_BEGIN
 struct TileItem {
 	/*! The owner's number for the item. */
 	std::size_t id{0};
-	std::string name;
+	std::string name{};
 	/*! More text the search looks in. */
-	std::string keywords;
+	std::string keywords{};
 	/*! The image and movie files. An empty path is none. */
-	std::filesystem::path picture;
-	std::filesystem::path movie;
+	std::filesystem::path picture{};
+	std::filesystem::path movie{};
 	bool operator==(const TileItem&) const = default;
 };
 
 /*! A titled group of tiles. Introduced in OfxGrip 0.5.0. */
 struct TileSection {
-	std::string title;
-	std::vector<TileItem> items;
+	std::string title{};
+	std::vector<TileItem> items{};
 	bool operator==(const TileSection&) const = default;
 };
 

@@ -51,6 +51,8 @@ struct RenderMoment {
 /*! Shows a file or a folder in the user's file browser, as `PathService::reveal` does. Introduced in
     OfxGrip 0.5.0. */
 bool revealInFileBrowser(const std::filesystem::path& path);
+/*! Opens a URL in the user's browser, as `PathService::openUrl` does. Introduced in OfxGrip 0.5.0. */
+bool openInBrowser(std::string_view url);
 
 class HostInstance {
 public:

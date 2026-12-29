@@ -155,7 +155,10 @@ AnalysisResult Analysis::run(ImageEffect& effect, const AnalysisRequest& request
 			data_.set(frameIndex, std::move(record));
 			++result.framesStored;
 		}
-		feedback.progressUpdate(static_cast<double>(i + 1) / static_cast<double>(count));
+		if (feedback.progressUpdate(static_cast<double>(i + 1) / static_cast<double>(count)).isCancellation()) {
+			result.aborted = true;
+			break;
+		}
 	}
 	feedback.progressEnd();
 	if (Error e = pass.ended(); e && !result.error) {

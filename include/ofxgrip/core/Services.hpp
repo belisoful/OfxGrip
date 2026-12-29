@@ -142,6 +142,7 @@ public:
 	/*! Whether the host asked the render to stop. Render loops poll this per band. */
 	virtual bool abortRequested() = 0;
 	virtual Error progressStart(std::string_view label) = 0;
+	/*! Gives a cancellation (`Error::isCancellation`) when the user pressed Cancel. */
 	virtual Error progressUpdate(double fraction) = 0;
 	virtual Error progressEnd() = 0;
 };

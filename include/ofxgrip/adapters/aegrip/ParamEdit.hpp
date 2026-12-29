@@ -9,17 +9,24 @@
 */
 #pragma once
 
+#include <ofxgrip/adapters/aegrip/ClipInfo.hpp>
 #include <ofxgrip/adapters/aegrip/HostTime.hpp>
+#include <ofxgrip/adapters/aegrip/InputFrames.hpp>
 #include <ofxgrip/adapters/aegrip/Instance.hpp>
 #include <ofxgrip/adapters/aegrip/Parameters.hpp>
 #include <ofxgrip/adapters/aegrip/HostProfile.hpp>
 #include <ofxgrip/adapters/aegrip/LayerGrid.hpp>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+OFXGRIP_NAMESPACE_BEGIN
+class ImageEffect;
+OFXGRIP_NAMESPACE_END
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
@@ -49,6 +56,12 @@ public:
 	/*! The width of a layer pixel over its height. */
 	virtual double pixelAspect() const { return 1; }
 	virtual void showMessage(std::string text) = 0;
+	/*! Lends a frame of the effect's input. */
+	virtual Error readInput(HostTime time, const InputUse& use);
+	/*! Never null. */
+	virtual std::unique_ptr<ProgressDialog> startProgress(const std::string& title);
+	/*! OfxGrip's effect, or null in a test without a host. */
+	virtual ImageEffect* native() const noexcept { return nullptr; }
 };
 
 /*! Reads the parameters' current values. */
@@ -94,7 +107,11 @@ public:
 	}
 	/*! The width of a layer pixel over its height. */
 	double pixelAspect() const { return host_.pixelAspect(); }
+	/*! The clip of the sequence the effect is on. OpenFX does not describe it, so this gives nothing. */
+	std::optional<ClipInfo> clip() const { return std::nullopt; }
 	const ParamTable& table() const noexcept { return params_; }
+	/*! OfxGrip's effect, for its services and its components. Null in a test without a host. */
+	ImageEffect* native() const noexcept { return host_.native(); }
 
 protected:
 	const ParamSpec& spec(ParameterId id) const;
@@ -142,6 +159,15 @@ public:
 		return handle.id == changed_;
 	}
 	Instance& instance() noexcept { return instance_; }
+
+	/*! Lends a frame of the effect's input: the clip `Source` with the effects before this one. It takes as
+	    long as a render, so read frames only for a click that asks for them.
+
+		@return The error of `use`, or an error where the host gives no image outside a render. */
+	Error readInput(HostTime time, const InputUse& use) { return host_.readInput(time, use); }
+	/*! The host's progress window for a long analysis. Where the host has none, the object shows nothing and
+	    never cancels. */
+	std::unique_ptr<ProgressDialog> startProgress(const std::string& title) { return host_.startProgress(title); }
 
 private:
 	ParameterId changed_;

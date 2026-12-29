@@ -24,6 +24,7 @@
 
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 #include <utility>
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
@@ -42,6 +43,16 @@ public:
 	virtual const Instance& instance() = 0;
 	/*! The instance for a change by the user, which the adapter then saves. */
 	virtual Instance& editInstance() = 0;
+	/*! A control is about to write a parameter for the first time in an event. An error refuses the
+	    write. */
+	virtual Error controlWrites(ParameterId id)
+	{
+		(void)id;
+		return Error::none();
+	}
+	/*! The user moved a point by the handle the adapter draws. The effect's `paramChanged` hears of it
+	    when the point notifies, as it does of the same drag in After Effects. */
+	virtual void pointMoved(ParameterId id) { (void)id; }
 };
 
 /*! The parameters as a control reaches them.
@@ -54,6 +65,7 @@ public:
 class UiParameters final : public OverlayParameters {
 public:
 	UiParameters(const ParamTable& params, ControlHost& host, ControlPanel panel) : params_(params), host_(host), panel_(panel) {}
+	~UiParameters() override;
 
 	bool getPoint(ParameterId id, Time time, Point2D& out) override;
 	bool setPoint(ParameterId id, Time time, const Point2D& value) override;
@@ -76,7 +88,7 @@ public:
 		if (Error error = refusal()) {
 			return error;
 		}
-		return ParamWriter(params_, host_.params()).set(handle, std::move(value));
+		return ParamWriter(params_, *event_).set(handle, std::move(value));
 	}
 
 	/*! The applied effect's data. */
@@ -87,22 +99,23 @@ public:
 
 	/*! The parameters by their disk IDs, for code that works on any declaration. */
 	ParamReader reader() const { return {params_, host_.params()}; }
-	/*! The same for writing. It throws outside a click, a drag, or a key event. */
+	/*! The same for writing. It throws outside a click, a drag, or a key event, and it lives as long as the
+	    event. */
 	ParamWriter writer() const;
 	/*! Whether the event is a click, a drag, or a key. */
-	bool isWritable() const noexcept { return writable_; }
+	bool isWritable() const noexcept { return event_ != nullptr; }
 
 	/*! States that a click, a drag, or a key event runs while the object lives. The adapter makes it. */
 	class UserEvent {
 	public:
-		explicit UserEvent(UiParameters& params) noexcept : params_(params), before_(std::exchange(params.writable_, true)) {}
-		~UserEvent() { params_.writable_ = before_; }
+		explicit UserEvent(UiParameters& params);
+		~UserEvent();
 		UserEvent(const UserEvent&) = delete;
 		UserEvent& operator=(const UserEvent&) = delete;
 
 	private:
 		UiParameters& params_;
-		bool before_;
+		bool outermost_;
 	};
 
 	ControlPanel panel() const noexcept { return panel_; }
@@ -117,7 +130,7 @@ private:
 	const ParamTable& params_;
 	ControlHost& host_;
 	ControlPanel panel_;
-	bool writable_{false};
+	std::unique_ptr<ParamHost> event_;  /*!< The host in a click, a drag, or a key event, and null outside one. */
 };
 
 /*! A control the effect draws. Its parts read and write the parameters. A control without parts overrides

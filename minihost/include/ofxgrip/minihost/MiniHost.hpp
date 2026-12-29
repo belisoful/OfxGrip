@@ -344,6 +344,8 @@ public:
 	std::string persistentMessage() const;
 	std::vector<double> progressUpdates() const;
 	std::atomic<bool> abortFlag{false};
+	/*! The user pressed Cancel in the progress window. */
+	std::atomic<bool> progressCancelled{false};
 
 private:
 	friend class MiniHost;

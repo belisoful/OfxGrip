@@ -50,6 +50,24 @@ private:
 	Placement placement_;
 };
 
+/*! The handle of a point parameter. The adapter draws it, so the host reports no change for a drag. */
+class LayerPointPart final : public PointHandlePart {
+public:
+	LayerPointPart(int partId, ParameterId native, ParameterId id, ControlHost& host) : PointHandlePart(partId, native), id_(id), host_(host) {}
+	bool drag(const Point2D& at, const Point2D& delta, OverlayModifiers modifiers, const OverlayGeometry& geometry) override
+	{
+		if (host_.controlWrites(id_) || !PointHandlePart::drag(at, delta, modifiers, geometry)) {
+			return false;
+		}
+		host_.pointMoved(id_);
+		return true;
+	}
+
+private:
+	ParameterId id_;
+	ControlHost& host_;
+};
+
 /*! A place no part covers. */
 constexpr Point2D kNowhere{-1e9, -1e9};
 
@@ -223,14 +241,14 @@ bool hasOverlay(const EffectDeclaration& declaration) noexcept
 	return declaration.descriptor().drawsOverlay || std::any_of(specs.begin(), specs.end(), [](const ParamSpec& spec) { return spec.hasControl() || isPoint(spec); });
 }
 
-std::unique_ptr<OverlayControl> makeOverlay(const EffectDeclaration& declaration, const ParameterMap& map, OverlayParameters& native, UiParameters& overlay, UiParameters& panels)
+std::unique_ptr<OverlayControl> makeOverlay(const EffectDeclaration& declaration, const ParameterMap& map, OverlayParameters& native, ControlHost& host, UiParameters& overlay, UiParameters& panels)
 {
 	auto out = std::make_unique<EffectOverlay>(native);
 	int partId = 0;
 	// The last part added lies on top.
 	for (const ParamSpec& spec : declaration.params().specs()) {
 		if (isPoint(spec) && map.nativeId(spec.id) != kParameterIdNone) {
-			out->addPart(std::make_unique<PointHandlePart>(++partId, map.nativeId(spec.id)));
+			out->addPart(std::make_unique<LayerPointPart>(++partId, map.nativeId(spec.id), spec.id, host));
 		}
 	}
 	if (declaration.descriptor().drawsOverlay) {

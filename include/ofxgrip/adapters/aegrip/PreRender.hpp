@@ -12,12 +12,20 @@
 */
 #pragma once
 
+#include <ofxgrip/adapters/aegrip/ClipInfo.hpp>
+#include <ofxgrip/adapters/aegrip/Composition.hpp>
 #include <ofxgrip/adapters/aegrip/EffectDescriptor.hpp>
 #include <ofxgrip/adapters/aegrip/RenderSnapshot.hpp>
 #include <ofxgrip/adapters/aegrip/HostProfile.hpp>
 
 #include <memory>
+#include <optional>
 #include <utility>
+#include <vector>
+
+OFXGRIP_NAMESPACE_BEGIN
+class RenderSnapshot;
+OFXGRIP_NAMESPACE_END
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
@@ -32,6 +40,8 @@ public:
 	virtual Error read(const ParamSpec& spec, HostTime time, ParamValue& out) = 0;
 	/*! Requests a layer. */
 	virtual Result<LayerExtent> checkOut(const LayerCheckout& request) = 0;
+	/*! What OfxGrip's effect and its components read for this question, or null in a test without a host. */
+	virtual const ofxgrip::RenderSnapshot* native() const noexcept { return nullptr; }
 };
 
 /*! The object `Effect::preRender` works with. */
@@ -69,6 +79,9 @@ public:
 	const PathData& path(PathParam path) const { return snapshot_->path(path); }
 	/*! The snapshot so far. */
 	const RenderSnapshot& snapshot() const noexcept { return *snapshot_; }
+	/*! OfxGrip's own snapshot, with what its components added. Null in a test without a host. Keep a copy of
+	    what the render needs. */
+	const ofxgrip::RenderSnapshot* native() const noexcept { return host_.native(); }
 	/*! The key of the chosen popup entry. */
 	const std::string& entry(PopupParam popup) const { return snapshot_->entry(popup); }
 	/*! The author's sequence data. */
@@ -77,6 +90,13 @@ public:
 	{
 		return snapshot_->template instanceData<T>();
 	}
+
+	/*! The composition's camera and lights, and the clip the effect is on. OpenFX has no composition and
+	    does not describe a clip, so each gives nothing. The descriptor states `readsCamera`, `readsLights`,
+	    or `readsClip`, and a call without the statement throws, as it does in AEGrip. */
+	std::optional<CompositionCamera> camera(HostTime time) const;
+	std::vector<CompositionLight> lights(HostTime time) const;
+	std::optional<ClipInfo> clip() const;
 
 	/*! Requests the layer the effect is on, at the frame's time or another one. */
 	LayerExtent request(LayerRequest name, const PixelRect& area) { return checkOut(name, kParameterIdRoot, area, info().time); }

@@ -5,12 +5,12 @@
 	@brief The namespace of the AEGrip adapter, `ofxgrip::aegrip`.
 
 	Introduced in OfxGrip 0.5.0. The adapter declares and renders an effect the way AEGrip does, on
-	OpenFX hosts. Its model is AEGrip's native API at commit `6130619`. It includes no file of AEGrip or
+	OpenFX hosts. Its model is AEGrip's native API at commit `9a20a24`. It includes no file of AEGrip or
 	of Adobe.
 
 	Several names exist in both `ofxgrip` and `ofxgrip::aegrip`, such as `RenderFrame`. An effect says
 	`using namespace ofxgrip::aegrip` alone. That namespace also holds the names of the tools an effect
-	uses, listed below.
+	uses: the ones below, and in each header the ones that header works with.
 */
 #pragma once
 

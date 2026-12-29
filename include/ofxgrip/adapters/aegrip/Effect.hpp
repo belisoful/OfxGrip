@@ -25,6 +25,7 @@
 
 #include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
@@ -63,6 +64,14 @@ public:
 	}
 	/*! The effect was removed, or a project closes. */
 	virtual void sequenceDestroyed(const Instance& instance) const { (void)instance; }
+	/*! The applied effect has an identifier of its own from now on: a duplicate, or an effect from a
+	    project, at the user's first change. `from` is the identifier its copies had until then. Another
+	    applied effect can still use `from`. Main thread. */
+	virtual void sequenceRenamed(const std::string& from, const Instance& instance) const
+	{
+		(void)from;
+		(void)instance;
+	}
 	/*! The user changed a parameter that notifies, or clicked a button. Main thread. */
 	virtual Error paramChanged(ParamChange& change) const
 	{
@@ -122,13 +131,30 @@ public:
 	const ParamTable& params() const noexcept { return params_; }
 	/*! The kernels the effect made in its constructor and in `setup`. */
 	const std::vector<const FrameKernel*>& kernels() const noexcept { return kernels_; }
-	/*! Calls the effect's `preRender` and checks that it stated an output. */
+
+	/*! The hooks of the effect and of its features, in the order `EffectFeature.hpp` states. The framework
+	    calls these in place of the effect's own ones. */
+	Error sequenceCreated(Instance& instance) const;
+	Error sequenceRestored(Instance& instance) const;
+	void sequenceDestroyed(const Instance& instance) const;
+	void sequenceRenamed(const std::string& from, const Instance& instance) const;
+	Error paramChanged(ParamChange& change) const;
+	/*! Before a control's write. Only the features see it. */
+	Error controlWrites(ParameterId id, ParamWriter& params) const;
+	Error updateParamsUI(ParamAppearance& params, const Instance& instance) const;
+	/*! Checks also that the effect stated an output. */
 	Error preRender(PreRender& pre) const;
+	Error render(const RenderFrame& frame) const;
 	/*! Calls `teardown`. The framework calls this once, when no other command runs. */
-	void tearDown() const { effect_->teardown(); }
+	void tearDown() const;
 
 private:
 	EffectDeclaration() = default;
+	/*! Runs the declaring functions. */
+	void declare(const EffectMaker& maker, ParamDeclarations& params);
+	/*! Runs a hook of every feature until one fails. */
+	template <typename Hook>
+	Error eachFeature(const Hook& hook) const;
 	std::unique_ptr<Effect> effect_;
 	EffectDescriptor descriptor_;
 	ParamTable params_;

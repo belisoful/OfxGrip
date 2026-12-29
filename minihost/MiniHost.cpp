@@ -777,6 +777,7 @@ struct HostSuites {
 		if (Instance* instance = instanceOf(handle)) {
 			std::lock_guard<std::mutex> lock(instance->mutex_);
 			instance->progress_.push_back(progress);
+			return instance->progressCancelled ? kOfxStatReplyNo : kOfxStatOK;
 		}
 		return kOfxStatOK;
 	}

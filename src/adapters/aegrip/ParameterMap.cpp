@@ -102,8 +102,7 @@ ParamValue ParameterMap::fromHost(const ParamSpec& spec, const Value& value, con
 {
 	switch (spec.type) {
 	case ParamType::Popup: {
-		const int place = placeOf(spec, value.is<int>() ? value.as<int>() : 0);
-		return {place != 0 ? Value(place) : spec.defaultValue, nullptr};
+		return {Value(placeOf(spec, value.is<int>() ? value.as<int>() : 0)), nullptr};
 	}
 	case ParamType::Angle: {
 		const double* degrees = value.tryAs<double>();
@@ -192,6 +191,9 @@ void ParameterMap::declare(ContextDescriptor& context, const ParamSpec& spec, co
 			}
 		}
 		choice.defaultIndex(choiceIndexOf(spec, spec.defaultValue.as<int>()));
+		if (spec.actions) {
+			choice.evaluateOnChange(false).canUndo(false).persistent(false);
+		}
 		keep(choice);
 		break;
 	}

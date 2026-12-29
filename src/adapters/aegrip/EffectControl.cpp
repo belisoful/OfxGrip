@@ -3,6 +3,7 @@
 #include <ofxgrip/adapters/aegrip/EffectControl.hpp>
 
 #include <algorithm>
+#include <set>
 #include <utility>
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
@@ -11,7 +12,61 @@ namespace {
 
 constexpr double kDegreesPerRadian = 57.295779513082320877;
 
+/*! The host of an event. It reports the first write of each parameter before it passes the write on. A write
+    of the instance state is the framework's and does not count. */
+class ReportingHost final : public ParamHost {
+public:
+	explicit ReportingHost(ControlHost& control) : control_(control), host_(control.params()) {}
+	const HostProfile& profile() const noexcept override { return host_.profile(); }
+	LayerGrid grid() const override { return host_.grid(); }
+	Error readCurrent(const ParamSpec& spec, ParamValue& out) override { return host_.readCurrent(spec, out); }
+	Error write(const ParamSpec& spec, const ParamValue& value) override
+	{
+		if (spec.id != kParameterIdInstanceState && reported_.insert(spec.id).second) {
+			if (Error error = control_.controlWrites(spec.id)) {
+				reported_.erase(spec.id);
+				return error;
+			}
+		}
+		return host_.write(spec, value);
+	}
+	Error setHidden(const ParamSpec& spec, bool hidden) override { return host_.setHidden(spec, hidden); }
+	Error setEnabled(const ParamSpec& spec, bool enabled) override { return host_.setEnabled(spec, enabled); }
+	Error setName(const ParamSpec& spec, const std::string& name) override { return host_.setName(spec, name); }
+	Error readAt(const ParamSpec& spec, HostTime time, ParamValue& out) override { return host_.readAt(spec, time, out); }
+	Result<std::vector<HostTime>> keyTimes(const ParamSpec& spec) override { return host_.keyTimes(spec); }
+	HostTime currentTime() const override { return host_.currentTime(); }
+	Rational frameRate() const override { return host_.frameRate(); }
+	HostTime duration() const override { return host_.duration(); }
+	double pixelAspect() const override { return host_.pixelAspect(); }
+	void showMessage(std::string text) override { host_.showMessage(std::move(text)); }
+	Error readInput(HostTime time, const InputUse& use) override { return host_.readInput(time, use); }
+	std::unique_ptr<ProgressDialog> startProgress(const std::string& title) override { return host_.startProgress(title); }
+	ImageEffect* native() const noexcept override { return host_.native(); }
+
+private:
+	ControlHost& control_;
+	ParamHost& host_;
+	std::set<ParameterId> reported_;
+};
+
 }  // namespace
+
+UiParameters::~UiParameters() = default;
+
+UiParameters::UserEvent::UserEvent(UiParameters& params) : params_(params), outermost_(params.event_ == nullptr)
+{
+	if (outermost_) {
+		params_.event_ = std::make_unique<ReportingHost>(params_.host_);
+	}
+}
+
+UiParameters::UserEvent::~UserEvent()
+{
+	if (outermost_) {
+		params_.event_ = nullptr;
+	}
+}
 
 const ParamSpec* UiParameters::find(ParameterId id, std::initializer_list<ParamType> types) const noexcept
 {
@@ -81,7 +136,7 @@ bool UiParameters::hostDrawsHandle(ParameterId id)
 
 Error UiParameters::refusal() const
 {
-	return writable_ ? Error::none() : Error::make(ErrorCode::WrongPhase, "The value cannot change now.", "a control changes a value outside a click, a drag, or a key event");
+	return isWritable() ? Error::none() : Error::make(ErrorCode::WrongPhase, "The value cannot change now.", "a control changes a value outside a click, a drag, or a key event");
 }
 
 ParamWriter UiParameters::writer() const
@@ -89,7 +144,7 @@ ParamWriter UiParameters::writer() const
 	if (Error error = refusal()) {
 		throw OfxGripException(std::move(error));
 	}
-	return {params_, host_.params()};
+	return {params_, *event_};
 }
 
 Instance& UiParameters::editInstance()

@@ -19,7 +19,8 @@ OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 /*! Whether an effect needs an overlay. */
 bool hasOverlay(const EffectDeclaration& declaration) noexcept;
 
-/*! Makes the overlay. `native` speaks the native identifiers. Every reference outlives the overlay. */
-std::unique_ptr<OverlayControl> makeOverlay(const EffectDeclaration& declaration, const ParameterMap& map, OverlayParameters& native, UiParameters& overlay, UiParameters& panels);
+/*! Makes the overlay. `native` speaks the native identifiers. `host` hears of a handle's writes. Every
+    reference outlives the overlay. */
+std::unique_ptr<OverlayControl> makeOverlay(const EffectDeclaration& declaration, const ParameterMap& map, OverlayParameters& native, ControlHost& host, UiParameters& overlay, UiParameters& panels);
 
 OFXGRIP_AEGRIP_NAMESPACE_END

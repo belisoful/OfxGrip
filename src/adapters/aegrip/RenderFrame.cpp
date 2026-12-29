@@ -289,7 +289,7 @@ Error RenderFrame::run(const EffectDeclaration& declaration, const RenderSnapsho
 		const bool hasPixels = checkout.extent.connected && !checkout.extent.available.empty();
 		frame.layers_.push_back({checkout.request, FrameImage(stageImage(hasPixels ? images(checkout) : nullptr), grid)});
 	}
-	return declaration.effect().render(frame);
+	return declaration.render(frame);
 }
 
 OFXGRIP_AEGRIP_NAMESPACE_END

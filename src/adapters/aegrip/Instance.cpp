@@ -3,6 +3,7 @@
 #include <ofxgrip/adapters/aegrip/Instance.hpp>
 
 #include <ofxgrip/core/Codec.hpp>
+#include <ofxgrip/core/Digest.hpp>
 #include <ofxgrip/core/Uuid.hpp>
 
 #include <string_view>
@@ -47,6 +48,11 @@ Instance Instance::restore(std::span<const std::uint8_t> bytes, std::shared_ptr<
 	Bytes data;
 	if (!reader.magic(kMagic) || !reader.u16(form) || form != kFormVersion || !reader.str(id) || !reader.bytes(data) || !reader.done() || id.empty()) {
 		report(Error::make(ErrorCode::Codec, "The effect's stored data cannot be read.", "the sequence data is damaged or has a newer form"));
+		if (!bytes.empty()) {
+			instance.id_ = hexDigest(sha256(bytes)).substr(0, 32);
+			instance.restored_ = true;
+			instance.unread_.assign(bytes.begin(), bytes.end());
+		}
 		return instance;
 	}
 	instance.id_ = std::move(id);
@@ -70,8 +76,16 @@ Instance Instance::restore(std::span<const std::uint8_t> bytes, std::shared_ptr<
 	return instance;
 }
 
+bool Instance::isFlatForm(std::span<const std::uint8_t> bytes) noexcept
+{
+	return ByteReader(bytes).magic(kMagic);
+}
+
 Bytes Instance::flatten() const
 {
+	if (!unread_.empty()) {
+		return unread_;
+	}
 	Bytes out;
 	ByteWriter writer(out);
 	writer.raw(kMagic);
@@ -93,7 +107,8 @@ std::shared_ptr<const void> Instance::share() const
 
 void Instance::takeOwnId()
 {
-	if (restored_) {
+	// Bytes that stay as they are have no place for another identifier.
+	if (restored_ && unread_.empty()) {
 		id_ = makeUuid();
 		restored_ = false;
 	}
@@ -115,6 +130,7 @@ void* Instance::editable(TypeKey key)
 		shared_->store(false, std::memory_order_relaxed);
 	}
 	kept_.clear();
+	unread_.clear();
 	return data_.get();
 }
 

@@ -305,7 +305,9 @@ Effect` for the process and OpenFX one object per instance, so every `EffectAdap
 | Sequence data | A blob in the instance state. A copy takes its own identifier at the first change by the user |
 | A parameter's control | A panel over the image, which the checkbox after the parameter opens (Q-RESOLVE-019). Hiding an arbitrary parameter hides the checkbox |
 | `optionsDialog` | An Options button |
-| `EffectFeature` | A component: `descriptor.component<Licensing>(...)` |
+| `EffectFeature` | The same class. `descriptor.add<F>(...)` runs its hooks around the effect's by priority. It can add components of OfxGrip, which exist once per instance (`descriptor.components`) |
+| `readInput`, `startProgress` | The clip's image at a time, and the progress suite. A cancel by the user reaches both |
+| `EncodedValue` and its parameters | Arbitrary values that hold a gradient, curves, histogram levels, or a tracker's data |
 
 - The effect reads and writes straight color. The `Unpremultiply` block converts the inputs and the output.
 - A hook on the main thread edits the instance's data. A render reads the copy that was published after the
@@ -316,6 +318,34 @@ Effect` for the process and OpenFX one object per instance, so every `EffectAdap
   declares a GPU only where every one of its kernels loads.
 - `command`, `externalDependencies`, `dynamicFlags`, `messageReceived`, cursors, and AEGrip's comparison and
   text form of an arbitrary value have no counterpart.
+- `PreRender::camera`, `lights`, and `clip` give nothing, because OpenFX has no composition and no function
+  that describes a clip. An effect that asks still states `readsCamera`, `readsLights`, or `readsClip`.
+
+The features are in `adapters/aegrip/features`. Each has AEGrip's name and shape.
+
+| Feature | Work |
+| --- | --- |
+| `About`, `Localization`, `Licensing`, `Versioning` | OfxGrip's components do it. A migration runs once when the host opens the project, because OpenFX takes a value then |
+| `MenuFeature`, `Debug`, `Visibility`, `InstanceTracker`, `InstanceObjects`, `EffectWindow` | AEGrip's logic over the tools |
+| `Analysis` | Runs in the user's click. The records are part of `kInstanceState`, so they follow undo where the host undoes a custom parameter |
+| `Channel` | The mailbox of the tools. The hidden integer `ofxgrip_channel` lets a companion wake an instance |
+| `PhysicsBake` | OfxGrip's `PhysicsBake`, saved in the instance state. `SimulationBake` is a name for it |
+| `Inference`, `GeneratedClips` | OfxGrip's `InferencePass` and `InferenceClip`. The clip is saved in the instance state and does not follow undo |
+| `Space` | OfxGrip's `SpaceStage` and `captureScene`, over parameters with AEGrip's identifiers |
+
+- A component exists once per instance and a feature once per effect. The feature finds the component's
+  object by the instance's identifier (`src/adapters/aegrip/AppliedComponents.hpp`). The object is shared,
+  because a duplicate has its source's identifier until its first change.
+- A model and the scene kernel compute on premultiplied color. `renderPremultiplied` gives them premultiplied
+  images and converts the result back.
+- A component that draws on a GPU without a `FrameKernel` states so in `EffectDescriptor::gpuRenderers`.
+- `ContentControl`, `RowContent`, and `ValueControls` put the editors of the tools into a parameter's panel.
+  The panel draws an editor's menu itself.
+- `CompositionScene` is left out, because OpenFX has no composition. `Space` keeps the identifier of its
+  checkbox free.
+- `Inference::dependsOn` and `mixesDependencies` are left out, because OpenFX has no key of a cached frame. A
+  host can show a frame it kept while a model loaded.
+- `TextRow` and `makeTextControl` are left out. They need a text dialog, which OfxGrip does not have.
 
 ## State tiers (D-002)
 

@@ -276,14 +276,16 @@ public:
 		}
 		return Error::none();
 	}
+	/*! The host answers no when the user pressed Cancel. */
+	static Error progressAnswer(OfxStatus status) { return status == kOfxStatReplyNo ? Error::cancelled() : statusToError(status, "progressUpdate"); }
 	Error progressUpdate(double fraction) override
 	{
 		const Suites& s = host_.suites();
 		if (s.progressV2 != nullptr && s.progressV2->progressUpdate != nullptr) {
-			return statusToError(s.progressV2->progressUpdate(host_.handle(), fraction), "progressUpdate");
+			return progressAnswer(s.progressV2->progressUpdate(host_.handle(), fraction));
 		}
 		if (s.progressV1 != nullptr && s.progressV1->progressUpdate != nullptr) {
-			return statusToError(s.progressV1->progressUpdate(host_.handle(), fraction), "progressUpdate");
+			return progressAnswer(s.progressV1->progressUpdate(host_.handle(), fraction));
 		}
 		return Error::none();
 	}
@@ -455,7 +457,7 @@ public:
 	std::filesystem::path userSupportDirectory() override { return defaultUserSupportDirectory(host_.pluginId()); }
 	std::filesystem::path logDirectory() override { return defaultLogDirectory(); }
 	std::filesystem::path channelDirectory() override { return defaultChannelDirectory(); }
-	bool openUrl(std::string_view url) override;
+	bool openUrl(std::string_view url) override { return openInBrowser(url); }
 	bool reveal(const std::filesystem::path& path) override { return revealInFileBrowser(path); }
 
 private:
@@ -501,7 +503,7 @@ static bool launch(const std::string& target, bool isPath)
 #endif
 }
 
-bool HostPaths::openUrl(std::string_view url)
+bool openInBrowser(std::string_view url)
 {
 	return launch(std::string(url), false);
 }

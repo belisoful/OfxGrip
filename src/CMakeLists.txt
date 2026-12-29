@@ -310,6 +310,7 @@ target_include_directories(ofxgrip_openfx_headers INTERFACE "${PROJECT_SOURCE_DI
 
 add_library(ofxgrip STATIC
   ofx/host/HostProbe.cpp
+  adapters/aegrip/ContentControl.cpp
   adapters/aegrip/Effect.cpp
   adapters/aegrip/EffectAdapter.cpp
   adapters/aegrip/EffectControl.cpp
@@ -318,6 +319,7 @@ add_library(ofxgrip STATIC
   adapters/aegrip/FrameKernel.cpp
   adapters/aegrip/HostProfile.cpp
   adapters/aegrip/HostTime.cpp
+  adapters/aegrip/InputFrames.cpp
   adapters/aegrip/Instance.cpp
   adapters/aegrip/InstanceState.cpp
   adapters/aegrip/LayerGrid.cpp
@@ -328,6 +330,26 @@ add_library(ofxgrip STATIC
   adapters/aegrip/PreRender.cpp
   adapters/aegrip/RenderFrame.cpp
   adapters/aegrip/RenderSnapshot.cpp
+  adapters/aegrip/RowContent.cpp
+  adapters/aegrip/SystemServices.cpp
+  adapters/aegrip/ValueControls.cpp
+  adapters/aegrip/features/About.cpp
+  adapters/aegrip/features/Analysis.cpp
+  adapters/aegrip/features/Channel.cpp
+  adapters/aegrip/features/Debug.cpp
+  adapters/aegrip/features/EffectWindow.cpp
+  adapters/aegrip/features/Inference.cpp
+  adapters/aegrip/features/InstanceTracker.cpp
+  adapters/aegrip/features/Licensing.cpp
+  adapters/aegrip/features/Localization.cpp
+  adapters/aegrip/features/MenuFeature.cpp
+  adapters/aegrip/features/PremultipliedFrame.cpp
+  adapters/aegrip/features/SceneReading.cpp
+  adapters/aegrip/features/SimulationBake.cpp
+  adapters/aegrip/features/Space.cpp
+  adapters/aegrip/features/StoredFrames.cpp
+  adapters/aegrip/features/Versioning.cpp
+  adapters/aegrip/features/Visibility.cpp
   ofx/archetypes/FilterEffect.cpp
   ofx/archetypes/GeneratorEffect.cpp
   ofx/archetypes/InferenceClip.cpp

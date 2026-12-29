@@ -51,6 +51,9 @@ std::vector<Error> checkDescriptor(const EffectDescriptor& descriptor)
 	if (std::any_of(descriptor.matchName.begin(), descriptor.matchName.end(), [](char c) { return static_cast<unsigned char>(c) > 0x7E; })) {
 		problems.push_back(problem("the match name holds a character outside ASCII"));
 	}
+	if (descriptor.supportUrl.size() > 255) {
+		problems.push_back(problem("the support URL is longer than 255 bytes"));
+	}
 	const EffectVersion& version = descriptor.version;
 	if (version.major > 127 || version.minor > 15 || version.bugfix > 15) {
 		problems.push_back(problem("a version field is above the limit of 127.15.15"));

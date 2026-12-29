@@ -273,7 +273,7 @@ feature goes into the tools or `ofx/features`, and its manifest key and events g
 
 ## 6. The AEGrip adapter
 
-`adapters/aegrip` follows AEGrip's native API at commit `6130619`, which `Namespace.hpp` names. AEGrip had
+`adapters/aegrip` follows AEGrip's native API at commit `9a20a24`, which `Namespace.hpp` names. AEGrip had
 no 0.1 release at that commit, so its API can still change. `Docs/Architecture.md` describes the adapter's
 code.
 
@@ -294,8 +294,13 @@ code.
 | GPU filter entry | Premiere | `FrameKernel`, on the kernel engine |
 | Mask path | AE | Left out. It reads as an empty path |
 
+| Features | Both | `adapters/aegrip/features`. A feature is a thin layer over the component of `ofx/features` or the tool that does the work |
+| Analysis | Both | A pass in the user's click. The records are in the arbitrary value `kInstanceState` |
+| Physics bake, generated clips | Both | OfxGrip's components, with their own keys in `ofxgrip_state` |
+
 These have no counterpart: custom commands, external dependencies, flags that change per frame, comparing
-and printing arbitrary data, and audio.
+and printing arbitrary data, a key of a cached frame, the composition's camera and lights, the description of
+a clip, cursors, and audio.
 
 Rules:
 
@@ -305,8 +310,10 @@ Rules:
 - A control that the effect draws writes a parameter or the instance's data only in a click, a drag, or a key
   event, as After Effects requires. The adapter refuses any other write.
 - The effect reads and writes straight color. Channel order, pixel ranges, and 16-bit white are OpenFX's.
-- The parts that AEGrip's native API lacks at that commit stay out: analysis, tracking, the channel relay, native windows,
-  inference, transitions, generators, transforms, and Space.
+- A feature reuses a component of the native layer or a tool. It holds code of its own only where AEGrip's
+  contract differs, as with records that follow undo.
+- Render threads write no instance state. A component whose data a render changed asks the host for a sync.
+- The parts that AEGrip's native API lacks at that commit stay out: transitions, generators, and transforms.
 
 ## 7. Where today's code goes
 

@@ -386,19 +386,19 @@ TEST_F(PresetBrowserControlTest, TheTitlesAreLocalized)
 
 TEST_F(PresetBrowserControlTest, TheEffectsWindowGetsItsContentBack)
 {
-	auto* const window = static_cast<WindowExtension*>(system->load(std::make_unique<WindowExtension>()));
-	presets->windowProvider = [&]() -> InstanceWindow* { return window; };
+	auto* const effectWindow = static_cast<WindowExtension*>(system->load(std::make_unique<WindowExtension>()));
+	presets->windowProvider = [&]() -> InstanceWindow* { return effectWindow; };
 	const auto own = std::make_shared<TileBrowser>();
 	const NativeView before = makeContentView(own, {100, 100});
-	window->setContentView(before);
+	effectWindow->setContentView(before);
 	choose(rowOf(Kind::Browse));
-	EXPECT_NE(window->contentView(), before);
-	EXPECT_TRUE(window->presented());
+	EXPECT_NE(effectWindow->contentView(), before);
+	EXPECT_TRUE(effectWindow->presented());
 	const std::shared_ptr<TileBrowser> shown = presets->browser();
 	shown->movedToWindow(true);
 	shown->movedToWindow(false);
 	EXPECT_TRUE(pumpWindowThreadUntil([&] { return presets->browser() == nullptr; }));
-	EXPECT_EQ(window->contentView(), before);
+	EXPECT_EQ(effectWindow->contentView(), before);
 	// The view that left takes no more picks.
 	shown->mouseDown({{40, 200}, {}, 1});
 	EXPECT_EQ(amount(), 0.5);
@@ -406,15 +406,15 @@ TEST_F(PresetBrowserControlTest, TheEffectsWindowGetsItsContentBack)
 
 TEST_F(PresetBrowserControlTest, ANewContentOfTheEffectStays)
 {
-	auto* const window = static_cast<WindowExtension*>(system->load(std::make_unique<WindowExtension>()));
-	presets->windowProvider = [&]() -> InstanceWindow* { return window; };
+	auto* const effectWindow = static_cast<WindowExtension*>(system->load(std::make_unique<WindowExtension>()));
+	presets->windowProvider = [&]() -> InstanceWindow* { return effectWindow; };
 	choose(rowOf(Kind::Browse));
 	const NativeView other = makeContentView(std::make_shared<TileBrowser>(), {100, 100});
-	window->setContentView(other);
+	effectWindow->setContentView(other);
 	presets->browser()->movedToWindow(true);
 	presets->browser()->movedToWindow(false);
 	EXPECT_TRUE(pumpWindowThreadUntil([&] { return presets->browser() == nullptr; }));
-	EXPECT_EQ(window->contentView(), other);
+	EXPECT_EQ(effectWindow->contentView(), other);
 }
 
 TEST_F(PresetBrowserControlTest, AViewThatMovesBackKeepsTheBrowser)

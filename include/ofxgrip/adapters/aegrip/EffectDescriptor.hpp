@@ -45,6 +45,8 @@ enum class DeepestDepth : std::uint8_t {
 	Float,
 };
 
+class EffectFeature;
+
 /*! The declaration an author fills in `Effect::setup`. */
 struct EffectDescriptor {
 	std::string name;       /*!< Shown in the host's menu. Up to 31 bytes. */
@@ -54,7 +56,7 @@ struct EffectDescriptor {
 	std::string category;   /*!< The menu group. Up to 31 bytes. */
 	EffectVersion version;
 	std::string about;      /*!< The effect's description. */
-	std::string supportUrl;
+	std::string supportUrl; /*!< Up to 255 bytes. */
 
 	DeepestDepth depth{DeepestDepth::Float};
 	/*! Frames render on several threads. An effect turns it off only for a library that cannot. */
@@ -77,8 +79,17 @@ struct EffectDescriptor {
 	/*! `Effect::render` handles a frame on the GPU, which a kernel does. It needs `DeepestDepth::Float`.
 	    The host is offered each GPU for which every `FrameKernel` of the effect has a build. */
 	bool rendersOnGpu{false};
+	/*! What else draws on a GPU, such as a feature. Each says whether it runs there, and the log gets the
+	    reason for a no. */
+	std::vector<std::function<bool(GpuApi api, LogService* log)>> gpuRenderers;
 	/*! `Effect::createOverlay` makes a control over the layer. */
 	bool drawsOverlay{false};
+	/*! `PreRender::camera`, `PreRender::lights`, and `PreRender::clip` are used. OpenFX has no composition
+	    and does not describe a clip, so each gives nothing. The statements keep a declaration good for both
+	    hosts. */
+	bool readsCamera{false};
+	bool readsLights{false};
+	bool readsClip{false};
 
 	/*! Declares the type of the data each applied effect keeps. */
 	template <FlatValue T>
@@ -92,9 +103,18 @@ struct EffectDescriptor {
 	    none. */
 	std::optional<InstanceState> state;
 
-	/*! Adds a component of OfxGrip, such as `Licensing` or `Localization`. OfxGrip's components take the
-	    place of AEGrip's features. The arguments are copied, because each OpenFX instance makes its own
-	    component. */
+	/*! Adds a part that works beside the effect, and gives it back. */
+	template <typename F, typename... Arguments>
+	F& add(Arguments&&... arguments)
+	{
+		auto feature = std::make_shared<F>(std::forward<Arguments>(arguments)...);
+		features.push_back(feature);
+		return *feature;
+	}
+	std::vector<std::shared_ptr<EffectFeature>> features;
+
+	/*! Adds a component of OfxGrip, such as `MaskMix`. The arguments are copied, because each OpenFX
+	    instance makes its own component. */
 	template <typename T, typename... Arguments>
 	void component(Arguments... arguments)
 	{

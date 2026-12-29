@@ -56,6 +56,11 @@ TEST(Instance, DamagedDataGivesANewInstanceAndAReason)
 	EXPECT_NE(back.id(), instance.id());
 	EXPECT_EQ(back.data<Note>().text, "new");
 	EXPECT_FALSE(Instance::restore({}, noteType()).id().empty());
+	EXPECT_EQ(back.flatten(), bytes) << "until the first edit";
+	EXPECT_EQ(Instance::restore(bytes, noteType()).id(), back.id()) << "every opening finds the same effect";
+	Instance edited = Instance::restore(bytes, noteType());
+	edited.edit<Note>().text = "changed";
+	EXPECT_EQ(Instance::restore(edited.flatten(), noteType()).data<Note>().text, "changed");
 }
 
 TEST(Instance, DataOfANewerVersionSurvivesUntilItIsEdited)

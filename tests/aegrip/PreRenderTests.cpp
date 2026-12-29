@@ -155,6 +155,25 @@ TEST(PreRender, MisuseIsNamed)
 	          "the effect reads another time, and its descriptor does not state readsOtherTimes");
 }
 
+TEST(PreRender, ACompositionGivesNothingAndAnUndeclaredReadIsRefused)
+{
+	const auto reads = [](const Everything&, PreRender& pre) {
+		EXPECT_FALSE(pre.camera(pre.info().time));
+		EXPECT_TRUE(pre.lights(pre.info().time).empty());
+		EXPECT_FALSE(pre.clip());
+		pre.setResult(pre.requested(), pre.info().layerRect());
+		return Error::none();
+	};
+	TableHost host;
+	EXPECT_TRUE(run(declare(reads, [](EffectDescriptor& descriptor) { descriptor.readsCamera = descriptor.readsLights = descriptor.readsClip = true; }), host).ok());
+	EXPECT_EQ(misuseOf([](const Everything&, PreRender& pre) { (void)pre.camera(pre.info().time); return Error::none(); }),
+	          "the effect reads the composition's camera, and its descriptor does not state readsCamera");
+	EXPECT_EQ(misuseOf([](const Everything&, PreRender& pre) { (void)pre.lights(pre.info().time); return Error::none(); }),
+	          "the effect reads the composition's lights, and its descriptor does not state readsLights");
+	EXPECT_EQ(misuseOf([](const Everything&, PreRender& pre) { (void)pre.clip(); return Error::none(); }),
+	          "the effect reads its clip, and its descriptor does not state readsClip");
+}
+
 TEST(PreRender, HostErrorsAndCancellationComeBackAsErrors)
 {
 	TableHost host;

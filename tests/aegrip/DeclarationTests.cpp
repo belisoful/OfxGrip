@@ -123,6 +123,8 @@ TEST(Declaration, WrongDescriptorsAreNamed)
 	EXPECT_TRUE(problemsOf(Change([](EffectDescriptor&) {})).empty());
 	EXPECT_EQ(problemsOf(Change([](auto& d) { d.name.clear(); })), Messages{"the name is empty"});
 	EXPECT_EQ(problemsOf(Change([](auto& d) { d.matchName = std::string(32, 'm'); })), Messages{"the match name is longer than 31 bytes"});
+	EXPECT_EQ(problemsOf(Change([](auto& d) { d.supportUrl = std::string(256, 'u'); })), Messages{"the support URL is longer than 255 bytes"});
+	EXPECT_EQ(problemsOf(Change([](auto& d) { d.supportUrl = std::string(255, 'u'); })), Messages{});
 	EXPECT_EQ(problemsOf(Change([](auto& d) { d.matchName = "Gl\xC3\xBChen"; })), Messages{"the match name holds a character outside ASCII"});
 	EXPECT_EQ(problemsOf(Change([](auto& d) {
 		          d.rendersOnGpu = true;
@@ -149,6 +151,26 @@ TEST(ParamSpec, AcceptBringsAValueIntoTheType)
 	EXPECT_FALSE(params.find(8)->accept(Value(1.0)).ok());
 	EXPECT_FALSE(params.find(4)->accept(Value(1.0)).ok());
 	EXPECT_FALSE(params.find(9)->accept(Value(1.0)).ok());
+}
+
+TEST(ParamSpec, AStoredPopupPlaceWithoutAnEntryGivesTheDefaultEntry)
+{
+	const Declared sample = declare();
+	const ParamSpec& mode = *sample.declaration->params().find(3);
+	for (const int place : {-1, 0, 2, 100}) {
+		ASSERT_TRUE(mode.acceptStored(Value(place)).ok()) << place;
+		EXPECT_EQ(mode.acceptStored(Value(place)).value(), Value(3)) << place;
+		EXPECT_FALSE(mode.accept(Value(place)).ok()) << place;
+	}
+	EXPECT_EQ(mode.acceptStored(Value(1)).value(), Value(1));
+	EXPECT_FALSE(mode.acceptStored(Value(std::string("soft"))).ok());
+}
+
+TEST(PopupEntry, ALabelBecomesOneRowOfAnyHostsMenu)
+{
+	EXPECT_EQ(popupLabel("Soft"), "Soft");
+	EXPECT_EQ(popupLabel("Weich | Zart"), "Weich / Zart");
+	EXPECT_EQ(popupLabel("(- Hart"), " (- Hart");
 }
 
 TEST(ParamSpec, PointDefaultsArePercentagesOfTheLayer)

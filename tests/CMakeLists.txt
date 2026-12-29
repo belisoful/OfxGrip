@@ -183,13 +183,21 @@ gtest_discover_tests(ofxgrip_ofx_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT
 # The AEGrip adapter.
 add_executable(ofxgrip_aegrip_tests
   aegrip/AdapterTests.cpp
+  aegrip/AnalysisTests.cpp
   aegrip/DeclarationTests.cpp
+  aegrip/EncodedValueTests.cpp
+  aegrip/FeatureHookTests.cpp
+  aegrip/FeatureTests.cpp
   aegrip/HostTimeTests.cpp
+  aegrip/InferenceTests.cpp
+  aegrip/InstanceFeatureTests.cpp
   aegrip/InstanceTests.cpp
   aegrip/LayerGridTests.cpp
   aegrip/ParamEditTests.cpp
   aegrip/PixelRectTests.cpp
-  aegrip/PreRenderTests.cpp)
+  aegrip/PreRenderTests.cpp
+  aegrip/RowControlTests.cpp
+  aegrip/SpaceTests.cpp)
 target_link_libraries(ofxgrip_aegrip_tests PRIVATE OfxGrip::ofxgrip OfxGrip::minihost ofxgrip_test_main)
 ofxgrip_add_kernels(TARGET ofxgrip_aegrip_tests KERNELS "${PROJECT_SOURCE_DIR}/plugins/Soften/Soften.slang")
 if(TARGET ofxgrip_gpu_opencl)

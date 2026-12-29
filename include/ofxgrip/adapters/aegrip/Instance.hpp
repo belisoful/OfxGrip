@@ -45,7 +45,9 @@ public:
 		@discussion This always gives a usable instance. Data this version cannot read stays as it is:
 		the author's data starts with its default, `flatten` returns the stored bytes, and the first
 		`edit` replaces them. An effect of a newer version therefore survives a visit to an older one.
-		`problem` receives the reason for the log. */
+		That holds for the author's data, and for all of the bytes when their form is damaged or newer.
+		The identifier then comes from the bytes, so each start finds the same one. `problem` receives
+		the reason for the log. */
 	static Instance restore(std::span<const std::uint8_t> bytes, std::shared_ptr<const FlatType> type, Error* problem = nullptr);
 
 	/*! The instance's identifier. The copies of one applied effect share it, and so does a duplicated
@@ -71,6 +73,8 @@ public:
 
 	/*! The bytes the host stores. */
 	Bytes flatten() const;
+	/*! Whether bytes start as `flatten` writes them, in any version. */
+	static bool isFlatForm(std::span<const std::uint8_t> bytes) noexcept;
 	/*! The data as it is now, for a render that keeps it while `edit` goes on. */
 	std::shared_ptr<const void> share() const;
 	InstanceView view() const { return {id_, type_, share()}; }
@@ -98,6 +102,7 @@ private:
 	std::unique_ptr<std::atomic<bool>> shared_{std::make_unique<std::atomic<bool>>(false)};
 	std::optional<std::uint16_t> storedVersion_;
 	Bytes kept_;                  /*!< The author's stored bytes that this version cannot read. */
+	Bytes unread_;                /*!< All of the stored bytes, when this version cannot read their form. */
 };
 
 OFXGRIP_AEGRIP_NAMESPACE_END

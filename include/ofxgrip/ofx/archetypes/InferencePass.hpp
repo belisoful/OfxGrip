@@ -22,6 +22,7 @@
 #include <ofxgrip/core/Services.hpp>
 #include <ofxgrip/ofx/effect/RenderFrame.hpp>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -39,6 +40,7 @@ public:
 	void setBackend(std::shared_ptr<InferenceBackend> backend);
 	std::shared_ptr<InferenceBackend> backend() const;
 	/*! Whether a frame's output is kept for the next render of that frame. */
+	/*! A render that already runs keeps the value it began with. */
 	void setCacheEnabled(bool enabled) noexcept { cacheEnabled_ = enabled; }
 	bool cacheEnabled() const noexcept { return cacheEnabled_; }
 	InferenceCache& cache() noexcept { return cache_; }
@@ -92,7 +94,7 @@ private:
 	std::shared_ptr<InferenceDiskCache> diskTier(PathService& paths);
 	mutable std::mutex mutex_;
 	std::shared_ptr<InferenceBackend> backend_;
-	bool cacheEnabled_{true};
+	std::atomic<bool> cacheEnabled_{true};
 	std::uint64_t diskLimit_{0};
 	std::shared_ptr<InferenceDiskCache> disk_;
 	InferenceCache cache_;

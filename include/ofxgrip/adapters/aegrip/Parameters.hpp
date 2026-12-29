@@ -105,6 +105,10 @@ struct PopupEntry {
 	bool operator==(const PopupEntry&) const = default;
 };
 
+/*! A popup entry's label as After Effects can take it. That host gets the labels as one text with `|` between
+    them, and reads `(-` as a separator. A declaration keeps the rule, so it fits both hosts. */
+std::string popupLabel(std::string label);
+
 /*! How a slider shows its value. OpenFX hosts show the plain number. */
 enum class SliderDisplay : std::uint8_t {
 	Plain = 0,
@@ -153,6 +157,7 @@ struct ParamSpec {
 	bool collapsed{false};                     /*!< A topic starts closed. */
 	bool hidden{false};                        /*!< Starts hidden. */
 	std::optional<Capability> needs;           /*!< A host without it does not get the parameter. */
+	bool actions{false};                       /*!< The popup is a menu of actions. */
 	bool framework{false};                     /*!< The framework declares it, under a reserved ID. */
 
 	/*! Whether the effect draws the parameter's control. */
@@ -171,6 +176,9 @@ struct ParamSpec {
 	/*! The value brought into the parameter's type and range, or an error for a value of another kind.
 	    A slider clamps, an integer slider rounds, and a popup rejects a place without an entry. */
 	Result<Value> accept(const Value& value) const;
+	/*! `accept` for a value the host holds. A popup's place without an entry, as another release of the
+	    effect can store it, gives the default entry. The log states each such place once. */
+	Result<Value> acceptStored(const Value& value) const;
 };
 
 // ---- declaration ------------------------------------------------------------------------------------
@@ -265,6 +273,12 @@ public:
 	ParamBuilder& valueInOldProjects(V value) requires(Handle::kType == ParamType::Arbitrary && std::same_as<V, typename Handle::ValueType>)
 	{
 		return with([&value](ParamSpec& s) { s.oldProjectValue = ParamValue{{}, std::make_shared<const V>(std::move(value))}; });
+	}
+	/*! The popup is a menu of actions and holds no value: the host neither saves nor undoes the chosen row,
+	    and a pick alone renders nothing. `MenuFeature` uses it. */
+	ParamBuilder& actions() requires std::same_as<Handle, PopupParam>
+	{
+		return with([](ParamSpec& s) { s.actions = true; });
 	}
 	ParamBuilder& entryInOldProjects(std::string_view key) requires std::same_as<Handle, PopupParam>
 	{

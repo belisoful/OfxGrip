@@ -3,10 +3,13 @@
 #include <ofxgrip/adapters/aegrip/Parameters.hpp>
 
 #include <ofxgrip/adapters/aegrip/EffectDescriptor.hpp>
+#include <ofxgrip/adapters/aegrip/SystemServices.hpp>
 
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 #include <set>
+#include <tuple>
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
@@ -23,6 +26,16 @@ Error problem(const ParamSpec& spec, std::string why)
 	return Error::make(ErrorCode::InvalidParameter, "The effect's parameters are declared incorrectly.", std::move(why))
 		.with("id", std::to_string(spec.id))
 		.with("name", spec.name);
+}
+
+/*! Whether a popup's place without an entry is seen for the first time. The render threads ask too. */
+bool isNewStrayPlace(const ParamSpec& spec, int place)
+{
+	static constexpr std::size_t kMost = 256;
+	static std::mutex mutex;
+	static std::set<std::tuple<ParameterId, std::string, int>> known;
+	const std::lock_guard lock(mutex);
+	return known.size() < kMost && known.emplace(spec.id, spec.name, place).second;
 }
 
 bool isFinite(const Value& value) noexcept
@@ -133,6 +146,15 @@ void checkSpec(const ParamSpec& spec, std::vector<Error>& problems)
 }
 
 }  // namespace
+
+std::string popupLabel(std::string label)
+{
+	std::replace(label.begin(), label.end(), '|', '/');
+	if (label.rfind("(-", 0) == 0) {
+		label.insert(0, " ");
+	}
+	return label;
+}
 
 std::string_view toString(ParamType type) noexcept
 {
@@ -275,6 +297,20 @@ Result<Value> ParamSpec::accept(const Value& value) const
 		return reject("the parameter holds no plain value");
 	}
 	return reject("the value is of another kind");
+}
+
+Result<Value> ParamSpec::acceptStored(const Value& value) const
+{
+	if (type == ParamType::Popup && isFinite(value) && (value.is<double>() || value.is<int>())) {
+		const int place = value.toInt();
+		if (const PopupEntry* chosen = entry(place); chosen == nullptr || chosen->isSeparator()) {
+			if (isNewStrayPlace(*this, place)) {
+				systemLog().warning("The parameter " + name + " has no entry " + std::to_string(place) + ". Its default entry stands in.");
+			}
+			return defaultValue;
+		}
+	}
+	return accept(value);
 }
 
 // ---- ParamDeclarations ------------------------------------------------------------------------------

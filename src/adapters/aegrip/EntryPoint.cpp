@@ -4,8 +4,10 @@
 
 #include "EffectAdapter.hpp"
 
+#include <ofxgrip/adapters/aegrip/SystemServices.hpp>
 #include <ofxgrip/ofx/effect/Registration.hpp>
 
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -18,6 +20,7 @@ struct Registered {
 	EffectMaker make;
 	std::shared_ptr<const EffectDeclaration> declaration;
 	std::vector<Error> problems;
+	std::optional<SystemLogScope> log;
 
 	void declare()
 	{
@@ -51,12 +54,14 @@ int registerEffect(std::string identifier, EffectMaker make)
 		if (registered->declaration == nullptr) {
 			throw OfxGripException(registered->problems.front());
 		}
+		registered->log.emplace(log);
 	};
 	registration.onUnload = [registered] {
 		if (registered->declaration != nullptr) {
 			registered->declaration->tearDown();
 			registered->declaration = nullptr;
 		}
+		registered->log.reset();
 	};
 	return ofxgrip::registerEffect(std::move(registration), [registered]() -> std::unique_ptr<ImageEffect> {
 		if (registered->declaration == nullptr) {

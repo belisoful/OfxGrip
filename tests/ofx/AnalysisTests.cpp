@@ -141,6 +141,13 @@ TEST_F(AnalysisFeature, ReportsWhatStopsAPass)
 	rig.instance->abortFlag = false;
 	EXPECT_TRUE(gResult.aborted);
 	EXPECT_TRUE(gResult.error.ok());
+	// Cancel in the progress window.
+	rig.instance->progressCancelled = true;
+	press(rig);
+	rig.instance->progressCancelled = false;
+	EXPECT_TRUE(gResult.aborted);
+	EXPECT_TRUE(gResult.error.ok());
+	EXPECT_EQ(gResult.framesAnalyzed, 1);
 	gWork = [](long, Bytes&, bool&) { return Error::make(ErrorCode::Failed, "no"); };
 	press(rig);
 	EXPECT_EQ(gResult.error.code(), ErrorCode::Failed);

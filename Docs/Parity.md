@@ -368,7 +368,7 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
   a HostDump instance added at Half read the full project once the script ran. Open: a node-level effect
   on the Color page, the Presets control, the analysis pass, label strings, an overlay drag,
   a licensed render, and preferred colourspaces in clip preferences.
-- Tests: OfxGrip has 1526 on the Mac (2026-12-28). FxGrip has about 3,800.
+- Tests: OfxGrip has 1610 on the Mac (2026-12-28). FxGrip has about 3,800.
 - Documentation: OfxGrip has five documents. FxGrip has 63 DocC articles.
 
 ## 9. Order

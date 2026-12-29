@@ -28,6 +28,20 @@ TEST(ParamEdit, AChangeReadsAndWritesByHandle)
 	EXPECT_TRUE(change.set(effect.target, Point3D{1, 2, 3}).ok());
 }
 
+TEST(ParamEdit, APopupPlaceWithoutAnEntryReadsAsTheDefaultEntry)
+{
+	const Declared sample = declare();
+	TableHost host;
+	ParamWriter writer(sample.declaration->params(), host);
+	for (const int place : {-1, 0, 100}) {
+		host.values[sample.effect->mode.id] = {Value(place), nullptr};
+		EXPECT_EQ(writer.entry(sample.effect->mode), "hard") << place;
+		EXPECT_FALSE(writer.set(sample.effect->mode, place).ok()) << "a write still names the mistake";
+	}
+	EXPECT_FALSE(writer.clip());
+	EXPECT_EQ(writer.native(), nullptr);
+}
+
 TEST(ParamEdit, AHostFailureAndAnUnknownHandleThrow)
 {
 	const Declared sample = declare();

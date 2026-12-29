@@ -129,13 +129,14 @@ Error InferencePass::render(RenderFrame& frame, Run run, LogService& log, PathSe
 {
 	// Milliframes: two renders of one frame agree, and a fractional time stays distinct.
 	const std::int64_t number = static_cast<std::int64_t>(std::llround(frame.args.time * 1000.0));
-	const std::uint64_t source = cacheEnabled_ ? pixelFingerprint(run.source) : 0;
-	if (cacheEnabled_) {
+	const bool caching = cacheEnabled_;
+	const std::uint64_t source = caching ? pixelFingerprint(run.source) : 0;
+	if (caching) {
 		if (InferenceImage stored = cache_.find(number, run.signature, source)) {
 			return convertInferenceImage(stored->view(), frame.output, run.window);
 		}
 	}
-	const std::shared_ptr<InferenceDiskCache> disk = cacheEnabled_ ? diskTier(paths) : nullptr;
+	const std::shared_ptr<InferenceDiskCache> disk = caching ? diskTier(paths) : nullptr;
 	std::string diskKey;
 	if (disk) {
 		ImageView key = run.source;
@@ -156,7 +157,7 @@ Error InferencePass::render(RenderFrame& frame, Run run, LogService& log, PathSe
 	}
 	request.parameters = std::move(run.parameters);
 	InferenceRunner::Completion keep;
-	if (cacheEnabled_) {
+	if (caching) {
 		keep = [this, number, source, signature = run.signature, output = run.outputName, disk, diskKey, &log](const Error& error, const InferenceResult& finished) {
 			if (!error.ok()) {
 				return;

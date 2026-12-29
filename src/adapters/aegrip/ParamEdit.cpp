@@ -6,6 +6,16 @@
 
 OFXGRIP_AEGRIP_NAMESPACE_BEGIN
 
+Error ParamHost::readInput(HostTime, const InputUse&)
+{
+	return Error::make(ErrorCode::Unsupported, "This application gives an effect no frames outside a render.");
+}
+
+std::unique_ptr<ProgressDialog> ParamHost::startProgress(const std::string&)
+{
+	return std::make_unique<ProgressDialog>();
+}
+
 namespace {
 
 Error lacks(const ParamSpec& spec, const char* why)
@@ -53,7 +63,7 @@ ParamValue ParamReader::readAt(ParameterId id, HostTime time) const
 ParamValue ParamReader::accepted(const ParamSpec& wanted, ParamValue value) const
 {
 	if (wanted.type != ParamType::Arbitrary) {
-		Result<Value> plain = wanted.accept(value.value);
+		Result<Value> plain = wanted.acceptStored(value.value);
 		if (!plain.ok()) {
 			throw OfxGripException(plain.error());
 		}

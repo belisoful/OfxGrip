@@ -151,6 +151,7 @@ The layers from the lowest to the highest (`Docs/Layering.md`):
   `EffectDescriptor`, `Parameters`, `ParamEdit`, `PreRender`, `RenderSnapshot`, `RenderFrame`, `FrameKernel`,
   `EffectControl`, `Instance`, `InstanceState`, `HostProfile`, `LayerGrid`, `EntryPoint`, and the value types.
   `Namespace.hpp` names the AEGrip commit it follows. No Adobe file, type name, or constant enters it.
+  Its features (`About`, `Licensing`, `Channel`, `Analysis`, `Inference`, `Space`, and more) are in `features/`.
 - A header at `core/` or at the top of `ofx/` that says "The former place of" is a forwarding header. It
   stays for one minor release. The library includes none of them, and tests may.
 - `include/ofxgrip/c/ofxgrip_c.h`, `src/c/` — the C contract. It is additive: a point release adds

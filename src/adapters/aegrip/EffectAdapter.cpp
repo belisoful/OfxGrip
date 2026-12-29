@@ -2,6 +2,7 @@
 // Copyright © 2026 Belisoful
 #include "EffectAdapter.hpp"
 
+#include "InputFrames.hpp"
 #include "Overlays.hpp"
 
 #include <ofxgrip/adapters/aegrip/FrameKernel.hpp>
@@ -22,10 +23,13 @@ namespace {
 constexpr std::string_view kInstanceKey = "aegrip.instance";
 constexpr std::string_view kKnownParamsKey = "aegrip.params";
 
-/*! Saves the instance's data whenever the framework saves the state. */
+/*! Starts the instance's data before every other component, and saves it whenever the framework saves the
+    state. */
 class InstanceKeeper final : public Component {
 public:
 	explicit InstanceKeeper(EffectAdapter& owner) : owner_(owner) {}
+	int priority() const noexcept override { return kPriorityFirst - 1; }
+	Error created(ImageEffect&) override { return owner_.startInstance(); }
 	Error flush(ImageEffect&) override { return owner_.saveInstance(); }
 	Error syncPrivateData(ImageEffect&) override { return owner_.saveInstance(); }
 
@@ -76,9 +80,26 @@ public:
 			const BooleanParam* panel = owner_.map_.panelSwitch(spec.id);
 			return panel != nullptr ? owner_.ImageEffect::params().setSecret(*panel, hidden) : Error::none();
 		}
-		return handle(spec) ? owner_.ImageEffect::params().setSecret(handle(spec), hidden) : Error::none();
+		if (!handle(spec)) {
+			return Error::none();
+		}
+		if (!owner_.host().profile().has(Quirk::SecretIsPermanent)) {
+			return owner_.ImageEffect::params().setSecret(handle(spec), hidden);
+		}
+		// Q-NUKE-010: the secret flag cannot change after the description. A hidden parameter is disabled.
+		Look& look = looks_[spec.id];
+		look.hidden = hidden;
+		return owner_.ImageEffect::params().setEnabled(handle(spec), look.enabled && !look.hidden);
 	}
-	Error setEnabled(const ParamSpec& spec, bool enabled) override { return handle(spec) ? owner_.ImageEffect::params().setEnabled(handle(spec), enabled) : Error::none(); }
+	Error setEnabled(const ParamSpec& spec, bool enabled) override
+	{
+		if (!handle(spec)) {
+			return Error::none();
+		}
+		Look& look = looks_[spec.id];
+		look.enabled = enabled;
+		return owner_.ImageEffect::params().setEnabled(handle(spec), look.enabled && !look.hidden);
+	}
 	Error setName(const ParamSpec& spec, const std::string& name) override { return handle(spec) ? owner_.ImageEffect::params().setLabel(handle(spec), name) : Error::none(); }
 	Result<std::vector<HostTime>> keyTimes(const ParamSpec& spec) override
 	{
@@ -97,14 +118,52 @@ public:
 	HostTime duration() const override { return HostTime::ofFrames(owner_.host().time().effectDuration(), frameRate()); }
 	double pixelAspect() const override { return owner_.clip(kClipSource).pixelAspect(); }
 	void showMessage(std::string text) override { owner_.host().feedback().message(MessageKind::Message, "aegrip", text); }
+	Error readInput(HostTime time, const InputUse& use) override { return readInputFrame(owner_, hostFrames(time, frameRate()), use); }
+	std::unique_ptr<ProgressDialog> startProgress(const std::string& title) override { return newProgressDialog(owner_, title); }
+	ImageEffect* native() const noexcept override { return &owner_; }
 
 	ParamHost& params() override { return *this; }
 	const aegrip::Instance& instance() override { return *owner_.data_; }
 	aegrip::Instance& editInstance() override
 	{
 		// The first change makes a duplicated effect its own.
-		owner_.data_->takeOwnId();
+		owner_.takeOwnId();
 		return *owner_.data_;
+	}
+	Error controlWrites(ParameterId id) override
+	{
+		ParamWriter writer(owner_.declaration_->params(), *this);
+		return owner_.declaration_->controlWrites(id, writer);
+	}
+	void pointMoved(ParameterId id) override
+	{
+		const ParamSpec* spec = owner_.declaration_->params().find(id);
+		if (spec == nullptr || !spec->notifies) {
+			return;
+		}
+		Error error;
+		owner_.edit(id, now(), [&](ParamChange& change) { error = owner_.declaration_->paramChanged(change); });
+		if (error) {
+			owner_.host().log().warning("The effect did not take the change of " + spec->name + ": " + error.describe());
+		}
+		owner_.updateAppearance();
+	}
+
+	/*! A parameter as the host has it, or an empty handle. */
+	ofxgrip::ParamHandle handle(const ParamSpec& spec) const { return {ParameterMap::nameOf(spec.id), owner_.map_.nativeId(spec.id)}; }
+	static Error missing(const ParamSpec& spec) { return Error::make(ErrorCode::MissingHostFeature, "The application does not support this change.", "the host has no such parameter").with("parameter", spec.name); }
+	Error read(const ParamSpec& spec, std::optional<Time> time, ParamValue& out) const
+	{
+		const ofxgrip::ParamHandle param = handle(spec);
+		if (!param) {
+			return missing(spec);
+		}
+		Value value;
+		if (Error error = owner_.ImageEffect::params().read(param.id, time, value)) {
+			return error;
+		}
+		out = owner_.fromHost(spec, value, grid());
+		return Error::none();
 	}
 
 	/*! States the time of a change while the object lives. */
@@ -121,25 +180,16 @@ public:
 
 private:
 	Time now() const { return changeTime_.value_or(owner_.host().time().currentTime()); }
-	ofxgrip::ParamHandle handle(const ParamSpec& spec) const { return {ParameterMap::nameOf(spec.id), owner_.map_.nativeId(spec.id)}; }
-	static Error missing(const ParamSpec& spec) { return Error::make(ErrorCode::MissingHostFeature, "The application does not support this change.", "the host has no such parameter").with("parameter", spec.name); }
-	Error read(const ParamSpec& spec, std::optional<Time> time, ParamValue& out) const
-	{
-		const ofxgrip::ParamHandle param = handle(spec);
-		if (!param) {
-			return missing(spec);
-		}
-		Value value;
-		if (Error error = owner_.ImageEffect::params().read(param.id, time, value)) {
-			return error;
-		}
-		out = ParameterMap::fromHost(spec, value, grid());
-		return Error::none();
-	}
+	/*! What the effect asked for. Only a host whose secret flag is fixed keeps `hidden` here. */
+	struct Look {
+		bool hidden{false};
+		bool enabled{true};
+	};
 
 	EffectAdapter& owner_;
 	HostProfile profile_;
 	std::optional<Time> changeTime_;
+	std::map<ParameterId, Look> looks_;
 
 public:
 	UiParameters overlay{owner_.declaration_->params(), *this, ControlPanel::Composition};
@@ -159,7 +209,7 @@ public:
 		const ParameterId id = owner_.map_.nativeId(spec.id);
 		if (time == info_.time) {
 			if (const Value* value = snapshot_.value(id)) {
-				out = ParameterMap::fromHost(spec, *value, grid_);
+				out = owner_.fromHost(spec, *value, grid_);
 				return Error::none();
 			}
 		}
@@ -167,10 +217,11 @@ public:
 		if (Error error = owner_.params().read(id, hostFrames(time, info_.frameRate), value)) {
 			return error;
 		}
-		out = ParameterMap::fromHost(spec, value, grid_);
+		out = owner_.fromHost(spec, value, grid_);
 		return Error::none();
 	}
 	Result<LayerExtent> checkOut(const LayerCheckout& request) override { return extents_(request); }
+	const ofxgrip::RenderSnapshot* native() const noexcept override { return &snapshot_; }
 
 private:
 	const EffectAdapter& owner_;
@@ -210,8 +261,10 @@ void EffectAdapter::describe(ofxgrip::EffectDescriptor& effect)
 	effect.overlay = hasOverlay(*declaration_);
 
 	const std::vector<const FrameKernel*>& kernels = declaration_->kernels();
+	const bool drawsOnGpu = !kernels.empty() || !descriptor.gpuRenderers.empty();
 	const auto runs = [&](GpuApi api) {
-		return descriptor.rendersOnGpu && !kernels.empty() && std::all_of(kernels.begin(), kernels.end(), [&](const FrameKernel* kernel) { return kernel->loadsOn(api, effect.log); });
+		return descriptor.rendersOnGpu && drawsOnGpu && std::all_of(kernels.begin(), kernels.end(), [&](const FrameKernel* kernel) { return kernel->loadsOn(api, effect.log); }) &&
+		       std::all_of(descriptor.gpuRenderers.begin(), descriptor.gpuRenderers.end(), [&](const auto& renders) { return renders(api, effect.log); });
 	};
 	effect.metalRender = runs(GpuApi::Metal);
 	effect.cudaRender = runs(GpuApi::Cuda);
@@ -220,7 +273,7 @@ void EffectAdapter::describe(ofxgrip::EffectDescriptor& effect)
 	if (effect.log == nullptr) {
 		return;
 	}
-	if (descriptor.rendersOnGpu && kernels.empty()) {
+	if (descriptor.rendersOnGpu && !drawsOnGpu) {
 		effect.log->warning("The effect renders on the GPU and has no FrameKernel member, so it declares the CPU only");
 	}
 	for (const ParamSpec& spec : declaration_->params().specs()) {
@@ -263,25 +316,66 @@ std::optional<ClipPreferences> EffectAdapter::clipPreferences()
 
 Error EffectAdapter::created()
 {
-	const Effect& effect = declaration_->effect();
+	if (Error error = stored_ ? declaration_->sequenceRestored(*data_) : declaration_->sequenceCreated(*data_)) {
+		return error;
+	}
+	publish();
+	updateAppearance();
+	return Error::none();
+}
+
+Error EffectAdapter::startInstance()
+{
 	live_ = std::make_unique<Live>(*this);
 	const std::shared_ptr<const FlatType>& type = declaration_->descriptor().sequenceType;
 	Bytes bytes;
-	const bool stored = host().state().load(kInstanceKey, bytes).ok();
+	stored_ = host().state().load(kInstanceKey, bytes).ok();
 	Error problem;
-	data_.emplace(stored ? aegrip::Instance::restore(bytes, type, &problem) : aegrip::Instance::create(type));
+	data_.emplace(stored_ ? aegrip::Instance::restore(bytes, type, &problem) : aegrip::Instance::create(type));
+	ids_->take(data_->id());
 	if (problem) {
 		host().log().warning("The effect's data was not read: " + problem.describe());
 	}
 	if (Error error = writeOldProjectValues()) {
 		host().log().warning("A parameter that is new since the project was saved kept its default: " + error.describe());
 	}
-	if (Error error = stored ? effect.sequenceRestored(*data_) : effect.sequenceCreated(*data_)) {
-		return error;
-	}
 	publish();
-	updateAppearance();
 	return Error::none();
+}
+
+ParamHost& EffectAdapter::paramHost() noexcept
+{
+	return *live_;
+}
+
+void EffectAdapter::edit(ParameterId id, Time time, const std::function<void(ParamChange& change)>& work)
+{
+	const Live::At at(*live_, time);
+	takeOwnId();
+	ParamChange change(id, *data_, declaration_->params(), *live_);
+	work(change);
+	publish();
+}
+
+Error EffectAdapter::readFrame(const ParamSpec& spec, Time frame, ParamValue& out)
+{
+	return live_->read(spec, frame, out);
+}
+
+Error EffectAdapter::writeKeyframe(const ParamSpec& spec, Time frame, const ParamValue& value)
+{
+	const ofxgrip::ParamHandle param = live_->handle(spec);
+	return param ? params().write(param.id, frame, ParameterMap::toHost(spec, value, live_->grid())) : Live::missing(spec);
+}
+
+std::vector<Time> EffectAdapter::keyframes(const ParamSpec& spec)
+{
+	std::vector<Time> frames;
+	const ofxgrip::ParamHandle param = live_->handle(spec);
+	if (param && spec.animates && params().keyTimes(param, frames)) {
+		frames.clear();
+	}
+	return frames;
 }
 
 void EffectAdapter::destroyed() noexcept
@@ -290,7 +384,7 @@ void EffectAdapter::destroyed() noexcept
 		return;
 	}
 	try {
-		declaration_->effect().sequenceDestroyed(*data_);
+		declaration_->sequenceDestroyed(*data_);
 	} catch (const std::exception& failure) {
 		host().log().error(std::string("The effect failed as its instance ended: ") + failure.what());
 	}
@@ -341,14 +435,14 @@ Error EffectAdapter::changed(const InstanceChangedArgs& change)
 {
 	const Live::At at(*live_, change.time);
 	if (change.reason == ChangeReason::UserEdited) {
-		data_->takeOwnId();
+		takeOwnId();
 		const ParamSpec* spec = map_.find(change.name);
 		Error error;
 		if (map_.options() && change.name == map_.options().name) {
 			error = declaration_->effect().options(*data_);
 		} else if (spec != nullptr && (spec->notifies || spec->type == ParamType::Button)) {
 			ParamChange edit(spec->id, *data_, declaration_->params(), *live_);
-			error = declaration_->effect().paramChanged(edit);
+			error = declaration_->paramChanged(edit);
 		}
 		publish();
 		if (error) {
@@ -359,13 +453,33 @@ Error EffectAdapter::changed(const InstanceChangedArgs& change)
 	return Error::none();
 }
 
+void EffectAdapter::takeOwnId()
+{
+	const std::string former = data_->id();
+	data_->takeOwnId();
+	if (data_->id() != former) {
+		ids_->take(data_->id());
+		declaration_->sequenceRenamed(former, *data_);
+	}
+}
+
+ParamValue EffectAdapter::fromHost(const ParamSpec& spec, const Value& value, const LayerGrid& grid) const
+{
+	ParamValue out = ParameterMap::fromHost(spec, value, grid);
+	if (spec.type == ParamType::Popup && out.value.as<int>() == 0) {
+		host().logOnce("The parameter " + spec.name + " has no entry at the index " + std::to_string(value.toInt()) + ". Its default entry stands in.");
+		out.value = spec.defaultValue;
+	}
+	return out;
+}
+
 void EffectAdapter::updateAppearance()
 {
 	if (!declaration_->descriptor().updatesParameterUI) {
 		return;
 	}
 	ParamAppearance appearance(declaration_->params(), *live_);
-	if (Error error = declaration_->effect().updateParamsUI(appearance, *data_)) {
+	if (Error error = declaration_->updateParamsUI(appearance, *data_)) {
 		host().log().warning("The parameters' look was not updated: " + error.describe());
 	}
 }
@@ -586,7 +700,7 @@ std::string EffectAdapter::interpolateCustom(const ParamDeclaration& param, cons
 
 std::unique_ptr<OverlayControl> EffectAdapter::createOverlay(OverlayParameters& parameters)
 {
-	return makeOverlay(*declaration_, map_, parameters, live_->overlay, live_->panels);
+	return makeOverlay(*declaration_, map_, parameters, *live_, live_->overlay, live_->panels);
 }
 
 OFXGRIP_AEGRIP_NAMESPACE_END

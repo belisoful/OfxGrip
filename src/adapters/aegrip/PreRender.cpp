@@ -77,7 +77,7 @@ ParamValue PreRender::read(ParameterId id, HostTime time)
 	if (spec->type == ParamType::Arbitrary) {
 		return out.arbitrary != nullptr ? out : spec->initialValue(layerSize);
 	}
-	Result<Value> accepted = spec->accept(out.value);
+	Result<Value> accepted = spec->acceptStored(out.value);
 	if (!accepted.ok()) {
 		throw OfxGripException(accepted.error());
 	}
@@ -100,6 +100,30 @@ Error PreRender::replaceValue(ParameterId id, ParamValue value)
 	}
 	snapshot_->values_[id] = std::move(value);
 	return Error::none();
+}
+
+std::optional<CompositionCamera> PreRender::camera(HostTime) const
+{
+	if (!declaration_.descriptor().readsCamera) {
+		misuse("the effect reads the composition's camera, and its descriptor does not state readsCamera");
+	}
+	return std::nullopt;
+}
+
+std::vector<CompositionLight> PreRender::lights(HostTime) const
+{
+	if (!declaration_.descriptor().readsLights) {
+		misuse("the effect reads the composition's lights, and its descriptor does not state readsLights");
+	}
+	return {};
+}
+
+std::optional<ClipInfo> PreRender::clip() const
+{
+	if (!declaration_.descriptor().readsClip) {
+		misuse("the effect reads its clip, and its descriptor does not state readsClip");
+	}
+	return std::nullopt;
 }
 
 void PreRender::requireResult() const
