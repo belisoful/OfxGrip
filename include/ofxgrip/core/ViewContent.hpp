@@ -25,8 +25,8 @@ OFXGRIP_NAMESPACE_BEGIN
 
 /*! A mouse event in a view. Introduced in OfxGrip 0.5.0. */
 struct ViewMouse {
-	Point2D position;
-	OverlayModifiers modifiers;
+	Point2D position{};
+	OverlayModifiers modifiers{};
 	/*! 2 for the second press of a double click. */
 	int clicks{1};
 };
@@ -34,9 +34,9 @@ struct ViewMouse {
 /*! One row of a view's contextual menu. A row without a title is a separator. Introduced in
     OfxGrip 0.5.0. */
 struct ViewMenuItem {
-	std::string title;
+	std::string title{};
 	bool enabled{true};
-	std::function<void()> action;
+	std::function<void()> action{};
 };
 
 /*! The content of a view. Introduced in OfxGrip 0.5.0. */
