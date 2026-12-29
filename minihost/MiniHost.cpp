@@ -2347,7 +2347,7 @@ RenderResult Instance::render(const RenderRequest& request)
 	}
 #endif
 	std::shared_ptr<CudaDevice> cudaDevice;
-	if (request.gpu == GpuApi::Cuda && host_.options().cudaRenderSupported && desc.depth == BitDepth::Float && desc.components == Components::RGBA) {
+	if (request.gpu == GpuApi::Cuda && host_.options().cudaRenderSupported && desc.components == Components::RGBA) {
 		PropSet* descriptor = host_.descriptorProps();
 		if (descriptor != nullptr && descriptor->getString(kOfxImageEffectPropCudaRenderSupported, "false") == "true") {
 			cudaDevice = host_.options().cudaDevice ? host_.options().cudaDevice : CudaDevice::systemDefault();

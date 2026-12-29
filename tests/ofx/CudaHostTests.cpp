@@ -357,6 +357,21 @@ TEST_F(CudaHost, AnEffectThatTakesNoStreamGetsNone)
 	EXPECT_EQ(card_.waits, std::vector<void*>{nullptr}) << "the default stream";
 }
 
+TEST_F(CudaHost, HandsOutFramesOfEveryDepth)
+{
+	Instance& instance = start();
+	for (const BitDepth depth : {BitDepth::Half, BitDepth::UInt8, BitDepth::UInt16}) {
+		SCOPED_TRACE(std::string(toString(depth)));
+		request_.depth = depth;
+		const RenderResult result = instance.render(request_);
+		ASSERT_TRUE(result.ok());
+		EXPECT_EQ(result.gpu, GpuApi::Cuda);
+		EXPECT_EQ(result.image.desc().depth, depth);
+		EXPECT_NEAR(readComponent(result.image.view().pixel(8, 4), depth, 0), 0.25f, 0.003f);
+		EXPECT_NEAR(readComponent(result.image.view().pixel(8, 4), depth, 2), 0.25f, 0.003f);
+	}
+}
+
 TEST_F(CudaHost, FallsBackToTheCpu)
 {
 	const auto onCpu = [&](Instance& instance, const RenderRequest& request) {
@@ -366,16 +381,10 @@ TEST_F(CudaHost, FallsBackToTheCpu)
 		EXPECT_EQ(Halve::cudaRenders, 0);
 	};
 	{
-		SCOPED_TRACE("an integer frame");
-		RenderRequest integer = request_;
-		integer.depth = BitDepth::UInt16;
-		onCpu(start(), integer);
-	}
-	{
 		SCOPED_TRACE("a frame of one channel");
 		RenderRequest alpha = request_;
 		alpha.components = Components::Alpha;
-		onCpu(*rig_->instance, alpha);
+		onCpu(start(), alpha);
 	}
 	{
 		SCOPED_TRACE("a host without CUDA");

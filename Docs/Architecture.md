@@ -677,10 +677,11 @@ block the CUDA reflection layout describes, and launches one block per threadgro
   host's frame after the launch.
 - A specialization constant → a plain value in the block.
 
-The emitted kernel writes raw float RGBA, so the backend renders 32-bit float RGBA frames. The
+The emitted kernel writes raw float RGBA. A 32-bit float frame gets the result in one copy on the
+device. A frame of another depth gets it through host memory, where the depth changes. The
 globals live in the module's constant memory, which every launch of the module shares, so the
-backend waits for the stream under the module's lock. That wait covers the copy into the host's
-frame, so a dispatch leaves nothing unfinished.
+backend waits for the stream under the module's lock. That wait covers the copy out of the
+kernel's array. A converted result needs a second wait, so a dispatch leaves nothing unfinished.
 
 A host that supplies no stream can still have a copy into the source on a stream of its own
 (Q-RESOLVE-058). Before such a render the framework waits for the whole context

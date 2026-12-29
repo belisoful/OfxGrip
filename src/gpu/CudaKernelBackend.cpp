@@ -8,6 +8,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <vector>
 
 OFXGRIP_NAMESPACE_BEGIN
 
@@ -24,6 +25,41 @@ Error failed(const CudaDriver& driver, const char* what, CudaResult result)
 	const char* name = nullptr;
 	driver.getErrorName(result, &name);
 	return Error::make(ErrorCode::Render, what).with("cudaResult", std::to_string(result)).with("cudaError", name != nullptr ? name : "unknown");
+}
+
+CudaDevicePointer devicePointer(const void* handle) noexcept;
+
+/*! Points a copy at the window of a host's frame. */
+void placeInFrame(cuda::CudaMemcpy2D& copy, const GpuImage& frame, const RectI& window) noexcept
+{
+	copy.destinationXBytes = static_cast<std::size_t>(window.x1 - frame.desc.bounds.x1) * frame.desc.pixelBytes();
+	copy.destinationY = static_cast<std::size_t>(window.y1 - frame.desc.bounds.y1);
+	copy.destinationType = cuda::kCudaMemoryDevice;
+	copy.destinationDevice = devicePointer(frame.handle);
+	copy.destinationPitch = static_cast<std::size_t>(frame.rowBytes);
+}
+
+/*! Writes RGBA floats of the window into a frame of another depth, and waits for the copy. */
+Error storeConverted(const CudaDriver& driver, const std::vector<float>& result, const GpuImage& frame, const RectI& window)
+{
+	const std::size_t componentBytes = frame.desc.pixelBytes() / 4;
+	std::vector<std::uint8_t> stored(result.size() * componentBytes);
+	for (std::size_t i = 0; i < result.size(); ++i) {
+		writeComponent(stored.data(), frame.desc.depth, i, result[i]);
+	}
+	cuda::CudaMemcpy2D copy;
+	copy.sourceType = cuda::kCudaMemoryHost;
+	copy.sourceHost = stored.data();
+	copy.widthBytes = static_cast<std::size_t>(window.width()) * frame.desc.pixelBytes();
+	copy.sourcePitch = copy.widthBytes;
+	copy.height = static_cast<std::size_t>(window.height());
+	placeInFrame(copy, frame, window);
+	const CudaResult copied = driver.memcpy2DAsync(&copy, frame.queue);
+	const CudaResult finished = driver.streamSynchronize(frame.queue);
+	if (copied != kCudaSuccess || finished != kCudaSuccess) {
+		return failed(driver, "CUDA copied no converted result into the host's frame", copied != kCudaSuccess ? copied : finished);
+	}
+	return Error::none();
 }
 
 CudaDevicePointer devicePointer(const void* handle) noexcept
@@ -402,8 +438,8 @@ Error CudaKernelBackend::dispatch(const KernelDispatch& d)
 	if (out.api != GpuApi::Cuda || out.handle == nullptr || out.rowBytes <= 0) {
 		return Error::make(ErrorCode::InvalidParameter, "The CUDA backend writes a CUDA frame");
 	}
-	if (out.desc.depth != BitDepth::Float || out.desc.components != Components::RGBA) {
-		return Error::make(ErrorCode::Format, "The CUDA backend writes 32-bit float RGBA frames").with("depth", std::string(toString(out.desc.depth))).with("components", std::string(toString(out.desc.components)));
+	if (formatFor(out.desc.depth) == 0 || out.desc.components != Components::RGBA) {
+		return Error::make(ErrorCode::Format, "The CUDA backend writes RGBA frames").with("depth", std::string(toString(out.desc.depth))).with("components", std::string(toString(out.desc.components)));
 	}
 	const RectI window = d.window.empty() ? out.desc.bounds : d.window.intersect(out.desc.bounds);
 	if (window.empty()) {
@@ -540,13 +576,18 @@ Error CudaKernelBackend::dispatch(const KernelDispatch& d)
 	cuda::CudaMemcpy2D store;
 	store.sourceType = cuda::kCudaMemoryArray;
 	store.sourceArray = staging;
-	store.destinationXBytes = static_cast<std::size_t>(window.x1 - out.desc.bounds.x1) * out.desc.pixelBytes();
-	store.destinationY = static_cast<std::size_t>(window.y1 - out.desc.bounds.y1);
-	store.destinationType = cuda::kCudaMemoryDevice;
-	store.destinationDevice = devicePointer(out.handle);
-	store.destinationPitch = static_cast<std::size_t>(out.rowBytes);
-	store.widthBytes = width * out.desc.pixelBytes();
+	store.widthBytes = width * 4 * sizeof(float);
 	store.height = height;
+	// A frame of another depth takes the result through host memory, where the depth changes.
+	const bool converts = out.desc.depth != BitDepth::Float;
+	std::vector<float> result(converts ? width * height * 4 : 0);
+	if (converts) {
+		store.destinationType = cuda::kCudaMemoryHost;
+		store.destinationHost = result.data();
+		store.destinationPitch = store.widthBytes;
+	} else {
+		placeInFrame(store, out, window);
+	}
 	{
 		// The module's constant memory is shared by every launch, so the globals stay in place
 		// until this launch has finished.
@@ -569,7 +610,7 @@ Error CudaKernelBackend::dispatch(const KernelDispatch& d)
 			return failed(driver, "The CUDA kernel did not finish", finished).with("kernel", d.cacheKey);
 		}
 	}
-	return Error::none();
+	return converts ? storeConverted(driver, result, out, window) : Error::none();
 }
 
 OFXGRIP_NAMESPACE_END

@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdlib>
+#include <array>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -818,11 +819,7 @@ TEST_F(CudaBackend, RefusesWhatItCannotRun)
 	KernelDispatch noHandle = inspect_.dispatch(out);
 	noHandle.destination.gpu.handle = nullptr;
 	EXPECT_EQ(backend.dispatch(noHandle).code(), ErrorCode::InvalidParameter);
-	// The emitted kernel writes raw float RGBA.
-	for (BitDepth depth : {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half}) {
-		DeviceFrame other({0, 0, 8, 8}, depth, Components::RGBA);
-		EXPECT_EQ(backend.dispatch(inspect_.dispatch(other)).code(), ErrorCode::Format) << toString(depth);
-	}
+	// The emitted kernel writes four components.
 	DeviceFrame alpha({0, 0, 8, 8}, BitDepth::Float, Components::Alpha);
 	EXPECT_EQ(backend.dispatch(inspect_.dispatch(alpha)).code(), ErrorCode::Format);
 	// An empty window is a successful no-op; an abort cancels before anything is loaded.
@@ -870,6 +867,63 @@ TEST_F(CudaBackend, RefusesWhatItCannotRun)
 	EXPECT_NE(tooSmall.describe().find("rebuild the PTX"), std::string::npos) << tooSmall.describe();
 	// Neither mismatched module is kept; the one the refused sources loaded is.
 	EXPECT_EQ(backend.cachedModuleCount(), 1u);
+}
+
+TEST_F(CudaBackend, StoresTheResultInTheFramesOwnDepth)
+{
+	const RectI bounds{0, 0, 20, 12};
+	const RectI window{4, 2, 17, 11};
+	void* stream = reinterpret_cast<void*>(std::uintptr_t{0x5000});
+	const auto colorAt = [](int x, int y) { return std::array<float, 4>{static_cast<float>(x) / 16, static_cast<float>(y) / 16, 1.5f, 1}; };
+	// The stand-in kernel. Row 0 of the surface is the window's lowest row.
+	fake_.onLaunch = [&](Fake& fake) {
+		FakeArray* surface = fake.arrayOf(globalAt<CudaObject>(fake, inspect_.layout.destination().blockOffset));
+		ASSERT_NE(surface, nullptr);
+		for (std::size_t y = 0; y < surface->height; ++y) {
+			for (std::size_t x = 0; x < surface->width; ++x) {
+				const std::array<float, 4> texel = colorAt(static_cast<int>(x), static_cast<int>(y));
+				std::memcpy(surface->bytes.data() + y * surface->rowBytes() + x * sizeof texel, texel.data(), sizeof texel);
+			}
+		}
+	};
+	CudaKernelBackend backend(&driver_);
+	for (BitDepth depth : {BitDepth::Half, BitDepth::UInt8, BitDepth::UInt16}) {
+		SCOPED_TRACE(std::string(toString(depth)));
+		DeviceFrame out(bounds, depth, Components::RGBA, 32);
+		out.fill();
+		ImageBuffer expected(out.desc);
+		ASSERT_TRUE(expected.view().copyFrom(out.view()).ok());
+		for (int y = window.y1; y < window.y2; ++y) {
+			for (int x = window.x1; x < window.x2; ++x) {
+				const std::array<float, 4> color = colorAt(x - window.x1, y - window.y1);
+				for (std::size_t c = 0; c < 4; ++c) {
+					writeComponent(expected.view().pixel(x, y), depth, c, color[c]);
+				}
+			}
+		}
+		KernelDispatch d = inspect_.dispatch(out, stream);
+		d.window = window;
+		const Error e = backend.dispatch(d);
+		ASSERT_TRUE(e.ok()) << e.describe();
+		EXPECT_TRUE(fake_.pending.empty()) << "the frame is complete when the dispatch returns";
+		for (int y = bounds.y1; y < bounds.y2; ++y) {
+			ASSERT_EQ(std::memcmp(expected.view().pixel(0, y), out.view().pixel(0, y), out.desc.minimumRowBytes()), 0) << "row " << y;
+		}
+	}
+	EXPECT_EQ(fake_.liveResources(), 0u);
+	// Each copy and each wait of the way through host memory can fail.
+	for (const auto& [function, call] : {std::pair{"memcpy2DAsync", 0}, std::pair{"memcpy2DAsync", 1}, std::pair{"streamSynchronize", 0}, std::pair{"streamSynchronize", 1}}) {
+		SCOPED_TRACE(std::string(function) + " call " + std::to_string(call));
+		Fake fresh;
+		gFake = &fresh;
+		fresh.failOn = function;
+		fresh.failAfter = call;
+		CudaKernelBackend failing(&driver_);
+		DeviceFrame out(bounds, BitDepth::Half, Components::RGBA);
+		EXPECT_EQ(failing.dispatch(inspect_.dispatch(out, stream)).code(), ErrorCode::Render);
+		EXPECT_EQ(fresh.liveResources(), 0u);
+	}
+	gFake = &fake_;
 }
 
 TEST_F(CudaBackend, ReleasesEverythingWhenTheDriverFails)

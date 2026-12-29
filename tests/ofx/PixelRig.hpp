@@ -98,8 +98,8 @@ inline void onEveryApi(minihost::Instance& instance, const std::function<void(co
 		request.tileSize = api == GpuApi::None ? 0 : 5;
 		const minihost::RenderResult result = instance.render(request);
 		ASSERT_TRUE(result.ok());
-		// The mini host hands out CUDA frames in one format.
-		const bool format = api != GpuApi::Cuda || (request.depth == BitDepth::Float && request.components == Components::RGBA);
+		// The mini host hands out CUDA frames with four components.
+		const bool format = api != GpuApi::Cuda || request.components == Components::RGBA;
 		if (!result.wasIdentity && format && hasDevice(api)) {
 			EXPECT_EQ(toString(result.gpu), toString(api == without ? GpuApi::None : api)) << "the frame came from another device";
 		}

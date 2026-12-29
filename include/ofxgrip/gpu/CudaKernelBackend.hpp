@@ -20,7 +20,8 @@
 	  host's frame after the launch.
 	- A specialization constant → a plain value in the block.
 
-	The emitted kernel writes raw float RGBA, so the destination frame must be 32-bit float RGBA.
+	The emitted kernel writes raw float RGBA, so the destination frame must be RGBA. A frame of
+	another depth than 32-bit float gets the result through host memory, which costs two copies.
 	The globals block lives in the module's constant memory, which every launch of that module
 	shares, so the backend waits for the stream before it returns.
 
