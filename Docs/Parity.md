@@ -29,6 +29,12 @@ The developer added decision 6 on 2026-12-06.
 | --- | --- |
 | 6 | FxGrip ports 1:1 on the Mac. Each Apple-framework subsystem gets a seam in `core/`, a Mac implementation over Apple's frameworks, a Windows implementation over Windows libraries, and a Linux implementation over a system library opened at run time where one exists. The common classes change where a Windows or Linux version needs it. |
 
+The developer added decision 7 on 2026-12-29. It replaces decision 5.
+
+| # | Decision |
+| --- | --- |
+| 7 | Four parts are left out: the views of web pages and videos on Windows, the fragment shader path, a telemetry sink, and an effect's own controls inside the host's panel (decision 3 stays). |
+
 Decision 2 amends decision 5 of `Docs/Plan.md` ("no Objective-C classes"). The static libraries
 (`core`, `ofx`, `gpu`, `inference`) stay free of Objective-C. The Mac code lives in one companion
 module (section 5).
@@ -43,6 +49,7 @@ module (section 5).
 | Companion | No counterpart exists. The work belongs in the platform modules (section 5): a seam in `core/` with Mac, Windows, and Linux implementations. |
 | Replaced | OpenFX answers the need another way. No port is planned. |
 | Excluded | The subsystem is specific to Final Cut Pro. |
+| Left out | The developer decided against a port (decision 7). |
 
 ## 3. Matrix
 
@@ -104,7 +111,7 @@ native window that hosts the real view on macOS.
 | Random | Integer from `randomParam`; `rerollButton` declares the reload button, whose click writes a uniform draw in the range | Parity | — |
 | Curve, CurveSet (`FxGripCurveData`, `FxGripCurveLUT`, `FxGripCurveSetData`, editor views) | `Curve`: the curve value, the monotone cubic tables, and the keyed set with its keyframe blend. `curvesParam` lowers to Custom, and a kernel binds it as a texture with one 256-texel row per channel (`curveSetImage`). `CurveEditor` and `CurveSetEditor`: FxGrip's strip and stacked editors as `ViewContent` | Partial, Companion | The kernel binding is tested on the CPU. `CurveSetEditor` runs in Resolve on the Mac and on Windows (section 5). |
 | LiveImage | `LiveImageFeed`: the latest frame per slot, published from any render thread and scaled to a snapshot, only while a view is in a window. `LiveImageView`: the captioned strip as `ViewContent`. The parameter type is accepted and omitted | Partial, Companion | `LiveImagePublisher` publishes a render's frames from the CPU, Metal, OpenCL, and CUDA; the CUDA copy matches the CPU's on an RTX 5070 Ti, on the default stream. The view runs in Resolve on the Mac with frames from the CPU (section 5). |
-| WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. `MediaView`: a web page, a hosted video, or a movie in the system's player, held to a list of sites. A hosted video's request names the plug-in's bundle in `Referer`, which YouTube requires. Site data stays in memory, and WebM plays in the web view. The parameter types are accepted and omitted | Partial, Companion | The view runs in Resolve on the Mac (section 5). Windows needs its view. |
+| WebView, VideoView, `FxGripURLWhitelist` | `UrlWhitelist`. `MediaView`: a web page, a hosted video, or a movie in the system's player, held to a list of sites. A hosted video's request names the plug-in's bundle in `Referer`, which YouTube requires. Site data stays in memory, and WebM plays in the web view. The parameter types are accepted and omitted | Partial, Companion | The view runs in Resolve on the Mac (section 5). The Windows view is left out (decision 7). |
 | ObjectTracker parameter, data, and view | `ParameterSpec::trackerParam`: a static Custom parameter holding `ObjectTrackerData`. `TrackerOptionsEditor`: the options and the analysis state as `ViewContent` | Partial, Companion | The view runs in Resolve on the Mac (section 5). `includeLeadingFilters` has no OpenFX form: the pass reads the effect's own clip. |
 | `FxGripWindow` extension | `WindowExtension` over the `NativeWindow` seam: one window per instance, fixed or resizable, with a content view that swaps in place. The window closes with the instance, and the extension notices the user's close. A native effect adds the `EffectWindow` feature | Partial, Companion | The Mac panel and the Windows tool window run in Resolve (section 5). |
 
@@ -140,7 +147,7 @@ native window that hosts the real view on macOS.
 | `FxGripShaderMetadata` | `KernelMetadata` | Parity | The `values`, `frames`, `placements`, and `drawAreas` arrays work as in FxGrip `1957ce0`, `23f448d`, and `0269b52`. A specialization constant whose value the effect does not set is zero, where FxGrip refuses the pipeline. The `colorSpace` block also accepts every `ColorGamut` transfer and gamut name. |
 | `FxGripShaderGeometry`, the default bounds of `FxGripTileableEffect` | `KernelGeometry`, `kernelRegionOfDefinition`, `kernelRegionsOfInterest` | Parity | Without a placement or a draw area, the host's own defaults apply: the union of the sources, and the render window of each source. A point parameter holds canonical coordinates, where FxGrip's holds fractions of the image. |
 | Primaries conversion (`FxGripShaderConverter`) | `KernelColorPass`, `KernelColor`, `GripColorConvert.slang` on the CPU, Metal, OpenCL, and CUDA backends | Parity | The CUDA build needs its PTX from the NVIDIA toolchain. |
-| Fragment shader path (`FxGripShaderEffect`, `FxGripShaderPipeline`, 2,151 lines) | None | Missing | Waits for FxGrip (decision 5). |
+| Fragment shader path (`FxGripShaderEffect`, `FxGripShaderPipeline`, 2,151 lines) | None | Left out | Decision 7. |
 | `FxGripColorGamut`, the `ColorGamut` category | `ColorGamut`: five gamuts, nine transfer functions, conversion matrices with Bradford adaptation, and the OpenFX colourspace names. `capabilities.colorManagement` fills `RenderInfo::colourspace` from the host or the Color Space menu, and `RenderSnapshot::colorSpace` resolves it | Partial | OpenFX does not state the curve of a color parameter, so `isGammaColorParameters` and `isLinearColorParameters` have no counterpart. |
 | `FxGripImageBuffer`, `FxGripImageCompression` (1,350 lines) | `CompressedImage`, `ImageCompression`: the immutable compressed image, layout conversion, serialization, the built-in LZ4 codec, on the Mac the Compression library's LZFSE, zlib, and LZMA and ImageIO's JPEG, HEIC, and AVIF in FxGrip's lossy envelope, on Linux zlib and liblzma opened at run time, the compression envelope, and the `ImageCodecs` seam | Partial | Windows has WIC's JPEG and HEIC, and no AVIF, LZFSE, zlib, or LZMA. Linux has no LZFSE and no lossy codec. The Metal texture bridge and the `NSImage` preview belong to the Mac module. OfxGrip's layouts are OpenFX's (RGBA, RGB, Alpha; 8-bit, 16-bit, half, float), so FxGrip's gray-alpha and 32-bit integer formats have no counterpart. |
 | `FxGripWatermark` | `Watermark` on CPU, Metal, OpenCL, and CUDA frames | Parity | — |
@@ -159,7 +166,7 @@ native window that hosts the real view on macOS.
 | `FxGripAboutMenu`, `FxGripDebugMenu` | `About`, `Debug` | Parity | — |
 | `FxGripInstanceTracker` | `InstanceTracker` | Parity | — |
 | `FxGripRegression` | `Regression` | Parity | — |
-| `FxGripGoogleAnalytics` (446 lines) | `TelemetryExtension`: the priority-ordered capture rules with deny by default, the idle latch per event and parameter, the `googleanalytics` property; `TelemetrySink`, the transport seam | Partial | No sink ships: the transport needs a decision (decisions log item 11). |
+| `FxGripGoogleAnalytics` (446 lines) | `TelemetryExtension`: the priority-ordered capture rules with deny by default, the idle latch per event and parameter, the `googleanalytics` property; `TelemetrySink`, the transport seam | Partial | No sink ships (decision 7). |
 | Licensing, provider protocol, entitlement | `Licensing`, `LicensingSeam`, `LicensingProviders`, `StoreProviders` (`static`, `trial`, `file`, `fxfactory`, `storekit`) | Parity | — |
 | `FxGripFxFactoryProvider` (694 lines) | `FxFactoryLicensingProvider` over `FxFactoryRuntime`; the Mac runtime opens `FxFactory.framework` at run time; `ofxgrip_add_plugin` `FXFACTORY` writes the update policy | Parity | Untested inside Resolve with a registered FxFactory product: that needs a product UUID from FxFactory. |
 | `FxGripStoreKit` (864 lines, Swift) | `StoreKitLicensingProvider`: reads the records FxGrip's wrapper app writes into its App Group container, checks each transaction's App Store signature (`StoreKitTransaction`), and opens the app by URL | Parity | The wrapper app stays FxGrip's Swift app. StoreKit sells Final Cut Pro products; an OpenFX product sells through FxFactory or the file provider. |
@@ -390,4 +397,4 @@ the third as the Resolve scripting bridge. The channel is the handoff D-007 alre
    are done, step 2 is done with the host camera probe awaiting a Nuke run, step 3 is done with the CPU
    reference engine, the kernel renderer, and the effect base, and step 5 is done: the SceneKit
    engine with its physics and the inter-particle force.
-7. Port the fragment shader path when FxGrip's is complete.
+7. The fragment shader path is left out (decision 7).

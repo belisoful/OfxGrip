@@ -577,9 +577,9 @@ interfaces (Q-RESOLVE-022, -019). Those are tested in the mini host, then in Nat
 ## 10. Samples
 
 `OfxGrip-Examples` holds one native sample per archetype. It is a project of its own that adds OfxGrip
-with `add_subdirectory`. `Gain`, `Checker`, `Spot`, and the Rust `gain-rs` move there. The integration tests load all four today. The test
-plug-ins from step 1 replace them in the tests before they move. A small Rust test crate replaces
-`gain-rs` in the Rust bundle test. `HostDump` is a probe and stays.
+with `add_subdirectory`. `Gain`, `Checker`, `Spot`, `Soften`, and the Rust `gain-rs` stay in this
+repository, because the integration tests load them (decided 2026-12-29). `HostDump` is a probe and
+stays too.
 
 ## 11. Relation to the other repositories
 
@@ -607,6 +607,12 @@ Decided by the developer on 2026-12-24:
   FxFactory's format and numeric IDs.
 - Vegas Pro is not in scope for 1.0.
 - Natron is the live host for what Resolve lacks. Step 6 needs it.
+
+Decided by the developer on 2026-12-29:
+
+- The samples stay in `plugins/` and `rust/`. They do not move to `OfxGrip-Examples` (section 10).
+- Four parts of FxGrip are left out: the views of web pages and videos on Windows, the fragment
+  shader path, a telemetry sink, and an effect's own controls inside the host's panel.
 
 ## 13. Documents that change with the code
 
