@@ -133,9 +133,9 @@ TEST_F(Soften, EveryApiGivesTheDescribedBlur)
 					}
 				}
 			},
-			request);
+			request, GpuApi::OpenCL);
 #if defined(__APPLE__)
-		EXPECT_GE(apis, 2) << "the CPU and Metal";
+		EXPECT_GE(apis, 3) << "the CPU, Metal, and the CPU for OpenCL";
 #endif
 	}
 }

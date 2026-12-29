@@ -5,6 +5,14 @@
 
 #include "FeatureRig.hpp"
 
+#include <ofxgrip/minihost/CudaDevice.hpp>
+#if defined(OFXGRIP_HAS_METAL)
+#include <ofxgrip/gpu/MetalBackend.hpp>
+#endif
+#if defined(OFXGRIP_HAS_OPENCL)
+#include <ofxgrip/gpu/OpenCLBackend.hpp>
+#endif
+
 #include <array>
 #include <functional>
 #include <memory>
@@ -59,17 +67,43 @@ inline minihost::HostOptions gpuHost(minihost::HostOptions options = minihost::H
 	return options;
 }
 
+/*! Whether this machine renders a kernel on an API. The checked-in PTX needs a driver of CUDA 12.8. */
+inline bool hasDevice(GpuApi api)
+{
+#if defined(OFXGRIP_HAS_METAL)
+	if (api == GpuApi::Metal) {
+		return metal::MetalContext::systemDefault() != nullptr;
+	}
+#endif
+#if defined(OFXGRIP_HAS_OPENCL)
+	if (api == GpuApi::OpenCL) {
+		return opencl::OpenCLContext::systemDefault() != nullptr;
+	}
+#endif
+	if (api == GpuApi::Cuda) {
+		const cuda::CudaDriver* driver = cuda::CudaDriver::system();
+		return driver != nullptr && driver->version() >= 12080 && minihost::CudaDevice::systemDefault() != nullptr;
+	}
+	return api == GpuApi::None;
+}
+
 /*! Runs `check` on the CPU's frame and on the frame of each GPU of this machine. The GPU frames are
-    rendered in tiles. */
-inline void onEveryApi(minihost::Instance& instance, const std::function<void(const minihost::RenderResult&)>& check, minihost::RenderRequest request = {})
+    rendered in tiles. A device that hands the frame to the CPU fails the test, so a kernel that does
+    not build is seen. `without` is an API the effect has no kernel for, whose frame the CPU renders. */
+inline void onEveryApi(minihost::Instance& instance, const std::function<void(const minihost::RenderResult&)>& check, minihost::RenderRequest request = {}, GpuApi without = GpuApi::None)
 {
 	for (const GpuApi api : {GpuApi::None, GpuApi::Metal, GpuApi::OpenCL, GpuApi::Cuda}) {
+		SCOPED_TRACE(std::string(toString(api)));
 		request.gpu = api;
 		request.tileSize = api == GpuApi::None ? 0 : 5;
 		const minihost::RenderResult result = instance.render(request);
-		ASSERT_TRUE(result.ok()) << toString(api);
-		if (result.gpu == api) {
-			SCOPED_TRACE(std::string(toString(api)));
+		ASSERT_TRUE(result.ok());
+		// The mini host hands out CUDA frames in one format.
+		const bool format = api != GpuApi::Cuda || (request.depth == BitDepth::Float && request.components == Components::RGBA);
+		if (!result.wasIdentity && format && hasDevice(api)) {
+			EXPECT_EQ(toString(result.gpu), toString(api == without ? GpuApi::None : api)) << "the frame came from another device";
+		}
+		if (result.gpu == api || api == without) {
 			check(result);
 		}
 	}

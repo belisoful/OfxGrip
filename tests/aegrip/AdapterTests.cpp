@@ -657,9 +657,9 @@ TEST(AegripAdapter, AGpuFrameIsCopiedAndRenderedByTheKernel)
 			for (const auto& [x, y] : {std::pair{0, 0}, std::pair{40, 3}, std::pair{63, 31}}) {
 				expectPixel(result, x, y, {static_cast<float>(x) / 128, static_cast<float>(y) / 128, 0.125f, 0.5f}, 1e-4f);
 			}
-		});
+		}, {}, GpuApi::OpenCL);
 #if defined(__APPLE__)
-		EXPECT_GE(apis, 2) << "the CPU and Metal";
+		EXPECT_GE(apis, 3) << "the CPU, Metal, and the CPU for OpenCL";
 #endif
 	}
 }
