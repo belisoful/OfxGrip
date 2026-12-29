@@ -65,9 +65,14 @@ jobs:
         run: scripts/coverage.sh build/coverage
 
   linux:
-    name: Linux x86_64
+    name: Linux x86_64 (${{ matrix.type }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # GCC warns of more in an optimized build.
+        type: [Debug, Release]
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
@@ -75,7 +80,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build libvulkan-dev mesa-vulkan-drivers ocl-icd-opencl-dev pocl-opencl-icd libgl1
       - name: Configure
-        run: cmake --preset debug
+        run: cmake --preset debug -DCMAKE_BUILD_TYPE=${{ matrix.type }}
       - name: Build
         run: cmake --build --preset debug
       - name: Test
@@ -86,7 +91,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: ctest-linux
+          name: ctest-linux-${{ matrix.type }}
           path: build/debug/Testing
           retention-days: 14
 

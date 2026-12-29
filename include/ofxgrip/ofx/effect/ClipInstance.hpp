@@ -54,7 +54,9 @@ public:
 	/*! The frames, the frame rate, and the field order. */
 	ClipTiming timing() const { return host_.time().clipTiming(name_); }
 	/*! In the effect's canonical coordinates (`HostInstance::canonicalScale`). Empty when the clip
-	    has no image. That includes a clip the host states as not connected (Q-RESOLVE-054). */
+	    has no image. That includes a clip the host states as not connected (Q-RESOLVE-054). On Resolve's
+	    Fusion page the call does not return while a parameter change of a script that locked the
+	    composition is handled (Q-RESOLVE-063). */
 	std::optional<RectD> regionOfDefinition(Time time) const;
 	/*! Reads one frame of the clip, for a measurement. Call it while a parameter change is handled. A
 	    render uses `RenderFrame::inputAt`, and a pass over many frames the `Analysis` feature. The host

@@ -759,7 +759,7 @@ TEST_F(NativeEffect, RendersEveryDepthInTilesOnThreads)
 	start();
 	instance_->setParam("gain", {0.5});
 	const std::shared_ptr<ImageBuffer> ramp = makeRampImage(16, 8, BitDepth::Float);
-	for (BitDepth depth : {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Float}) {
+	for (BitDepth depth : {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float}) {
 		RenderRequest request;
 		request.depth = depth;
 		request.threads = 4;
@@ -771,9 +771,16 @@ TEST_F(NativeEffect, RendersEveryDepthInTilesOnThreads)
 	}
 	ASSERT_NE(script_.snapshot.extra("mine"), nullptr);
 	EXPECT_EQ(script_.snapshot.info().projectSize, (Point2D{16, 8}));
+}
+
+TEST_F(NativeEffect, ADepthTheEffectLeavesOutIsRefused)
+{
+	script_.describe = [](EffectDescriptor& e) { e.depths = {BitDepth::UInt8, BitDepth::Float}; };
+	start();
+	EXPECT_TRUE(instance_->render({}).ok());
 	RenderRequest half;
 	half.depth = BitDepth::Half;
-	EXPECT_FALSE(instance_->render(half).ok()) << "The effect does not declare half floats";
+	EXPECT_FALSE(instance_->render(half).ok());
 }
 
 TEST_F(NativeEffect, ARenderChangesNoParameter)

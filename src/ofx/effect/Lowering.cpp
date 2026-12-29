@@ -126,8 +126,15 @@ Error lowerRanges(const ParamDeclaration& d, ParamType type, const PropertySet& 
     host copies the bytes behind the pointer. */
 OfxBytes* keptDefault(const Bytes& bytes)
 {
+	// In an optimized build GCC 13 warns of the `memcmp` in the vector's own order.
+	struct Before {
+		bool operator()(const Bytes& a, const Bytes& b) const
+		{
+			return std::ranges::lexicographical_compare(a, b, [](std::uint8_t x, std::uint8_t y) { return x < y; });
+		}
+	};
 	static std::mutex mutex;
-	static std::map<Bytes, OfxBytes> kept;
+	static std::map<Bytes, OfxBytes, Before> kept;
 	std::lock_guard<std::mutex> lock(mutex);
 	const auto it = kept.try_emplace(bytes).first;
 	it->second = {it->first.data(), it->first.size()};

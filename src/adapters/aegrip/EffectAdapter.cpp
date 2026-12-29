@@ -200,6 +200,16 @@ public:
 	HostTime duration() const override { return HostTime::ofFrames(owner_.host().time().effectDuration(), frameRate()); }
 	double pixelAspect() const override { return owner_.clip(kClipSource).pixelAspect(); }
 	void showMessage(std::string text) override { owner_.host().feedback().message(MessageKind::Message, "aegrip", text); }
+	/*! Shows why an action of the user failed. After Effects shows the error an effect returns, and an
+	    OpenFX host shows nothing. */
+	void showError(const Error& error)
+	{
+		if (error.isCancellation() || error.message().empty()) {
+			return;
+		}
+		const std::string detail = error.developerMessage().empty() ? std::string() : " (" + error.developerMessage() + ")";
+		owner_.host().feedback().message(MessageKind::Error, "aegrip", owner_.declaration_->descriptor().name + ": " + error.message() + detail);
+	}
 	Error readInput(HostTime time, const InputUse& use) override { return readInputFrame(owner_, hostFrames(time, frameRate()), use); }
 	std::unique_ptr<ProgressDialog> startProgress(const std::string& title) override { return newProgressDialog(owner_, title); }
 	ImageEffect* native() const noexcept override { return &owner_; }
@@ -351,6 +361,8 @@ void EffectAdapter::describe(ofxgrip::EffectDescriptor& effect)
 		effect.depths.push_back(BitDepth::UInt16);
 	}
 	if (descriptor.depth >= DeepestDepth::Float) {
+		// Resolve's Fusion page can hand an effect without half floats 8-bit frames (Q-RESOLVE-062).
+		effect.depths.push_back(BitDepth::Half);
 		effect.depths.push_back(BitDepth::Float);
 	}
 	effect.threadSafety = descriptor.multiFrameRendering ? ThreadSafety::FullySafe : ThreadSafety::Unsafe;
@@ -575,6 +587,7 @@ Error EffectAdapter::changed(const InstanceChangedArgs& change)
 		}
 		publish();
 		if (error) {
+			live_->showError(error);
 			return error;
 		}
 	}

@@ -52,6 +52,41 @@ public:
 
 }  // namespace
 
+// ---- a failed change --------------------------------------------------------------------------------
+
+TEST(FailedChange, TheUserSeesWhyAButtonDidNothing)
+{
+	struct Refusing final : Effect {
+		ButtonParam fail;
+		ButtonParam cancel;
+		void setup(EffectDescriptor& descriptor) override
+		{
+			descriptor.name = "Refusing";
+			descriptor.matchName = "com.example.refusing";
+			descriptor.category = "Samples";
+		}
+		void declareParams(ParamDeclarations& params) override
+		{
+			fail = params.button(1, "Fail");
+			cancel = params.button(2, "Cancel");
+		}
+		Error paramChanged(ParamChange& change) const override
+		{
+			return change.is(fail) ? Error::make(ErrorCode::Unsupported, "No engine here.") : Error::cancelled();
+		}
+		Error render(const RenderFrame& frame) const override
+		{
+			return frame.forEachPixel([](int, int) { return PixelF{}; });
+		}
+	};
+	EffectRig rig([] { return std::make_unique<Refusing>(); });
+	EXPECT_EQ(rig.instance->instanceChanged("p2"), kOfxStatOK);
+	EXPECT_TRUE(rig.instance->messages().empty()) << "The user cancelled, and knows it";
+	EXPECT_EQ(rig.instance->instanceChanged("p1"), kOfxStatErrUnsupported);
+	ASSERT_EQ(rig.instance->messages().size(), 1U);
+	EXPECT_NE(rig.instance->messages().back().find("Refusing: No engine here."), std::string::npos);
+}
+
 // ---- menus ------------------------------------------------------------------------------------------
 
 TEST(AboutFeature, OpensTheFirstLinkThatWorksAndReturnsToItsTitle)

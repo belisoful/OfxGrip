@@ -44,8 +44,10 @@ void FontMenu::describe(ContextDescriptor& context)
 	for (const std::string& family : families_) {
 		menu.options.push_back({family, family, std::nullopt});
 	}
-	menu.defaultValue = named ? Value(families_[index]) : Value(static_cast<int>(index));
-	if (!named) {
+	if (named) {
+		menu.defaultValue = Value(families_[index]);
+	} else {
+		menu.defaultValue = Value(static_cast<int>(index));
 		ParamDeclaration& stored = FrameworkParams::declare(context.params(), fontFamilyParameter(options_.parameter), ParamType::String);
 		stored.label = options_.label;
 		stored.parent = options_.parent.name;

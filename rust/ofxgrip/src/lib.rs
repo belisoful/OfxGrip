@@ -282,7 +282,7 @@ impl Default for Capabilities {
             supports_multi_resolution: true,
             temporal_clip_access: false,
             no_spatial_awareness: false,
-            depths: &[Depth::UInt8, Depth::UInt16, Depth::Float],
+            depths: &[Depth::UInt8, Depth::UInt16, Depth::Half, Depth::Float],
             metal_render: false,
             cuda_render: false,
             opencl_render: false,

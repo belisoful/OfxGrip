@@ -197,7 +197,7 @@ struct Capabilities {
 	bool noSpatialAwareness{false};        /*!< Resolve runs such effects during LUT generation. */
 	bool fieldRenderTwiceAlways{false};
 	ThreadSafety threadSafety{ThreadSafety::FullySafe};
-	std::vector<BitDepth> depths{BitDepth::UInt8, BitDepth::UInt16, BitDepth::Float};
+	std::vector<BitDepth> depths{BitDepth::UInt8, BitDepth::UInt16, BitDepth::Half, BitDepth::Float};
 	bool cpuRender{true};
 	bool metalRender{false};
 	bool cudaRender{false};
