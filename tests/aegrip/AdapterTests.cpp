@@ -155,6 +155,27 @@ TEST(AegripAdapter, TheDefaultRenderKeepsEveryDepth)
 	}
 }
 
+TEST(AegripAdapter, AnEffectGetsTheDepthsOfAfterEffectsOnly)
+{
+	auto seen = std::make_shared<BitDepth>(BitDepth::None);
+	Rig rig([seen](Probe& probe) {
+		probe.work = [seen](const Probe&, const RenderFrame& frame) {
+			*seen = frame.info().depth;
+			return frame.copy(Effect::kInput);
+		};
+	});
+	for (const BitDepth depth : {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Float}) {
+		mini::RenderRequest request;
+		request.depth = depth;
+		ASSERT_TRUE(rig.instance->render(request).ok());
+		EXPECT_EQ(*seen, depth);
+	}
+	// An effect may take a depth that is not `Float` for an integer one, and clip.
+	mini::RenderRequest half;
+	half.depth = BitDepth::Half;
+	EXPECT_FALSE(rig.instance->render(half).ok());
+}
+
 TEST(AegripAdapter, RowsCountFromTheTopAndColorIsStraight)
 {
 	auto color = std::make_shared<PixelF>();

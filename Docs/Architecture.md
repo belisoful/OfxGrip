@@ -223,8 +223,9 @@ answer and may change it.
   process-wide cache holds only immutable pipelines and reusable scratch buffers under a mutex.
 - The library has no copy of a GPU frame to memory for a render, because the render would have to wait
   for the queue. An effect that reads pixels on the CPU declares no GPU support.
-- An effect declares half floats by default. Resolve's Fusion page can give an effect without them
-  8-bit frames (Q-RESOLVE-062).
+- An effect declares half floats by default, so a host need not convert them. Resolve's Fusion page
+  converts them to 32-bit float for an effect without them (Q-RESOLVE-062). The AEGrip adapter does not
+  declare them, because After Effects has none.
 - Where the secret flag is permanent after describe (Q-NUKE-010), a visibility rule lowers to the
   enabled flag.
 

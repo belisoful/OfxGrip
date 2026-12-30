@@ -48,8 +48,8 @@ struct EffectVersion {
 	bool operator==(const EffectVersion&) const = default;
 };
 
-/*! The highest bit depth an effect renders at. Each depth includes the ones below, and `Float` includes half
-    floats, which `FrameImage::depth` then states. */
+/*! The highest bit depth an effect renders at. Each depth includes the ones below. These are the depths of
+    After Effects, so an effect never gets half floats. */
 enum class DeepestDepth : std::uint8_t {
 	Eight = 0,
 	Sixteen,

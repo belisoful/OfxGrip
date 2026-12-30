@@ -361,8 +361,8 @@ void EffectAdapter::describe(ofxgrip::EffectDescriptor& effect)
 		effect.depths.push_back(BitDepth::UInt16);
 	}
 	if (descriptor.depth >= DeepestDepth::Float) {
-		// Resolve's Fusion page can hand an effect without half floats 8-bit frames (Q-RESOLVE-062).
-		effect.depths.push_back(BitDepth::Half);
+		// After Effects has no half floats, so an effect may take every depth but `Float` for an integer
+		// one and cut the values off at 0 and 1. The host converts half floats instead.
 		effect.depths.push_back(BitDepth::Float);
 	}
 	effect.threadSafety = descriptor.multiFrameRendering ? ThreadSafety::FullySafe : ThreadSafety::Unsafe;
