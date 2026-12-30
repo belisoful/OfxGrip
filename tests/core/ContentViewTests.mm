@@ -269,9 +269,17 @@ ImageBuffer fourPixels()
 	return buffer;
 }
 
+/*! Runs everything the main queue holds now. The queue keeps its order, so all of it ran when the
+    last block did, however busy the machine is. */
 void runMainQueue()
 {
-	[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+	__block bool ran = false;
+	dispatch_async(dispatch_get_main_queue(), ^{ ran = true; });
+	NSDate* limit = [NSDate dateWithTimeIntervalSinceNow:60];
+	while (!ran && limit.timeIntervalSinceNow > 0) {
+		[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+	}
+	EXPECT_TRUE(ran) << "The main queue did not run";
 }
 
 class LiveImageViewTest : public ContentViewTest {

@@ -132,10 +132,10 @@ protected:
 		}
 		return made;
 	}
-	static RenderResult tiled(Instance& instance, unsigned threads = 8)
+	static RenderResult tiled(Instance& instance, unsigned threads = 8, int tileSize = 4)
 	{
 		RenderRequest request;
-		request.tileSize = 4;
+		request.tileSize = tileSize;
 		request.threads = threads;
 		return instance.render(request);
 	}
@@ -248,11 +248,12 @@ TEST_F(EffectLockTest, AChangeWaitsForTheRenderThatReadsTheMember)
 TEST_F(EffectLockTest, AnUnsafeEffectWaitsForAHostThatRendersAnotherInstanceForItsInput)
 {
 	start(ThreadSafety::Unsafe, false);
+	// Each tile of the first instance asks for a frame of the second, so whole frames keep it short.
 	first_->setInputSource("Source", [&](Time) {
-		auto upstream = std::async(std::launch::async, [&] { return tiled(*second_, 1); });
+		auto upstream = std::async(std::launch::async, [&] { return tiled(*second_, 1, 0); });
 		return std::make_shared<const ImageBuffer>(upstream.get().image);
 	});
-	auto render = std::async(std::launch::async, [&] { return tiled(*first_, 1); });
+	auto render = std::async(std::launch::async, [&] { return tiled(*first_, 1, 0); });
 	if (render.wait_for(kPatience) != std::future_status::ready) {
 		// The two threads wait for each other and never end.
 		std::fputs("The render waits for the render it asked for\n", stderr);
