@@ -794,6 +794,9 @@ struct HostSuites {
 	static OfxStatus getTime(void* handle, double* time)
 	{
 		if (Instance* instance = instanceOf(handle)) {
+			if (instance->host().options().timeLineRefuses) {
+				return kOfxStatErrUnsupported;
+			}
 			*time = instance->currentTime();
 			return kOfxStatOK;
 		}
@@ -802,6 +805,9 @@ struct HostSuites {
 	static OfxStatus gotoTime(void* handle, double time)
 	{
 		if (Instance* instance = instanceOf(handle)) {
+			if (instance->host().options().timeLineRefuses) {
+				return kOfxStatErrUnsupported;
+			}
 			instance->setCurrentTime(time);
 			return kOfxStatOK;
 		}

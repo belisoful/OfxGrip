@@ -770,6 +770,32 @@ TEST_F(NativeEffect, AGeneratorAsksResolveForItsDeepestDepth)
 	EXPECT_EQ(severalDepths(), 0);
 }
 
+TEST_F(NativeEffect, AHostThatDoesNotTellTheTimeGivesTheChangesTime)
+{
+	std::vector<Time> seen;
+	script_.changed = [&seen](Probe& p, const InstanceChangedArgs&) {
+		seen.push_back(p.host().time().currentTime());
+		return Error::none();
+	};
+	HostOptions options = HostOptions::resolve21();
+	options.timeLineRefuses = true;
+	start(options);
+	EXPECT_EQ(script_.probe->host().time().currentTime(), 0.0);
+	ASSERT_EQ(instance_->instanceChanged("gain", 5), kOfxStatOK);
+	ASSERT_EQ(instance_->instanceChanged("gain", 7), kOfxStatOK);
+	// A script's change states no time.
+	ASSERT_EQ(instance_->instanceChanged("gain", -2000000000.0), kOfxStatOK);
+	EXPECT_EQ(seen, (std::vector<Time>{5, 7, 7}));
+	EXPECT_EQ(script_.probe->host().time().currentTime(), 7.0) << "a window asks outside a change";
+	// A host that tells the time is believed.
+	instance_.reset();
+	seen.clear();
+	start(HostOptions::resolve21());
+	instance_->setCurrentTime(3);
+	ASSERT_EQ(instance_->instanceChanged("gain", 5), kOfxStatOK);
+	EXPECT_EQ(seen, std::vector<Time>{3});
+}
+
 TEST_F(NativeEffect, ResolveShowsTheTextOfAnError)
 {
 	script_.changed = [](Probe& p, const InstanceChangedArgs&) {

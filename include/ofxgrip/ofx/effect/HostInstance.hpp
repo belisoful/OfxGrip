@@ -126,6 +126,11 @@ public:
 	private:
 		bool marked_{false};
 	};
+	/*! Keeps the time a change came with, for a host whose timeline suite does not tell the time
+	    (Q-RESOLVE-067). Fusion's "no time" is dropped. Introduced in OfxGrip 0.5.0. */
+	void setChangeTime(Time time) noexcept;
+	/*! The time of the last change, or 0. Introduced in OfxGrip 0.5.0. */
+	Time changeTime() const noexcept { return changeTime_.load(); }
 	/*! Whether the calling thread is inside a host call that writes this instance's parameter. */
 	bool isWriting(ParameterId id) const noexcept;
 	/*! Whether the calling thread is inside a host call that writes any parameter of this
@@ -221,6 +226,7 @@ private:
 	OfxParamSetHandle paramSet_{nullptr};
 	OfxParamHandle contextParameter_{nullptr};
 	static thread_local Phase threadPhase_;
+	std::atomic<Time> changeTime_{0.0};
 	std::atomic<int> editDepth_{0};
 	std::atomic<std::uint64_t> editSerial_{0};
 	std::atomic<bool> repeatSync_{false};

@@ -100,6 +100,7 @@ struct HostOptions {
 	bool abortsOnEarlySyncRequest{false};      /*!< Q-RESOLVE-045: every action fails once a sync was requested before the first render. */
 	bool generatorOutputWithoutComponents{false}; /*!< Q-RESOLVE-046: a CPU output image states no components when the generator has no input clip. */
 	bool dropsOutsideWrites{false};            /*!< Q-RESOLVE-047: a value set outside an action stays out of the saved project. */
+	bool timeLineRefuses{false};               /*!< Q-RESOLVE-067: `getTime` and `gotoTime` return `kOfxStatErrUnsupported`, as on the Edit page. */
 	bool firstKeyAddsKeyNow{false};            /*!< Q-RESOLVE-048: the first key brings another at the current time with the old value. Two writes before it and the first deletion are lost. */
 	bool syncInsideSyncRequest{false};         /*!< Q-RESOLVE-059: the first sync requested during a `syncPrivateData` is delivered on the same thread before the request returns. */
 	bool noNeedsSyncing{false};                /*!< The parameter set lacks `OfxPropParamSetNeedsSyncing`, so every save syncs. */

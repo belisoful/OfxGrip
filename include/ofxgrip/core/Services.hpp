@@ -151,7 +151,8 @@ public:
 class TimeService {
 public:
 	virtual ~TimeService() = default;
-	/*! The host's current time, where the host defines one; 0 otherwise. */
+	/*! The host's current time. A host that does not tell it, such as Resolve's Edit page, gives the
+	    time of the last change of a parameter or a clip, or 0 before the first one. */
 	virtual Time currentTime() = 0;
 	virtual std::pair<Time, Time> timeBounds() = 0;
 	virtual double frameRate() = 0;

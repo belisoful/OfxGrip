@@ -27,6 +27,7 @@
 extern char** environ;  // NOLINT(bugprone-reserved-identifier)
 #endif
 
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -365,7 +366,7 @@ public:
 		if (s.timeLine != nullptr && s.timeLine->getTime != nullptr && s.timeLine->getTime(host_.handle(), &t) == kOfxStatOK) {
 			return t;
 		}
-		return 0.0;
+		return host_.changeTime();
 	}
 	std::pair<Time, Time> timeBounds() override
 	{
@@ -544,6 +545,15 @@ bool revealInFileBrowser(const std::filesystem::path& path)
 }
 
 thread_local Phase HostInstance::threadPhase_ = Phase::None;
+
+void HostInstance::setChangeTime(Time time) noexcept
+{
+	// A value set by a script comes at -2000000000.
+	constexpr Time kNoTime = -1e9;
+	if (std::isfinite(time) && time > kNoTime) {
+		changeTime_.store(time);
+	}
+}
 
 namespace {
 

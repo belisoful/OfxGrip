@@ -104,6 +104,7 @@ Error InstanceActions::flush(ImageEffect& effect)
 OfxStatus InstanceActions::changed(ImageEffect& effect, InstanceChangedArgs change)
 {
 	const HostInstance::PhaseScope scope(Phase::InstanceChanged);
+	effect.host().setChangeTime(change.time);
 	change.renderScale = toEffectScale(change.renderScale, effect.host().canonicalScale());
 	if (!change.isClip && change.reason != ChangeReason::TimeChanged) {
 		// The dispatcher drops the reports of the plug-in's own writes, so this change is the host's.
