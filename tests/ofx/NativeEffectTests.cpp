@@ -738,6 +738,56 @@ TEST_F(NativeEffect, AnImageThatChangesWithTheTimeIsStatedToTheHost)
 	EXPECT_EQ(instance_->clipProps("Source")->getString(kOfxImageEffectPropComponents), kOfxImageComponentAlpha);
 }
 
+TEST_F(NativeEffect, AGeneratorAsksResolveForItsDeepestDepth)
+{
+	const auto depthAsked = [this](const HostOptions& options, const char* context) {
+		instance_.reset();
+		start(options, context);
+		instance_->clipProps("Output")->setString(kOfxImageEffectPropPixelDepth, kOfxBitDepthByte);
+		EXPECT_EQ(instance_->clipPreferences(), kOfxStatOK);
+		return instance_->clipProps("Output")->getString(kOfxImageEffectPropPixelDepth);
+	};
+	const auto severalDepths = [this] { return host_->descriptorProps()->getInt(kOfxImageEffectPropSupportsMultipleClipDepths, 0); };
+	script_.describe = [](EffectDescriptor& e) { e.contexts = {EffectKind::Generator, EffectKind::General}; };
+	EXPECT_EQ(depthAsked(HostOptions::resolve21(), kOfxImageEffectContextGenerator), kOfxBitDepthFloat);
+	EXPECT_EQ(severalDepths(), 1);
+	// Another host picks the depth itself.
+	EXPECT_EQ(depthAsked(HostOptions::spec(), kOfxImageEffectContextGenerator), kOfxBitDepthByte);
+	EXPECT_EQ(severalDepths(), 0);
+	// The deepest depth the effect lists, not the first one.
+	script_.describe = [](EffectDescriptor& e) {
+		e.contexts = {EffectKind::Generator};
+		e.depths = {BitDepth::UInt8, BitDepth::UInt16};
+	};
+	EXPECT_EQ(depthAsked(HostOptions::resolve21(), kOfxImageEffectContextGenerator), kOfxBitDepthShort);
+	// The effect's own statement wins.
+	script_.preferences.emplace().depths["Output"] = BitDepth::UInt8;
+	EXPECT_EQ(depthAsked(HostOptions::resolve21(), kOfxImageEffectContextGenerator), kOfxBitDepthByte);
+	script_.preferences.reset();
+	// An effect that is a filter too follows its source.
+	script_.describe = [](EffectDescriptor& e) { e.contexts = {EffectKind::Filter, EffectKind::Generator}; };
+	EXPECT_EQ(depthAsked(HostOptions::resolve21(), kOfxImageEffectContextGenerator), kOfxBitDepthByte);
+	EXPECT_EQ(severalDepths(), 0);
+}
+
+TEST_F(NativeEffect, ResolveShowsTheTextOfAnError)
+{
+	script_.changed = [](Probe& p, const InstanceChangedArgs&) {
+		EXPECT_FALSE(p.host().feedback().message(MessageKind::Error, "test", "No tracker here"));
+		return Error::make(ErrorCode::Unsupported, "No tracker here");
+	};
+	// The host would replace the text of an error with its own. The failure stays in the status.
+	start(HostOptions::resolve21());
+	EXPECT_EQ(instance_->instanceChanged("gain"), kOfxStatErrUnsupported);
+	ASSERT_EQ(instance_->messages().size(), 1u);
+	EXPECT_EQ(instance_->messages()[0], std::string(kOfxMessageMessage) + "|test|No tracker here");
+	instance_.reset();
+	start();
+	EXPECT_EQ(instance_->instanceChanged("gain"), kOfxStatErrUnsupported);
+	ASSERT_EQ(instance_->messages().size(), 1u);
+	EXPECT_EQ(instance_->messages()[0], std::string(kOfxMessageError) + "|test|No tracker here");
+}
+
 TEST_F(NativeEffect, ARetimerReadsTheFramesAroundItsSourceTime)
 {
 	script_.identity = [](const IsIdentityArgs&, const RenderSnapshot&) { return Identical{}; };

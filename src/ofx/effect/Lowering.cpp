@@ -496,6 +496,22 @@ bool paramAnimates(const ParamDeclaration& declaration, const HostProfile& host)
 	}
 }
 
+std::optional<BitDepth> generatedDepth(const EffectDescriptor& effect, const HostProfile& host)
+{
+	const bool generates = std::find(effect.contexts.begin(), effect.contexts.end(), EffectKind::Generator) != effect.contexts.end() && std::all_of(effect.contexts.begin(), effect.contexts.end(), [](EffectKind kind) { return kind == EffectKind::Generator || kind == EffectKind::General; });
+	if (!generates || !host.has(Quirk::GeneratorsGetEightBits)) {
+		return std::nullopt;
+	}
+	const std::vector<std::string>& supported = host.capabilities.supportedPixelDepths;
+	std::optional<BitDepth> deepest;
+	for (const BitDepth depth : effect.depths) {
+		if ((!deepest || depth > *deepest) && std::find(supported.begin(), supported.end(), ofxBitDepthName(depth)) != supported.end()) {
+			deepest = depth;
+		}
+	}
+	return deepest;
+}
+
 Error lowerEffect(const EffectDescriptor& effect, bool temporalAccess, const HostProfile& host, const Suites& suites, OfxImageEffectHandle descriptor, OfxPluginEntryPoint* overlayEntry, DescribeReport& report)
 {
 	namespace key = prop::effect;
@@ -541,7 +557,8 @@ Error lowerEffect(const EffectDescriptor& effect, bool temporalAccess, const Hos
 	}
 	props.trySet(key::kMultiResolution, effect.multiResolution, rejected);
 	props.trySet(key::kTiles, effect.tiles, rejected);
-	props.trySet(key::kMultipleClipDepths, effect.multipleClipDepths, rejected);
+	// The host takes the depth a generator states only with this (Q-RESOLVE-065).
+	props.trySet(key::kMultipleClipDepths, effect.multipleClipDepths || generatedDepth(effect, host).has_value(), rejected);
 	props.trySet(key::kMultipleClipPixelAspects, effect.multipleClipPixelAspects, rejected);
 	// A host calls frames-needed only for an effect that declares temporal access itself.
 	props.trySet(key::kTemporalClipAccess, effect.temporalAccess || temporalAccess, rejected);

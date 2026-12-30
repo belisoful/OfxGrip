@@ -28,6 +28,8 @@ struct ImageEffect::Instance {
 	bool frameVarying{false};
 	bool multiPlanar{false};
 	std::vector<BitDepth> depths;
+	/*! The depth of a generated frame, for a host that would pick 8 bits (Q-RESOLVE-065). */
+	std::optional<BitDepth> generatedDepth;
 
 	Instance(const Suites& suites, const HostProfile& profile, const std::string& pluginId, LogService& log, OfxImageEffectHandle handle) : host(suites, profile, pluginId, log, handle) {}
 };

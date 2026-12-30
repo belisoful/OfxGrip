@@ -33,6 +33,10 @@ struct DescribeReport {
 std::optional<ParamType> hostParamType(ParamType type, const HostProfile& host) noexcept;
 /*! Whether a parameter animates on a host. */
 bool paramAnimates(const ParamDeclaration& declaration, const HostProfile& host) noexcept;
+/*! The depth a generator asks for on a host that would give it 8 bits (Q-RESOLVE-065): the deepest
+    one that both support. Nothing on another host, and nothing for an effect that is also a filter
+    or a transition, which follows its source. Introduced in OfxGrip 0.5.0. */
+std::optional<BitDepth> generatedDepth(const EffectDescriptor& effect, const HostProfile& host);
 
 Error lowerEffect(const EffectDescriptor& effect, bool temporalAccess, const HostProfile& host, const Suites& suites, OfxImageEffectHandle descriptor, OfxPluginEntryPoint* overlayEntry, DescribeReport& report);
 /*! `label` names the page a host with pages gets when the effect declares none. */

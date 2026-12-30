@@ -9,11 +9,24 @@
 #include <ofxgrip/ofx/effect/Lowering.hpp>
 #include <ofxgrip/ofx/effect/Replies.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <deque>
 #include <optional>
 #include <utility>
 
 OFXGRIP_NAMESPACE_BEGIN
+
+namespace {
+
+/*! Whether an image other than a mask is connected. */
+bool hasSource(const ImageEffect& effect)
+{
+	const std::deque<ClipDeclaration>& clips = effect.clips();
+	return std::any_of(clips.begin(), clips.end(), [&effect](const ClipDeclaration& clip) { return !clip.mask && effect.clip(clip.name).connected(); });
+}
+
+}  // namespace
 
 ParamAccess& InstanceActions::paramAccess(ImageEffect& effect)
 {
@@ -183,6 +196,13 @@ OfxStatus InstanceActions::dispatch(Action action, ImageEffect& effect, const Pr
 				answer.emplace();
 			}
 			answer->frameVarying = true;
+		}
+		// An effect with a source keeps the source's depth.
+		if (const std::optional<BitDepth> depth = effect.instance_->generatedDepth; depth && !hasSource(effect)) {
+			if (!answer) {
+				answer.emplace();
+			}
+			answer->depths.emplace(kOfxImageEffectOutputClipName, *depth);
 		}
 		if (!answer) {
 			return kOfxStatReplyDefault;

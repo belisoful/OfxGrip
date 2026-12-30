@@ -321,6 +321,10 @@ private:
 	}
 	Error send(MessageKind kind, std::string_view id, const std::string& body)
 	{
+		if (kind == MessageKind::Error && host_.profile().has(Quirk::ErrorMessageTextHidden) && HostInstance::threadPhase() != Phase::Render) {
+			// The host would open a window that only says the effect failed (Q-RESOLVE-066).
+			kind = MessageKind::Message;
+		}
 		const std::string idText(id);
 		if (host_.profile().has(Quirk::FusionPageShowsNoMessage) && host_.resolvePage() == resolve::kPageFusion) {
 			// The host answers OK and shows nothing (Q-RESOLVE-056).

@@ -214,6 +214,12 @@ answer and may change it.
 - Resolve does not show a message whose text equals the last one it showed. The message service adds
   a space to a repeated text there, except inside a render (Q-RESOLVE-055). The Fusion page shows no
   message at all, so the text also goes to the log (Q-RESOLVE-056).
+- Resolve replaces the text of an error message with its own ("could not be run successfully"). The
+  message service sends such a text as a plain message there, except inside a render
+  (Q-RESOLVE-066). A failed status alone opens no window, so an action still returns its error.
+- Resolve gives a generator an 8-bit output. An effect that is only a generator states its deepest
+  depth in the clip preferences there, and declares several clip depths, without which Resolve
+  ignores the statement (Q-RESOLVE-065). A depth the effect states itself wins.
 - The thread suite is replaced by the plug-in's own pool when the profile says the host's is a
   stub or missing (Q-RESOLVE-003, Q-OFX-ANY-013).
 - A connected clip that returns no image is treated as unconnected (Q-RESOLVE-002).

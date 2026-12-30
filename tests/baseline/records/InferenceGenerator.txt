@@ -306,7 +306,32 @@
   Load
   load OK
 # describe = spec
-# descriptor = spec
+# descriptor
+  OfxImageEffectPluginPropFieldRenderTwiceAlways int:0
+  OfxImageEffectPluginPropGrouping "OfxGrip Baseline"
+  OfxImageEffectPluginPropHostFrameThreading int:1
+  OfxImageEffectPluginPropSingleInstance int:0
+  OfxImageEffectPluginRenderThreadSafety "OfxImageEffectRenderFullySafe"
+  OfxImageEffectPropCPURenderSupported "true"
+  OfxImageEffectPropCudaRenderSupported "false"
+  OfxImageEffectPropCudaStreamSupported "false"
+  OfxImageEffectPropMetalRenderSupported "false"
+  OfxImageEffectPropMultipleClipDepths int:1
+  OfxImageEffectPropNoSpatialAwareness "false"
+  OfxImageEffectPropOpenCLRenderSupported "false"
+  OfxImageEffectPropOpenGLRenderSupported "false"
+  OfxImageEffectPropSupportedContexts "OfxImageEffectContextGenerator"
+  OfxImageEffectPropSupportedPixelDepths "OfxBitDepthByte" "OfxBitDepthShort" "OfxBitDepthHalf" "OfxBitDepthFloat"
+  OfxImageEffectPropSupportsMultiResolution int:1
+  OfxImageEffectPropSupportsMultipleClipPARs int:0
+  OfxImageEffectPropSupportsTiles int:1
+  OfxImageEffectPropTemporalClipAccess int:0
+  OfxPluginPropFilePath "<baseline>/Baseline.ofx.bundle"
+  OfxPropLabel "Baseline InferenceGenerator"
+  OfxPropLongLabel "Baseline InferenceGenerator"
+  OfxPropPluginDescription "A baseline test plug-in  InferenceGenerator "
+  OfxPropShortLabel "InferenceGenerator"
+  OfxPropType "OfxTypeImageEffect"
 # Generator clip Output = spec
 # Generator parameter order = spec
 # Generator parameter ofxgrip_state = spec
